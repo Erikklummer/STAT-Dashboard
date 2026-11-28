@@ -7,8 +7,10 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
   - **Fertility**: fertility rate (births per woman), birth rate and teen births.
 - **Pre-made views** sit at the bottom of the sidebar. They open with their own countries and years already picked and a short story on top. The first one, **Fertility change in the world since 2020**, shows births per woman for the world and the World Bank's income groups. Your own picks come back when you go to a normal topic.
 - **Pick a metric** with the tabs at the top.
-- See **four headline numbers** (highest, lowest, average, biggest change) and an **interactive line chart** (hover to see every country's number for a year).
-- Use the **chart settings** panel next to the chart to **search** for and tick **up to 8 countries** (type "uk", "king" or "usa"; Enter ticks the first match), pick the first year, pick a **focus year** (marked on the chart and used for the headline numbers), and switch on or off: an average line, dots on each year, names at the line ends, the reference line (like fertility's 2.1), a log scale and starting the axis at zero.
+- Pick **up to 8 countries** in the card above the chart: each one is a chip with an × to remove it, and **Add a country** searches (type "uk", "king" or "usa"; Enter adds the highlighted match).
+- See an **interactive line chart** (hover to see every country's number for a year) with **four headline numbers** below it (highest, lowest, average, biggest change). Each compares the focus year with the "Years from" year.
+- **Measure a change:** hold the mouse button down on the line chart and drag left or right. The years in between are shaded, and a small box at the cursor shows how much each country went up or down between the two years (in points for statistics that are already percentages). Let go to clear it. On a phone, drag sideways.
+- Use the **chart settings** panel next to the chart to pick the first year, pick a **focus year** (marked on the chart and used for the headline numbers), and switch on or off: an average line, dots on each year, names at the line ends, the reference line (like fertility's 2.1), a log scale and starting the axis at zero.
 - **Pick a chart type** with the buttons above the chart:
   - **Lines**: one statistic over time (the default).
   - **Bubbles**: one bubble per country, with one statistic left to right and another bottom to top, sized by population. Press **Play** to watch the years go by.

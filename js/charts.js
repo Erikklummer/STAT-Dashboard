@@ -4,6 +4,9 @@
  *     own chart, so "Two charts" can show two line charts on top of each other.
  *   Dash.hoverLineChart: shows the tooltip for one year on a line chart (used to
  *     keep the two charts of "Two charts" in step).
+ *   Measuring: hold the mouse button down on a line chart and drag left or
+ *     right. The years in between are shaded, and a small box at the cursor
+ *     shows how much each country went up or down between the two years.
  * The other chart types (bubbles, trails, dumbbell, ranks) are in js/compare.js.
  *
  * The chart is made once and then updated, so when you switch metric, years
@@ -241,6 +244,207 @@ window.Dash = window.Dash || {};
   }
 
   /*
+   * Measuring a change: press on the chart, drag to another year, let go.
+   * While the button is held, the span between the two years is shaded, each
+   * line gets a dot at both ends, and a box next to the cursor lists every
+   * country's change from the first year to the second. Letting go clears it.
+   * On a touch screen, a sideways drag does the same (up and down still scrolls).
+   */
+  const measure = {
+    id: "measure",
+    // While measuring, the normal hover tooltip stays out of the way.
+    beforeEvent(chart) {
+      if (chart.$measure && chart.$measure.active) return false;
+    },
+    beforeTooltipDraw(chart) {
+      if (chart.$measure && chart.$measure.active) return false;
+    },
+    beforeDatasetsDraw(chart) {
+      const m = chart.$measure;
+      if (!m || !m.active || m.from === m.to) return;
+      const x = chart.scales.x;
+      const { left, right, top, bottom } = chart.chartArea;
+      const a = Math.max(left, Math.min(right, x.getPixelForValue(Math.min(m.from, m.to))));
+      const b = Math.max(left, Math.min(right, x.getPixelForValue(Math.max(m.from, m.to))));
+      const accent = Dash.cssColor("--accent");
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.08;
+      ctx.fillRect(a, top, b - a, bottom - top);
+      ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      [a, b].forEach((px) => {
+        ctx.moveTo(Math.round(px) + 0.5, top);
+        ctx.lineTo(Math.round(px) + 0.5, bottom);
+      });
+      ctx.stroke();
+      ctx.restore();
+    },
+    afterDatasetsDraw(chart) {
+      const m = chart.$measure;
+      if (!m || !m.active || m.from === m.to) return;
+      const surface = theme().surface;
+      const ctx = chart.ctx;
+      ctx.save();
+      chart.data.datasets.forEach((ds, i) => {
+        const meta = chart.getDatasetMeta(i);
+        if (meta.hidden) return;
+        [m.from, m.to].forEach((year) => {
+          const j = ds.data.findIndex((p) => p.x === year);
+          const el = j >= 0 ? meta.data[j] : null;
+          if (!el || el.skip || !Number.isFinite(ds.data[j].y)) return;
+          ctx.beginPath();
+          ctx.arc(el.x, el.y, 4, 0, Math.PI * 2);
+          ctx.fillStyle = ds.borderColor;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = surface;
+          ctx.stroke();
+        });
+      });
+      ctx.restore();
+    },
+  };
+
+  // The nearest year with points to an x position on the canvas.
+  function yearAt(chart, px) {
+    const scale = chart.scales.x;
+    const year = Math.round(scale.getValueForPixel(px));
+    return Math.max(Math.ceil(scale.min), Math.min(Math.floor(scale.max), year));
+  }
+
+  function valueIn(ds, year) {
+    const p = ds.data.find((d) => d.x === year);
+    return p && Number.isFinite(p.y) ? p.y : null;
+  }
+
+  function fillMeasureBox(inst) {
+    const chart = inst.chart;
+    const m = chart.$measure;
+    const box = inst.box;
+    const from = Math.min(m.from, m.to);
+    const to = Math.max(m.from, m.to);
+    const rows = chart.data.datasets
+      .map((ds) => ({ ds, change: Dash.formatChange(valueIn(ds, from), valueIn(ds, to), inst.format) }))
+      .sort((a, b) => (b.change ? b.change.amount : -Infinity) - (a.change ? a.change.amount : -Infinity));
+    box.innerHTML = "";
+    const title = document.createElement("p");
+    title.className = "measure-title";
+    title.textContent = from + " → " + to;
+    box.append(title);
+    const list = document.createElement("ul");
+    rows.forEach(({ ds, change }) => {
+      const li = document.createElement("li");
+      const dot = document.createElement("span");
+      dot.className = "swatch";
+      dot.setAttribute("aria-hidden", "true");
+      dot.style.background = ds.borderColor;
+      const name = document.createElement("span");
+      name.className = "measure-name";
+      name.textContent = ds.label;
+      const value = document.createElement("span");
+      value.className = "measure-value";
+      if (change) {
+        value.classList.add("is-" + change.direction);
+        const sign = change.direction === "up" ? "+" : change.direction === "down" ? "−" : "";
+        value.textContent = sign + change.text;
+        value.setAttribute("aria-label", (change.direction === "up" ? "up " : change.direction === "down" ? "down " : "unchanged ") + change.text);
+      } else {
+        value.textContent = "–";
+        value.title = "No number for one of the years";
+      }
+      li.append(dot, name, value);
+      list.append(li);
+    });
+    box.append(list);
+  }
+
+  // Puts the box beside the cursor, flipping to the other side near an edge.
+  function placeMeasureBox(inst, px, py) {
+    const box = inst.box;
+    const wrap = box.parentElement;
+    const gap = 14;
+    const w = box.offsetWidth;
+    const h = box.offsetHeight;
+    let x = px + gap;
+    if (x + w > wrap.clientWidth) x = px - gap - w;
+    x = Math.max(0, Math.min(wrap.clientWidth - w, x));
+    let y = py - h - gap;
+    if (y < 0) y = py + gap;
+    y = Math.max(0, Math.min(Math.max(0, wrap.clientHeight - h), y));
+    box.style.transform = "translate(" + Math.round(x) + "px, " + Math.round(y) + "px)";
+  }
+
+  function setUpMeasuring(canvas, inst) {
+    const box = document.createElement("div");
+    box.className = "measure-box";
+    box.setAttribute("role", "status");
+    box.hidden = true;
+    canvas.parentElement.append(box);
+    inst.box = box;
+    let pointer = null;
+
+    const inside = (chart, x, y) => {
+      const a = chart.chartArea;
+      return x >= a.left && x <= a.right && y >= a.top && y <= a.bottom;
+    };
+    const stop = () => {
+      const chart = inst.chart;
+      pointer = null;
+      box.hidden = true;
+      canvas.classList.remove("is-measuring");
+      if (chart && chart.$measure) {
+        chart.$measure.active = false;
+        chart.draw();
+      }
+    };
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const chart = inst.chart;
+      if (!chart || pointer !== null || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (!inside(chart, e.offsetX, e.offsetY)) return;
+      const year = yearAt(chart, e.offsetX);
+      chart.$measure = { active: true, from: year, to: year };
+      pointer = e.pointerId;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (err) {
+        // Capture isn't essential: the drag still works while over the chart.
+      }
+      // Hide the hover tooltip and line while measuring.
+      chart.setActiveElements([]);
+      chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+      canvas.classList.add("is-measuring");
+      chart.draw();
+      if (e.pointerType === "mouse") e.preventDefault(); // no text selection while dragging
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      const chart = inst.chart;
+      if (pointer !== e.pointerId || !chart || !chart.$measure) return;
+      const year = yearAt(chart, e.offsetX);
+      const m = chart.$measure;
+      if (year !== m.to) {
+        m.to = year;
+        chart.draw();
+        if (m.from !== m.to) fillMeasureBox(inst);
+      }
+      box.hidden = m.from === m.to;
+      if (!box.hidden) placeMeasureBox(inst, e.offsetX, e.offsetY);
+    });
+
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) =>
+      canvas.addEventListener(type, (e) => {
+        if (pointer === e.pointerId) stop();
+      }),
+    );
+    window.addEventListener("blur", () => pointer !== null && stop());
+  }
+
+  /*
    * series:  [{ code, name, color, data: [{ x: year, y: value or null }] }]
    *          Every country gets one point per year from the same first year,
    *          so point number 5 is always the same year and can glide to its new value.
@@ -266,6 +470,7 @@ window.Dash = window.Dash || {};
   Dash.drawLineChart = function (canvas, series, format, reference, view, options) {
     const inst = instances[canvas.id] || (instances[canvas.id] = { chart: null, datasetsByCode: {} });
     const datasetsByCode = inst.datasetsByCode;
+    inst.format = format; // the measuring box writes changes in the chart's own units
     const t = theme();
     const showEndLabels = series.length > 0 && Boolean(view.labels);
     const animate = !(options && options.instant) && !Dash.motion.reduced();
@@ -359,14 +564,17 @@ window.Dash = window.Dash || {};
         type: "line",
         data: { datasets },
         options: chartOptions,
-        plugins: [smoothLines, focusYear, crosshair, referenceLine, endLabels],
+        plugins: [smoothLines, measure, focusYear, crosshair, referenceLine, endLabels],
       });
+      setUpMeasuring(canvas, inst);
       return;
     }
     inst.chart.data.datasets = datasets;
     inst.chart.options = chartOptions;
     if (!animate) inst.chart.stop(); // a glide still running would otherwise carry on to the old place
     inst.chart.update(animate ? undefined : "none");
+    const m = inst.chart.$measure;
+    if (m && m.active && m.from !== m.to) fillMeasureBox(inst);
   };
 
   // Shows the tooltip (and the hover line) for one year, or hides it when year is null.
