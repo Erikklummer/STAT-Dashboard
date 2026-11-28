@@ -9,6 +9,7 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 - See **four headline numbers** (highest, lowest, average, biggest change), a **line chart over time**, a **ranking for one year** and a **sortable table** with a small trend line per country.
 - **Download** the numbers you're looking at as a CSV file.
 - Your choices are saved in the page address, so you can bookmark or share a view.
+- **Smooth changes:** when you switch metric, years or countries, the lines glide from their old shape to the new one, the ranking bars slide into their new order and the headline numbers count to their new value. Changing topic slides the page softly, and the white highlight glides to whatever you picked. If your computer is set to reduce motion, all of this is replaced by a quick fade or an instant change.
 - Works in light and dark mode, on phones (the sidebar turns into a row of topics at the top), and with the keyboard.
 
 The numbers come live from the free [World Bank Open Data](https://data.worldbank.org/) API. No account or key is needed.
@@ -32,6 +33,7 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | `css/style.css` | The look: colours, spacing, light and dark mode. |
 | `js/config.js` | **The lists of topics, countries and metrics.** Most changes happen here. |
 | `js/icons.js` | The small line drawings (glyphs) in the sidebar and on buttons. |
+| `js/motion.js` | The small animations: sliding rows, counting numbers and the slide between topics. |
 | `js/sources/worldbank.js` | Fetches numbers from the World Bank. |
 | `js/data.js` | Asks the right source for a metric and remembers the answer. |
 | `js/format.js` | Turns numbers into readable text, like `$410B`. |

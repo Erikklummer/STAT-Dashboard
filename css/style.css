@@ -1126,3 +1126,196 @@ th[aria-sort="descending"] {
     border-radius: 16px;
   }
 }
+
+/* ---------- Gliding highlights ----------
+ * The white "selected" shape behind the active topic, metric tab and year
+ * button is one shape per group that slides to whichever item is picked
+ * (CSS anchor positioning). Browsers without anchor positioning keep the
+ * plain per-item highlight defined above.
+ */
+@supports (anchor-name: --a) and (position-anchor: --a) {
+  .topic-nav,
+  .metric-tabs,
+  .segmented {
+    position: relative;
+  }
+
+  .topic-link[aria-current="page"] {
+    anchor-name: --active-topic;
+  }
+  .tab[aria-pressed="true"] {
+    anchor-name: --active-metric;
+  }
+  .segmented button[aria-pressed="true"] {
+    anchor-name: --active-since;
+  }
+
+  .topic-nav::before,
+  .metric-tabs::before,
+  .segmented::before {
+    content: "";
+    position: absolute;
+    inset-block-start: anchor(self-start);
+    inset-block-end: anchor(self-end);
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+    border: 1px solid transparent; /* shows as an outline in Windows high-contrast mode */
+    pointer-events: none;
+  }
+  .topic-nav::before {
+    position-anchor: --active-topic;
+    border-radius: 10px;
+  }
+  .metric-tabs::before {
+    position-anchor: --active-metric;
+    border-radius: 8px;
+  }
+  .segmented::before {
+    position-anchor: --active-since;
+    border-radius: 7px;
+  }
+
+  /* No highlight when nothing in the group is picked (or the picked topic is filtered out). */
+  .topic-nav:not(:has(li:not([hidden]) > .topic-link[aria-current="page"]))::before,
+  .metric-tabs:not(:has(.tab[aria-pressed="true"]))::before,
+  .segmented:not(:has(button[aria-pressed="true"]))::before {
+    display: none;
+  }
+
+  /* The items sit on top of the sliding shape and stop drawing their own. */
+  .topic-link,
+  .nav-group-label,
+  .tab,
+  .segmented button {
+    position: relative;
+    z-index: 1;
+  }
+  .topic-link[aria-current="page"],
+  .tab[aria-pressed="true"],
+  .segmented button[aria-pressed="true"] {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .topic-nav::before,
+    .metric-tabs::before,
+    .segmented::before {
+      transition: inset 300ms var(--ease-move);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .topic-nav::before,
+    .metric-tabs::before,
+    .segmented::before {
+      border-color: Highlight;
+    }
+  }
+}
+
+/* ---------- Loading and data changes ---------- */
+
+/* While new numbers load, the old ones stay and fade back a little. */
+.fade-group {
+  transition: opacity 150ms ease;
+}
+.fade-group.is-loading {
+  opacity: 0.55;
+}
+
+/* During a topic change only the slide below plays. */
+.is-instant .rank-bar {
+  transition: none !important;
+}
+
+/* ---------- Topic transitions (View Transitions API) ----------
+ * Changing topic swaps the right-hand content inside a view transition:
+ * the old topic lifts away and fades, the new one rises in. Going to a topic
+ * further down the sidebar moves up; going back up moves down.
+ * The sidebar isn't part of the slide: it stays live, so its highlight glides.
+ */
+.content {
+  view-transition-name: topic-content;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(topic-content) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-out);
+}
+
+@keyframes topic-out-up {
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+    filter: blur(4px);
+  }
+}
+@keyframes topic-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+}
+@keyframes topic-out-down {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+}
+@keyframes topic-in-down {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+    filter: blur(4px);
+  }
+}
+@keyframes topic-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes topic-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(topic-content) {
+    animation: 150ms var(--ease-out) both topic-out-up;
+  }
+  ::view-transition-new(topic-content) {
+    animation: 300ms var(--ease-out) both topic-in-up;
+  }
+  html:active-view-transition-type(backward)::view-transition-old(topic-content) {
+    animation-name: topic-out-down;
+  }
+  html:active-view-transition-type(backward)::view-transition-new(topic-content) {
+    animation-name: topic-in-down;
+  }
+}
+
+/* Less motion: nothing slides or blurs, the topics simply cross-fade. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+  ::view-transition-old(topic-content) {
+    animation: 150ms ease both topic-fade-out;
+  }
+  ::view-transition-new(topic-content) {
+    animation: 200ms ease both topic-fade-in;
+  }
+}
