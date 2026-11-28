@@ -7,11 +7,13 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
   - **Fertility**: fertility rate (births per woman), birth rate and teen births.
 - **Pick a metric** with the tabs at the top.
 - See **four headline numbers** (highest, lowest, average, biggest change) and an **interactive line chart** (hover to see every country's number for a year).
-- Use the **chart settings** panel next to the chart to tick **up to 8 countries**, pick the first year, pick a **focus year** (marked on the chart and used for the headline numbers), and switch on or off: an average line, dots on each year, names at the line ends, the reference line (like fertility's 2.1), a log scale and starting the axis at zero.
+- Use the **chart settings** panel next to the chart to **search** for and tick **up to 8 countries** (type "uk", "king" or "usa"; Enter ticks the first match), pick the first year, pick a **focus year** (marked on the chart and used for the headline numbers), and switch on or off: an average line, dots on each year, names at the line ends, the reference line (like fertility's 2.1), a log scale and starting the axis at zero.
+- Under **Lines**, pick **smooth** curves (the default) or **straight** lines, and **thin, normal or bold** lines. The smooth curves never bulge past the real numbers, so they don't show highs or lows that aren't in the data.
 - **Download** the numbers you're looking at as a CSV file.
 - Your choices are saved in the page address, so you can bookmark or share a view.
 - **Smooth changes:** when you switch metric, years or countries, the lines glide from their old shape to the new one, the country list slides into its new order and the headline numbers count to their new value. Changing topic slides the page softly, and the white highlight glides to whatever you picked. If your computer is set to reduce motion, all of this is replaced by a quick fade or an instant change.
 - **Light and dark mode:** the switch in the top right corner goes Light → Dark → Auto (the "A" icon, which follows your computer's setting) and remembers your pick. On a first visit the page follows your computer. Switching fades softly between the two looks.
+- The STAT logo is the icon in the browser tab and on a phone's home screen (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`).
 - Works on phones (the sidebar turns into a row of topics at the top) and with the keyboard.
 
 The numbers come live from the free [World Bank Open Data](https://data.worldbank.org/) API. No account or key is needed.

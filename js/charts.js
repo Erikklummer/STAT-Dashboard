@@ -167,29 +167,88 @@ window.Dash = window.Dash || {};
   };
 
   /*
+   * Smooth or straight lines, with a glide between the two.
+   * Chart.js draws each line as smooth curves of the "monotone" kind: a curve
+   * never bulges above or below the real numbers, so it can't invent a high
+   * or a low that isn't in the data. This plugin then pulls each curve towards
+   * a straight line by `curve.amount` (1 = fully smooth, 0 = straight). Changing
+   * the setting slides the amount from one to the other, so the lines bend or
+   * straighten in front of you.
+   * (It uses two internal Chart.js fields, _pointsUpdated and _path, from the
+   * copy in lib/, version 4.4.1.)
+   */
+  const curve = { amount: 1, target: 1, frame: 0 };
+
+  const smoothLines = {
+    id: "smoothLines",
+    beforeDatasetDraw(chart, args) {
+      const line = args.meta.dataset;
+      if (!line || !line.points || !line.points.length) return;
+      // Work out the fully smooth curve fresh...
+      line._pointsUpdated = false;
+      line._path = undefined;
+      line.updateControlPoints(chart.chartArea, args.meta.iScale.axis);
+      if (curve.amount >= 1) return;
+      // ...then flatten it: each curve handle moves towards its own point.
+      const k = curve.amount;
+      line.points.forEach((p) => {
+        if (p.cp1x === undefined) return;
+        p.cp1x = p.x + (p.cp1x - p.x) * k;
+        p.cp1y = p.y + (p.cp1y - p.y) * k;
+        p.cp2x = p.x + (p.cp2x - p.x) * k;
+        p.cp2y = p.y + (p.cp2y - p.y) * k;
+      });
+    },
+  };
+
+  function setCurve(target, animate) {
+    if (target === curve.target) return;
+    curve.target = target;
+    cancelAnimationFrame(curve.frame);
+    curve.frame = 0;
+    if (!animate) {
+      curve.amount = target;
+      return;
+    }
+    const from = curve.amount;
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / Dash.motion.DURATION);
+      curve.amount = from + (target - from) * (1 - Math.pow(1 - t, 4)); // ease-out, like the other changes
+      lineChart.draw();
+      curve.frame = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    curve.frame = requestAnimationFrame(step);
+  }
+
+  /*
    * series:  [{ code, name, color, data: [{ x: year, y: value or null }] }]
    *          Every country gets one point per year from the same first year,
    *          so point number 5 is always the same year and can glide to its new value.
    *          A series with dashed: true is drawn as a dashed grey line (the average).
    * view:    { min, max } the years to show. Points outside are still there,
    *          just off the edge, so changing "since" slides the lines sideways.
-   *          Also the chart settings: { focusYear, dots, labels, log, zero }.
+   *          Also the chart settings: { focusYear, dots, labels, log, zero,
+   *          smooth (true for curves), lineWidth (in pixels) }.
    * options: { instant: true } to skip the animation (used when changing topic).
    */
   Dash.drawLineChart = function (canvas, series, format, reference, view, options) {
     const t = theme();
     const showEndLabels = series.length > 0 && Boolean(view.labels);
     const animate = !(options && options.instant) && !Dash.motion.reduced();
+    setCurve(view.smooth === false ? 0 : 1, animate && Boolean(lineChart));
 
     const datasets = series.map((s) => {
       let ds = datasetsByCode[s.code];
       if (!ds) {
         ds = datasetsByCode[s.code] = {
           borderWidth: 2,
+          borderJoinStyle: "round",
+          borderCapStyle: "round",
           pointRadius: 0,
           pointHoverRadius: 5,
           pointHoverBorderWidth: 2,
-          tension: 0,
+          cubicInterpolationMode: "monotone", // smooth, without overshooting (see smoothLines)
           spanGaps: true, // a missing year doesn't break the line
         };
       }
@@ -199,9 +258,11 @@ window.Dash = window.Dash || {};
       ds.backgroundColor = s.color;
       ds.pointHoverBorderColor = t.surface;
       ds.borderDash = s.dashed ? [6, 4] : [];
-      ds.borderWidth = s.dashed ? 1.5 : 2;
+      // Line thickness from the settings; it thickens and thins smoothly.
+      const width = view.lineWidth || 2;
+      ds.borderWidth = s.dashed ? Math.max(1, width * 0.75) : width;
       // Dots on every year, if switched on. They grow and shrink smoothly.
-      ds.pointRadius = view.dots ? (s.dashed ? 0 : 2.5) : 0;
+      ds.pointRadius = view.dots ? (s.dashed ? 0 : Math.max(2.5, width)) : 0;
       return ds;
     });
     Object.keys(datasetsByCode).forEach((code) => {
@@ -257,7 +318,7 @@ window.Dash = window.Dash || {};
         type: "line",
         data: { datasets },
         options: chartOptions,
-        plugins: [focusYear, crosshair, referenceLine, endLabels],
+        plugins: [smoothLines, focusYear, crosshair, referenceLine, endLabels],
       });
       return;
     }
