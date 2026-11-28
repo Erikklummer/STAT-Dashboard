@@ -34,6 +34,12 @@ Dash.COUNTRIES = [
   { code: "ZAF", name: "South Africa" },
   { code: "EUU", name: "European Union" },
   { code: "WLD", name: "World" },
+  // Groups of countries by income (the World Bank's income groups), handy for
+  // comparing poorer and richer parts of the world.
+  { code: "LIC", name: "Low income" },
+  { code: "LMC", name: "Lower middle income" },
+  { code: "UMC", name: "Upper middle income" },
+  { code: "HIC", name: "High income" },
 ];
 
 Dash.DEFAULT_COUNTRIES = ["DNK", "SWE", "NOR", "DEU", "USA"];
@@ -70,7 +76,7 @@ Dash.TOPICS = [
     group: "Population",
     metrics: ["fertility_rate", "birth_rate", "teen_births"],
   },
-  // Add the next topic here, for example:
+  // Add the next topic here (above the pre-made views), for example:
   // {
   //   id: "electricity",
   //   label: "Electricity prices",
@@ -79,6 +85,34 @@ Dash.TOPICS = [
   //   group: "Energy",
   //   metrics: ["electricity_price"],
   // },
+  /*
+   * Pre-made views (the "Pre-made" group, pinned to the bottom of the sidebar).
+   * A pre-made view opens with its own countries and years already picked,
+   * and a short story above the numbers. Your own picks come back when you
+   * go to a normal topic again.
+   *   preset:  { countries: [...], since: year, year: focus year (optional) }
+   *   story:   { intro, examples, emptyNote }
+   *            Each example is { country, title, text }. Its country is added
+   *            to the chart by itself (up to 8 lines in total).
+   */
+  {
+    id: "fertility-since-2020",
+    label: "Fertility change in the world since 2020",
+    description: "Births per woman, the world and income groups",
+    icon: "trendDown",
+    group: "Pre-made",
+    metrics: ["fertility_rate"],
+    preset: { countries: ["WLD", "LIC", "LMC", "UMC", "HIC"], since: 2020 },
+    story: {
+      intro:
+        "How many children an average woman has, and how that has changed since 2020: for the world as a whole and for poorer and richer groups of countries.",
+      examples: [
+        // Add country examples here, for example:
+        // { country: "IND", title: "A short headline", text: "One or two sentences on what happened and why." },
+      ],
+      emptyNote: "Examples of countries where fertility has fallen sharply since 2020 are coming here.",
+    },
+  },
 ];
 
 /*

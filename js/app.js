@@ -13,6 +13,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const SINCE_OPTIONS = [1990, 2000, 2010, 2015];
+  const DEFAULT_SINCE = 2000;
   // The search box above the topics appears once there are more topics than this.
   const SEARCH_FROM = 7;
 
@@ -60,7 +61,7 @@
     topicId: Dash.TOPICS[0].id,
     metricId: Dash.TOPICS[0].metrics[0],
     countries: Dash.DEFAULT_COUNTRIES.slice(),
-    since: 2000,
+    since: DEFAULT_SINCE,
     year: null, // null = pick the latest year with enough data
     userYear: false, // true once you pick a year yourself; then it's kept when you switch metric
     slots: {}, // country code -> colour number (1-8); a country keeps its colour while selected
@@ -97,7 +98,8 @@
       .slice(0, Dash.MAX_COUNTRIES);
     if (countries.length) state.countries = Array.from(new Set(countries));
     const since = Number(params.get("since"));
-    if (SINCE_OPTIONS.includes(since)) state.since = since;
+    const preset = topic().preset;
+    if (SINCE_OPTIONS.includes(since) || (preset && since === preset.since)) state.since = since;
     const year = Number(params.get("year"));
     state.year = year > 0 ? year : null;
     state.userYear = year > 0;
@@ -154,6 +156,69 @@
   const colorVar = (code) => "var(--series-" + state.slots[code] + ")";
   const colorOf = (code) => Dash.cssColor("--series-" + state.slots[code]);
 
+  // ---------- Pre-made views ----------
+  // A pre-made view (see js/config.js) brings its own countries and years.
+  // Your own picks are put aside while you look at one, and come back when
+  // you go to a normal topic again.
+  let ownPicks = null;
+  const defaultPicks = () => ({ countries: Dash.DEFAULT_COUNTRIES.slice(), since: DEFAULT_SINCE, year: null, userYear: false });
+
+  function presetCountries(t) {
+    const fromExamples = ((t.story && t.story.examples) || []).map((e) => e.country);
+    return Array.from(new Set(t.preset.countries.concat(fromExamples)))
+      .filter((c) => validCodes.has(c))
+      .slice(0, Dash.MAX_COUNTRIES);
+  }
+
+  function switchPicks(fromId, toId) {
+    const from = topicById[fromId];
+    const to = topicById[toId];
+    const fromPreset = Boolean(from && from.preset);
+    if (to.preset) {
+      if (!fromPreset) ownPicks = { countries: state.countries, since: state.since, year: state.year, userYear: state.userYear };
+      state.countries = presetCountries(to);
+      state.since = to.preset.since || state.since;
+      state.year = to.preset.year || null;
+      state.userYear = Boolean(to.preset.year);
+    } else if (fromPreset) {
+      Object.assign(state, ownPicks || defaultPicks());
+      ownPicks = null;
+    }
+  }
+
+  // The short story above the numbers on a pre-made view.
+  function renderStory() {
+    const t = topic();
+    const box = $("story");
+    box.hidden = !t.story;
+    if (!t.story) return;
+    $("story-intro").textContent = t.story.intro || "";
+    const list = $("story-examples");
+    list.innerHTML = "";
+    const examples = t.story.examples || [];
+    if (!examples.length) {
+      const note = document.createElement("p");
+      note.className = "story-empty";
+      note.textContent = t.story.emptyNote || "";
+      list.appendChild(note);
+      return;
+    }
+    examples.forEach((ex) => {
+      const card = document.createElement("article");
+      card.className = "story-example";
+      const name = document.createElement("h3");
+      name.textContent = countryName[ex.country] || ex.country;
+      if (state.slots[ex.country]) name.prepend(swatch(ex.country)); // the same colour as its line
+      const title = document.createElement("p");
+      title.className = "story-example-title";
+      title.textContent = ex.title || "";
+      const text = document.createElement("p");
+      text.textContent = ex.text || "";
+      card.append(name, title, text);
+      list.appendChild(card);
+    });
+  }
+
   function swatch(code) {
     const el = document.createElement("span");
     el.className = "swatch";
@@ -182,6 +247,8 @@
     groups.forEach((g, i) => {
       const section = document.createElement("div");
       section.className = "nav-group";
+      // The pre-made views sit at the bottom of the sidebar.
+      section.classList.toggle("is-premade", g.topics.every((t) => t.preset));
       const heading = document.createElement("p");
       heading.className = "nav-group-label";
       heading.id = "nav-group-" + i;
@@ -277,8 +344,10 @@
   function selectTopic(id) {
     if (id === state.topicId) return;
     const direction = topicIndex[id] > topicIndex[state.topicId] ? "forward" : "backward";
+    const previous = state.topicId;
     state.topicId = id;
     state.metricId = topicById[id].metrics[0];
+    switchPicks(previous, id);
     load({ topicChange: true, direction });
   }
 
@@ -603,6 +672,7 @@
     $("topic-title").textContent = t.label;
     $("topic-subtitle").textContent = t.description;
     $("metric-description").textContent = metric().description;
+    renderStory();
     markSegmented("since-buttons", state.since);
     markSegmented("line-shape", state.lineShape);
     markSegmented("line-width", state.lineWidth);
@@ -847,6 +917,13 @@
   // ---------- Start ----------
 
   readHash();
+  if (topic().preset) {
+    // Opened straight on a pre-made view: use its picks unless the address has its own.
+    const params = new URLSearchParams(location.hash.slice(1));
+    ownPicks = defaultPicks();
+    if (!params.has("countries")) state.countries = presetCountries(topic());
+    if (!params.has("since")) state.since = topic().preset.since || state.since;
+  }
   buildSidebar();
   buildSegmentedRows();
   buildChartOptions();
@@ -866,7 +943,13 @@
   window.addEventListener("hashchange", () => {
     const beforeTopic = state.topicId;
     const beforeMetric = state.metricId;
+    const beforePicks = { countries: state.countries, since: state.since, year: state.year, userYear: state.userYear };
     readHash();
+    if (state.topicId !== beforeTopic && (topic().preset || topicById[beforeTopic].preset)) {
+      // Into or out of a pre-made view: it brings (or gives back) its own picks.
+      Object.assign(state, beforePicks);
+      switchPicks(beforeTopic, state.topicId);
+    }
     if (state.metricId === beforeMetric) render();
     else if (state.topicId !== beforeTopic) {
       const direction = topicIndex[state.topicId] > topicIndex[beforeTopic] ? "forward" : "backward";

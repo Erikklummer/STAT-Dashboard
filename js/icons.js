@@ -29,6 +29,8 @@ window.Dash = window.Dash || {};
       '<path d="M16 13.5h.01"/>',
     briefcase: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 13h17"/>',
     cap: '<path d="m2.5 9.5 9.5-4.5 9.5 4.5-9.5 4.5-9.5-4.5Z"/><path d="M6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5"/>',
+    // Pre-made: a line going down
+    trendDown: '<path d="M3.5 7 9.5 13l4-4 7 7"/><path d="M20.5 11v5h-5"/>',
     globe:
       '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5Z"/>',
 

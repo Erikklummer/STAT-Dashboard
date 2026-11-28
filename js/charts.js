@@ -70,6 +70,15 @@ window.Dash = window.Dash || {};
   };
 
   // Writes each country's name at the end of its line (only when there are few lines).
+  const LABEL_FONT = () => "600 12px " + baseFont().family;
+
+  function fit(ctx, text, width) {
+    if (ctx.measureText(text).width <= width) return text;
+    let cut = text;
+    while (cut.length > 1 && ctx.measureText(cut + "…").width > width) cut = cut.slice(0, -1);
+    return cut.trimEnd() + "…";
+  }
+
   const endLabels = {
     id: "endLabels",
     afterDatasetsDraw(chart, args, opts) {
@@ -105,10 +114,11 @@ window.Dash = window.Dash || {};
         if (labels[i].y > limit) labels[i].y = limit;
       }
       ctx.save();
-      ctx.font = "600 12px " + baseFont().family;
+      ctx.font = LABEL_FONT();
       ctx.fillStyle = theme().text;
       ctx.textBaseline = "middle";
-      labels.forEach((l) => ctx.fillText(l.text, l.x, l.y));
+      // A name too long for the space left is shortened with "…".
+      labels.forEach((l) => ctx.fillText(fit(ctx, l.text, chart.width - l.x - 2), l.x, l.y));
       ctx.restore();
     },
   };
@@ -232,6 +242,17 @@ window.Dash = window.Dash || {};
    *          smooth (true for curves), lineWidth (in pixels) }.
    * options: { instant: true } to skip the animation (used when changing topic).
    */
+  // Room on the right for the names at the line ends: as wide as the longest
+  // name, but never more than a third of the chart.
+  function labelRoom(canvas, series) {
+    const ctx = canvas.getContext("2d");
+    ctx.save();
+    ctx.font = LABEL_FONT();
+    const widest = Math.max(0, ...series.map((s) => ctx.measureText(s.name).width));
+    ctx.restore();
+    return Math.round(Math.max(60, Math.min(widest + 14, canvas.clientWidth / 3)));
+  }
+
   Dash.drawLineChart = function (canvas, series, format, reference, view, options) {
     const t = theme();
     const showEndLabels = series.length > 0 && Boolean(view.labels);
@@ -273,7 +294,7 @@ window.Dash = window.Dash || {};
       maintainAspectRatio: false,
       // Lines glide from old to new over the same time as the bars and numbers.
       animation: animate ? { duration: Dash.motion.DURATION, easing: "easeOutQuart" } : false,
-      layout: { padding: { right: showEndLabels ? 100 : 8, top: view.focusYear ? 20 : 6 } },
+      layout: { padding: { right: showEndLabels ? labelRoom(canvas, series) : 8, top: view.focusYear ? 20 : 6 } },
       // Hovering anywhere picks the nearest year and shows every country for it.
       interaction: { mode: "nearest", axis: "x", intersect: false },
       scales: {
