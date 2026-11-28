@@ -9,6 +9,14 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 - **Pick a metric** with the tabs at the top.
 - See **four headline numbers** (highest, lowest, average, biggest change) and an **interactive line chart** (hover to see every country's number for a year).
 - Use the **chart settings** panel next to the chart to **search** for and tick **up to 8 countries** (type "uk", "king" or "usa"; Enter ticks the first match), pick the first year, pick a **focus year** (marked on the chart and used for the headline numbers), and switch on or off: an average line, dots on each year, names at the line ends, the reference line (like fertility's 2.1), a log scale and starting the axis at zero.
+- **Pick a chart type** with the buttons above the chart:
+  - **Lines**: one statistic over time (the default).
+  - **Bubbles**: one bubble per country, with one statistic left to right and another bottom to top, sized by population. Press **Play** to watch the years go by.
+  - **Trails**: the same two statistics, with each country's path through the years.
+  - **Dumbbell**: two dots per country joined by a bar. It compares a statistic with itself in an earlier year (the "Years from" year), or two statistics in the same unit (like GDP per person in dollars and in purchasing power).
+  - **Ranks**: each country's place in two rankings, joined by a line.
+  - **Two charts**: two line charts with the years lined up; hovering one shows the same year in both.
+- **Mix and match statistics:** for every chart type except Lines, two menus above the chart pick the two statistics, from any topic (Population is there too). The ⇄ button swaps them. The other countries show in grey for context (click one to add it), and Play / the year slider step through the years.
 - Under **Lines**, pick **smooth** curves (the default) or **straight** lines, and **thin, normal or bold** lines. The smooth curves never bulge past the real numbers, so they don't show highs or lows that aren't in the data.
 - **Download** the numbers you're looking at as a CSV file.
 - Your choices are saved in the page address, so you can bookmark or share a view.
@@ -43,8 +51,9 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | `js/sources/worldbank.js` | Fetches numbers from the World Bank. |
 | `js/data.js` | Asks the right source for a metric and remembers the answer. |
 | `js/format.js` | Turns numbers into readable text, like `$410B`. |
-| `js/charts.js` | Draws the line chart. |
-| `js/app.js` | Connects the sidebar, the tabs, the chart settings panel, the data, the tiles and the chart. The chart switches are listed in `CHART_OPTIONS` at the top. |
+| `js/charts.js` | Draws the line charts (one, or two for "Two charts"). |
+| `js/compare.js` | Draws the charts of two statistics: bubbles, trails, dumbbell and ranks. |
+| `js/app.js` | Connects the sidebar, the tabs, the chart settings panel, the data, the tiles and the chart. The chart switches are listed in `CHART_OPTIONS` and the chart types in `CHART_TYPES` at the top. |
 | `lib/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.1, the chart library (MIT licence). |
 | `lib/theme-switch.min.js` | [theme-switch](https://github.com/mahozad/theme-switch) 1.5.2 by Mahdi Hosseinzadeh, the animated light / dark switch (Apache 2.0 licence, in `lib/theme-switch-LICENSE.txt`). |
 

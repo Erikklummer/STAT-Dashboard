@@ -851,6 +851,14 @@ theme-switch:not(:defined) {
 }
 
 /* Line chart: grows to the height of the settings panel next to it. */
+.line-card .chart-stack {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 .line-card .chart-box {
   flex: 1 1 auto;
 }
@@ -858,6 +866,168 @@ theme-switch:not(:defined) {
 .chart-box {
   position: relative;
   min-height: 320px;
+}
+
+/* "Two charts": two shorter charts on top of each other. */
+.line-card.is-split .chart-box {
+  flex: 1 1 0;
+  min-height: 220px;
+}
+
+.split-label {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.split-label + .chart-box {
+  margin-top: -2px;
+}
+
+#box-second + .chart-box,
+.split-label:not(:first-child) {
+  margin-top: 10px;
+}
+
+/* ---------- Chart types and the two statistic menus ---------- */
+
+.card-title {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.card-title h2 {
+  text-wrap: balance;
+}
+
+/* The chart type buttons wrap onto a second row on narrow screens. */
+.chart-types {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.compare-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stat-pick {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stat-role {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.stat-pick .select-button,
+.stat-pick select {
+  width: 100%;
+  min-width: 0;
+}
+
+.stat-pick select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.swap-button {
+  flex: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.swap-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.compare-bar[hidden],
+.chart-legend[hidden],
+.chart-stack > [hidden],
+.swap-button[hidden],
+.setting-group[hidden] {
+  display: none;
+}
+
+.swap-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The dumbbell's key: a ring and a dot. */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.chart-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--text-secondary);
+}
+
+/* Play button and year slider under the chart. */
+.play-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.play-bar[hidden] {
+  display: none;
+}
+
+.play-button {
+  flex: none;
+  min-width: 84px;
+  justify-content: center;
+}
+
+.play-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.year-range {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.year-range-value {
+  min-width: 3ch;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .swap-button:not(:disabled):hover {
+    background: var(--surface-muted);
+    color: var(--text);
+  }
 }
 
 /* ---------- Chart settings panel ---------- */
@@ -1288,6 +1458,9 @@ li:not(.is-on) .swatch {
   }
   #line-width {
     --segment-anchor: --active-width;
+  }
+  #chart-types {
+    --segment-anchor: --active-chart-type;
   }
   .segmented button[aria-pressed="true"] {
     anchor-name: var(--segment-anchor);

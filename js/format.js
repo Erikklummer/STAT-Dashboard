@@ -19,6 +19,7 @@ window.Dash = window.Dash || {};
     percent: { short: (v) => fixed(1)(v) + "%", long: (v) => fixed(1)(v) + "%" },
     decimal1: { short: fixed(1), long: fixed(1) },
     decimal2: { short: fixed(2), long: fixed(2) },
+    count: { short: (v) => compact.format(v), long: (v) => full.format(v) },
   };
 
   Dash.formatValue = function (value, format, length) {
