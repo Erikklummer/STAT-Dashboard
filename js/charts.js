@@ -42,6 +42,12 @@ window.Dash = window.Dash || {};
     return { family: getComputedStyle(document.body).fontFamily, size: 12 };
   }
 
+  // The palette's font for numbers (used for the axis labels).
+  function numberFont() {
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-number").trim();
+    return { family: family || baseFont().family, size: 12 };
+  }
+
   function tooltipStyle(t) {
     return {
       backgroundColor: t.surface,
@@ -58,6 +64,7 @@ window.Dash = window.Dash || {};
   // Shared with js/compare.js, so every chart type looks the same.
   Dash.chartTheme = theme;
   Dash.chartFont = baseFont;
+  Dash.chartNumberFont = numberFont;
   Dash.chartTooltipStyle = tooltipStyle;
 
   // Draws a thin vertical line where the mouse is, on the line chart.
@@ -521,7 +528,7 @@ window.Dash = window.Dash || {};
           max: view.max == null ? undefined : view.max,
           grid: { display: false },
           border: { color: t.border },
-          ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => String(v), maxTicksLimit: 8, precision: 0 },
+          ticks: { color: t.textSecondary, font: numberFont(), callback: (v) => String(v), maxTicksLimit: 8, precision: 0 },
         },
         y: {
           // "Log scale" makes equal steps mean equal growth, so small countries aren't squashed flat.
@@ -532,7 +539,7 @@ window.Dash = window.Dash || {};
           suggestedMax: reference ? reference.value : undefined,
           grid: { color: t.grid },
           border: { display: false },
-          ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: 6 },
+          ticks: { color: t.textSecondary, font: numberFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: 6 },
           // A fixed width (when asked) lines up the years of two charts on top of each other.
           afterFit: view.yWidth ? (scale) => (scale.width = view.yWidth) : undefined,
         },

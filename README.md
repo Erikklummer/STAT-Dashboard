@@ -24,6 +24,7 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 - Your choices are saved in the page address, so you can bookmark or share a view.
 - **Smooth changes:** when you switch metric, years or countries, the lines glide from their old shape to the new one, the country list slides into its new order and the headline numbers count to their new value. Changing topic slides the page softly, and the white highlight glides to whatever you picked. If your computer is set to reduce motion, all of this is replaced by a quick fade or an instant change.
 - **Light and dark mode:** the switch in the top right corner goes Light → Dark → Auto (the "A" icon, which follows your computer's setting) and remembers your pick. On a first visit the page follows your computer. Switching fades softly between the two looks.
+- **Colours and fonts:** the palette button (next to the light/dark switch) picks one of four looks: **Midnight Atlas** (the default), **Graphite & Cobalt**, **Harbour Almanac** (with a navy sidebar) and **Mono Ledger**. Each has its own colours, fonts and corner roundness, in a light and a dark version, and the chart lines use its five chart colours. The pick is remembered. The palettes live in `css/themes.css`; `css/style.css` only uses their variables (like `--surface`, `--fill`, `--c1`), never raw colours. The fonts load from Google Fonts, and a similar built-in font is used until they arrive.
 - The STAT logo is the icon in the browser tab and on a phone's home screen (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`).
 - Works on phones (the sidebar turns into a row of topics at the top) and with the keyboard.
 
@@ -45,11 +46,12 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | File | What it does |
 |---|---|
 | `index.html` | The page itself: the layout and the pickers. |
-| `css/style.css` | The look: colours, spacing, light and dark mode. |
+| `css/themes.css` | The four palettes: colours, fonts and corner roundness, each in light and dark. |
+| `css/style.css` | The look: layout and spacing, using the palette's variables. |
 | `js/config.js` | **The lists of topics, countries and metrics.** Most changes happen here. |
 | `js/icons.js` | The small line drawings (glyphs) in the sidebar and on buttons. |
 | `js/motion.js` | The small animations: sliding rows, counting numbers and the slide between topics. |
-| `js/theme.js` | Sets up the light / dark switch: the first-visit choice, its tooltip, the soft fade and redrawing the chart in the new colours. |
+| `js/theme.js` | Sets up the light / dark switch (the first-visit choice, its tooltip, the soft fade) and the palette picker, loads the palette's fonts and redraws the chart in the new colours. |
 | `js/sources/worldbank.js` | Fetches numbers from the World Bank. |
 | `js/data.js` | Asks the right source for a metric and remembers the answer. |
 | `js/format.js` | Turns numbers into readable text, like `$410B`. |

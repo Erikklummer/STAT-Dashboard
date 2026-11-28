@@ -1,35 +1,38 @@
 /*
  * style.css — the look of the dashboard.
- * Colours are defined once here as "tokens" (the --names below), with a
- * second set for dark mode. Change a colour here and it changes everywhere.
+ *
+ * The colours, fonts and corner roundness come from css/themes.css, which
+ * holds four palettes (atlas, cobalt, almanac, ledger), each in a light and a
+ * dark version. <html data-palette="…" data-mode="…"> picks one; js/theme.js
+ * sets both. This file only uses those variables (plus a few names of its
+ * own made from them, just below), never raw colours.
  */
 :root {
-  color-scheme: light;
-  --bg: #f4f4f5; /* page and sidebar */
-  --surface: #ffffff; /* the big white panel and cards */
-  --surface-muted: #f4f4f5; /* behind tabs and small controls */
-  --surface-hover: #ececee;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --text: #18181b;
-  --text-secondary: #5f5f67;
-  --grid: #ececee;
-  --accent: #257de0;
+  /* Names this file uses, made from the palette's colours. */
+  --surface-muted: var(--raised); /* behind tabs and small controls */
+  --surface-hover: color-mix(in srgb, var(--raised) 55%, var(--border));
+  --border-strong: color-mix(in srgb, var(--border) 55%, var(--muted));
+  --text-secondary: var(--muted);
+  --grid: var(--raised); /* the faint lines across the chart */
   --error: #b42318;
   --error-soft: #fdecea;
   --shadow-raised: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.04);
   --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 3px rgb(0 0 0 / 0.04);
   --shadow-popover: 0 0 0 1px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.12);
 
-  /* Country colours, in a fixed order tested to stay distinct for colour-blind readers. */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
-  --series-6: #008a17;
-  --series-7: #6a4ce2;
-  --series-8: #ec4647;
+  /* Corners: big panels and cards use the palette's --radius, small controls a bit less. */
+  --radius-sm: max(2px, calc(var(--radius) - 4px));
+  --radius-xs: max(2px, calc(var(--radius) - 6px)); /* buttons inside a small control */
+
+  /* Country colours: the palette's five chart colours, in order. Each country
+     keeps its colour while it stays on the chart. Up to 8 countries can be
+     picked, so 6–8 are a green, a red-orange and a grey made to sit with the
+     five (lightness and strength matched to them, per palette, below). */
+  --series-1: var(--c1);
+  --series-2: var(--c2);
+  --series-3: var(--c3);
+  --series-4: var(--c4);
+  --series-5: var(--c5);
 
   /* Motion: a strong ease-out for things responding to you. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -39,61 +42,22 @@
   --sidebar-collapsed: 76px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0f0f10;
-    --surface: #18181b;
-    --surface-muted: #222226;
-    --surface-hover: #2a2a2f;
-    --border: #2a2a2f;
-    --border-strong: #3a3a40;
-    --text: #efeff1;
-    --text-secondary: #a1a1aa;
-    --grid: #2a2a2f;
-    --accent: #338ced;
-    --error: #ff8a80;
-    --error-soft: #3a1d1b;
-    --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.06);
-    --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5);
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #d28e05;
-    --series-5: #e24d8b;
-    --series-6: #0aac23;
-    --series-7: #9887ef;
-    --series-8: #eb6263;
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0f0f10;
-  --surface: #18181b;
-  --surface-muted: #222226;
-  --surface-hover: #2a2a2f;
-  --border: #2a2a2f;
-  --border-strong: #3a3a40;
-  --text: #efeff1;
-  --text-secondary: #a1a1aa;
-  --grid: #2a2a2f;
-  --accent: #338ced;
+:root[data-mode="dark"] {
   --error: #ff8a80;
   --error-soft: #3a1d1b;
   --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.06);
   --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5);
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --series-5: #e24d8b;
-  --series-6: #0aac23;
-  --series-7: #9887ef;
-  --series-8: #eb6263;
 }
+
+[data-palette="atlas"][data-mode="light"] { --series-6: #2C8E37; --series-7: #BB4D22; --series-8: #717884; }
+[data-palette="atlas"][data-mode="dark"] { --series-6: #4FAB55; --series-7: #DA6A42; --series-8: #8C94A0; }
+[data-palette="cobalt"][data-mode="light"],
+[data-palette="ledger"][data-mode="light"] { --series-6: #1D8C2E; --series-7: #BD4612; --series-8: #707581; }
+[data-palette="cobalt"][data-mode="dark"],
+[data-palette="ledger"][data-mode="dark"] { --series-6: #4BA953; --series-7: #D8683F; --series-8: #8C919E; }
+[data-palette="almanac"][data-mode="light"] { --series-6: #34853B; --series-7: #AD4D2A; --series-8: #69727D; }
+[data-palette="almanac"][data-mode="dark"] { --series-6: #58A55C; --series-7: #CE6E4B; --series-8: #87929C; }
 
 /* ---------- Basics ---------- */
 
@@ -110,7 +74,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body, system-ui, sans-serif);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
@@ -175,7 +139,7 @@ input {
   top: -48px;
   z-index: 10;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-raised);
 }
@@ -249,7 +213,7 @@ input {
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -273,7 +237,7 @@ input {
   gap: 8px;
   height: 36px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
   color: var(--text-secondary);
 }
@@ -336,7 +300,7 @@ input {
   align-items: start;
   gap: 12px;
   padding: 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   text-decoration: none;
   transition: transform 160ms var(--ease-out);
@@ -377,14 +341,19 @@ input {
 }
 
 .topic-link[aria-current="page"] {
-  background: var(--surface);
+  background: var(--fill);
   box-shadow: var(--shadow-raised);
   border: 1px solid transparent; /* keeps an edge in Windows high-contrast mode */
   padding: 9px;
 }
 
-.topic-link[aria-current="page"] .topic-icon {
-  color: var(--accent);
+/* The picked topic sits on the palette's fill colour, so its words use --on-fill. */
+.topic-link[aria-current="page"] .topic-icon,
+.topic-link[aria-current="page"] .topic-label {
+  color: var(--on-fill);
+}
+.topic-link[aria-current="page"] .topic-desc {
+  color: color-mix(in srgb, var(--on-fill) 78%, transparent);
 }
 
 @media (hover: hover) {
@@ -464,11 +433,145 @@ input {
   display: flex;
 }
 
+/* The palette picker: a button beside the light/dark switch, and its menu. */
+.theme-corner {
+  gap: 8px;
+}
+
+.palette-picker {
+  position: relative;
+}
+
+.palette-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-raised);
+  cursor: pointer;
+}
+
+.palette-button .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.palette-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.palette-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 3;
+  width: 248px;
+  padding: 6px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.palette-menu[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .palette-menu:not([hidden]) {
+    animation: options-in 160ms var(--ease-out);
+  }
+}
+
+.palette-menu-title {
+  padding: 6px 8px 4px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.palette-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.palette-option:has(input:checked) {
+  background: var(--surface-muted);
+}
+
+.palette-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .palette-button:hover,
+  .palette-option:hover {
+    background: var(--surface-hover);
+  }
+}
+
+/* Each option is drawn in its own palette's colours and heading font. */
+.palette-preview {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.palette-name {
+  color: var(--text);
+  font-family: var(--font-heading);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.palette-swatches {
+  display: flex;
+  gap: 3px;
+}
+
+.palette-swatches i {
+  width: 18px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.palette-swatches i:nth-child(1) { background: var(--c1); }
+.palette-swatches i:nth-child(2) { background: var(--c2); }
+.palette-swatches i:nth-child(3) { background: var(--c3); }
+.palette-swatches i:nth-child(4) { background: var(--c4); }
+.palette-swatches i:nth-child(5) { background: var(--c5); }
+
+.palette-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  visibility: hidden;
+}
+
+.palette-option:has(input:checked) .palette-check {
+  visibility: visible;
+}
+
 theme-switch {
   width: 36px;
   height: 36px;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-raised);
   --theme-switch-icon-color: var(--text-secondary);
@@ -505,7 +608,7 @@ theme-switch:not(:defined) {
   flex-direction: column;
   gap: 20px;
   padding: 24px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-panel);
   border: 1px solid transparent;
@@ -527,7 +630,7 @@ theme-switch:not(:defined) {
   display: grid;
   gap: 12px;
   padding: 16px 18px;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--surface-muted);
 }
 
@@ -558,7 +661,7 @@ theme-switch:not(:defined) {
   display: grid;
   gap: 4px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-raised);
   font-size: 0.8125rem;
@@ -599,7 +702,7 @@ theme-switch:not(:defined) {
   align-self: flex-start;
   max-width: 100%;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
 }
 
@@ -611,7 +714,7 @@ theme-switch:not(:defined) {
   min-height: 32px;
   padding: 4px 12px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
   font-size: 0.875rem;
@@ -626,8 +729,8 @@ theme-switch:not(:defined) {
 }
 
 .tab[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--text);
+  background: var(--fill);
+  color: var(--on-fill);
   box-shadow: var(--shadow-raised);
 }
 
@@ -646,7 +749,7 @@ theme-switch:not(:defined) {
 
 .status {
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
   color: var(--text-secondary);
   font-size: 0.875rem;
@@ -668,7 +771,7 @@ theme-switch:not(:defined) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px; /* the 1px gaps show the border colour, drawing the dividers */
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--border);
   overflow: hidden;
 }
@@ -753,7 +856,7 @@ theme-switch:not(:defined) {
   min-width: 0;
   padding: 20px 24px 24px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius);
 }
 
 .card-head {
@@ -783,7 +886,7 @@ theme-switch:not(:defined) {
   min-height: 32px;
   padding: 4px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -838,7 +941,7 @@ theme-switch:not(:defined) {
 .segmented {
   display: inline-flex;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
 }
 
@@ -846,7 +949,7 @@ theme-switch:not(:defined) {
   min-height: 28px;
   padding: 2px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-secondary);
   font-size: 0.8125rem;
@@ -856,8 +959,8 @@ theme-switch:not(:defined) {
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--text);
+  background: var(--fill);
+  color: var(--on-fill);
   box-shadow: var(--shadow-raised);
 }
 
@@ -923,7 +1026,7 @@ theme-switch:not(:defined) {
   min-width: 180px;
   max-width: min(280px, 100%);
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-popover);
   color: var(--text);
@@ -1184,7 +1287,7 @@ theme-switch:not(:defined) {
   gap: 7px;
   min-height: 34px;
   padding: 0 4px 0 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
   font-size: 0.875rem;
   white-space: nowrap;
@@ -1232,7 +1335,7 @@ theme-switch:not(:defined) {
 
 .country-search {
   height: 34px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   cursor: text;
 }
 
@@ -1270,7 +1373,7 @@ theme-switch:not(:defined) {
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-popover);
   transform-origin: top center;
@@ -1300,7 +1403,7 @@ theme-switch:not(:defined) {
   gap: 8px;
   min-height: 34px;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 0.875rem;
   cursor: pointer;
 }
@@ -1390,12 +1493,12 @@ theme-switch:not(:defined) {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-fill);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
 }
 
 .switch-row input:checked {
-  background: var(--accent);
+  background: var(--fill);
 }
 
 .switch-row input:checked::before {
@@ -1595,7 +1698,7 @@ theme-switch:not(:defined) {
 
   .panel {
     padding: 16px;
-    border-radius: 16px;
+    border-radius: var(--radius);
   }
 }
 
@@ -1644,22 +1747,22 @@ theme-switch:not(:defined) {
     inset-block-end: anchor(self-end);
     inset-inline-start: anchor(self-start);
     inset-inline-end: anchor(self-end);
-    background: var(--surface);
+    background: var(--fill);
     box-shadow: var(--shadow-raised);
     border: 1px solid transparent; /* shows as an outline in Windows high-contrast mode */
     pointer-events: none;
   }
   .topic-nav::before {
     position-anchor: --active-topic;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
   }
   .metric-tabs::before {
     position-anchor: --active-metric;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
   }
   .segmented::before {
     position-anchor: var(--segment-anchor);
-    border-radius: 7px;
+    border-radius: var(--radius-xs);
   }
 
   /* No highlight when nothing in the group is picked (or the picked topic is filtered out). */
@@ -1689,6 +1792,14 @@ theme-switch:not(:defined) {
     .metric-tabs::before,
     .segmented::before {
       transition: inset 300ms var(--ease-move);
+    }
+    /* The words change colour as the shape slides under them, not before. */
+    .topic-link .topic-icon,
+    .topic-link .topic-label,
+    .topic-link .topic-desc,
+    .tab,
+    .segmented button {
+      transition: color 180ms ease 90ms;
     }
   }
 
@@ -1812,3 +1923,58 @@ html:active-view-transition-type(theme)::view-transition-new(topic-content) {
     animation: 200ms ease both topic-fade-in;
   }
 }
+
+/* ---------- Palette fonts ----------
+ * Each palette in css/themes.css names a body font, a heading font and a font
+ * for numbers. js/theme.js loads the ones the current palette needs.
+ */
+h1,
+h2,
+h3,
+.brand-name,
+.measure-title {
+  font-family: var(--font-heading, inherit);
+}
+
+.kpi-value,
+.chip-value,
+.opt-value,
+.measure-value {
+  font-family: var(--font-number, inherit);
+}
+
+/* Ledger: the big panel uses its own, slightly tinted white. */
+.panel {
+  background: var(--panel, var(--surface));
+}
+
+/* ---------- Almanac: the navy sidebar ----------
+ * Harbour Almanac gives the sidebar its own dark colour (--nav) with light
+ * words (--on-nav) and a gold marker (--nav-marker) beside the picked topic.
+ */
+[data-palette="almanac"] .sidebar {
+  --text: var(--on-nav);
+  --text-secondary: color-mix(in srgb, var(--on-nav) 68%, var(--nav));
+  --surface-hover: color-mix(in srgb, var(--on-nav) 10%, var(--nav));
+  --border: color-mix(in srgb, var(--on-nav) 16%, var(--nav));
+  --fill: color-mix(in srgb, var(--on-nav) 14%, var(--nav));
+  --on-fill: var(--on-nav);
+  --accent: var(--nav-marker); /* the logo and the picked topic's icon in gold */
+  background: var(--nav);
+  color: var(--on-nav);
+}
+
+@supports not ((anchor-name: --a) and (position-anchor: --a)) {
+  [data-palette="almanac"] .topic-link[aria-current="page"] {
+    box-shadow: inset 3px 0 0 var(--nav-marker);
+  }
+}
+
+[data-palette="almanac"] .topic-nav::before {
+  box-shadow: inset 3px 0 0 var(--nav-marker);
+}
+
+[data-palette="almanac"] .topic-link[aria-current="page"] .topic-icon {
+  color: var(--nav-marker);
+}
+
