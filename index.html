@@ -68,10 +68,34 @@
           <p class="status" id="status" role="status"></p>
 
           <div class="fade-group" id="fade-group">
-            <!-- Four headline numbers -->
-            <section class="kpis" id="kpis" aria-label="Headline numbers"></section>
-
             <div class="chart-grid">
+              <!-- Which countries: chips above the chart, and a searchable list to add more. -->
+              <section class="card country-bar" aria-labelledby="countries-title">
+                <h2 class="country-bar-title" id="countries-title">Countries <span class="setting-count" id="country-count"></span></h2>
+                <div class="country-bar-body">
+                  <ul class="country-chips" id="country-chips" aria-labelledby="countries-title"></ul>
+                  <div class="country-picker">
+                    <label class="search-field country-search">
+                      <span class="visually-hidden">Add a country</span>
+                      <span id="country-search-icon"></span>
+                      <input
+                        type="text"
+                        id="country-search"
+                        role="combobox"
+                        aria-expanded="false"
+                        aria-controls="country-options"
+                        aria-autocomplete="list"
+                        placeholder="Add a country"
+                        autocomplete="off"
+                        spellcheck="false"
+                      />
+                    </label>
+                    <ul class="country-options" id="country-options" role="listbox" aria-label="Countries" aria-multiselectable="true" hidden></ul>
+                  </div>
+                </div>
+                <p class="setting-hint" id="country-empty" role="status"></p>
+              </section>
+
               <section class="card line-card" aria-labelledby="line-title">
                 <div class="card-head">
                   <div>
@@ -82,21 +106,10 @@
                 <div class="chart-box"><canvas id="line-chart" role="img" aria-label="Line chart over time"></canvas></div>
               </section>
 
-              <!-- Settings for the chart: which countries, which years, what to show.
+              <!-- Settings for the chart: which years, the focus year, lines, what to show.
                    The options are built from CHART_OPTIONS in js/app.js. -->
               <aside class="card settings" aria-labelledby="settings-title">
                 <h2 id="settings-title">Chart settings</h2>
-
-                <fieldset class="setting-group setting-countries">
-                  <legend class="setting-label">Countries <span class="setting-count" id="country-count"></span></legend>
-                  <label class="search-field country-search">
-                    <span class="visually-hidden">Search countries</span>
-                    <span id="country-search-icon"></span>
-                    <input type="search" id="country-search" placeholder="Search countries" autocomplete="off" spellcheck="false" aria-controls="country-list" />
-                  </label>
-                  <ul class="country-list" id="country-list"></ul>
-                  <p class="setting-hint" id="country-empty" role="status"></p>
-                </fieldset>
 
                 <div class="setting-group setting-years">
                   <span class="setting-label" id="since-label">Years from</span>
@@ -109,7 +122,7 @@
                     <select id="year-select" aria-describedby="year-hint"></select>
                     <span id="chevron-icon"></span>
                   </span>
-                  <p class="setting-hint" id="year-hint">Marked on the chart and used for the numbers at the top.</p>
+                  <p class="setting-hint" id="year-hint">Marked on the chart and used for the numbers below it.</p>
                 </div>
 
                 <div class="setting-group setting-lines">
@@ -128,6 +141,9 @@
                 <button type="button" class="button settings-download" id="download-csv"></button>
               </aside>
             </div>
+
+            <!-- Four headline numbers, under the chart -->
+            <section class="kpis" id="kpis" aria-label="Headline numbers"></section>
           </div>
 
           <p class="panel-foot">

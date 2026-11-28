@@ -39,6 +39,7 @@ window.Dash = window.Dash || {};
     collapse: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
     close: '<path d="M7 7l10 10M17 7 7 17"/>',
     plus: '<path d="M12 6v12M6 12h12"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     download: '<path d="M12 4.5v10"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
     search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
     arrowUp: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
