@@ -299,6 +299,14 @@ input {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  flex: 1 0 auto; /* fills the sidebar, so the pre-made views can sit at the bottom */
+}
+
+/* "Pre-made": pinned to the bottom of the sidebar, with a thin line above. */
+.nav-group.is-premade {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 
 .nav-group ul {
@@ -508,6 +516,64 @@ theme-switch:not(:defined) {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* ---------- The story on a pre-made view ---------- */
+
+.story {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.story[hidden] {
+  display: none;
+}
+
+.story-intro {
+  max-width: 68ch;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.story-empty {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+/* Country examples: small cards side by side, wrapping onto new rows. */
+.story-examples:has(.story-example) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.story-example {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.story-example h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--text);
+}
+
+.story-example-title {
+  font-weight: 500;
+  color: var(--text);
 }
 
 .panel-foot {
@@ -1142,6 +1208,18 @@ li:not(.is-on) .swatch {
     overflow-x: auto;
     padding: 4px 16px 8px;
     scrollbar-width: none;
+  }
+
+  /* Topics keep their full width; the row scrolls instead of squeezing them. */
+  .topic-nav > .nav-group {
+    flex: none;
+  }
+
+  /* In the row of topics the pre-made views just come last. */
+  .nav-group.is-premade {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
 
   .nav-group ul {

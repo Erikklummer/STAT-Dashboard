@@ -5,6 +5,7 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 - **Pick a topic** in the left sidebar. Today there are two:
   - **GDP metrics**: GDP, GDP per person, purchasing power (PPP), price level and inflation.
   - **Fertility**: fertility rate (births per woman), birth rate and teen births.
+- **Pre-made views** sit at the bottom of the sidebar. They open with their own countries and years already picked and a short story on top. The first one, **Fertility change in the world since 2020**, shows births per woman for the world and the World Bank's income groups. Your own picks come back when you go to a normal topic.
 - **Pick a metric** with the tabs at the top.
 - See **four headline numbers** (highest, lowest, average, biggest change) and an **interactive line chart** (hover to see every country's number for a year).
 - Use the **chart settings** panel next to the chart to **search** for and tick **up to 8 countries** (type "uk", "king" or "usa"; Enter ticks the first match), pick the first year, pick a **focus year** (marked on the chart and used for the headline numbers), and switch on or off: an average line, dots on each year, names at the line ends, the reference line (like fertility's 2.1), a log scale and starting the axis at zero.
@@ -62,6 +63,16 @@ Because of that shared shape, the charts don't care where a number came from.
 3. Add the topic's metrics to `Dash.METRICS` (see below).
 
 Topics with the same `group` are listed together under one heading. Once there are 7 or more topics, a search box appears above the list by itself.
+
+### Add a pre-made view, or country examples to one
+
+Pre-made views are topics with `group: "Pre-made"`, a `preset` (countries, first year) and a `story` in `Dash.TOPICS` in `js/config.js`. To add a country example to "Fertility change in the world since 2020", add a line to its `examples` list, for example:
+
+```js
+{ country: "IND", title: "A short headline", text: "One or two sentences on what happened." },
+```
+
+The example shows as a small card above the numbers, and its country is added to the chart by itself.
 
 ### Add a country
 
