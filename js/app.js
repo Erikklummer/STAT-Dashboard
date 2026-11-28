@@ -2,6 +2,13 @@
  * app.js — connects the sidebar, the pickers, the data and the charts.
  * The current choices are also saved in the page address (after the #),
  * so you can bookmark or share a view.
+ *
+ * Two kinds of state:
+ *   - what you picked (topic, metric, countries, years), shown at once in the
+ *     sidebar and the tabs;
+ *   - what's on screen (viewMetricId + rows). That only changes when the new
+ *     numbers have arrived, so the charts can glide from the old numbers to
+ *     the new ones instead of going blank while loading.
  */
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -13,10 +20,9 @@
   const validCodes = new Set(Dash.COUNTRIES.map((c) => c.code));
   const metricById = Object.fromEntries(Dash.METRICS.map((m) => [m.id, m]));
   const topicById = Object.fromEntries(Dash.TOPICS.map((t) => [t.id, t]));
+  const topicIndex = Object.fromEntries(Dash.TOPICS.map((t, i) => [t.id, i]));
   const topicOfMetric = {};
   Dash.TOPICS.forEach((t) => t.metrics.forEach((id) => (topicOfMetric[id] = t.id)));
-
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const state = {
     topicId: Dash.TOPICS[0].id,
@@ -24,14 +30,17 @@
     countries: Dash.DEFAULT_COUNTRIES.slice(),
     since: 2000,
     year: null, // null = pick the latest year with enough data
+    userYear: false, // true once you pick a year yourself; then it's kept when you switch metric
     slots: {}, // country code -> colour number (1-8); a country keeps its colour while selected
+    viewMetricId: null, // the metric whose numbers are on screen
     rows: [],
-    loading: false,
+    loaded: false,
     sort: { key: "end", dir: "desc" },
   };
 
   const topic = () => topicById[state.topicId];
   const metric = () => metricById[state.metricId];
+  const viewMetric = () => metricById[state.viewMetricId] || metric();
 
   // ---------- Address bar (#topic=...&metric=...&countries=...) ----------
 
@@ -55,6 +64,7 @@
     if (SINCE_OPTIONS.includes(since)) state.since = since;
     const year = Number(params.get("year"));
     state.year = year > 0 ? year : null;
+    state.userYear = year > 0;
   }
 
   function hashFor(topicId, metricId) {
@@ -68,7 +78,7 @@
 
   function writeHash() {
     let hash = hashFor(state.topicId, state.metricId);
-    if (state.year) hash += "&year=" + state.year;
+    if (state.userYear && state.year) hash += "&year=" + state.year;
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -216,19 +226,16 @@
 
   function selectTopic(id) {
     if (id === state.topicId) return;
+    const direction = topicIndex[id] > topicIndex[state.topicId] ? "forward" : "backward";
     state.topicId = id;
     state.metricId = topicById[id].metrics[0];
-    state.year = null;
     state.sort = { key: "end", dir: "desc" };
-    state.fadeOnLoad = true;
-    load();
-    $("main").focus({ preventScroll: true });
+    load({ topicChange: true, direction });
   }
 
   function selectMetric(id) {
     if (id === state.metricId) return;
     state.metricId = id;
-    state.year = null;
     load();
   }
 
@@ -333,86 +340,126 @@
 
   // ---------- Loading ----------
 
-  async function load() {
-    const m = metric();
-    state.rows = [];
-    state.loading = true;
-    $("main").setAttribute("aria-busy", "true");
-    render();
-    showStatus("Loading " + m.label.toLowerCase() + " from the World Bank…");
-    try {
-      const rows = await Dash.loadMetric(m);
-      if (m.id !== state.metricId) return; // the user switched metric while we waited
-      state.rows = rows;
-      showStatus("");
-    } catch (err) {
-      if (m.id !== state.metricId) return;
-      console.error(err);
-      state.rows = [];
-      showStatus(
-        "Couldn't load " +
-          m.label.toLowerCase() +
-          " from the World Bank. Check your internet connection and reload the page. (" +
-          err.message +
-          ")",
-        true
-      );
-    }
-    state.loading = false;
-    $("main").removeAttribute("aria-busy");
-    render();
-    if (state.fadeOnLoad) {
-      state.fadeOnLoad = false;
-      fadeIn($("fade-group"));
-    }
-  }
+  let loadToken = 0;
 
-  // A short fade when a new topic appears. Only opacity if the computer asks for less motion.
-  function fadeIn(el) {
-    if (!el.animate) return;
-    const frames = reduceMotion.matches
-      ? [{ opacity: 0 }, { opacity: 1 }]
-      : [
-          { opacity: 0, transform: "translateY(6px)" },
-          { opacity: 1, transform: "none" },
-        ];
-    el.animate(frames, { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  /*
+   * Fetches the selected metric, then swaps it onto the screen.
+   * While it loads, the old numbers stay put (slightly faded if it takes a
+   * moment), so the charts can glide from old to new when the data arrives.
+   * A topic change swaps everything with a soft slide (a view transition).
+   */
+  async function load(options) {
+    const opts = options || {};
+    const m = metric();
+    const token = ++loadToken;
+    if (opts.topicChange) {
+      // Only the sidebar changes now; the page swaps in one go when the numbers are here.
+      updateSidebar();
+      writeHash();
+    } else {
+      render(); // the tabs show your choice right away
+    }
+
+    const fadeGroup = $("fade-group");
+    const slow = setTimeout(() => {
+      if (token !== loadToken) return;
+      fadeGroup.classList.add("is-loading");
+      $("main").setAttribute("aria-busy", "true");
+      showStatus("Loading " + m.label.toLowerCase() + " from the World Bank…");
+    }, 150);
+
+    let rows = [];
+    let error = null;
+    try {
+      rows = await Dash.loadMetric(m);
+    } catch (err) {
+      console.error(err);
+      error = err;
+    }
+    clearTimeout(slow);
+    if (token !== loadToken) return; // you picked something else while we waited
+
+    const apply = () => {
+      state.rows = rows;
+      state.viewMetricId = m.id;
+      state.loaded = true;
+      if (!state.userYear) state.year = null;
+      fadeGroup.classList.remove("is-loading");
+      $("main").removeAttribute("aria-busy");
+      showStatus(
+        error
+          ? "Couldn't load " +
+              m.label.toLowerCase() +
+              " from the World Bank. Check your internet connection and reload the page. (" +
+              error.message +
+              ")"
+          : "",
+        Boolean(error)
+      );
+      render({ instant: opts.topicChange });
+    };
+
+    if (opts.topicChange) {
+      // Hold the bars' own transitions so only the soft slide plays.
+      $("main").classList.add("is-instant");
+      Dash.motion.viewTransition(apply, opts.direction, () => {
+        $("main").classList.remove("is-instant");
+        // Move keyboard focus to the new content, as a page change would.
+        $("main").focus({ preventScroll: true });
+      });
+    } else {
+      apply();
+    }
   }
 
   // ---------- Drawing ----------
 
-  function render() {
+  // Picked things: sidebar, tabs, chips, title. Cheap, and shown immediately.
+  function renderChrome() {
     const t = topic();
-    const m = metric();
     assignSlots();
     updateSidebar();
     renderMetricTabs();
     renderCountries();
-
     document.title = t.label + " · STAT Dashboard";
     $("topic-title").textContent = t.label;
     $("topic-subtitle").textContent = t.description;
-    $("metric-description").textContent = m.description;
-    $("line-title").textContent = m.label + " over time";
-    $("line-unit").textContent = m.unit;
-    $("rank-unit").textContent = m.unit;
-    $("download-csv").innerHTML = Dash.icon("download") + "<span>Download CSV</span>";
+    $("metric-description").textContent = metric().description;
     document.querySelectorAll("#since-buttons button").forEach((b) => {
       b.setAttribute("aria-pressed", String(Number(b.textContent) === state.since));
     });
+  }
+
+  function render(options) {
+    const opts = options || {};
+    renderChrome();
+
+    const m = viewMetric();
+    $("line-title").textContent = m.label + " over time";
+    $("line-unit").textContent = m.unit;
+    $("rank-unit").textContent = m.unit;
 
     const selected = state.rows.filter((r) => state.countries.includes(r.country));
-    const inRange = selected.filter((r) => r.year >= state.since);
 
     // Line chart: one series per selected country, in the order they were picked.
+    // Every series has one point per year from FIRST_YEAR, with null where there's no number,
+    // so the same point always means the same year and can glide to its new value.
+    const lastYear = state.rows.reduce((max, r) => Math.max(max, r.year), Dash.FIRST_YEAR);
+    const allYears = [];
+    for (let y = Dash.FIRST_YEAR; y <= lastYear; y++) allYears.push(y);
+    const byKey = new Map(selected.map((r) => [r.country + r.year, r.value]));
     const series = state.countries.map((code) => ({
       code,
       name: countryName[code],
       color: colorOf(code),
-      points: inRange.filter((r) => r.country === code).sort((a, b) => a.year - b.year),
+      data: allYears.map((y) => ({ x: y, y: byKey.has(code + y) ? byKey.get(code + y) : null })),
     }));
-    Dash.drawLineChart($("line-chart"), series, m.format, m.referenceLine);
-    renderLegend(series);
+    const shownYears = selected.filter((r) => r.year >= state.since).map((r) => r.year);
+    const view = shownYears.length
+      ? { min: Math.min(...shownYears), max: Math.max(...shownYears) }
+      : { min: state.since, max: lastYear > state.since ? lastYear : undefined };
+    Dash.drawLineChart($("line-chart"), series, m.format, m.referenceLine, view, opts);
+    renderLegend(selected);
 
     // Year picker: every year that has data for at least one selected country.
     const years = Array.from(new Set(selected.map((r) => r.year))).sort((a, b) => b - a);
@@ -425,14 +472,14 @@
       .sort((a, b) => b.value - a.value)
       .map((r) => ({ code: r.country, name: countryName[r.country], value: r.value }));
     $("rank-title").textContent = state.year ? "Ranking in " + state.year : "Ranking";
-    renderRanking(ranked, m.format);
+    renderRanking(ranked, m.format, opts);
 
     const missing = state.countries.filter((c) => !ranked.some((r) => r.code === c)).map((c) => countryName[c]);
     $("rank-missing").textContent =
       state.rows.length && missing.length ? "No data for " + state.year + ": " + missing.join(", ") + "." : "";
 
-    renderKpis(selected, ranked, m.format);
-    renderTable(selected, m.format);
+    renderKpis(selected, ranked, m.format, opts);
+    renderTable(selected, m.format, opts);
   }
 
   // The latest year where most selected countries have a number.
@@ -450,7 +497,7 @@
     select.innerHTML = "";
     if (!years.length) {
       const option = document.createElement("option");
-      option.textContent = state.loading ? "Loading…" : "No years";
+      option.textContent = state.loaded ? "No years" : "Loading…";
       select.appendChild(option);
       select.disabled = true;
       return;
@@ -465,13 +512,14 @@
     select.value = state.year;
   }
 
-  function renderLegend(series) {
+  function renderLegend(selected) {
     const ul = $("line-legend");
     ul.innerHTML = "";
-    series.forEach((s) => {
+    state.countries.forEach((code) => {
+      const hasData = selected.some((r) => r.country === code && r.year >= state.since);
       const li = document.createElement("li");
-      li.appendChild(swatch(s.code));
-      li.appendChild(document.createTextNode(s.name + (state.rows.length && !s.points.length ? " (no data)" : "")));
+      li.appendChild(swatch(code));
+      li.appendChild(document.createTextNode(countryName[code] + (state.rows.length && !hasData ? " (no data)" : "")));
       ul.appendChild(li);
     });
   }
@@ -489,33 +537,46 @@
     return own.length ? own[0] : null;
   }
 
-  function renderKpis(selected, ranked, format) {
+  // The four tiles are made once and then updated, so their numbers can count to the new value.
+  function kpiTiles() {
+    const box = $("kpis");
+    if (box.children.length !== 4) {
+      box.innerHTML = "";
+      for (let i = 0; i < 4; i++) {
+        const el = document.createElement("div");
+        el.className = "kpi";
+        el.innerHTML =
+          '<p class="kpi-label"></p><p class="kpi-value"></p><p class="kpi-meta"></p><p class="kpi-delta"></p>';
+        box.appendChild(el);
+      }
+    }
+    return Array.from(box.children);
+  }
+
+  const signed = (change) => (change.direction === "down" ? "−" : change.direction === "up" ? "+" : "") + change.text;
+
+  function renderKpis(selected, ranked, format, opts) {
     const y = state.year;
     const tiles = [];
+    const value = (v) => Dash.formatValue(v, format);
     const deltaVsLastYear = (code) =>
       Dash.formatChange(valueAt(selected, code, y - 1), valueAt(selected, code, y), format);
 
     if (ranked.length) {
       const top = ranked[0];
       const bottom = ranked[ranked.length - 1];
-      tiles.push({ label: "Highest in " + y, value: top.value, code: top.code, delta: deltaVsLastYear(top.code), deltaNote: "vs " + (y - 1) });
-      tiles.push({
-        label: "Lowest in " + y,
-        value: bottom.value,
-        code: bottom.code,
-        delta: deltaVsLastYear(bottom.code),
-        deltaNote: "vs " + (y - 1),
-      });
+      tiles.push({ label: "Highest in " + y, num: top.value, fmt: value, code: top.code, delta: deltaVsLastYear(top.code), deltaNote: "vs " + (y - 1) });
+      tiles.push({ label: "Lowest in " + y, num: bottom.value, fmt: value, code: bottom.code, delta: deltaVsLastYear(bottom.code), deltaNote: "vs " + (y - 1) });
 
       const avg = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
       const now = ranked.map((r) => r.value);
       const before = ranked.map((r) => valueAt(selected, r.code, y - 1));
-      const bothYears = before.every((v) => v != null);
       tiles.push({
         label: "Average in " + y,
-        value: avg(now),
+        num: avg(now),
+        fmt: value,
         meta: ranked.length + (ranked.length === 1 ? " country" : " countries"),
-        delta: bothYears ? Dash.formatChange(avg(before), avg(now), format) : null,
+        delta: before.every((v) => v != null) ? Dash.formatChange(avg(before), avg(now), format) : null,
         deltaNote: "vs " + (y - 1),
       });
 
@@ -528,109 +589,115 @@
         if (change && (!best || Math.abs(change.amount) > Math.abs(best.change.amount))) best = { code: r.code, start, change };
       });
       if (best) {
+        const unit = format === "percent" ? " pts" : "%";
         tiles.push({
           label: "Biggest change since " + best.start.year,
-          text: (best.change.direction === "down" ? "−" : best.change.direction === "up" ? "+" : "") + best.change.text,
+          num: best.change.amount,
+          kind: "change-" + format,
+          // Counts with a sign, e.g. "+183.5%" or "−3.5 pts".
+          fmt: (n) => {
+            const rounded = Number(n.toFixed(1));
+            const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
+            return sign + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + unit;
+          },
           code: best.code,
-          deltaText:
-            Dash.formatValue(best.start.value, format) + " in " + best.start.year + " → " + Dash.formatValue(valueAt(selected, best.code, y), format),
+          deltaText: value(best.start.value) + " in " + best.start.year + " → " + value(valueAt(selected, best.code, y)),
         });
       } else {
         tiles.push({ label: "Biggest change", text: "–", meta: "Not enough years" });
       }
     } else {
-      const empty = state.loading ? "Loading…" : "No data";
+      const empty = state.loaded ? "No data" : "Loading…";
       ["Highest", "Lowest", "Average", "Biggest change"].forEach((label) => tiles.push({ label, text: "–", meta: empty }));
     }
 
-    const box = $("kpis");
-    box.innerHTML = "";
-    tiles.forEach((tile) => {
-      const el = document.createElement("div");
-      el.className = "kpi";
-      const label = document.createElement("p");
-      label.className = "kpi-label";
-      label.textContent = tile.label;
-      const value = document.createElement("p");
-      value.className = "kpi-value";
-      value.textContent = tile.text != null ? tile.text : Dash.formatValue(tile.value, format);
-      if (tile.value != null) value.title = Dash.formatValue(tile.value, format, "long");
-      const meta = document.createElement("p");
-      meta.className = "kpi-meta";
-      if (tile.code) {
-        meta.appendChild(swatch(tile.code));
-        meta.appendChild(document.createTextNode(countryName[tile.code]));
-      } else {
-        meta.textContent = tile.meta || "";
-      }
-      el.append(label, value, meta);
+    kpiTiles().forEach((el, i) => {
+      const tile = tiles[i];
+      el.querySelector(".kpi-label").textContent = tile.label;
 
-      if (tile.delta || tile.deltaText) {
-        const delta = document.createElement("p");
-        delta.className = "kpi-delta";
-        if (tile.delta) {
-          const d = tile.delta;
-          const word = d.direction === "up" ? "Up " : d.direction === "down" ? "Down " : "Unchanged ";
-          delta.innerHTML =
-            Dash.icon(d.direction === "up" ? "arrowUp" : d.direction === "down" ? "arrowDown" : "flat") +
-            '<span class="visually-hidden"></span><span class="delta-amount"></span> <span class="delta-note"></span>';
-          delta.querySelector(".visually-hidden").textContent = word;
-          delta.querySelector(".delta-amount").textContent = d.text;
-          delta.querySelector(".delta-note").textContent = tile.deltaNote;
-        } else {
-          delta.textContent = tile.deltaText;
-        }
-        el.appendChild(delta);
+      const valueEl = el.querySelector(".kpi-value");
+      if (tile.text != null) {
+        Dash.motion.tween(valueEl, NaN, () => tile.text, "text");
+        valueEl.removeAttribute("title");
+      } else {
+        Dash.motion.tween(valueEl, tile.num, tile.fmt, tile.kind || format, opts);
+        if (tile.kind) valueEl.removeAttribute("title");
+        else valueEl.title = Dash.formatValue(tile.num, format, "long");
       }
-      box.appendChild(el);
+
+      const meta = el.querySelector(".kpi-meta");
+      meta.innerHTML = "";
+      if (tile.code) meta.append(swatch(tile.code), document.createTextNode(countryName[tile.code]));
+      else meta.textContent = tile.meta || "";
+
+      const delta = el.querySelector(".kpi-delta");
+      delta.innerHTML = "";
+      if (tile.delta) {
+        const d = tile.delta;
+        const word = d.direction === "up" ? "Up " : d.direction === "down" ? "Down " : "Unchanged ";
+        delta.innerHTML =
+          Dash.icon(d.direction === "up" ? "arrowUp" : d.direction === "down" ? "arrowDown" : "flat") +
+          '<span class="visually-hidden"></span><span class="delta-amount"></span> <span class="delta-note"></span>';
+        delta.querySelector(".visually-hidden").textContent = word;
+        delta.querySelector(".delta-amount").textContent = d.text;
+        delta.querySelector(".delta-note").textContent = tile.deltaNote;
+      } else if (tile.deltaText) {
+        delta.textContent = tile.deltaText;
+      }
     });
   }
 
-  // ----- Ranking list (HTML bars, so they can glide when the year changes) -----
+  // ----- Ranking list (HTML bars that glide to their new length and place) -----
 
   const rankRows = {};
 
-  function renderRanking(ranked, format) {
+  function renderRanking(ranked, format, opts) {
     const list = $("rank-list");
     const values = ranked.map((r) => r.value);
     const lo = Math.min(0, ...values);
     const hi = Math.max(0, ...values);
     const span = hi - lo || 1;
 
-    // Remove rows for countries that are no longer in the list.
-    Object.keys(rankRows).forEach((code) => {
-      if (!ranked.some((r) => r.code === code)) {
-        rankRows[code].remove();
-        delete rankRows[code];
-      }
-    });
+    Dash.motion.flip(
+      list,
+      () => {
+        // Remove rows for countries that are no longer in the list.
+        Object.keys(rankRows).forEach((code) => {
+          if (!ranked.some((r) => r.code === code)) {
+            rankRows[code].remove();
+            delete rankRows[code];
+          }
+        });
 
-    ranked.forEach((r) => {
-      let li = rankRows[r.code];
-      if (!li) {
-        li = document.createElement("li");
-        li.className = "rank-row";
-        li.innerHTML =
-          '<div class="rank-top"><span class="rank-name"></span><span class="rank-value"></span></div>' +
-          '<div class="rank-track" aria-hidden="true"><span class="rank-zero"></span><span class="rank-bar"></span></div>';
-        rankRows[r.code] = li;
-      }
-      const name = li.querySelector(".rank-name");
-      name.innerHTML = "";
-      name.append(swatch(r.code), document.createTextNode(r.name));
-      li.querySelector(".rank-value").textContent = Dash.formatValue(r.value, format, "long");
-      const bar = li.querySelector(".rank-bar");
-      bar.style.left = ((Math.min(r.value, 0) - lo) / span) * 100 + "%";
-      bar.style.width = (Math.abs(r.value) / span) * 100 + "%";
-      bar.style.background = colorVar(r.code);
-      const zero = li.querySelector(".rank-zero");
-      zero.hidden = lo === 0;
-      zero.style.left = (-lo / span) * 100 + "%";
-      list.appendChild(li); // appending an existing row moves it into ranked order
-    });
+        ranked.forEach((r) => {
+          let li = rankRows[r.code];
+          if (!li) {
+            li = document.createElement("li");
+            li.className = "rank-row";
+            li.innerHTML =
+              '<div class="rank-top"><span class="rank-name"></span><span class="rank-value"></span></div>' +
+              '<div class="rank-track" aria-hidden="true"><span class="rank-zero"></span><span class="rank-bar"></span></div>';
+            rankRows[r.code] = li;
+          }
+          const name = li.querySelector(".rank-name");
+          name.innerHTML = "";
+          name.append(swatch(r.code), document.createTextNode(r.name));
+          li.querySelector(".rank-value").textContent = Dash.formatValue(r.value, format, "long");
+          const bar = li.querySelector(".rank-bar");
+          bar.style.left = ((Math.min(r.value, 0) - lo) / span) * 100 + "%";
+          bar.style.width = (Math.abs(r.value) / span) * 100 + "%";
+          bar.style.background = colorVar(r.code);
+          const zero = li.querySelector(".rank-zero");
+          zero.hidden = lo === 0;
+          zero.style.left = (-lo / span) * 100 + "%";
+          list.appendChild(li); // appending an existing row moves it into ranked order
+        });
+      },
+      opts
+    );
 
     list.classList.toggle("is-empty", !ranked.length);
-    list.dataset.empty = state.loading ? "Loading…" : "No data for this year.";
+    list.dataset.empty = state.loaded ? "No data for this year." : "Loading…";
   }
 
   // ----- Table -----
@@ -643,7 +710,9 @@
     { key: "trend", label: "Trend", sortable: false },
   ];
 
-  function renderTable(selected, format) {
+  const tableRows = {};
+
+  function renderTable(selected, format, opts) {
     const y = state.year;
     const rows = state.countries.map((code) => {
       const start = startOf(selected, code);
@@ -673,7 +742,65 @@
       return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * sign;
     });
 
-    // Header
+    renderTableHead(y);
+
+    // Body: one row per country, kept between updates so rows can slide when the order changes.
+    const body = $("table-body");
+    Dash.motion.flip(
+      body,
+      () => {
+        Object.keys(tableRows).forEach((code) => {
+          if (!state.countries.includes(code)) {
+            tableRows[code].remove();
+            delete tableRows[code];
+          }
+        });
+        rows.forEach((r) => {
+          let row = tableRows[r.code];
+          if (!row) {
+            row = document.createElement("tr");
+            row.innerHTML =
+              '<th scope="row"></th><td class="num"></td><td class="num"></td><td class="num change"></td><td class="trend"></td>';
+            tableRows[r.code] = row;
+          }
+          const cells = row.children;
+
+          cells[0].innerHTML = "";
+          cells[0].append(swatch(r.code), document.createTextNode(r.name));
+
+          cells[1].textContent = r.start ? Dash.formatValue(r.start.value, format, "long") : "No data";
+          if (r.start && r.start.year !== state.since) {
+            const note = document.createElement("span");
+            note.className = "cell-note";
+            note.textContent = " (" + r.start.year + ")";
+            cells[1].appendChild(note);
+          }
+
+          cells[2].textContent = Dash.formatValue(r.end, format, "long");
+
+          if (r.change) {
+            const c = r.change;
+            cells[3].innerHTML =
+              '<span class="pill">' + Dash.icon(c.direction === "up" ? "arrowUp" : c.direction === "down" ? "arrowDown" : "flat") + "<span></span></span>";
+            cells[3].querySelector(".pill > span").textContent = signed(c);
+          } else {
+            cells[3].textContent = "–";
+          }
+
+          cells[4].innerHTML = sparkline(r.points, colorVar(r.code));
+          body.appendChild(row); // moves an existing row into the new order
+        });
+      },
+      opts
+    );
+
+    $("table-sub").textContent = y
+      ? "Change from " + state.since + " (or the first year with data) to " + y + ". Click a column name to sort."
+      : "";
+  }
+
+  function renderTableHead(y) {
+    const { key, dir } = state.sort;
     COLUMNS[1].label = "Since " + state.since;
     COLUMNS[2].label = y ? String(y) : "Latest";
     const head = $("table-head");
@@ -694,6 +821,8 @@
           else state.sort = { key: col.key, dir: col.key === "name" ? "asc" : "desc" };
           render();
           head.querySelector('[data-key="' + col.key + '"] button').focus();
+          // Say what happened once, for screen readers.
+          showSortStatus(col.label, state.sort.dir);
         });
         th.dataset.key = col.key;
         th.setAttribute("aria-sort", key === col.key ? (dir === "asc" ? "ascending" : "descending") : "none");
@@ -704,54 +833,17 @@
       tr.appendChild(th);
     });
     head.appendChild(tr);
-
-    // Body
-    const body = $("table-body");
-    body.innerHTML = "";
-    rows.forEach((r) => {
-      const row = document.createElement("tr");
-      const name = document.createElement("th");
-      name.scope = "row";
-      name.append(swatch(r.code), document.createTextNode(r.name));
-      row.appendChild(name);
-
-      const startCell = cell(r.start ? Dash.formatValue(r.start.value, format, "long") : "No data", "num");
-      if (r.start && r.start.year !== state.since) {
-        const note = document.createElement("span");
-        note.className = "cell-note";
-        note.textContent = " (" + r.start.year + ")";
-        startCell.appendChild(note);
-      }
-      row.appendChild(startCell);
-      row.appendChild(cell(Dash.formatValue(r.end, format, "long"), "num"));
-
-      const changeCell = cell("", "num change");
-      if (r.change) {
-        const c = r.change;
-        changeCell.innerHTML =
-          '<span class="pill ' + c.direction + '">' + Dash.icon(c.direction === "up" ? "arrowUp" : c.direction === "down" ? "arrowDown" : "flat") + "<span></span></span>";
-        changeCell.querySelector(".pill > span").textContent = (c.direction === "down" ? "−" : c.direction === "up" ? "+" : "") + c.text;
-      } else {
-        changeCell.textContent = "–";
-      }
-      row.appendChild(changeCell);
-
-      const trend = cell("", "trend");
-      trend.innerHTML = sparkline(r.points, colorVar(r.code));
-      row.appendChild(trend);
-      body.appendChild(row);
-    });
-
-    $("table-sub").textContent = y
-      ? "Change from " + state.since + " (or the first year with data) to " + y + ". Click a column name to sort."
-      : "";
   }
 
-  function cell(text, className) {
-    const td = document.createElement("td");
-    td.textContent = text;
-    if (className) td.className = className;
-    return td;
+  function showSortStatus(label, dir) {
+    $("sort-status").textContent =
+      "Sorted by " +
+      label +
+      ", " +
+      (label === "Country" ? (dir === "asc" ? "A to Z" : "Z to A") : dir === "asc" ? "lowest first" : "highest first") +
+      ", " +
+      state.countries.length +
+      " countries";
   }
 
   // A tiny line chart for one country, drawn as SVG.
@@ -785,7 +877,7 @@
     const blob = new Blob([Dash.toCSV(rows)], { type: "text/csv" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "stat-dashboard-" + state.metricId + ".csv";
+    link.download = "stat-dashboard-" + state.viewMetricId + ".csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -797,20 +889,26 @@
   buildSinceButtons();
   $("add-icon").innerHTML = Dash.icon("plus");
   $("chevron-icon").innerHTML = Dash.icon("chevron");
+  $("download-csv").innerHTML = Dash.icon("download") + "<span>Download CSV</span>";
   $("add-country-select").addEventListener("change", (e) => addCountry(e.target.value));
   $("year-select").addEventListener("change", (e) => {
     state.year = Number(e.target.value);
+    state.userYear = true;
     render();
   });
   $("download-csv").addEventListener("click", downloadCSV);
   // Redraw when the computer switches between light and dark mode.
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render({ instant: true }));
   // If someone edits the address by hand (or pastes a shared link), follow it.
   window.addEventListener("hashchange", () => {
-    const before = state.metricId;
+    const beforeTopic = state.topicId;
+    const beforeMetric = state.metricId;
     readHash();
-    if (state.metricId !== before) load();
-    else render();
+    if (state.metricId === beforeMetric) render();
+    else if (state.topicId !== beforeTopic) {
+      const direction = topicIndex[state.topicId] > topicIndex[beforeTopic] ? "forward" : "backward";
+      load({ topicChange: true, direction });
+    } else load();
   });
 
   load();

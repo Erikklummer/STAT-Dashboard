@@ -1,6 +1,10 @@
 /*
  * charts.js — draws the line chart with Chart.js (https://www.chartjs.org).
  *   Dash.drawLineChart: one line per country, over time.
+ *
+ * The chart is made once and then updated, so when you switch metric, years
+ * or countries every line glides from its old shape to the new one instead
+ * of being redrawn from scratch.
  * The ranking bars and the small trend lines in the table are plain HTML/SVG,
  * built in js/app.js.
  */
@@ -8,6 +12,9 @@ window.Dash = window.Dash || {};
 
 (function () {
   let lineChart = null;
+  // One dataset object per country, kept between updates. Chart.js matches old
+  // and new lines by these objects, so Denmark's line morphs into Denmark's line.
+  const datasetsByCode = {};
 
   // Reads a colour token from css/style.css, so charts follow light/dark mode.
   Dash.cssColor = function (name) {
@@ -71,8 +78,18 @@ window.Dash = window.Dash || {};
       const labels = [];
       chart.data.datasets.forEach((ds, i) => {
         const meta = chart.getDatasetMeta(i);
-        if (meta.hidden || !meta.data.length) return;
-        const last = meta.data[meta.data.length - 1];
+        if (meta.hidden) return;
+        // The last point that has a number and sits inside the chart.
+        const right = chart.chartArea.right + 1;
+        let last = null;
+        for (let j = meta.data.length - 1; j >= 0; j--) {
+          const el = meta.data[j];
+          if (!el.skip && Number.isFinite(el.y) && el.x <= right) {
+            last = el;
+            break;
+          }
+        }
+        if (!last) return;
         labels.push({ text: ds.label, x: last.x + 8, y: last.y });
       });
       // Nudge labels apart so they don't overlap.
@@ -118,68 +135,92 @@ window.Dash = window.Dash || {};
   };
 
   /*
-   * series: [{ name, color, points: [{ year, value }] }]
+   * series:  [{ code, name, color, data: [{ x: year, y: value or null }] }]
+   *          Every country gets one point per year from the same first year,
+   *          so point number 5 is always the same year and can glide to its new value.
+   * view:    { min, max } the years to show. Points outside are still there,
+   *          just off the edge, so changing "since" slides the lines sideways.
+   * options: { instant: true } to skip the animation (used when changing topic).
    */
-  Dash.drawLineChart = function (canvas, series, format, reference) {
+  Dash.drawLineChart = function (canvas, series, format, reference, view, options) {
     const t = theme();
     const showEndLabels = series.length > 0 && series.length <= 4;
-    const years = series.flatMap((s) => s.points.map((p) => p.year));
-    if (lineChart) lineChart.destroy();
+    const animate = !(options && options.instant) && !Dash.motion.reduced();
 
-    lineChart = new Chart(canvas, {
-      type: "line",
-      data: {
-        datasets: series.map((s) => ({
-          label: s.name,
-          data: s.points.map((p) => ({ x: p.year, y: p.value })),
-          borderColor: s.color,
-          backgroundColor: s.color,
+    const datasets = series.map((s) => {
+      let ds = datasetsByCode[s.code];
+      if (!ds) {
+        ds = datasetsByCode[s.code] = {
           borderWidth: 2,
           pointRadius: 0,
           pointHoverRadius: 5,
           pointHoverBorderWidth: 2,
-          pointHoverBorderColor: t.surface,
           tension: 0,
-        })),
-      },
-      options: {
-        maintainAspectRatio: false,
-        animation: false,
-        layout: { padding: { right: showEndLabels ? 100 : 8, top: 6 } },
-        // Hovering anywhere picks the nearest year and shows every country for it.
-        interaction: { mode: "nearest", axis: "x", intersect: false },
-        scales: {
-          x: {
-            type: "linear",
-            min: years.length ? Math.min(...years) : undefined,
-            max: years.length ? Math.max(...years) : undefined,
-            grid: { display: false },
-            border: { color: t.border },
-            ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => String(v), maxTicksLimit: 8, precision: 0 },
-          },
-          y: {
-            // Make sure the reference line (if any) is always inside the chart.
-            suggestedMin: reference ? reference.value : undefined,
-            suggestedMax: reference ? reference.value : undefined,
-            grid: { color: t.grid },
-            border: { display: false },
-            ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: 6 },
-          },
-        },
-        plugins: {
-          legend: { display: false },
-          endLabels: { enabled: showEndLabels },
-          referenceLine: reference || {},
-          tooltip: Object.assign(tooltipStyle(t), {
-            itemSort: (a, b) => b.parsed.y - a.parsed.y,
-            callbacks: {
-              title: (items) => (items.length ? String(items[0].parsed.x) : ""),
-              label: (item) => " " + item.dataset.label + ": " + Dash.formatValue(item.parsed.y, format, "long"),
-            },
-          }),
-        },
-      },
-      plugins: [crosshair, referenceLine, endLabels],
+          spanGaps: true, // a missing year doesn't break the line
+        };
+      }
+      ds.label = s.name;
+      ds.data = s.data;
+      ds.borderColor = s.color;
+      ds.backgroundColor = s.color;
+      ds.pointHoverBorderColor = t.surface;
+      return ds;
     });
+    Object.keys(datasetsByCode).forEach((code) => {
+      if (!series.some((s) => s.code === code)) delete datasetsByCode[code];
+    });
+
+    const chartOptions = {
+      maintainAspectRatio: false,
+      // Lines glide from old to new over the same time as the bars and numbers.
+      animation: animate ? { duration: Dash.motion.DURATION, easing: "easeOutQuart" } : false,
+      layout: { padding: { right: showEndLabels ? 100 : 8, top: 6 } },
+      // Hovering anywhere picks the nearest year and shows every country for it.
+      interaction: { mode: "nearest", axis: "x", intersect: false },
+      scales: {
+        x: {
+          type: "linear",
+          min: view.min == null ? undefined : view.min,
+          max: view.max == null ? undefined : view.max,
+          grid: { display: false },
+          border: { color: t.border },
+          ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => String(v), maxTicksLimit: 8, precision: 0 },
+        },
+        y: {
+          // Make sure the reference line (if any) is always inside the chart.
+          suggestedMin: reference ? reference.value : undefined,
+          suggestedMax: reference ? reference.value : undefined,
+          grid: { color: t.grid },
+          border: { display: false },
+          ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: 6 },
+        },
+      },
+      plugins: {
+        legend: { display: false },
+        endLabels: { enabled: showEndLabels },
+        referenceLine: reference || {},
+        tooltip: Object.assign(tooltipStyle(t), {
+          filter: (item) => Number.isFinite(item.parsed.y),
+          itemSort: (a, b) => b.parsed.y - a.parsed.y,
+          callbacks: {
+            title: (items) => (items.length ? String(items[0].parsed.x) : ""),
+            label: (item) => " " + item.dataset.label + ": " + Dash.formatValue(item.parsed.y, format, "long"),
+          },
+        }),
+      },
+    };
+
+    if (!lineChart) {
+      lineChart = new Chart(canvas, {
+        type: "line",
+        data: { datasets },
+        options: chartOptions,
+        plugins: [crosshair, referenceLine, endLabels],
+      });
+      return;
+    }
+    lineChart.data.datasets = datasets;
+    lineChart.options = chartOptions;
+    lineChart.update(animate ? undefined : "none");
   };
 })();
