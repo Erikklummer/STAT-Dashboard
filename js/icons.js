@@ -42,6 +42,10 @@ window.Dash = window.Dash || {};
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     download: '<path d="M12 4.5v10"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
     search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+    // Colours and fonts: a painter's palette
+    palette:
+      '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2a1.7 1.7 0 0 1 1.3-2.9H16a4.5 4.5 0 0 0 4.5-4.5c0-4-3.8-6.7-8.5-6.7Z"/>' +
+      '<circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.3" r="1"/><circle cx="14.5" cy="7.3" r="1"/>',
     arrowUp: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
     arrowDown: '<path d="M12 5v14"/><path d="m18 13-6 6-6-6"/>',
     flat: '<path d="M5 12h14"/>',

@@ -1,0 +1,96 @@
+/* Dashboard theme tokens
+   Usage: <html data-palette="atlas" data-mode="dark">
+   data-palette: atlas | cobalt | almanac | ledger      data-mode: dark | light
+   In your own styles, use only the variables (never raw hex).
+   --fill   = button/selected backgrounds, with --on-fill text
+   --accent = links, active lines and accent text
+   Chart colors: assign --c1..--c5 in order, and keep each country on the same color. */
+
+/* A: Midnight Atlas (IBM Plex Sans + IBM Plex Mono, radius 12px) */
+[data-palette="atlas"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg:#0A1020; --surface:#111A2E; --raised:#17223B; --border:#243252;
+  --text:#E8EEF9; --muted:#93A3C0; --fill:#2456C7; --on-fill:#FFFFFF; --accent:#79A7FF;
+  --c1:#4C8DFF; --c2:#C98A12; --c3:#12A5B8; --c4:#E0617A; --c5:#9B7BE8;
+}
+[data-palette="atlas"][data-mode="light"] {
+  color-scheme: light;
+  --bg:#F3F5FA; --surface:#FFFFFF; --raised:#E9EDF7; --border:#D8DFEC;
+  --text:#0E1830; --muted:#4E5C76; --fill:#163D8F; --on-fill:#FFFFFF; --accent:#163D8F;
+  --c1:#2563C9; --c2:#C77700; --c3:#00899B; --c4:#C93D5C; --c5:#7A52C7;
+}
+[data-palette="atlas"] {
+  --radius:12px;
+  --font-body:'IBM Plex Sans', sans-serif;
+  --font-heading:'IBM Plex Sans', sans-serif;
+  --font-number:'IBM Plex Mono', monospace;
+}
+
+/* B: Graphite & Cobalt (Space Grotesk + Inter, radius 3px) */
+[data-palette="cobalt"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg:#0E0F12; --surface:#17191E; --raised:#20232A; --border:#2D313A;
+  --text:#EDEEF1; --muted:#9CA2AE; --fill:#2F4FD8; --on-fill:#FFFFFF; --accent:#8EA4FF;
+  --c1:#5B7CFA; --c2:#C98A12; --c3:#12A5B8; --c4:#E0617A; --c5:#9B7BE8;
+}
+[data-palette="cobalt"][data-mode="light"] {
+  color-scheme: light;
+  --bg:#F6F6F8; --surface:#FFFFFF; --raised:#EEEFF2; --border:#DFE1E6;
+  --text:#15171C; --muted:#555B67; --fill:#1E36A8; --on-fill:#FFFFFF; --accent:#1E36A8;
+  --c1:#2447D8; --c2:#C77700; --c3:#00899B; --c4:#C93D5C; --c5:#7A52C7;
+}
+[data-palette="cobalt"] {
+  --radius:3px;
+  --font-body:'Inter', sans-serif;
+  --font-heading:'Space Grotesk', sans-serif;
+  --font-number:'Space Grotesk', sans-serif;
+}
+
+/* C: Harbour Almanac (Source Serif 4 + Source Sans 3, radius 4px, navy sidebar) */
+[data-palette="almanac"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg:#0C1419; --surface:#131E25; --raised:#1B2932; --border:#2A3C47;
+  --text:#E6EEF2; --muted:#93A7B4; --fill:#1F5F96; --on-fill:#FFFFFF; --accent:#77BDEE;
+  --nav:#081017; --on-nav:#E6EEF2; --nav-marker:#E0A64A;
+  --c1:#3F93D8; --c2:#CF7F26; --c3:#1AA39C; --c4:#DB6570; --c5:#9482DC;
+}
+[data-palette="almanac"][data-mode="light"] {
+  color-scheme: light;
+  --bg:#EDF1F3; --surface:#FFFFFF; --raised:#E3EAEE; --border:#D0DBE1;
+  --text:#12222E; --muted:#475C6A; --fill:#12385F; --on-fill:#FFFFFF; --accent:#12385F;
+  --nav:#0F2D4A; --on-nav:#E6EEF2; --nav-marker:#E0A64A;
+  --c1:#1F5E9E; --c2:#BF7410; --c3:#00918F; --c4:#AD2F5F; --c5:#7558BC;
+}
+[data-palette="almanac"] {
+  --radius:4px;
+  --font-body:'Source Sans 3', sans-serif;
+  --font-heading:'Source Serif 4', serif;
+  --font-number:'Source Serif 4', serif;
+}
+
+/* D: Mono Ledger (Roboto Mono labels + Roboto Slab numbers + Inter UI, radius 14px)
+   Fonts: https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500&family=Roboto+Slab:wght@400;500&display=swap */
+[data-palette="ledger"][data-mode="light"] {
+  color-scheme: light;
+  --bg:#F4F6F7; --panel:#FBFCFC; --surface:#FFFFFF; --raised:#E9ECEF; --border:#E1E5E9;
+  --text:#14171C; --muted:#59616D; --fill:#14357A; --on-fill:#FFFFFF; --accent:#14357A;
+  --tick-off:#D5DAE1; --up:#0F7032;
+  --final-bg:#DDF5DD; --final:#1F6B2A; --provisional-bg:#E3E5FA; --provisional:#3B3F9E;
+  --estimate-bg:#FCEEDD; --estimate:#85490A; --revised-bg:#FBE1E1; --revised:#97282C;
+  --c1:#2447D8; --c2:#C77700; --c3:#00899B; --c4:#C93D5C; --c5:#7A52C7;
+}
+[data-palette="ledger"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg:#0D1014; --panel:#11151A; --surface:#14181E; --raised:#1E242C; --border:#262C35;
+  --text:#ECEEF2; --muted:#9AA3B0; --fill:#234A9E; --on-fill:#FFFFFF; --accent:#7FA3F5;
+  --tick-off:#2D343F; --up:#5CCB7A;
+  --final-bg:#15301E; --final:#7FD893; --provisional-bg:#222752; --provisional:#AEB6FF;
+  --estimate-bg:#37280F; --estimate:#F0BC6A; --revised-bg:#3B1B1E; --revised:#F59A9D;
+  --c1:#5B7CFA; --c2:#C98A12; --c3:#12A5B8; --c4:#E0617A; --c5:#9B7BE8;
+}
+[data-palette="ledger"] {
+  --radius:14px;
+  --font-body:'Inter', sans-serif;
+  --font-heading:'Roboto Mono', monospace;
+  --font-number:'Roboto Slab', serif;
+}
