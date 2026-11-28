@@ -1,6 +1,10 @@
 /*
  * charts.js — draws the line chart with Chart.js (https://www.chartjs.org).
- *   Dash.drawLineChart: one line per country, over time.
+ *   Dash.drawLineChart: one line per country, over time. Each canvas keeps its
+ *     own chart, so "Two charts" can show two line charts on top of each other.
+ *   Dash.hoverLineChart: shows the tooltip for one year on a line chart (used to
+ *     keep the two charts of "Two charts" in step).
+ * The other chart types (bubbles, trails, dumbbell, ranks) are in js/compare.js.
  *
  * The chart is made once and then updated, so when you switch metric, years
  * or countries every line glides from its old shape to the new one instead
@@ -11,10 +15,10 @@
 window.Dash = window.Dash || {};
 
 (function () {
-  let lineChart = null;
-  // One dataset object per country, kept between updates. Chart.js matches old
-  // and new lines by these objects, so Denmark's line morphs into Denmark's line.
-  const datasetsByCode = {};
+  // One chart per canvas id: { chart, datasetsByCode }.
+  // datasetsByCode keeps one dataset object per country between updates. Chart.js
+  // matches old and new lines by these objects, so Denmark's line morphs into Denmark's line.
+  const instances = {};
 
   // Reads a colour token from css/style.css, so charts follow light/dark mode.
   Dash.cssColor = function (name) {
@@ -47,6 +51,11 @@ window.Dash = window.Dash || {};
       usePointStyle: true,
     };
   }
+
+  // Shared with js/compare.js, so every chart type looks the same.
+  Dash.chartTheme = theme;
+  Dash.chartFont = baseFont;
+  Dash.chartTooltipStyle = tooltipStyle;
 
   // Draws a thin vertical line where the mouse is, on the line chart.
   const crosshair = {
@@ -225,7 +234,7 @@ window.Dash = window.Dash || {};
     const step = (now) => {
       const t = Math.min(1, (now - start) / Dash.motion.DURATION);
       curve.amount = from + (target - from) * (1 - Math.pow(1 - t, 4)); // ease-out, like the other changes
-      lineChart.draw();
+      Object.values(instances).forEach((inst) => inst.chart && inst.chart.draw());
       curve.frame = t < 1 ? requestAnimationFrame(step) : 0;
     };
     curve.frame = requestAnimationFrame(step);
@@ -240,6 +249,7 @@ window.Dash = window.Dash || {};
    *          just off the edge, so changing "since" slides the lines sideways.
    *          Also the chart settings: { focusYear, dots, labels, log, zero,
    *          smooth (true for curves), lineWidth (in pixels) }.
+   *          view.onHover(year or null) is called when the mouse moves over a year.
    * options: { instant: true } to skip the animation (used when changing topic).
    */
   // Room on the right for the names at the line ends: as wide as the longest
@@ -254,10 +264,12 @@ window.Dash = window.Dash || {};
   }
 
   Dash.drawLineChart = function (canvas, series, format, reference, view, options) {
+    const inst = instances[canvas.id] || (instances[canvas.id] = { chart: null, datasetsByCode: {} });
+    const datasetsByCode = inst.datasetsByCode;
     const t = theme();
     const showEndLabels = series.length > 0 && Boolean(view.labels);
     const animate = !(options && options.instant) && !Dash.motion.reduced();
-    setCurve(view.smooth === false ? 0 : 1, animate && Boolean(lineChart));
+    setCurve(view.smooth === false ? 0 : 1, animate && Boolean(inst.chart));
 
     const datasets = series.map((s) => {
       let ds = datasetsByCode[s.code];
@@ -316,8 +328,16 @@ window.Dash = window.Dash || {};
           grid: { color: t.grid },
           border: { display: false },
           ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: 6 },
+          // A fixed width (when asked) lines up the years of two charts on top of each other.
+          afterFit: view.yWidth ? (scale) => (scale.width = view.yWidth) : undefined,
         },
       },
+      onHover: view.onHover
+        ? (event, active, chart) => {
+            const first = active[0];
+            view.onHover(first ? chart.data.datasets[first.datasetIndex].data[first.index].x : null);
+          }
+        : undefined,
       plugins: {
         legend: { display: false },
         endLabels: { enabled: showEndLabels },
@@ -334,8 +354,8 @@ window.Dash = window.Dash || {};
       },
     };
 
-    if (!lineChart) {
-      lineChart = new Chart(canvas, {
+    if (!inst.chart) {
+      inst.chart = new Chart(canvas, {
         type: "line",
         data: { datasets },
         options: chartOptions,
@@ -343,8 +363,27 @@ window.Dash = window.Dash || {};
       });
       return;
     }
-    lineChart.data.datasets = datasets;
-    lineChart.options = chartOptions;
-    lineChart.update(animate ? undefined : "none");
+    inst.chart.data.datasets = datasets;
+    inst.chart.options = chartOptions;
+    if (!animate) inst.chart.stop(); // a glide still running would otherwise carry on to the old place
+    inst.chart.update(animate ? undefined : "none");
+  };
+
+  // Shows the tooltip (and the hover line) for one year, or hides it when year is null.
+  Dash.hoverLineChart = function (canvasId, year) {
+    const inst = instances[canvasId];
+    if (!inst || !inst.chart) return;
+    const chart = inst.chart;
+    const active = [];
+    if (year != null) {
+      chart.data.datasets.forEach((ds, i) => {
+        const index = ds.data.findIndex((p) => p.x === year);
+        if (index >= 0 && Number.isFinite(ds.data[index].y)) active.push({ datasetIndex: i, index });
+      });
+    }
+    const first = active.length ? chart.getDatasetMeta(active[0].datasetIndex).data[active[0].index] : null;
+    chart.setActiveElements(active);
+    chart.tooltip.setActiveElements(active, first ? { x: first.x, y: first.y } : { x: 0, y: 0 });
+    chart.update("none");
   };
 })();

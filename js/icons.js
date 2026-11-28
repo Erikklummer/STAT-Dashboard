@@ -46,6 +46,9 @@ window.Dash = window.Dash || {};
     flat: '<path d="M5 12h14"/>',
     chevron: '<path d="m7 10 5 5 5-5"/>',
     sort: '<path d="m8 9 4-4 4 4"/><path d="m16 15-4 4-4-4"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor"/>',
+    pause: '<path d="M9 6v12M15 6v12" stroke-width="2.5"/>',
+    swap: '<path d="M5 9h13l-3.5-3.5"/><path d="M19 15H6l3.5 3.5"/>',
   };
 
   // Returns the SVG text for an icon, ready to put in innerHTML.

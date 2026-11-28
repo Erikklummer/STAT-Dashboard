@@ -72,14 +72,44 @@
             <section class="kpis" id="kpis" aria-label="Headline numbers"></section>
 
             <div class="chart-grid">
-              <section class="card line-card" aria-labelledby="line-title">
+              <section class="card line-card" id="line-card" aria-labelledby="line-title">
                 <div class="card-head">
-                  <div>
+                  <div class="card-title">
                     <h2 id="line-title">Over time</h2>
                     <p class="card-sub" id="line-unit"></p>
                   </div>
+                  <!-- Chart type: Lines, Bubbles, Trails… Built from CHART_TYPES in js/app.js. -->
+                  <div class="segmented chart-types" id="chart-types" role="group" aria-label="Chart type"></div>
                 </div>
-                <div class="chart-box"><canvas id="line-chart" role="img" aria-label="Line chart over time"></canvas></div>
+
+                <!-- The two statistics, for the charts that show two. -->
+                <div class="compare-bar" id="compare-bar" hidden>
+                  <label class="stat-pick">
+                    <span class="stat-role" id="stat-a-role">Left to right</span>
+                    <span class="select-button"><select id="stat-a"></select><span class="chevron-slot"></span></span>
+                  </label>
+                  <button type="button" class="icon-button swap-button" id="swap-stats" aria-label="Swap the two statistics" title="Swap the two statistics"></button>
+                  <label class="stat-pick">
+                    <span class="stat-role" id="stat-b-role">Bottom to top</span>
+                    <span class="select-button"><select id="stat-b"></select><span class="chevron-slot"></span></span>
+                  </label>
+                </div>
+                <p class="chart-legend" id="chart-legend" hidden></p>
+
+                <div class="chart-stack" id="chart-stack">
+                  <p class="split-label" id="split-label-1" hidden></p>
+                  <div class="chart-box" id="box-main"><canvas id="line-chart" role="img" aria-label="Line chart over time"></canvas></div>
+                  <p class="split-label" id="split-label-2" hidden></p>
+                  <div class="chart-box" id="box-second" hidden><canvas id="line-chart-2" role="img" aria-label="Second line chart over time"></canvas></div>
+                  <div class="chart-box" id="box-compare" hidden><canvas id="compare-chart" role="img" aria-label="Chart of two statistics"></canvas></div>
+                </div>
+
+                <!-- Play through the years (bubbles, trails, dumbbell, ranks). -->
+                <div class="play-bar" id="play-bar" hidden>
+                  <button type="button" class="button play-button" id="play-button"></button>
+                  <input type="range" class="year-range" id="year-range" min="1990" max="2024" step="1" aria-label="Year" />
+                  <output class="year-range-value" id="year-range-value" for="year-range"></output>
+                </div>
               </section>
 
               <!-- Settings for the chart: which countries, which years, what to show.
@@ -138,7 +168,7 @@
       </div>
     </div>
 
-    <!-- Chart.js draws the line chart. A copy lives in lib/ so the page works without extra downloads. -->
+    <!-- Chart.js draws the charts. A copy lives in lib/ so the page works without extra downloads. -->
     <script src="lib/chart.umd.min.js"></script>
     <script src="js/config.js"></script>
     <script src="js/icons.js"></script>
@@ -147,6 +177,7 @@
     <script src="js/sources/worldbank.js"></script>
     <script src="js/data.js"></script>
     <script src="js/charts.js"></script>
+    <script src="js/compare.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>
