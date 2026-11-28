@@ -2,20 +2,18 @@
  * theme.js — the light / dark switch in the top right corner.
  *
  * The switch is <theme-switch> from https://github.com/mahozad/theme-switch
- * (a copy lives in lib/theme-switch.min.js, Apache 2.0 licence). Each click
- * moves it on one step:
+ * (a copy lives in lib/theme-switch.min.js, Apache 2.0 licence). On its own
+ * it has three steps (Light, Dark, Auto). The dashboard only uses two:
  *
- *   Light  ->  Dark  ->  Auto (matches the computer)  ->  Light ...
+ *   Light  <->  Dark
  *
  * It remembers the choice in the browser and sets data-theme="light" or
- * data-theme="dark" on <html>. css/style.css picks the colours from that.
- *
- * It also keeps data-mode="light" or "dark" on <html> in step, which is what
- * the palettes in css/themes.css look for, and runs the palette picker next
- * to the switch (see "Palettes" below).
+ * data-theme="dark" on <html>. This file copies that to data-mode, which is
+ * what the Mono Ledger colours in css/themes.css look for.
  *
  * This file adds what the dashboard needs around the switch:
- *   - a first visit follows the computer's light or dark setting,
+ *   - Light and Dark only: a click on Dark goes straight back to Light,
+ *   - a first visit starts in the computer's light or dark setting,
  *   - a name and a tooltip that say what the switch is set to,
  *   - a soft cross-fade instead of a sudden flash when the colours change,
  *   - Dash.theme.onChange(fn), so the chart can redraw in the new colours.
@@ -38,39 +36,39 @@ window.Dash = window.Dash || {};
     }
   }
 
-  // With nothing saved, the switch starts on "Light". On a computer set to
-  // dark, start on "Auto" instead, so the page opens dark like before. On a
-  // light computer "Light" looks the same, and the first click goes to Dark.
-  if (!saved() && darkQuery.matches) {
+  function save(value) {
     try {
-      localStorage.setItem(KEY, "auto");
+      localStorage.setItem(KEY, value);
     } catch (e) {
-      // Can't save: the colours still follow the computer through CSS.
+      // Can't save (some private windows): it still switches for this visit.
     }
   }
 
+  // There's no "Auto" any more. A first visit (nothing saved) starts in the
+  // computer's setting, and an old "Auto" choice becomes what it showed.
+  // After that the page stays light or dark until you click.
+  if (saved() !== "light" && saved() !== "dark") save(darkQuery.matches ? "dark" : "light");
+
   function choice() {
     const value = saved();
-    return value === "dark" || value === "auto" ? value : "light";
+    if (value === "light" || value === "dark") return value;
+    return root.getAttribute("data-mode") || (darkQuery.matches ? "dark" : "light");
   }
 
   // css/themes.css picks light or dark colours from data-mode. Copy it from
   // the switch's data-theme, or (before the switch has run, or if it can't
-  // load) work it out from the saved choice and the computer's setting.
+  // load) from the saved choice.
   function syncMode() {
     const theme = root.getAttribute("data-theme");
-    const c = choice();
-    const mode = theme === "dark" || theme === "light" ? theme : c === "auto" ? (darkQuery.matches ? "dark" : "light") : c;
+    const mode = theme === "dark" || theme === "light" ? theme : choice();
     if (root.getAttribute("data-mode") !== mode) root.setAttribute("data-mode", mode);
-    document.querySelectorAll(".palette-preview").forEach((el) => el.setAttribute("data-mode", mode));
   }
   syncMode();
 
   // What the switch says about itself: on hover, and to screen readers.
   const TEXT = {
     light: { now: "Light mode", next: "Click for dark mode" },
-    dark: { now: "Dark mode", next: "Click to match your computer" },
-    auto: { now: "Matches your computer", next: "Click for light mode" },
+    dark: { now: "Dark mode", next: "Click for light mode" },
   };
 
   /* ---------- Telling the dashboard ---------- */
@@ -109,14 +107,6 @@ window.Dash = window.Dash || {};
     shown = now;
     if (!first && document.body) changed();
   }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-
-  // If the switch couldn't load, CSS follows the computer on its own; still redraw.
-  darkQuery.addEventListener("change", () => {
-    if (!root.hasAttribute("data-theme")) {
-      syncMode();
-      changed();
-    }
-  });
 
   Dash.theme = {
     /* Call `fn` whenever the colours switch between light and dark. */
@@ -162,50 +152,7 @@ window.Dash = window.Dash || {};
     if (event.key === KEY) switches().forEach(describe);
   });
 
-  /* ---------- Palettes ----------
-   * Four looks from css/themes.css, each with its own colours, fonts and
-   * corner roundness, in a light and a dark version. The pick is saved in
-   * the browser (like the light/dark choice) and set as data-palette on
-   * <html> before the page first draws, so there's no flash of another look.
-   * Each palette's fonts come from Google Fonts, loaded only when needed;
-   * until they arrive (or if they can't load) the page uses a similar
-   * built-in font.
-   */
-  const PALETTE_KEY = "palette";
-  const FONTS = "https://fonts.googleapis.com/css2?display=swap&family=";
-  const PALETTES = [
-    { id: "atlas", name: "Midnight Atlas", fonts: "IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600" },
-    { id: "cobalt", name: "Graphite & Cobalt", fonts: "Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700" },
-    { id: "almanac", name: "Harbour Almanac", fonts: "Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:wght@400;600;700" },
-    { id: "ledger", name: "Mono Ledger", fonts: "Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&family=Roboto+Slab:wght@400;500;600" },
-  ];
-  const DEFAULT_PALETTE = "atlas";
-  const paletteById = (id) => PALETTES.find((p) => p.id === id);
-
-  function savedPalette() {
-    try {
-      const id = localStorage.getItem(PALETTE_KEY);
-      return paletteById(id) ? id : DEFAULT_PALETTE;
-    } catch (e) {
-      return DEFAULT_PALETTE;
-    }
-  }
-
-  const fontLinks = {};
-  function loadFonts(id) {
-    const p = paletteById(id);
-    if (!p || fontLinks[id]) return;
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = FONTS + p.fonts;
-    document.head.append(link);
-    fontLinks[id] = link;
-  }
-
-  root.setAttribute("data-palette", savedPalette());
-  loadFonts(savedPalette());
-
-  // When a font arrives, redraw the charts so their labels use it too.
+  // When the Mono Ledger fonts arrive, redraw the charts so their labels use them too.
   if (document.fonts && document.fonts.addEventListener) {
     let pending = 0;
     document.fonts.addEventListener("loadingdone", () => {
@@ -214,102 +161,24 @@ window.Dash = window.Dash || {};
     });
   }
 
-  function applyPalette(id) {
-    if (!paletteById(id) || root.getAttribute("data-palette") === id) return;
-    loadFonts(id);
-    try {
-      localStorage.setItem(PALETTE_KEY, id);
-    } catch (e) {
-      // Can't save (some private windows): it still changes for this visit.
+  /* ---------- Light and Dark only ----------
+   * The switch's own order is Light -> Dark -> Auto -> Light. Just before it
+   * handles a click while on Dark, its saved step is set to "Auto", so its
+   * next step is Light. Its icon then needs the moon's shadow moved away,
+   * which it would normally have done on the way to Auto.
+   */
+  function skipAuto() {
+    if (saved() === "dark") save("auto");
+  }
+
+  document.addEventListener("themeToggle", (event) => {
+    if (event.detail && event.detail.oldState === "auto") {
+      switches().forEach((sw) => {
+        const eclipse = sw.shadowRoot && sw.shadowRoot.getElementById("eclipse-anim-go");
+        if (eclipse && eclipse.beginElement) eclipse.beginElement();
+      });
     }
-    const swap = () => {
-      holdTransitions();
-      root.setAttribute("data-palette", id);
-      changed();
-      describePicker();
-    };
-    if (canFade()) Dash.motion.viewTransition(swap, "theme");
-    else swap();
-  }
-
-  Dash.palette = {
-    list: PALETTES.map((p) => ({ id: p.id, name: p.name })),
-    current: () => root.getAttribute("data-palette"),
-    set: applyPalette,
-  };
-
-  /* The picker: a button beside the light/dark switch that opens a small
-     menu of the four palettes, each shown in its own colours and heading font. */
-  let pickerButton = null;
-  let pickerMenu = null;
-
-  function describePicker() {
-    if (!pickerButton) return;
-    const p = paletteById(Dash.palette.current());
-    pickerButton.title = "Colours and fonts: " + p.name;
-    pickerButton.setAttribute("aria-label", "Colours and fonts: " + p.name);
-    pickerMenu.querySelectorAll("input").forEach((input) => (input.checked = input.value === p.id));
-  }
-
-  function openPicker(open) {
-    pickerMenu.hidden = !open;
-    pickerButton.setAttribute("aria-expanded", String(open));
-    if (open) {
-      PALETTES.forEach((p) => loadFonts(p.id)); // so each name shows in its own font
-      const checked = pickerMenu.querySelector("input:checked");
-      if (checked) checked.focus();
-    }
-  }
-
-  function buildPicker() {
-    const corner = document.querySelector(".theme-corner");
-    if (!corner || !Dash.icon) return;
-    const wrap = document.createElement("div");
-    wrap.className = "palette-picker";
-    wrap.innerHTML =
-      '<button type="button" class="palette-button" aria-expanded="false" aria-controls="palette-menu">' +
-      Dash.icon("palette") +
-      "</button>" +
-      '<div class="palette-menu" id="palette-menu" role="radiogroup" aria-labelledby="palette-menu-title" hidden>' +
-      '<p class="palette-menu-title" id="palette-menu-title">Colours and fonts</p></div>';
-    pickerButton = wrap.querySelector("button");
-    pickerMenu = wrap.querySelector(".palette-menu");
-    PALETTES.forEach((p) => {
-      const label = document.createElement("label");
-      label.className = "palette-option";
-      label.innerHTML =
-        '<input type="radio" name="palette" class="visually-hidden">' +
-        '<span class="palette-preview"><span class="palette-name"></span>' +
-        '<span class="palette-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>' +
-        Dash.icon("check", "palette-check");
-      const input = label.querySelector("input");
-      input.value = p.id;
-      const preview = label.querySelector(".palette-preview");
-      preview.setAttribute("data-palette", p.id);
-      preview.setAttribute("data-mode", root.getAttribute("data-mode"));
-      label.querySelector(".palette-name").textContent = p.name;
-      input.addEventListener("change", () => applyPalette(p.id));
-      pickerMenu.append(label);
-    });
-    corner.prepend(wrap);
-    describePicker();
-
-    pickerButton.addEventListener("click", () => openPicker(pickerMenu.hidden));
-    wrap.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !pickerMenu.hidden) {
-        openPicker(false);
-        pickerButton.focus();
-      }
-    });
-    document.addEventListener("pointerdown", (event) => {
-      if (!pickerMenu.hidden && !wrap.contains(event.target)) openPicker(false);
-    });
-    wrap.addEventListener("focusout", (event) => {
-      if (!pickerMenu.hidden && event.relatedTarget && !wrap.contains(event.relatedTarget)) openPicker(false);
-    });
-  }
-
-  document.addEventListener("DOMContentLoaded", buildPicker);
+  });
 
   /* ---------- A soft cross-fade between light and dark ----------
    * The click is held back for a moment and handed to the switch inside a
@@ -326,9 +195,11 @@ window.Dash = window.Dash || {};
   document.addEventListener(
     "click",
     (event) => {
-      if (handingOver || !canFade()) return;
+      if (handingOver) return;
       const sw = event.target instanceof Element && event.target.closest("theme-switch");
       if (!sw) return;
+      skipAuto();
+      if (!canFade()) return;
       event.stopPropagation(); // hold the click; the switch gets it inside the fade
       Dash.motion.viewTransition(() => {
         holdTransitions();

@@ -1455,7 +1455,14 @@
       if (tile.code) meta.append(swatch(tile.code), document.createTextNode(countryName[tile.code]));
       else meta.textContent = tile.meta || "";
 
+      // Rises are green and falls red (the colours come from --up and --down).
+      const direction = tile.delta ? tile.delta.direction : tile.kind && tile.num > 0.05 ? "up" : tile.kind && tile.num < -0.05 ? "down" : null;
+      valueEl.classList.toggle("is-up", Boolean(tile.kind) && direction === "up");
+      valueEl.classList.toggle("is-down", Boolean(tile.kind) && direction === "down");
+
       const delta = el.querySelector(".kpi-delta");
+      delta.classList.toggle("is-up", Boolean(tile.delta) && direction === "up");
+      delta.classList.toggle("is-down", Boolean(tile.delta) && direction === "down");
       delta.innerHTML = "";
       if (tile.delta) {
         const d = tile.delta;

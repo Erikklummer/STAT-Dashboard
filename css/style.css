@@ -1,11 +1,11 @@
 /*
  * style.css — the look of the dashboard.
  *
- * The colours, fonts and corner roundness come from css/themes.css, which
- * holds four palettes (atlas, cobalt, almanac, ledger), each in a light and a
- * dark version. <html data-palette="…" data-mode="…"> picks one; js/theme.js
- * sets both. This file only uses those variables (plus a few names of its
- * own made from them, just below), never raw colours.
+ * The colours, fonts and corner roundness come from css/themes.css (the
+ * Mono Ledger palette), in a light and a dark version. <html> carries
+ * data-palette="ledger", and js/theme.js sets data-mode="light" or "dark".
+ * This file only uses those variables (plus a few names of its own made from
+ * them, just below), never raw colours.
  */
 :root {
   /* Names this file uses, made from the palette's colours. */
@@ -13,6 +13,7 @@
   --surface-hover: color-mix(in srgb, var(--raised) 55%, var(--border));
   --border-strong: color-mix(in srgb, var(--border) 55%, var(--muted));
   --text-secondary: var(--muted);
+  --down: var(--revised); /* falls; rises use the palette's --up */
   --grid: var(--raised); /* the faint lines across the chart */
   --error: #b42318;
   --error-soft: #fdecea;
@@ -27,7 +28,7 @@
   /* Country colours: the palette's five chart colours, in order. Each country
      keeps its colour while it stays on the chart. Up to 8 countries can be
      picked, so 6–8 are a green, a red-orange and a grey made to sit with the
-     five (lightness and strength matched to them, per palette, below). */
+     five (lightness and strength matched to them, below). */
   --series-1: var(--c1);
   --series-2: var(--c2);
   --series-3: var(--c3);
@@ -50,14 +51,8 @@
   --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5);
 }
 
-[data-palette="atlas"][data-mode="light"] { --series-6: #2C8E37; --series-7: #BB4D22; --series-8: #717884; }
-[data-palette="atlas"][data-mode="dark"] { --series-6: #4FAB55; --series-7: #DA6A42; --series-8: #8C94A0; }
-[data-palette="cobalt"][data-mode="light"],
 [data-palette="ledger"][data-mode="light"] { --series-6: #1D8C2E; --series-7: #BD4612; --series-8: #707581; }
-[data-palette="cobalt"][data-mode="dark"],
 [data-palette="ledger"][data-mode="dark"] { --series-6: #4BA953; --series-7: #D8683F; --series-8: #8C919E; }
-[data-palette="almanac"][data-mode="light"] { --series-6: #34853B; --series-7: #AD4D2A; --series-8: #69727D; }
-[data-palette="almanac"][data-mode="dark"] { --series-6: #58A55C; --series-7: #CE6E4B; --series-8: #87929C; }
 
 /* ---------- Basics ---------- */
 
@@ -433,140 +428,6 @@ input {
   display: flex;
 }
 
-/* The palette picker: a button beside the light/dark switch, and its menu. */
-.theme-corner {
-  gap: 8px;
-}
-
-.palette-picker {
-  position: relative;
-}
-
-.palette-button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-raised);
-  cursor: pointer;
-}
-
-.palette-button .icon {
-  width: 20px;
-  height: 20px;
-}
-
-.palette-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.palette-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 3;
-  width: 248px;
-  padding: 6px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-popover);
-}
-
-.palette-menu[hidden] {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .palette-menu:not([hidden]) {
-    animation: options-in 160ms var(--ease-out);
-  }
-}
-
-.palette-menu-title {
-  padding: 6px 8px 4px;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.palette-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.palette-option:has(input:checked) {
-  background: var(--surface-muted);
-}
-
-.palette-option:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-@media (hover: hover) {
-  .palette-button:hover,
-  .palette-option:hover {
-    background: var(--surface-hover);
-  }
-}
-
-/* Each option is drawn in its own palette's colours and heading font. */
-.palette-preview {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.palette-name {
-  color: var(--text);
-  font-family: var(--font-heading);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.palette-swatches {
-  display: flex;
-  gap: 3px;
-}
-
-.palette-swatches i {
-  width: 18px;
-  height: 8px;
-  border-radius: 2px;
-}
-
-.palette-swatches i:nth-child(1) { background: var(--c1); }
-.palette-swatches i:nth-child(2) { background: var(--c2); }
-.palette-swatches i:nth-child(3) { background: var(--c3); }
-.palette-swatches i:nth-child(4) { background: var(--c4); }
-.palette-swatches i:nth-child(5) { background: var(--c5); }
-
-.palette-check {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--accent);
-  visibility: hidden;
-}
-
-.palette-option:has(input:checked) .palette-check {
-  visibility: visible;
-}
-
 theme-switch {
   width: 36px;
   height: 36px;
@@ -824,6 +685,26 @@ theme-switch:not(:defined) {
 .delta-amount {
   color: var(--text);
   font-weight: 500;
+}
+
+/* Changes: green when they go up, red when they go down. */
+.kpi-delta.is-up,
+.kpi-delta.is-up .delta-amount,
+.kpi-value.is-up,
+.measure-value.is-up {
+  color: var(--up);
+}
+
+.kpi-delta.is-down,
+.kpi-delta.is-down .delta-amount,
+.kpi-value.is-down,
+.measure-value.is-down {
+  color: var(--down);
+}
+
+.kpi-delta.is-up .delta-note,
+.kpi-delta.is-down .delta-note {
+  color: var(--text-secondary);
 }
 
 /* ---------- Cards ---------- */
@@ -1925,8 +1806,8 @@ html:active-view-transition-type(theme)::view-transition-new(topic-content) {
 }
 
 /* ---------- Palette fonts ----------
- * Each palette in css/themes.css names a body font, a heading font and a font
- * for numbers. js/theme.js loads the ones the current palette needs.
+ * css/themes.css names a body font (Inter), a heading and label font
+ * (Roboto Mono) and a font for numbers (Roboto Slab). index.html loads them.
  */
 h1,
 h2,
@@ -1947,34 +1828,3 @@ h3,
 .panel {
   background: var(--panel, var(--surface));
 }
-
-/* ---------- Almanac: the navy sidebar ----------
- * Harbour Almanac gives the sidebar its own dark colour (--nav) with light
- * words (--on-nav) and a gold marker (--nav-marker) beside the picked topic.
- */
-[data-palette="almanac"] .sidebar {
-  --text: var(--on-nav);
-  --text-secondary: color-mix(in srgb, var(--on-nav) 68%, var(--nav));
-  --surface-hover: color-mix(in srgb, var(--on-nav) 10%, var(--nav));
-  --border: color-mix(in srgb, var(--on-nav) 16%, var(--nav));
-  --fill: color-mix(in srgb, var(--on-nav) 14%, var(--nav));
-  --on-fill: var(--on-nav);
-  --accent: var(--nav-marker); /* the logo and the picked topic's icon in gold */
-  background: var(--nav);
-  color: var(--on-nav);
-}
-
-@supports not ((anchor-name: --a) and (position-anchor: --a)) {
-  [data-palette="almanac"] .topic-link[aria-current="page"] {
-    box-shadow: inset 3px 0 0 var(--nav-marker);
-  }
-}
-
-[data-palette="almanac"] .topic-nav::before {
-  box-shadow: inset 3px 0 0 var(--nav-marker);
-}
-
-[data-palette="almanac"] .topic-link[aria-current="page"] .topic-icon {
-  color: var(--nav-marker);
-}
-
