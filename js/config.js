@@ -11,6 +11,8 @@
 window.Dash = window.Dash || {};
 
 // Countries use their three-letter ISO code (the World Bank understands these).
+// aggregate: true marks a group of countries (EU, World, income groups). Those are left out of
+// the grey "other countries" in the two-statistic charts unless you tick them.
 Dash.COUNTRIES = [
   { code: "DNK", name: "Denmark" },
   { code: "SWE", name: "Sweden" },
@@ -32,14 +34,14 @@ Dash.COUNTRIES = [
   { code: "BRA", name: "Brazil" },
   { code: "AUS", name: "Australia" },
   { code: "ZAF", name: "South Africa" },
-  { code: "EUU", name: "European Union" },
-  { code: "WLD", name: "World" },
+  { code: "EUU", name: "European Union", aggregate: true },
+  { code: "WLD", name: "World", aggregate: true },
   // Groups of countries by income (the World Bank's income groups), handy for
   // comparing poorer and richer parts of the world.
-  { code: "LIC", name: "Low income" },
-  { code: "LMC", name: "Lower middle income" },
-  { code: "UMC", name: "Upper middle income" },
-  { code: "HIC", name: "High income" },
+  { code: "LIC", name: "Low income", aggregate: true },
+  { code: "LMC", name: "Lower middle income", aggregate: true },
+  { code: "UMC", name: "Upper middle income", aggregate: true },
+  { code: "HIC", name: "High income", aggregate: true },
 ];
 
 Dash.DEFAULT_COUNTRIES = ["DNK", "SWE", "NOR", "DEU", "USA"];
@@ -119,6 +121,10 @@ Dash.TOPICS = [
  * Every metric says where its numbers come from (source + sourceId) and how
  * to show them (unit + format). Formats are defined in js/format.js.
  * shortLabel is the name on the metric tabs above the charts.
+ * compareGroup (optional): metrics with the same compareGroup, or the same
+ *   unit, can sit side by side on one dumbbell chart.
+ * A metric that isn't listed in any topic can still be picked as the second
+ *   statistic in the two-statistic charts (for example Population).
  */
 Dash.METRICS = [
   {
@@ -140,6 +146,7 @@ Dash.METRICS = [
     format: "usd",
     source: "worldbank",
     sourceId: "NY.GDP.PCAP.CD",
+    compareGroup: "dollars-per-person",
   },
   {
     id: "gdp_per_capita_ppp",
@@ -151,6 +158,7 @@ Dash.METRICS = [
     format: "intl",
     source: "worldbank",
     sourceId: "NY.GDP.PCAP.PP.CD",
+    compareGroup: "dollars-per-person",
   },
   {
     id: "price_level",
@@ -205,5 +213,16 @@ Dash.METRICS = [
     format: "decimal1",
     source: "worldbank",
     sourceId: "SP.ADO.TFRT",
+  },
+  {
+    // Not in a topic: used for bubble sizes, and can be picked as a second statistic.
+    id: "population",
+    label: "Population",
+    shortLabel: "Population",
+    description: "How many people live in the country.",
+    unit: "People",
+    format: "count",
+    source: "worldbank",
+    sourceId: "SP.POP.TOTL",
   },
 ];

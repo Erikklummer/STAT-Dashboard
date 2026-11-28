@@ -9,6 +9,10 @@
  *   - what's on screen (viewMetricId + rows). That only changes when the new
  *     numbers have arrived, so the charts can glide from the old numbers to
  *     the new ones instead of going blank while loading.
+ *
+ * The chart can be one of several types (CHART_TYPES below). "Lines" shows
+ * one statistic over time; the others show two statistics together, picked
+ * with the two menus above the chart. Those charts are drawn in js/compare.js.
  */
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -22,16 +26,53 @@
    *   key:   short name, also used in the page address (#show=avg,dots)
    *   label: the text next to the switch (can depend on the metric)
    *   on:    whether it starts switched on
+   *   types: the chart types (see CHART_TYPES) the switch is shown for
    *   only:  (optional) show this switch only for some metrics
+   *   load:  (optional) true when switching it needs new numbers (population)
+   * label and only get (metric, chart type, second metric or null).
    */
+  const LINE_TYPES = ["lines", "split"];
+  const refOf = (m, m2) => m.referenceLine || (m2 && m2.referenceLine) || null;
   const CHART_OPTIONS = [
-    { key: "avg", label: () => "Average line", on: false },
-    { key: "dots", label: () => "Dots on each year", on: false },
-    { key: "labels", label: () => "Names at line ends", on: true },
-    { key: "ref", label: (m) => (m.referenceLine ? m.referenceLine.label : ""), on: true, only: (m) => Boolean(m.referenceLine) },
-    { key: "log", label: () => "Log scale", on: false },
-    { key: "zero", label: () => "Start axis at zero", on: false },
+    { key: "avg", label: () => "Average line", on: false, types: LINE_TYPES },
+    { key: "dots", label: () => "Dots on each year", on: false, types: LINE_TYPES },
+    {
+      key: "labels",
+      label: (m, type) => (LINE_TYPES.includes(type) ? "Names at line ends" : "Country names"),
+      on: true,
+      types: ["lines", "split", "bubbles", "trails"],
+    },
+    {
+      key: "ref",
+      label: (m, type, m2) => (refOf(m, m2) ? refOf(m, m2).label : ""),
+      on: true,
+      only: (m, type, m2) => Boolean(refOf(m, m2)),
+      types: ["lines", "split", "bubbles", "trails"],
+    },
+    { key: "log", label: () => "Log scale", on: false, types: ["lines", "split", "bubbles", "trails", "dumbbell"] },
+    { key: "zero", label: () => "Start axis at zero", on: false, types: ["lines", "split", "dumbbell"] },
+    { key: "size", label: () => "Size by population", on: true, types: ["bubbles"], load: true },
+    { key: "others", label: () => "Other countries in grey", on: true, types: ["bubbles", "trails", "dumbbell", "ranks"] },
   ];
+
+  /*
+   * The chart types in the row of buttons above the chart.
+   *   two:   true when the chart shows two statistics (the two menus appear)
+   *   roles: what the two menus are called for this chart
+   *   hint:  shown when you hover the button
+   * The key goes in the page address (#chart=bubbles).
+   */
+  const CHART_TYPES = [
+    { key: "lines", label: "Lines", two: false, hint: "One statistic over time" },
+    { key: "bubbles", label: "Bubbles", two: true, roles: ["Left to right", "Bottom to top"], hint: "Two statistics, one bubble per country" },
+    { key: "trails", label: "Trails", two: true, roles: ["Left to right", "Bottom to top"], hint: "Each country's path through the years" },
+    { key: "dumbbell", label: "Dumbbell", two: true, roles: ["Statistic", "Compared with"], hint: "The gap between two numbers" },
+    { key: "ranks", label: "Ranks", two: true, roles: ["Left ranking", "Right ranking"], hint: "Two rankings side by side" },
+    { key: "split", label: "Two charts", two: true, roles: ["Top chart", "Bottom chart"], hint: "Two line charts with the years lined up" },
+  ];
+  const typeOf = (key) => CHART_TYPES.find((t) => t.key === key) || CHART_TYPES[0];
+  // How long each year lasts when you press Play (milliseconds).
+  const PLAY_STEP = 650;
 
   /*
    * The "Lines" choices in the chart settings panel. The first of each is
@@ -55,7 +96,8 @@
   const topicById = Object.fromEntries(Dash.TOPICS.map((t) => [t.id, t]));
   const topicIndex = Object.fromEntries(Dash.TOPICS.map((t, i) => [t.id, i]));
   const topicOfMetric = {};
-  Dash.TOPICS.forEach((t) => t.metrics.forEach((id) => (topicOfMetric[id] = t.id)));
+  // Each metric's home topic: the first normal topic that lists it (pre-made views reuse metrics).
+  Dash.TOPICS.forEach((t) => !t.preset && t.metrics.forEach((id) => (topicOfMetric[id] = topicOfMetric[id] || t.id)));
 
   const state = {
     topicId: Dash.TOPICS[0].id,
@@ -73,6 +115,14 @@
     lineShape: DEFAULT_SHAPE,
     lineWidth: DEFAULT_WIDTH,
     countryQuery: "", // what's typed in the country search box
+    chartType: "lines", // see CHART_TYPES
+    vs: null, // the second statistic you picked (null = a sensible default)
+    dvs: "then", // the dumbbell's second dots: "then" (an earlier year) or a metric id
+    rowsById: {}, // metric id -> rows, for every metric on screen
+    viewType: "lines", // the chart type on screen
+    viewSecond: null, // the second statistic on screen: a metric id, "then" or null
+    playYears: [], // the years the Play button steps through
+    playing: false,
   };
 
   const topic = () => topicById[state.topicId];
@@ -85,7 +135,11 @@
     const params = new URLSearchParams(location.hash.slice(1));
     const topicParam = params.get("topic");
     const metricParam = params.get("metric");
-    if (metricParam && topicOfMetric[metricParam]) {
+    if (topicById[topicParam] && topicById[topicParam].metrics.includes(metricParam)) {
+      // A metric can be in more than one topic (a pre-made view reuses one), so the topic comes first.
+      state.topicId = topicParam;
+      state.metricId = metricParam;
+    } else if (metricParam && topicOfMetric[metricParam]) {
       state.metricId = metricParam;
       state.topicId = topicOfMetric[metricParam];
     } else if (topicParam && topicById[topicParam]) {
@@ -111,6 +165,11 @@
     state.lineShape = LINE_SHAPES.some((o) => o.key === shape) ? shape : DEFAULT_SHAPE;
     const width = params.get("width");
     state.lineWidth = LINE_WIDTHS.some((o) => o.key === width) ? width : DEFAULT_WIDTH;
+    state.chartType = typeOf(params.get("chart")).key;
+    const vs = params.get("vs");
+    state.vs = metricById[vs] ? vs : null;
+    const dvs = params.get("dvs");
+    state.dvs = metricById[dvs] ? dvs : "then";
   }
 
   function hashFor(topicId, metricId) {
@@ -131,6 +190,9 @@
     }
     if (state.lineShape !== DEFAULT_SHAPE) hash += "&line=" + state.lineShape;
     if (state.lineWidth !== DEFAULT_WIDTH) hash += "&width=" + state.lineWidth;
+    if (state.chartType !== "lines") hash += "&chart=" + state.chartType;
+    if (state.vs) hash += "&vs=" + state.vs;
+    if (state.dvs !== "then") hash += "&dvs=" + state.dvs;
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -655,18 +717,19 @@
       const input = label.querySelector("input");
       input.addEventListener("change", () => {
         state.chart[o.key] = input.checked;
-        render();
+        if (o.load) load();
+        else render();
       });
       box.appendChild(label);
     });
   }
 
-  function renderChartOptions(m, logPossible) {
+  function renderChartOptions(m, logPossible, type, m2) {
     document.querySelectorAll("#chart-options .switch-row").forEach((row) => {
       const o = CHART_OPTIONS.find((x) => x.key === row.dataset.key);
       const input = row.querySelector("input");
-      row.hidden = o.only ? !o.only(m) : false;
-      row.querySelector(".switch-text").textContent = o.label(m);
+      row.hidden = !o.types.includes(type) || (o.only ? !o.only(m, type, m2) : false);
+      row.querySelector(".switch-text").textContent = o.label(m, type, m2);
       input.checked = state.chart[o.key];
       if (o.key === "log") {
         input.disabled = !logPossible;
@@ -676,6 +739,331 @@
       if (o.key === "zero") input.disabled = state.chart.log && logPossible;
       row.classList.toggle("is-disabled", input.disabled);
     });
+    // Line shape and thickness only matter for the line charts.
+    document.querySelector(".setting-lines").hidden = !LINE_TYPES.includes(type);
+  }
+
+  // ---------- Two statistics: chart type, the two menus, Play ----------
+
+  // Two statistics can share a dumbbell when they have the same unit (or compareGroup).
+  const sameUnit = (m1, m2) =>
+    m1.id !== m2.id && (m1.unit === m2.unit || Boolean(m1.compareGroup && m1.compareGroup === m2.compareGroup));
+
+  // The second statistic: the one you picked, or a sensible partner for the first.
+  function secondId(firstId) {
+    if (state.vs && state.vs !== firstId && metricById[state.vs]) return state.vs;
+    const ownTopic = topicOfMetric[firstId];
+    const partner = ["gdp_per_capita_ppp", "fertility_rate"].find((id) => metricById[id] && topicOfMetric[id] !== ownTopic);
+    if (partner) return partner;
+    const other = Dash.METRICS.find((x) => x.id !== firstId);
+    return other ? other.id : firstId;
+  }
+
+  // The dumbbell's second dots: "then" (the same statistic in the "Years from" year)
+  // or a statistic with the same unit.
+  function dumbbellWith(firstId) {
+    const m2 = metricById[state.dvs];
+    return m2 && sameUnit(metricById[firstId], m2) ? m2.id : "then";
+  }
+
+  // What the second menu means for a chart type: a metric id, "then", or null (one statistic).
+  function secondFor(type, firstId) {
+    if (!typeOf(type).two) return null;
+    return type === "dumbbell" ? dumbbellWith(firstId) : secondId(firstId);
+  }
+
+  // Rows -> Map: country -> Map: year -> value.
+  function valuesOf(rows) {
+    const map = new Map();
+    rows.forEach((r) => {
+      let byYear = map.get(r.country);
+      if (!byYear) map.set(r.country, (byYear = new Map()));
+      byYear.set(r.year, r.value);
+    });
+    return map;
+  }
+
+  // Jumps to any statistic, changing topic if it lives in another one.
+  function goToMetric(id) {
+    if (id === state.metricId) return;
+    const topicId = topicOfMetric[id];
+    if (!topicId) return;
+    if (topicId === state.topicId) return selectMetric(id);
+    const direction = topicIndex[topicId] > topicIndex[state.topicId] ? "forward" : "backward";
+    const previous = state.topicId;
+    state.topicId = topicId;
+    state.metricId = id;
+    switchPicks(previous, topicId);
+    load({ topicChange: true, direction });
+  }
+
+  function addOption(parent, value, text) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = text;
+    parent.appendChild(option);
+    return option;
+  }
+
+  // Fills a menu only when its choices change, so an open menu isn't rebuilt under you.
+  function fillSelect(select, groups, value) {
+    const signature = JSON.stringify(groups);
+    if (select.dataset.signature !== signature) {
+      select.dataset.signature = signature;
+      select.innerHTML = "";
+      groups.forEach((g) => {
+        const parent = g.label ? document.createElement("optgroup") : select;
+        if (g.label) {
+          parent.label = g.label;
+          select.appendChild(parent);
+        }
+        g.options.forEach((o) => (addOption(parent, o.value, o.text).disabled = Boolean(o.disabled)));
+      });
+    }
+    select.value = value;
+  }
+
+  // The statistics, grouped by topic. Statistics that aren't in a topic (Population)
+  // come last, and only in the second menu.
+  function statisticGroups(withLoose, isDisabled) {
+    const groups = Dash.TOPICS.filter((t) => !t.preset).map((t) => ({
+      label: t.label,
+      options: t.metrics.map((id) => ({ value: id, text: metricById[id].label, disabled: isDisabled(id) })),
+    }));
+    const loose = Dash.METRICS.filter((x) => !topicOfMetric[x.id]);
+    if (withLoose && loose.length) {
+      groups.push({ label: "More", options: loose.map((x) => ({ value: x.id, text: x.label, disabled: isDisabled(x.id) })) });
+    }
+    return groups;
+  }
+
+  function renderStatPickers() {
+    const type = typeOf(state.chartType);
+    $("compare-bar").hidden = !type.two;
+    if (!type.two) return;
+    const a = state.metricId;
+    $("stat-a-role").textContent = type.roles[0];
+    $("stat-b-role").textContent = type.roles[1];
+    fillSelect($("stat-a"), statisticGroups(false, () => false), a);
+
+    if (type.key === "dumbbell") {
+      // A dumbbell needs two numbers in the same unit: the same statistic in an
+      // earlier year, or another statistic measured the same way.
+      const same = Dash.METRICS.filter((x) => sameUnit(metricById[a], x));
+      const groups = [{ options: [{ value: "then", text: "Itself, in " + state.since }] }];
+      if (same.length) groups.push({ label: "Same unit", options: same.map((x) => ({ value: x.id, text: x.label })) });
+      fillSelect($("stat-b"), groups, dumbbellWith(a));
+      $("swap-stats").hidden = true;
+    } else {
+      const b = secondId(a);
+      fillSelect($("stat-b"), statisticGroups(true, (id) => id === a), b);
+      $("swap-stats").hidden = false;
+      // Only statistics in a topic can be the first one.
+      $("swap-stats").disabled = !topicOfMetric[b];
+    }
+  }
+
+  function buildCompareControls() {
+    // Chart type buttons.
+    const box = $("chart-types");
+    CHART_TYPES.forEach((t) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = t.label;
+      button.dataset.key = t.key;
+      button.title = t.hint;
+      button.addEventListener("click", () => {
+        if (state.chartType === t.key) return;
+        state.chartType = t.key;
+        load();
+      });
+      box.appendChild(button);
+    });
+
+    document.querySelectorAll("#compare-bar .chevron-slot").forEach((el) => (el.innerHTML = Dash.icon("chevron")));
+    $("swap-stats").innerHTML = Dash.icon("swap");
+
+    $("stat-a").addEventListener("change", (e) => {
+      const id = e.target.value;
+      // Picking the second statistic as the first swaps them round.
+      if (state.chartType !== "dumbbell" && id === secondId(state.metricId)) state.vs = state.metricId;
+      goToMetric(id);
+    });
+    $("stat-b").addEventListener("change", (e) => {
+      if (state.chartType === "dumbbell") state.dvs = e.target.value;
+      else state.vs = e.target.value;
+      load();
+    });
+    $("swap-stats").addEventListener("click", () => {
+      const a = state.metricId;
+      const b = secondId(a);
+      if (!topicOfMetric[b]) return;
+      state.vs = a;
+      goToMetric(b);
+    });
+
+    // Play button and year slider.
+    $("play-button").addEventListener("click", () => (state.playing ? stopPlay() : startPlay()));
+    $("year-range").addEventListener("input", (e) => {
+      stopPlay();
+      const wanted = Number(e.target.value);
+      // Snap to the nearest year that has numbers.
+      const year = state.playYears.reduce((best, y) => (Math.abs(y - wanted) < Math.abs(best - wanted) ? y : best), state.playYears[0]);
+      if (year == null || year === state.year) return;
+      state.year = year;
+      state.userYear = true;
+      render({ duration: 300 });
+    });
+
+    // "Two charts": moving the mouse off one chart hides the tooltip on the other too.
+    $("line-chart").addEventListener("mouseleave", () => Dash.hoverLineChart("line-chart-2", null));
+    $("line-chart-2").addEventListener("mouseleave", () => Dash.hoverLineChart("line-chart", null));
+  }
+
+  // Shows the right canvas (and the bits that go with it) for the chart type on screen.
+  let shownType = null;
+  function showChartType(type) {
+    const isLine = LINE_TYPES.includes(type);
+    $("box-main").hidden = !isLine;
+    $("box-second").hidden = type !== "split";
+    $("split-label-1").hidden = type !== "split";
+    $("split-label-2").hidden = type !== "split";
+    $("box-compare").hidden = isLine;
+    $("chart-legend").hidden = type !== "dumbbell";
+    $("line-card").classList.toggle("is-split", type === "split");
+    if (isLine) {
+      Dash.clearCompareChart();
+      $("box-compare").style.minHeight = "";
+    }
+    if (shownType && shownType !== type && !Dash.motion.reduced()) {
+      // A short fade, so a new chart type arrives softly.
+      $("chart-stack").animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], {
+        duration: 320,
+        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+      });
+    }
+    shownType = type;
+  }
+
+  function drawCompare(type, m, second, m2, opts) {
+    const stat = (x) => ({
+      label: x.label,
+      shortLabel: x.shortLabel || x.label,
+      unit: x.unit,
+      format: x.format,
+      reference: x.referenceLine || null,
+      values: valuesOf(state.rowsById[x.id] || []),
+    });
+    const a = stat(m);
+    const b = second === "then" ? Object.assign({}, a, { then: true }) : stat(m2 || m);
+    const lastYear = [m, m2].reduce(
+      (max, x) => (x ? (state.rowsById[x.id] || []).reduce((mx, r) => Math.max(mx, r.year), max) : max),
+      Dash.FIRST_YEAR
+    );
+    const year = state.year || lastYear;
+
+    // Grey countries first (drawn underneath), then yours in the order you picked them.
+    const countries = [];
+    if (state.chart.others) {
+      Dash.COUNTRIES.filter((c) => !c.aggregate && !state.countries.includes(c.code)).forEach((c) =>
+        countries.push({ code: c.code, name: c.name, color: null })
+      );
+    }
+    state.countries.forEach((code) => countries.push({ code, name: countryName[code], color: colorOf(code) }));
+
+    // Titles.
+    const pair = m.label + " and " + lower(m2 ? m2.label : "");
+    const titles = {
+      bubbles: [pair + ", " + year, "Each bubble is a country" + (state.chart.size ? ", sized by population" : "") + ". Press Play to watch the years go by."],
+      trails: [pair + ", " + Math.min(state.since, year) + "–" + year, "Each line is a country's path. The ring marks where it started, the dot where it is in " + year + "."],
+      dumbbell:
+        second === "then"
+          ? [m.label + ", " + state.since + " and " + year, m.unit]
+          : [pair + ", " + year, m.unit],
+      ranks: ["Ranked by " + lower(m.label) + " and by " + lower(m2 ? m2.label : ""), year + ". 1 is the highest. Lines that cross show where the two rankings disagree."],
+    };
+    $("line-title").textContent = titles[type][0];
+    $("line-unit").textContent = titles[type][1];
+    $("compare-chart").setAttribute("aria-label", titles[type][0]);
+
+    // The dumbbell's key: a ring for the first number, a dot for the second.
+    if (type === "dumbbell") {
+      const ring = '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+      const dot = '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/></svg>';
+      const first = second === "then" ? String(state.since) : m.label;
+      const last = second === "then" ? String(year) : m2.label;
+      $("chart-legend").innerHTML = "<span>" + ring + "<span></span></span><span>" + dot + "<span></span></span>";
+      const texts = $("chart-legend").querySelectorAll("span > span");
+      texts[0].textContent = first;
+      texts[1].textContent = last;
+    }
+
+    const result = Dash.drawCompareChart(
+      $("compare-chart"),
+      {
+        kind: type,
+        year,
+        since: state.since,
+        lastYear,
+        a,
+        b,
+        pop: type === "bubbles" && state.chart.size ? valuesOf(state.rowsById.population || []) : null,
+        countries,
+        show: { labels: state.chart.labels, ref: state.chart.ref, log: state.chart.log, zero: state.chart.zero },
+        onPick: (code) => toggleCountry(code, true),
+      },
+      opts
+    );
+    // Dumbbells and rankings get taller when there are many rows.
+    const tall = type === "dumbbell" || type === "ranks";
+    $("box-compare").style.minHeight = tall ? Math.max(320, result.rows * 26 + 80) + "px" : "";
+  }
+
+  function renderPlayBar() {
+    const bar = $("play-bar");
+    const years = state.playYears;
+    bar.hidden = LINE_TYPES.includes(state.loaded ? state.viewType : "lines") || years.length < 2;
+    if (bar.hidden) return;
+    const range = $("year-range");
+    range.min = years[0];
+    range.max = years[years.length - 1];
+    range.value = state.year;
+    $("year-range-value").textContent = state.year;
+    const button = $("play-button");
+    button.innerHTML = Dash.icon(state.playing ? "pause" : "play") + "<span>" + (state.playing ? "Pause" : "Play") + "</span>";
+    button.setAttribute("aria-label", state.playing ? "Pause" : "Play through the years");
+  }
+
+  let playTimer = 0;
+
+  // Steps through the years, one every PLAY_STEP, gliding from each to the next.
+  function startPlay() {
+    const years = state.playYears;
+    if (years.length < 2) return;
+    state.playing = true;
+    state.userYear = true;
+    if (state.year >= years[years.length - 1] || !years.includes(state.year)) {
+      state.year = years[0];
+      render({ duration: 400 });
+    } else {
+      renderPlayBar();
+    }
+    playTimer = setInterval(() => {
+      const list = state.playYears;
+      const i = list.indexOf(state.year);
+      if (i < 0 || i >= list.length - 1) return stopPlay();
+      state.year = list[i + 1];
+      render({ duration: PLAY_STEP, linear: true });
+      if (i + 1 >= list.length - 1) stopPlay();
+    }, PLAY_STEP);
+  }
+
+  function stopPlay() {
+    if (!state.playing && !playTimer) return;
+    clearInterval(playTimer);
+    playTimer = 0;
+    state.playing = false;
+    renderPlayBar();
   }
 
   // ---------- Status line ----------
@@ -700,6 +1088,15 @@
     const opts = options || {};
     const m = metric();
     const token = ++loadToken;
+    stopPlay();
+    // The numbers this view needs: the main statistic, the second one, and
+    // population when bubbles are sized by it. Each is only downloaded once.
+    const type = state.chartType;
+    const second = secondFor(type, m.id);
+    const needed = [m];
+    if (second && second !== "then") needed.push(metricById[second]);
+    if (type === "bubbles" && state.chart.size && metricById.population) needed.push(metricById.population);
+    const metrics = needed.filter((x, i) => needed.findIndex((y) => y.id === x.id) === i);
     if (opts.topicChange) {
       // Only the sidebar changes now; the page swaps in one go when the numbers are here.
       updateSidebar();
@@ -716,20 +1113,28 @@
       showStatus("Loading " + m.label.toLowerCase() + " from the World Bank…");
     }, 150);
 
-    let rows = [];
+    const results = await Promise.allSettled(metrics.map((x) => Dash.loadMetric(x)));
+    const rowsById = {};
     let error = null;
-    try {
-      rows = await Dash.loadMetric(m);
-    } catch (err) {
-      console.error(err);
-      error = err;
-    }
+    let failed = m;
+    results.forEach((result, i) => {
+      rowsById[metrics[i].id] = result.status === "fulfilled" ? result.value : [];
+      if (result.status === "rejected" && !error) {
+        console.error(result.reason);
+        error = result.reason;
+        failed = metrics[i];
+      }
+    });
+    const rows = rowsById[m.id];
     clearTimeout(slow);
     if (token !== loadToken) return; // you picked something else while we waited
 
     const apply = () => {
       state.rows = rows;
+      state.rowsById = rowsById;
       state.viewMetricId = m.id;
+      state.viewType = type;
+      state.viewSecond = second;
       state.loaded = true;
       if (!state.userYear) state.year = null;
       fadeGroup.classList.remove("is-loading");
@@ -737,7 +1142,7 @@
       showStatus(
         error
           ? "Couldn't load " +
-              m.label.toLowerCase() +
+              failed.label.toLowerCase() +
               " from the World Bank. Check your internet connection and reload the page. (" +
               error.message +
               ")"
@@ -773,6 +1178,8 @@
     markSegmented("since-buttons", state.since);
     markSegmented("line-shape", state.lineShape);
     markSegmented("line-width", state.lineWidth);
+    markSegmented("chart-types", state.chartType);
+    renderStatPickers();
   }
 
   function render(options) {
@@ -780,22 +1187,80 @@
     renderChrome();
 
     const m = viewMetric();
-    $("line-title").textContent = m.label + " over time";
-    $("line-unit").textContent = m.unit;
+    const type = state.loaded ? state.viewType : "lines";
+    const second = state.loaded ? state.viewSecond : null;
+    const m2 = second && second !== "then" ? metricById[second] : null;
+    const rowsB = m2 ? (state.rowsById[m2.id] || []).filter((r) => state.countries.includes(r.country)) : [];
 
     const selected = state.rows.filter((r) => state.countries.includes(r.country));
 
     // Year picker: every year that has data for at least one selected country.
-    const years = Array.from(new Set(selected.map((r) => r.year))).sort((a, b) => b - a);
-    if (!state.year || !years.includes(state.year)) state.year = defaultYear(selected, years);
+    // Charts of two statistics need both numbers (or one from a year or two before).
+    let years = Array.from(new Set(selected.map((r) => r.year))).sort((a, b) => b - a);
+    if (m2 && type !== "split") {
+      const valuesB = valuesOf(rowsB);
+      years = years.filter((y) => state.countries.some((code) => Dash.compareNear(valuesB, code, y)));
+    }
+    // (Before the first numbers arrive, keep a year from the address.)
+    if (state.loaded && (!state.year || !years.includes(state.year))) state.year = defaultYear(selected, years);
     renderYearSelect(years);
+    state.playYears = years.filter((y) => y >= state.since).sort((a, b) => a - b);
 
-    // Line chart: one series per selected country, in the order they were picked.
-    // Every series has one point per year from FIRST_YEAR, with null where there's no number,
-    // so the same point always means the same year and can glide to its new value.
-    const lastYear = state.rows.reduce((max, r) => Math.max(max, r.year), Dash.FIRST_YEAR);
+    showChartType(type);
+    let logPossible = true;
+    if (type === "lines") {
+      $("line-title").textContent = m.label + " over time";
+      $("line-unit").textContent = m.unit;
+      logPossible = drawLines("line-chart", m, state.rows, null, opts);
+    } else if (type === "split") {
+      $("line-title").textContent = m.label + " and " + lower(m2 ? m2.label : "") + " over time";
+      $("line-unit").textContent = "Two charts with the years lined up. Hover one to see the same year in both.";
+      $("split-label-1").textContent = m.label + " · " + m.unit;
+      $("split-label-2").textContent = m2 ? m2.label + " · " + m2.unit : "";
+      // Both charts show the same years, so a year sits at the same place in each.
+      const rowsA = state.rows;
+      const rowsOther = m2 ? state.rowsById[m2.id] || [] : [];
+      const shared = sharedYears([selected, rowsB]);
+      logPossible = drawLines("line-chart", m, rowsA, shared, opts, (year) => Dash.hoverLineChart("line-chart-2", year));
+      if (m2) logPossible = drawLines("line-chart-2", m2, rowsOther, shared, opts, (year) => Dash.hoverLineChart("line-chart", year)) && logPossible;
+    } else {
+      drawCompare(type, m, second, m2, opts);
+    }
+    $("line-chart").setAttribute("aria-label", $("line-title").textContent);
+    renderPlayBar();
+
+    renderCountryBar();
+    renderChartOptions(m, logPossible, type, m2);
+    writeHash();
+
+    const ranked = selected
+      .filter((r) => r.year === state.year)
+      .sort((a, b) => b.value - a.value)
+      .map((r) => ({ code: r.country, name: countryName[r.country], value: r.value }));
+    renderKpis(selected, ranked, m.format, opts);
+  }
+
+  // "Fertility rate" -> "fertility rate", but "GDP per person" stays as it is.
+  const lower = (text) => (/^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text);
+
+  // The first and last year with numbers (from "since" on) across some lists of rows.
+  function sharedYears(lists) {
+    const years = [];
+    lists.forEach((rows) => rows.forEach((r) => r.year >= state.since && years.push(r.year)));
+    return years.length ? { min: Math.min(...years), max: Math.max(...years) } : null;
+  }
+
+  /*
+   * Draws one line chart: one line per selected country.
+   * Every series has one point per year from FIRST_YEAR, with null where there's no number,
+   * so the same point always means the same year and can glide to its new value.
+   * Returns whether a log scale is possible (no zero or negative numbers).
+   */
+  function drawLines(canvasId, m, allRows, yearRange, opts, onHover) {
+    const selected = allRows.filter((r) => state.countries.includes(r.country));
+    const lastYear = allRows.reduce((max, r) => Math.max(max, r.year), Dash.FIRST_YEAR);
     const allYears = [];
-    for (let y = Dash.FIRST_YEAR; y <= lastYear; y++) allYears.push(y);
+    for (let y = Dash.FIRST_YEAR; y <= Math.max(lastYear, yearRange ? yearRange.max : 0); y++) allYears.push(y);
     const byKey = new Map(selected.map((r) => [r.country + r.year, r.value]));
     const series = state.countries.map((code) => ({
       code,
@@ -822,9 +1287,11 @@
     const shownYears = inRange.map((r) => r.year);
     // A log scale can't show zero or negative numbers (e.g. deflation).
     const logPossible = !inRange.some((r) => r.value <= 0);
-    const view = shownYears.length
-      ? { min: Math.min(...shownYears), max: Math.max(...shownYears) }
-      : { min: state.since, max: lastYear > state.since ? lastYear : undefined };
+    const view = yearRange
+      ? { min: yearRange.min, max: yearRange.max }
+      : shownYears.length
+        ? { min: Math.min(...shownYears), max: Math.max(...shownYears) }
+        : { min: state.since, max: lastYear > state.since ? lastYear : undefined };
     Object.assign(view, {
       focusYear: state.year,
       dots: state.chart.dots,
@@ -833,19 +1300,12 @@
       zero: state.chart.zero,
       smooth: state.lineShape === "smooth",
       lineWidth: LINE_WIDTHS.find((o) => o.key === state.lineWidth).px,
+      onHover,
+      yWidth: yearRange ? 64 : undefined, // "Two charts": same axis width, so the years line up
     });
     const reference = state.chart.ref ? m.referenceLine : null;
-    Dash.drawLineChart($("line-chart"), series, m.format, reference, view, opts);
-
-    renderCountryBar();
-    renderChartOptions(m, logPossible);
-    writeHash();
-
-    const ranked = selected
-      .filter((r) => r.year === state.year)
-      .sort((a, b) => b.value - a.value)
-      .map((r) => ({ code: r.country, name: countryName[r.country], value: r.value }));
-    renderKpis(selected, ranked, m.format, opts);
+    Dash.drawLineChart($(canvasId), series, m.format, reference, view, opts);
+    return logPossible;
   }
 
   // The latest year where most selected countries have a number.
@@ -1000,13 +1460,16 @@
   }
 
   function downloadCSV() {
+    // Both statistics when the chart shows two.
+    const second = state.viewSecond && state.viewSecond !== "then" ? state.viewSecond : null;
     const rows = state.rows
+      .concat(second ? state.rowsById[second] || [] : [])
       .filter((r) => state.countries.includes(r.country))
-      .sort((a, b) => a.country.localeCompare(b.country) || a.year - b.year);
+      .sort((a, b) => a.metric.localeCompare(b.metric) || a.country.localeCompare(b.country) || a.year - b.year);
     const blob = new Blob([Dash.toCSV(rows)], { type: "text/csv" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "stat-dashboard-" + state.viewMetricId + ".csv";
+    link.download = "stat-dashboard-" + state.viewMetricId + (second ? "-" + second : "") + ".csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -1028,10 +1491,12 @@
   $("chevron-icon").innerHTML = Dash.icon("chevron");
   $("download-csv").innerHTML = Dash.icon("download") + "<span>Download data (CSV)</span>";
   $("year-select").addEventListener("change", (e) => {
+    stopPlay();
     state.year = Number(e.target.value);
     state.userYear = true;
     render();
   });
+  buildCompareControls();
   $("download-csv").addEventListener("click", downloadCSV);
   // Redraw in the new colours when the page switches between light and dark
   // (the switch in the top right corner, or the computer's own setting).
@@ -1047,8 +1512,7 @@
       Object.assign(state, beforePicks);
       switchPicks(beforeTopic, state.topicId);
     }
-    if (state.metricId === beforeMetric) render();
-    else if (state.topicId !== beforeTopic) {
+    if (state.topicId !== beforeTopic && state.metricId !== beforeMetric) {
       const direction = topicIndex[state.topicId] > topicIndex[beforeTopic] ? "forward" : "backward";
       load({ topicChange: true, direction });
     } else load();
