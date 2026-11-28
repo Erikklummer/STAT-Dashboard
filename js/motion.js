@@ -28,7 +28,7 @@ window.Dash = window.Dash || {};
     /*
      * "FLIP": remember where each child of `container` is, run `update`
      * (which may reorder, add or remove children), then slide every child
-     * from where it was to where it is now.
+     * from where it was to where it is now (up, down or sideways).
      */
     flip(container, update, options) {
       const instant = (options && options.instant) || motion.reduced();
@@ -38,24 +38,26 @@ window.Dash = window.Dash || {};
         // Hidden children (no size) count as new: they fade in if they appear.
         Array.from(container.children).forEach((el) => {
           const box = el.getBoundingClientRect();
-          if (box.width || box.height) before.set(el, box.top);
+          if (box.width || box.height) before.set(el, box);
         });
       }
       update();
       if (instant) return;
       Array.from(container.children).forEach((el) => {
-        const oldTop = before.get(el);
+        const old = before.get(el);
         // Stop a slide that's still running; its current spot was measured above.
         el.getAnimations().forEach((a) => a.id === "flip" && a.cancel());
-        if (oldTop === undefined) {
+        if (old === undefined) {
           // A new row fades in (a row that stays hidden has nothing to show).
           if (!el.getClientRects().length) return;
           el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: EASING, id: "flip" });
           return;
         }
-        const dy = oldTop - el.getBoundingClientRect().top;
-        if (Math.abs(dy) < 1) return;
-        el.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], {
+        const now = el.getBoundingClientRect();
+        const dx = old.left - now.left;
+        const dy = old.top - now.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+        el.animate([{ transform: "translate(" + dx + "px, " + dy + "px)" }, { transform: "none" }], {
           duration: DURATION,
           easing: EASING,
           id: "flip",

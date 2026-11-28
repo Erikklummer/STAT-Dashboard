@@ -19,6 +19,7 @@
   --error-soft: #fdecea;
   --shadow-raised: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.04);
   --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 3px rgb(0 0 0 / 0.04);
+  --shadow-popover: 0 0 0 1px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.12);
 
   /* Country colours, in a fixed order tested to stay distinct for colour-blind readers. */
   --series-1: #257de0;
@@ -55,6 +56,7 @@
     --error-soft: #3a1d1b;
     --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.06);
+    --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5);
     --series-1: #338ced;
     --series-2: #e76624;
     --series-3: #00a888;
@@ -82,6 +84,7 @@
   --error-soft: #3a1d1b;
   --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5);
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -722,10 +725,25 @@ theme-switch:not(:defined) {
 
 /* ---------- Cards ---------- */
 
+/* The country bar sits on top of the chart; the settings panel runs down the right. */
 .chart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 272px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "countries settings"
+    "chart settings";
   gap: 20px;
+}
+
+.country-bar {
+  grid-area: countries;
+}
+.line-card {
+  grid-area: chart;
+}
+.settings {
+  grid-area: settings;
 }
 
 .card {
@@ -1070,9 +1088,89 @@ theme-switch:not(:defined) {
   color: var(--text-secondary);
 }
 
+/* ---------- Country bar ---------- */
+
+.country-bar {
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.country-bar-title {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Chips and the "Add a country" box share one row and wrap onto the next. */
+.country-bar-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.country-chips {
+  display: contents;
+  list-style: none;
+}
+
+.country-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.chip-value {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.chip-remove .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.chip-remove:active {
+  transform: scale(0.94);
+}
+
+.chip-remove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* "Add a country": a search box with a list that opens under it. */
+.country-picker {
+  position: relative;
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
 .country-search {
-  align-self: stretch;
   height: 34px;
+  border-radius: 999px;
   cursor: text;
 }
 
@@ -1097,81 +1195,89 @@ theme-switch:not(:defined) {
   }
 }
 
-/* "No country matches ..." takes no room until there's something to say. */
-#country-empty:empty {
+.country-options {
   position: absolute;
-}
-
-/* Countries: a short scrolling list; the next row peeks in at the bottom. */
-.country-list {
-  align-self: stretch;
-  max-height: 15.5rem;
-  margin: 0 -8px;
-  padding: 0;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 240px;
+  max-height: 18rem;
+  margin: 0;
+  padding: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  transform-origin: top center;
 }
 
-.country-option {
+.country-options[hidden] {
+  display: none;
+}
+
+/* The list opens with a short fade and grow, from where you clicked. */
+@media (prefers-reduced-motion: no-preference) {
+  .country-options {
+    animation: options-in 150ms var(--ease-out);
+  }
+}
+@keyframes options-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+  }
+}
+
+.country-opt {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-  padding: 4px 8px;
+  min-height: 34px;
+  padding: 4px 10px;
   border-radius: 8px;
   font-size: 0.875rem;
   cursor: pointer;
 }
 
-.country-option input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  cursor: inherit;
+.country-opt.is-active {
+  background: var(--surface-hover);
 }
 
-/* Where tick boxes can take the country's colour, the extra dot isn't needed. */
-@supports (accent-color: red) {
-  .country-option {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .country-option .swatch {
-    display: none;
-  }
-}
-
-.country-option:has(input:disabled) {
+.country-opt[aria-disabled="true"] {
+  color: var(--text-secondary);
   cursor: not-allowed;
 }
 
-li:not(.is-on) .country-option {
-  color: var(--text-secondary);
+.opt-check {
+  display: flex;
 }
 
-li:not(.is-on) .swatch {
-  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+.opt-check .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.25;
 }
 
-/* A thin line between the ticked countries and the rest (counting only rows the search shows). */
-.country-list:has(> li.is-on:not([hidden])) > li:nth-child(1 of :not(.is-on):not([hidden])) {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--border);
-}
-
-.country-name {
+.opt-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.country-value {
+.opt-value {
   color: var(--text-secondary);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* "No country matches ..." takes no room until there's something to say. */
+#country-empty:empty {
+  display: none;
 }
 
 /* On/off switches */
@@ -1262,8 +1368,12 @@ li:not(.is-on) .swatch {
 }
 
 @media (hover: hover) {
-  .country-option:not(:has(input:disabled)):hover {
-    background: var(--surface-muted);
+  .country-opt:not([aria-disabled="true"]):hover {
+    background: var(--surface-hover);
+  }
+  .chip-remove:not(:disabled):hover {
+    background: var(--surface-hover);
+    color: var(--text);
   }
 }
 
@@ -1279,29 +1389,29 @@ li:not(.is-on) .swatch {
 @container (max-width: 760px) {
   .chart-grid {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "countries"
+      "chart"
+      "settings";
   }
 }
 
-/* Under the chart there's room for two columns: countries left, the rest right. */
+/* Under the chart there's room for the settings in two columns. */
 @container (min-width: 521px) and (max-width: 760px) {
   .settings {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "title title"
-      "countries years"
-      "countries focus"
-      "countries lines"
-      "countries show"
+      "years lines"
+      "focus show"
       "download download";
     align-items: start;
     column-gap: 32px;
   }
   .settings > h2 {
     grid-area: title;
-  }
-  .setting-countries {
-    grid-area: countries;
   }
   .setting-years {
     grid-area: years;
@@ -1317,9 +1427,6 @@ li:not(.is-on) .swatch {
   }
   .settings > .settings-download {
     grid-area: download;
-  }
-  .country-list {
-    max-height: 22rem;
   }
 }
 

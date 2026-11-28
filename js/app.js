@@ -477,58 +477,13 @@
 
   // One row per country, made once and reused, so a ticked country can slide
   // up to join the others.
-  const countryRows = {};
+  // ---------- Country bar (above the chart) ----------
+  // The picked countries are chips in their line colour, each with its number
+  // in the focus year and a × to take it off. "Add a country" opens a list you
+  // can search; picking from it adds a country (or takes it off again).
 
-  function renderCountryList(selected, format) {
-    const list = $("country-list");
-    const full = state.countries.length >= Dash.MAX_COUNTRIES;
-    $("country-count").textContent = state.countries.length + " of " + Dash.MAX_COUNTRIES;
-
-    // Ticked countries first (in the order you picked them), then the rest.
-    const order = state.countries.concat(Dash.COUNTRIES.map((c) => c.code).filter((c) => !state.countries.includes(c)));
-    const focused = document.activeElement && list.contains(document.activeElement) ? document.activeElement : null;
-
-    Dash.motion.flip(list, () => {
-      order.forEach((code) => {
-        let li = countryRows[code];
-        if (!li) {
-          li = document.createElement("li");
-          li.innerHTML =
-            '<label class="country-option"><input type="checkbox" /><span class="swatch" aria-hidden="true"></span>' +
-            '<span class="country-name"></span><span class="country-value"></span></label>';
-          const input = li.querySelector("input");
-          input.value = code;
-          input.addEventListener("change", () => toggleCountry(code, input.checked));
-          li.querySelector(".country-name").textContent = countryName[code];
-          countryRows[code] = li;
-        }
-        const on = state.countries.includes(code);
-        const input = li.querySelector("input");
-        input.checked = on;
-        // You can't untick the last country, or tick a 9th one.
-        input.disabled = (on && state.countries.length === 1) || (!on && full);
-        input.style.accentColor = on ? colorVar(code) : "";
-        li.classList.toggle("is-on", on);
-        li.querySelector(".swatch").style.background = on ? colorVar(code) : "transparent";
-
-        const valueEl = li.querySelector(".country-value");
-        if (on && state.loaded) {
-          const v = valueAt(selected, code, state.year);
-          valueEl.textContent = v == null ? "No data" : Dash.formatValue(v, format);
-        } else {
-          valueEl.textContent = "";
-        }
-
-        // Move the row into place. moveBefore keeps keyboard focus where supported.
-        if (list.moveBefore && li.parentNode === list) list.moveBefore(li, null);
-        else list.appendChild(li);
-      });
-      applyCountryFilter();
-    });
-    if (focused && document.activeElement !== focused) focused.focus();
-  }
-
-  // ---------- Country search ----------
+  const chipEls = {};
+  let activeOption = null; // the country the arrow keys are on in the open list
 
   // Matches the start of any word ("king" finds United Kingdom), the code
   // ("usa") or the initials ("uk", "eu"). Accents don't matter.
@@ -557,44 +512,186 @@
     );
   }
 
-  // Hides the rows that don't match what's typed in the search box.
-  function applyCountryFilter() {
-    const query = fold(state.countryQuery);
-    let shown = 0;
-    Object.keys(countryRows).forEach((code) => {
-      const match = countryMatches(code, query);
-      countryRows[code].hidden = !match;
-      if (match) shown++;
-    });
-    $("country-empty").textContent = shown ? "" : "No country matches \u201c" + state.countryQuery.trim() + "\u201d.";
+  // A country's number in the focus year, as text ("" before the numbers arrive).
+  function valueText(code) {
+    if (!state.loaded) return "";
+    const v = valueAt(state.rows, code, state.year);
+    return v == null ? "No data" : Dash.formatValue(v, viewMetric().format);
   }
 
-  function buildCountrySearch() {
-    $("country-search-icon").innerHTML = Dash.icon("search");
+  function renderCountryBar() {
+    const list = $("country-chips");
+    const onlyOne = state.countries.length === 1;
+    $("country-count").textContent = state.countries.length + " of " + Dash.MAX_COUNTRIES;
+    const focused = document.activeElement && list.contains(document.activeElement) ? document.activeElement : null;
+
+    Dash.motion.flip(list, () => {
+      // Chips of countries that were taken off go away; the rest slide together.
+      Object.keys(chipEls).forEach((code) => {
+        if (state.countries.includes(code)) return;
+        chipEls[code].remove();
+        delete chipEls[code];
+      });
+      state.countries.forEach((code) => {
+        let li = chipEls[code];
+        if (!li) {
+          li = document.createElement("li");
+          li.className = "country-chip";
+          li.innerHTML =
+            '<span class="swatch" aria-hidden="true"></span><span class="chip-name"></span>' +
+            '<span class="chip-value"></span><button type="button" class="chip-remove"></button>';
+          li.querySelector(".chip-name").textContent = countryName[code];
+          const remove = li.querySelector(".chip-remove");
+          remove.innerHTML = Dash.icon("close");
+          remove.setAttribute("aria-label", "Remove " + countryName[code]);
+          remove.addEventListener("click", () => removeCountry(code));
+          chipEls[code] = li;
+        }
+        li.querySelector(".swatch").style.background = colorVar(code);
+        li.querySelector(".chip-value").textContent = valueText(code);
+        // The last country can't be taken off.
+        const remove = li.querySelector(".chip-remove");
+        remove.disabled = onlyOne;
+        remove.title = onlyOne ? "One country always stays on the chart" : "";
+        // In the order you picked them. moveBefore keeps keyboard focus where supported.
+        if (list.moveBefore && li.parentNode === list) list.moveBefore(li, null);
+        else list.appendChild(li);
+      });
+    });
+    if (focused && focused.isConnected && document.activeElement !== focused) focused.focus();
+    if (!$("country-options").hidden) renderOptions();
+  }
+
+  // × on a chip. Keyboard focus moves to the next chip's ×, or to the search box.
+  function removeCountry(code) {
+    const i = state.countries.indexOf(code);
+    const neighbour = state.countries[i + 1] || state.countries[i - 1];
+    const hadFocus = chipEls[code] && chipEls[code].contains(document.activeElement);
+    toggleCountry(code, false);
+    if (!hadFocus) return;
+    const next = neighbour && chipEls[neighbour] && chipEls[neighbour].querySelector(".chip-remove");
+    (next && !next.disabled ? next : $("country-search")).focus();
+  }
+
+  // ----- The "Add a country" list -----
+
+  const matchingCodes = () => Dash.COUNTRIES.map((c) => c.code).filter((c) => countryMatches(c, fold(state.countryQuery)));
+
+  // Can this country be picked (or unpicked) right now?
+  function selectable(code) {
+    const on = state.countries.includes(code);
+    return on ? state.countries.length > 1 : state.countries.length < Dash.MAX_COUNTRIES;
+  }
+
+  function renderOptions() {
+    const box = $("country-options");
     const input = $("country-search");
+    const codes = matchingCodes();
+    const full = state.countries.length >= Dash.MAX_COUNTRIES;
+    if (activeOption && !codes.includes(activeOption)) activeOption = null;
+    // While you type, Enter picks the first match you can pick.
+    if (!activeOption && state.countryQuery.trim()) activeOption = codes.find(selectable) || null;
+
+    box.innerHTML = "";
+    codes.forEach((code) => {
+      const on = state.countries.includes(code);
+      const li = document.createElement("li");
+      li.id = "country-option-" + code;
+      li.className = "country-opt";
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", String(on));
+      if (!selectable(code)) li.setAttribute("aria-disabled", "true");
+      li.classList.toggle("is-active", code === activeOption);
+      li.innerHTML = '<span class="opt-check" aria-hidden="true"></span><span class="opt-name"></span><span class="opt-value"></span>';
+      if (on) {
+        const check = li.querySelector(".opt-check");
+        check.innerHTML = Dash.icon("check");
+        check.style.color = colorVar(code);
+      }
+      li.querySelector(".opt-name").textContent = countryName[code];
+      li.querySelector(".opt-value").textContent = valueText(code);
+      li.addEventListener("pointerdown", (e) => e.preventDefault()); // keep the typing cursor in the box
+      li.addEventListener("click", () => pickOption(code));
+      box.appendChild(li);
+    });
+
+    if (activeOption) {
+      input.setAttribute("aria-activedescendant", "country-option-" + activeOption);
+      $("country-option-" + activeOption).scrollIntoView({ block: "nearest" });
+    } else {
+      input.removeAttribute("aria-activedescendant");
+    }
+    $("country-empty").textContent = !codes.length
+      ? "No country matches \u201c" + state.countryQuery.trim() + "\u201d."
+      : full
+        ? "That's " + Dash.MAX_COUNTRIES + ", the most the chart can show. Remove one to add another."
+        : "";
+  }
+
+  function openOptions() {
+    const box = $("country-options");
+    if (!box.hidden) return;
+    box.hidden = false;
+    $("country-search").setAttribute("aria-expanded", "true");
+    renderOptions();
+  }
+
+  function closeOptions() {
+    $("country-options").hidden = true;
+    const input = $("country-search");
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    activeOption = null;
+    $("country-empty").textContent = "";
+  }
+
+  function pickOption(code) {
+    if (!selectable(code)) return;
+    activeOption = code;
+    // Empty the box, so the next country can be typed straight away.
+    $("country-search").value = "";
+    state.countryQuery = "";
+    toggleCountry(code, !state.countries.includes(code)); // redraws the chips and the list
+  }
+
+  function buildCountryBar() {
+    $("country-search-icon").innerHTML = Dash.icon("plus");
+    const input = $("country-search");
+    input.addEventListener("focus", openOptions);
+    input.addEventListener("click", openOptions);
+    input.addEventListener("blur", closeOptions);
     input.addEventListener("input", () => {
       state.countryQuery = input.value;
-      applyCountryFilter();
-      $("country-list").scrollTop = 0;
+      activeOption = null;
+      openOptions();
+      renderOptions();
+      $("country-options").scrollTop = 0;
     });
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && input.value) {
-        // Escape empties the box (and doesn't close anything else).
+      const open = !$("country-options").hidden;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        openOptions();
+        const codes = matchingCodes();
+        if (!codes.length) return;
+        const i = codes.indexOf(activeOption);
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        activeOption = i === -1 ? codes[step > 0 ? 0 : codes.length - 1] : codes[(i + step + codes.length) % codes.length];
+        renderOptions();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (open && activeOption) pickOption(activeOption);
+      } else if (e.key === "Escape" && open) {
+        // Escape empties the box first, then closes the list.
         e.preventDefault();
         e.stopPropagation();
-        input.value = "";
-        state.countryQuery = "";
-        applyCountryFilter();
-      } else if (e.key === "Enter") {
-        // Enter ticks the first matching country that isn't ticked yet,
-        // then selects the text so you can type the next one.
-        e.preventDefault();
-        const query = fold(state.countryQuery);
-        if (!query || state.countries.length >= Dash.MAX_COUNTRIES) return;
-        const code = Dash.COUNTRIES.map((c) => c.code).find((c) => !state.countries.includes(c) && countryMatches(c, query));
-        if (code) {
-          toggleCountry(code, true);
-          input.select();
+        if (input.value) {
+          input.value = "";
+          state.countryQuery = "";
+          activeOption = null;
+          renderOptions();
+        } else {
+          closeOptions();
         }
       }
     });
@@ -1132,7 +1229,7 @@
     $("line-chart").setAttribute("aria-label", $("line-title").textContent);
     renderPlayBar();
 
-    renderCountryList(selected, m.format);
+    renderCountryBar();
     renderChartOptions(m, logPossible, type, m2);
     writeHash();
 
@@ -1390,7 +1487,7 @@
   buildSidebar();
   buildSegmentedRows();
   buildChartOptions();
-  buildCountrySearch();
+  buildCountryBar();
   $("chevron-icon").innerHTML = Dash.icon("chevron");
   $("download-csv").innerHTML = Dash.icon("download") + "<span>Download data (CSV)</span>";
   $("year-select").addEventListener("change", (e) => {
