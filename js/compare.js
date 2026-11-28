@@ -506,6 +506,15 @@ window.Dash = window.Dash || {};
       interaction: { mode: "index", axis: "y", intersect: false },
       tooltip: {
         filter: (item) => item.datasetIndex > 0,
+        // A rise since the earlier year is written in green, a fall in red.
+        footerColor: (ctx) => {
+          const items = ctx.tooltip && ctx.tooltip.dataPoints;
+          const r = b.then && items && items.length ? rows[items[0].dataIndex] : null;
+          const change = r ? Dash.formatChange(r.one.value, r.two.value, a.format) : null;
+          if (change && change.direction === "up") return Dash.cssColor("--up");
+          if (change && change.direction === "down") return Dash.cssColor("--down");
+          return t.textSecondary;
+        },
         callbacks: {
           title: (items) => (items.length ? rows[items[0].dataIndex].c.name : ""),
           label: (item) => {
@@ -693,7 +702,7 @@ window.Dash = window.Dash || {};
           bigYear: {},
           nameLabels: { enabled: false },
           rankLabels: { enabled: false },
-          tooltip: Object.assign(Dash.chartTooltipStyle(t), spec.tooltip, { footerColor: t.textSecondary, footerFont: { weight: "400" } }),
+          tooltip: Object.assign(Dash.chartTooltipStyle(t), { footerColor: t.textSecondary }, spec.tooltip, { footerFont: { weight: "400" } }),
         },
         spec.plugins || {}
       ),
