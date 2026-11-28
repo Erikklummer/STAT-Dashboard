@@ -16,6 +16,22 @@
   // The search box above the topics appears once there are more topics than this.
   const SEARCH_FROM = 7;
 
+  /*
+   * The switches under "Show" in the chart settings panel.
+   *   key:   short name, also used in the page address (#show=avg,dots)
+   *   label: the text next to the switch (can depend on the metric)
+   *   on:    whether it starts switched on
+   *   only:  (optional) show this switch only for some metrics
+   */
+  const CHART_OPTIONS = [
+    { key: "avg", label: () => "Average line", on: false },
+    { key: "dots", label: () => "Dots on each year", on: false },
+    { key: "labels", label: () => "Names at line ends", on: true },
+    { key: "ref", label: (m) => (m.referenceLine ? m.referenceLine.label : ""), on: true, only: (m) => Boolean(m.referenceLine) },
+    { key: "log", label: () => "Log scale", on: false },
+    { key: "zero", label: () => "Start axis at zero", on: false },
+  ];
+
   const countryName = Object.fromEntries(Dash.COUNTRIES.map((c) => [c.code, c.name]));
   const validCodes = new Set(Dash.COUNTRIES.map((c) => c.code));
   const metricById = Object.fromEntries(Dash.METRICS.map((m) => [m.id, m]));
@@ -35,7 +51,8 @@
     viewMetricId: null, // the metric whose numbers are on screen
     rows: [],
     loaded: false,
-    sort: { key: "end", dir: "desc" },
+    // Chart settings from the panel, e.g. { avg: false, dots: false, labels: true, ... }
+    chart: Object.fromEntries(CHART_OPTIONS.map((o) => [o.key, o.on])),
   };
 
   const topic = () => topicById[state.topicId];
@@ -65,6 +82,10 @@
     const year = Number(params.get("year"));
     state.year = year > 0 ? year : null;
     state.userYear = year > 0;
+    if (params.has("show")) {
+      const on = params.get("show").split(",");
+      CHART_OPTIONS.forEach((o) => (state.chart[o.key] = on.includes(o.key)));
+    }
   }
 
   function hashFor(topicId, metricId) {
@@ -79,6 +100,10 @@
   function writeHash() {
     let hash = hashFor(state.topicId, state.metricId);
     if (state.userYear && state.year) hash += "&year=" + state.year;
+    // Chart settings go in the address only when they differ from the defaults.
+    if (CHART_OPTIONS.some((o) => state.chart[o.key] !== o.on)) {
+      hash += "&show=" + CHART_OPTIONS.filter((o) => state.chart[o.key]).map((o) => o.key).join(",");
+    }
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -229,7 +254,6 @@
     const direction = topicIndex[id] > topicIndex[state.topicId] ? "forward" : "backward";
     state.topicId = id;
     state.metricId = topicById[id].metrics[0];
-    state.sort = { key: "end", dir: "desc" };
     load({ topicChange: true, direction });
   }
 
@@ -278,56 +302,101 @@
     box.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.metric === state.metricId)));
   }
 
-  function renderCountries() {
-    const list = $("country-chips");
-    list.innerHTML = "";
-    state.countries.forEach((code) => {
-      const li = document.createElement("li");
-      li.className = "chip";
-      li.appendChild(swatch(code));
-      li.appendChild(document.createTextNode(countryName[code]));
-      if (state.countries.length > 1) {
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "chip-remove";
-        remove.setAttribute("aria-label", "Remove " + countryName[code]);
-        remove.innerHTML = Dash.icon("close");
-        remove.addEventListener("click", () => {
-          const index = state.countries.indexOf(code);
-          state.countries = state.countries.filter((c) => c !== code);
-          render();
-          // Keep keyboard focus nearby instead of losing it with the removed chip.
-          const buttons = list.querySelectorAll(".chip-remove");
-          const next = buttons[Math.min(index, buttons.length - 1)];
-          (next || $("add-country-select")).focus();
-        });
-        li.appendChild(remove);
-      }
-      list.appendChild(li);
-    });
+  // ----- Chart settings panel -----
 
-    const select = $("add-country-select");
+  // One row per country, made once and reused, so a ticked country can slide
+  // up to join the others.
+  const countryRows = {};
+
+  function renderCountryList(selected, format) {
+    const list = $("country-list");
     const full = state.countries.length >= Dash.MAX_COUNTRIES;
-    select.innerHTML = "";
-    const first = document.createElement("option");
-    first.value = "";
-    first.textContent = full ? "Max " + Dash.MAX_COUNTRIES + " countries" : "Add country";
-    select.appendChild(first);
-    Dash.COUNTRIES.filter((c) => !state.countries.includes(c.code)).forEach((c) => {
-      const option = document.createElement("option");
-      option.value = c.code;
-      option.textContent = c.name;
-      select.appendChild(option);
+    $("country-count").textContent = state.countries.length + " of " + Dash.MAX_COUNTRIES;
+
+    // Ticked countries first (in the order you picked them), then the rest.
+    const order = state.countries.concat(Dash.COUNTRIES.map((c) => c.code).filter((c) => !state.countries.includes(c)));
+    const focused = document.activeElement && list.contains(document.activeElement) ? document.activeElement : null;
+
+    Dash.motion.flip(list, () => {
+      order.forEach((code) => {
+        let li = countryRows[code];
+        if (!li) {
+          li = document.createElement("li");
+          li.innerHTML =
+            '<label class="country-option"><input type="checkbox" /><span class="swatch" aria-hidden="true"></span>' +
+            '<span class="country-name"></span><span class="country-value"></span></label>';
+          const input = li.querySelector("input");
+          input.value = code;
+          input.addEventListener("change", () => toggleCountry(code, input.checked));
+          li.querySelector(".country-name").textContent = countryName[code];
+          countryRows[code] = li;
+        }
+        const on = state.countries.includes(code);
+        const input = li.querySelector("input");
+        input.checked = on;
+        // You can't untick the last country, or tick a 9th one.
+        input.disabled = (on && state.countries.length === 1) || (!on && full);
+        input.style.accentColor = on ? colorVar(code) : "";
+        li.classList.toggle("is-on", on);
+        li.querySelector(".swatch").style.background = on ? colorVar(code) : "transparent";
+
+        const valueEl = li.querySelector(".country-value");
+        if (on && state.loaded) {
+          const v = valueAt(selected, code, state.year);
+          valueEl.textContent = v == null ? "No data" : Dash.formatValue(v, format);
+        } else {
+          valueEl.textContent = "";
+        }
+
+        // Move the row into place. moveBefore keeps keyboard focus where supported.
+        if (list.moveBefore && li.parentNode === list) list.moveBefore(li, null);
+        else list.appendChild(li);
+      });
     });
-    select.disabled = full;
-    $("add-country").classList.toggle("is-disabled", full);
+    if (focused && document.activeElement !== focused) focused.focus();
   }
 
-  function addCountry(code) {
-    if (!code || state.countries.includes(code) || state.countries.length >= Dash.MAX_COUNTRIES) return;
-    state.countries = state.countries.concat(code);
+  function toggleCountry(code, on) {
+    if (on && !state.countries.includes(code) && state.countries.length < Dash.MAX_COUNTRIES) {
+      state.countries = state.countries.concat(code);
+    } else if (!on && state.countries.length > 1) {
+      state.countries = state.countries.filter((c) => c !== code);
+    }
     render();
-    $("add-country-select").focus();
+  }
+
+  // The "Show" switches. Built once; render() keeps them in step.
+  function buildChartOptions() {
+    const box = $("chart-options");
+    CHART_OPTIONS.forEach((o) => {
+      const label = document.createElement("label");
+      label.className = "switch-row";
+      label.dataset.key = o.key;
+      label.innerHTML = '<span class="switch-text"></span><input type="checkbox" switch role="switch" />';
+      const input = label.querySelector("input");
+      input.addEventListener("change", () => {
+        state.chart[o.key] = input.checked;
+        render();
+      });
+      box.appendChild(label);
+    });
+  }
+
+  function renderChartOptions(m, logPossible) {
+    document.querySelectorAll("#chart-options .switch-row").forEach((row) => {
+      const o = CHART_OPTIONS.find((x) => x.key === row.dataset.key);
+      const input = row.querySelector("input");
+      row.hidden = o.only ? !o.only(m) : false;
+      row.querySelector(".switch-text").textContent = o.label(m);
+      input.checked = state.chart[o.key];
+      if (o.key === "log") {
+        input.disabled = !logPossible;
+        row.title = logPossible ? "" : "Not possible when a number is zero or below";
+        if (!logPossible) input.checked = false;
+      }
+      if (o.key === "zero") input.disabled = state.chart.log && logPossible;
+      row.classList.toggle("is-disabled", input.disabled);
+    });
   }
 
   // ---------- Status line ----------
@@ -400,10 +469,7 @@
     };
 
     if (opts.topicChange) {
-      // Hold the bars' own transitions so only the soft slide plays.
-      $("main").classList.add("is-instant");
       Dash.motion.viewTransition(apply, opts.direction, () => {
-        $("main").classList.remove("is-instant");
         // Move keyboard focus to the new content, as a page change would.
         $("main").focus({ preventScroll: true });
       });
@@ -414,13 +480,12 @@
 
   // ---------- Drawing ----------
 
-  // Picked things: sidebar, tabs, chips, title. Cheap, and shown immediately.
+  // Picked things: sidebar, tabs, title. Cheap, and shown immediately.
   function renderChrome() {
     const t = topic();
     assignSlots();
     updateSidebar();
     renderMetricTabs();
-    renderCountries();
     document.title = t.label + " · STAT Dashboard";
     $("topic-title").textContent = t.label;
     $("topic-subtitle").textContent = t.description;
@@ -437,9 +502,13 @@
     const m = viewMetric();
     $("line-title").textContent = m.label + " over time";
     $("line-unit").textContent = m.unit;
-    $("rank-unit").textContent = m.unit;
 
     const selected = state.rows.filter((r) => state.countries.includes(r.country));
+
+    // Year picker: every year that has data for at least one selected country.
+    const years = Array.from(new Set(selected.map((r) => r.year))).sort((a, b) => b - a);
+    if (!state.year || !years.includes(state.year)) state.year = defaultYear(selected, years);
+    renderYearSelect(years);
 
     // Line chart: one series per selected country, in the order they were picked.
     // Every series has one point per year from FIRST_YEAR, with null where there's no number,
@@ -454,32 +523,47 @@
       color: colorOf(code),
       data: allYears.map((y) => ({ x: y, y: byKey.has(code + y) ? byKey.get(code + y) : null })),
     }));
-    const shownYears = selected.filter((r) => r.year >= state.since).map((r) => r.year);
+
+    // Optional dashed average of the countries that have a number that year.
+    if (state.chart.avg && state.countries.length > 1) {
+      series.push({
+        code: "__average",
+        name: "Average",
+        color: Dash.cssColor("--text-secondary"),
+        dashed: true,
+        data: allYears.map((y) => {
+          const values = state.countries.filter((c) => byKey.has(c + y)).map((c) => byKey.get(c + y));
+          return { x: y, y: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null };
+        }),
+      });
+    }
+
+    const inRange = selected.filter((r) => r.year >= state.since);
+    const shownYears = inRange.map((r) => r.year);
+    // A log scale can't show zero or negative numbers (e.g. deflation).
+    const logPossible = !inRange.some((r) => r.value <= 0);
     const view = shownYears.length
       ? { min: Math.min(...shownYears), max: Math.max(...shownYears) }
       : { min: state.since, max: lastYear > state.since ? lastYear : undefined };
-    Dash.drawLineChart($("line-chart"), series, m.format, m.referenceLine, view, opts);
-    renderLegend(selected);
+    Object.assign(view, {
+      focusYear: state.year,
+      dots: state.chart.dots,
+      labels: state.chart.labels,
+      log: state.chart.log && logPossible,
+      zero: state.chart.zero,
+    });
+    const reference = state.chart.ref ? m.referenceLine : null;
+    Dash.drawLineChart($("line-chart"), series, m.format, reference, view, opts);
 
-    // Year picker: every year that has data for at least one selected country.
-    const years = Array.from(new Set(selected.map((r) => r.year))).sort((a, b) => b - a);
-    if (!state.year || !years.includes(state.year)) state.year = defaultYear(selected, years);
-    renderYearSelect(years);
+    renderCountryList(selected, m.format);
+    renderChartOptions(m, logPossible);
     writeHash();
 
     const ranked = selected
       .filter((r) => r.year === state.year)
       .sort((a, b) => b.value - a.value)
       .map((r) => ({ code: r.country, name: countryName[r.country], value: r.value }));
-    $("rank-title").textContent = state.year ? "Ranking in " + state.year : "Ranking";
-    renderRanking(ranked, m.format, opts);
-
-    const missing = state.countries.filter((c) => !ranked.some((r) => r.code === c)).map((c) => countryName[c]);
-    $("rank-missing").textContent =
-      state.rows.length && missing.length ? "No data for " + state.year + ": " + missing.join(", ") + "." : "";
-
     renderKpis(selected, ranked, m.format, opts);
-    renderTable(selected, m.format, opts);
   }
 
   // The latest year where most selected countries have a number.
@@ -512,18 +596,6 @@
     select.value = state.year;
   }
 
-  function renderLegend(selected) {
-    const ul = $("line-legend");
-    ul.innerHTML = "";
-    state.countries.forEach((code) => {
-      const hasData = selected.some((r) => r.country === code && r.year >= state.since);
-      const li = document.createElement("li");
-      li.appendChild(swatch(code));
-      li.appendChild(document.createTextNode(countryName[code] + (state.rows.length && !hasData ? " (no data)" : "")));
-      ul.appendChild(li);
-    });
-  }
-
   // ----- Headline numbers (the four tiles at the top) -----
 
   function valueAt(rows, code, year) {
@@ -552,8 +624,6 @@
     }
     return Array.from(box.children);
   }
-
-  const signed = (change) => (change.direction === "down" ? "−" : change.direction === "up" ? "+" : "") + change.text;
 
   function renderKpis(selected, ranked, format, opts) {
     const y = state.year;
@@ -647,229 +717,6 @@
     });
   }
 
-  // ----- Ranking list (HTML bars that glide to their new length and place) -----
-
-  const rankRows = {};
-
-  function renderRanking(ranked, format, opts) {
-    const list = $("rank-list");
-    const values = ranked.map((r) => r.value);
-    const lo = Math.min(0, ...values);
-    const hi = Math.max(0, ...values);
-    const span = hi - lo || 1;
-
-    Dash.motion.flip(
-      list,
-      () => {
-        // Remove rows for countries that are no longer in the list.
-        Object.keys(rankRows).forEach((code) => {
-          if (!ranked.some((r) => r.code === code)) {
-            rankRows[code].remove();
-            delete rankRows[code];
-          }
-        });
-
-        ranked.forEach((r) => {
-          let li = rankRows[r.code];
-          if (!li) {
-            li = document.createElement("li");
-            li.className = "rank-row";
-            li.innerHTML =
-              '<div class="rank-top"><span class="rank-name"></span><span class="rank-value"></span></div>' +
-              '<div class="rank-track" aria-hidden="true"><span class="rank-zero"></span><span class="rank-bar"></span></div>';
-            rankRows[r.code] = li;
-          }
-          const name = li.querySelector(".rank-name");
-          name.innerHTML = "";
-          name.append(swatch(r.code), document.createTextNode(r.name));
-          li.querySelector(".rank-value").textContent = Dash.formatValue(r.value, format, "long");
-          const bar = li.querySelector(".rank-bar");
-          bar.style.left = ((Math.min(r.value, 0) - lo) / span) * 100 + "%";
-          bar.style.width = (Math.abs(r.value) / span) * 100 + "%";
-          bar.style.background = colorVar(r.code);
-          const zero = li.querySelector(".rank-zero");
-          zero.hidden = lo === 0;
-          zero.style.left = (-lo / span) * 100 + "%";
-          list.appendChild(li); // appending an existing row moves it into ranked order
-        });
-      },
-      opts
-    );
-
-    list.classList.toggle("is-empty", !ranked.length);
-    list.dataset.empty = state.loaded ? "No data for this year." : "Loading…";
-  }
-
-  // ----- Table -----
-
-  const COLUMNS = [
-    { key: "name", label: "Country", sortable: true },
-    { key: "start", label: "", numeric: true, sortable: true },
-    { key: "end", label: "", numeric: true, sortable: true },
-    { key: "change", label: "Change", numeric: true, sortable: true },
-    { key: "trend", label: "Trend", sortable: false },
-  ];
-
-  const tableRows = {};
-
-  function renderTable(selected, format, opts) {
-    const y = state.year;
-    const rows = state.countries.map((code) => {
-      const start = startOf(selected, code);
-      const end = valueAt(selected, code, y);
-      const change = start && start.year < y ? Dash.formatChange(start.value, end, format) : null;
-      return {
-        code,
-        name: countryName[code],
-        start,
-        end,
-        change,
-        points: selected.filter((r) => r.country === code && r.year >= state.since && r.year <= (y || Infinity)).sort((a, b) => a.year - b.year),
-      };
-    });
-
-    // Sort
-    const { key, dir } = state.sort;
-    const sign = dir === "asc" ? 1 : -1;
-    const sortValue = (r) =>
-      key === "name" ? r.name : key === "start" ? (r.start ? r.start.value : null) : key === "end" ? r.end : r.change ? r.change.amount : null;
-    rows.sort((a, b) => {
-      const va = sortValue(a);
-      const vb = sortValue(b);
-      if (va == null && vb == null) return 0;
-      if (va == null) return 1; // missing numbers always go last
-      if (vb == null) return -1;
-      return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * sign;
-    });
-
-    renderTableHead(y);
-
-    // Body: one row per country, kept between updates so rows can slide when the order changes.
-    const body = $("table-body");
-    Dash.motion.flip(
-      body,
-      () => {
-        Object.keys(tableRows).forEach((code) => {
-          if (!state.countries.includes(code)) {
-            tableRows[code].remove();
-            delete tableRows[code];
-          }
-        });
-        rows.forEach((r) => {
-          let row = tableRows[r.code];
-          if (!row) {
-            row = document.createElement("tr");
-            row.innerHTML =
-              '<th scope="row"></th><td class="num"></td><td class="num"></td><td class="num change"></td><td class="trend"></td>';
-            tableRows[r.code] = row;
-          }
-          const cells = row.children;
-
-          cells[0].innerHTML = "";
-          cells[0].append(swatch(r.code), document.createTextNode(r.name));
-
-          cells[1].textContent = r.start ? Dash.formatValue(r.start.value, format, "long") : "No data";
-          if (r.start && r.start.year !== state.since) {
-            const note = document.createElement("span");
-            note.className = "cell-note";
-            note.textContent = " (" + r.start.year + ")";
-            cells[1].appendChild(note);
-          }
-
-          cells[2].textContent = Dash.formatValue(r.end, format, "long");
-
-          if (r.change) {
-            const c = r.change;
-            cells[3].innerHTML =
-              '<span class="pill">' + Dash.icon(c.direction === "up" ? "arrowUp" : c.direction === "down" ? "arrowDown" : "flat") + "<span></span></span>";
-            cells[3].querySelector(".pill > span").textContent = signed(c);
-          } else {
-            cells[3].textContent = "–";
-          }
-
-          cells[4].innerHTML = sparkline(r.points, colorVar(r.code));
-          body.appendChild(row); // moves an existing row into the new order
-        });
-      },
-      opts
-    );
-
-    $("table-sub").textContent = y
-      ? "Change from " + state.since + " (or the first year with data) to " + y + ". Click a column name to sort."
-      : "";
-  }
-
-  function renderTableHead(y) {
-    const { key, dir } = state.sort;
-    COLUMNS[1].label = "Since " + state.since;
-    COLUMNS[2].label = y ? String(y) : "Latest";
-    const head = $("table-head");
-    head.innerHTML = "";
-    const tr = document.createElement("tr");
-    COLUMNS.forEach((col) => {
-      const th = document.createElement("th");
-      th.scope = "col";
-      if (col.numeric) th.className = "num";
-      if (col.sortable) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "sort-button";
-        button.innerHTML = "<span></span>" + Dash.icon(key === col.key ? (dir === "asc" ? "arrowUp" : "arrowDown") : "sort");
-        button.querySelector("span").textContent = col.label;
-        button.addEventListener("click", () => {
-          if (state.sort.key === col.key) state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
-          else state.sort = { key: col.key, dir: col.key === "name" ? "asc" : "desc" };
-          render();
-          head.querySelector('[data-key="' + col.key + '"] button').focus();
-          // Say what happened once, for screen readers.
-          showSortStatus(col.label, state.sort.dir);
-        });
-        th.dataset.key = col.key;
-        th.setAttribute("aria-sort", key === col.key ? (dir === "asc" ? "ascending" : "descending") : "none");
-        th.appendChild(button);
-      } else {
-        th.textContent = col.label;
-      }
-      tr.appendChild(th);
-    });
-    head.appendChild(tr);
-  }
-
-  function showSortStatus(label, dir) {
-    $("sort-status").textContent =
-      "Sorted by " +
-      label +
-      ", " +
-      (label === "Country" ? (dir === "asc" ? "A to Z" : "Z to A") : dir === "asc" ? "lowest first" : "highest first") +
-      ", " +
-      state.countries.length +
-      " countries";
-  }
-
-  // A tiny line chart for one country, drawn as SVG.
-  function sparkline(points, color) {
-    if (points.length < 2) return '<span class="cell-note">–</span>';
-    const w = 96;
-    const h = 28;
-    const pad = 3;
-    const xs = points.map((p) => p.year);
-    const ys = points.map((p) => p.value);
-    const x0 = Math.min(...xs);
-    const x1 = Math.max(...xs);
-    const y0 = Math.min(...ys);
-    const y1 = Math.max(...ys);
-    const sx = (x) => pad + ((x - x0) / (x1 - x0 || 1)) * (w - pad * 2);
-    const sy = (v) => h - pad - ((v - y0) / (y1 - y0 || 1)) * (h - pad * 2);
-    const d = points.map((p, i) => (i ? "L" : "M") + sx(p.year).toFixed(1) + " " + sy(p.value).toFixed(1)).join(" ");
-    const last = points[points.length - 1];
-    return (
-      '<svg class="sparkline" viewBox="0 0 ' + w + " " + h + '" width="' + w + '" height="' + h + '" aria-hidden="true" focusable="false">' +
-      '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>' +
-      '<circle cx="' + sx(last.year).toFixed(1) + '" cy="' + sy(last.value).toFixed(1) + '" r="2.5" fill="' + color + '"/>' +
-      "</svg>"
-    );
-  }
-
   function downloadCSV() {
     const rows = state.rows
       .filter((r) => state.countries.includes(r.country))
@@ -887,10 +734,9 @@
   readHash();
   buildSidebar();
   buildSinceButtons();
-  $("add-icon").innerHTML = Dash.icon("plus");
+  buildChartOptions();
   $("chevron-icon").innerHTML = Dash.icon("chevron");
-  $("download-csv").innerHTML = Dash.icon("download") + "<span>Download CSV</span>";
-  $("add-country-select").addEventListener("change", (e) => addCountry(e.target.value));
+  $("download-csv").innerHTML = Dash.icon("download") + "<span>Download data (CSV)</span>";
   $("year-select").addEventListener("change", (e) => {
     state.year = Number(e.target.value);
     state.userYear = true;

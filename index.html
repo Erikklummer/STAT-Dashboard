@@ -36,24 +36,13 @@
         </header>
 
         <main class="panel" id="main" tabindex="-1">
-          <!-- Which metric, and which countries -->
-          <section class="controls" aria-label="Choose what to compare">
+          <!-- Which metric -->
+          <section class="controls" aria-label="Choose a metric">
             <div class="metric-tabs" id="metric-tabs" role="group" aria-label="Metric"></div>
             <p class="metric-description" id="metric-description"></p>
-
-            <div class="country-row">
-              <span class="field-label" id="countries-label">Countries</span>
-              <ul class="country-chips" id="country-chips" aria-labelledby="countries-label"></ul>
-              <label class="add-country" id="add-country">
-                <span class="visually-hidden">Add a country</span>
-                <span id="add-icon"></span>
-                <select id="add-country-select"></select>
-              </label>
-            </div>
           </section>
 
           <p class="status" id="status" role="status"></p>
-          <p class="visually-hidden" id="sort-status" role="status"></p>
 
           <div class="fade-group" id="fade-group">
             <!-- Four headline numbers -->
@@ -66,44 +55,42 @@
                     <h2 id="line-title">Over time</h2>
                     <p class="card-sub" id="line-unit"></p>
                   </div>
-                  <div class="segmented" id="since-buttons" role="group" aria-label="Show years since"></div>
                 </div>
-                <ul class="legend" id="line-legend" aria-label="Legend"></ul>
                 <div class="chart-box"><canvas id="line-chart" role="img" aria-label="Line chart over time"></canvas></div>
               </section>
 
-              <section class="card rank-card" aria-labelledby="rank-title">
-                <div class="card-head">
-                  <div>
-                    <h2 id="rank-title">Ranking</h2>
-                    <p class="card-sub" id="rank-unit"></p>
-                  </div>
-                  <label class="select-button">
-                    <span class="visually-hidden">Year</span>
-                    <select id="year-select"></select>
-                    <span id="chevron-icon"></span>
-                  </label>
-                </div>
-                <ol class="rank-list" id="rank-list"></ol>
-                <p class="card-note" id="rank-missing"></p>
-              </section>
-            </div>
+              <!-- Settings for the chart: which countries, which years, what to show.
+                   The options are built from CHART_OPTIONS in js/app.js. -->
+              <aside class="card settings" aria-labelledby="settings-title">
+                <h2 id="settings-title">Chart settings</h2>
 
-            <section class="card table-card" aria-labelledby="table-title">
-              <div class="card-head">
-                <div>
-                  <h2 id="table-title">All numbers</h2>
-                  <p class="card-sub" id="table-sub"></p>
+                <fieldset class="setting-group setting-countries">
+                  <legend class="setting-label">Countries <span class="setting-count" id="country-count"></span></legend>
+                  <ul class="country-list" id="country-list"></ul>
+                </fieldset>
+
+                <div class="setting-group setting-years">
+                  <span class="setting-label" id="since-label">Years from</span>
+                  <div class="segmented" id="since-buttons" role="group" aria-labelledby="since-label"></div>
                 </div>
-                <button type="button" class="button" id="download-csv"></button>
-              </div>
-              <div class="table-scroll">
-                <table class="data-table">
-                  <thead id="table-head"></thead>
-                  <tbody id="table-body"></tbody>
-                </table>
-              </div>
-            </section>
+
+                <div class="setting-group setting-focus">
+                  <label class="setting-label" for="year-select">Focus year</label>
+                  <span class="select-button">
+                    <select id="year-select" aria-describedby="year-hint"></select>
+                    <span id="chevron-icon"></span>
+                  </span>
+                  <p class="setting-hint" id="year-hint">Marked on the chart and used for the numbers at the top.</p>
+                </div>
+
+                <fieldset class="setting-group setting-show">
+                  <legend class="setting-label">Show</legend>
+                  <div class="switches" id="chart-options"></div>
+                </fieldset>
+
+                <button type="button" class="button settings-download" id="download-csv"></button>
+              </aside>
+            </div>
           </div>
 
           <p class="panel-foot">

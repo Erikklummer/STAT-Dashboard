@@ -5,8 +5,8 @@
  * The chart is made once and then updated, so when you switch metric, years
  * or countries every line glides from its old shape to the new one instead
  * of being redrawn from scratch.
- * The ranking bars and the small trend lines in the table are plain HTML/SVG,
- * built in js/app.js.
+ * What it shows (countries, years, average line, log scale…) is chosen in the
+ * chart settings panel, built in js/app.js.
  */
 window.Dash = window.Dash || {};
 
@@ -98,11 +98,43 @@ window.Dash = window.Dash || {};
       for (let i = 1; i < labels.length; i++) {
         if (labels[i].y - labels[i - 1].y < gap) labels[i].y = labels[i - 1].y + gap;
       }
+      // If that pushed the lowest names below the chart, move them back up.
+      const bottom = chart.chartArea.bottom - 6;
+      for (let i = labels.length - 1; i >= 0; i--) {
+        const limit = i === labels.length - 1 ? bottom : labels[i + 1].y - gap;
+        if (labels[i].y > limit) labels[i].y = limit;
+      }
       ctx.save();
       ctx.font = "600 12px " + baseFont().family;
       ctx.fillStyle = theme().text;
       ctx.textBaseline = "middle";
       labels.forEach((l) => ctx.fillText(l.text, l.x, l.y));
+      ctx.restore();
+    },
+  };
+
+  // A thin vertical line at the focus year, with the year written at the top.
+  const focusYear = {
+    id: "focusYear",
+    beforeDatasetsDraw(chart, args, opts) {
+      if (!opts || opts.year == null) return;
+      const x = chart.scales.x.getPixelForValue(opts.year);
+      const { left, right, top, bottom } = chart.chartArea;
+      if (x < left - 1 || x > right + 1) return;
+      const t = theme();
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.strokeStyle = t.border;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bottom);
+      ctx.stroke();
+      ctx.font = "600 11px " + baseFont().family;
+      ctx.fillStyle = t.textSecondary;
+      ctx.textAlign = x > right - 20 ? "right" : x < left + 20 ? "left" : "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(String(opts.year), x, top - 4);
       ctx.restore();
     },
   };
@@ -138,13 +170,15 @@ window.Dash = window.Dash || {};
    * series:  [{ code, name, color, data: [{ x: year, y: value or null }] }]
    *          Every country gets one point per year from the same first year,
    *          so point number 5 is always the same year and can glide to its new value.
+   *          A series with dashed: true is drawn as a dashed grey line (the average).
    * view:    { min, max } the years to show. Points outside are still there,
    *          just off the edge, so changing "since" slides the lines sideways.
+   *          Also the chart settings: { focusYear, dots, labels, log, zero }.
    * options: { instant: true } to skip the animation (used when changing topic).
    */
   Dash.drawLineChart = function (canvas, series, format, reference, view, options) {
     const t = theme();
-    const showEndLabels = series.length > 0 && series.length <= 4;
+    const showEndLabels = series.length > 0 && Boolean(view.labels);
     const animate = !(options && options.instant) && !Dash.motion.reduced();
 
     const datasets = series.map((s) => {
@@ -164,6 +198,10 @@ window.Dash = window.Dash || {};
       ds.borderColor = s.color;
       ds.backgroundColor = s.color;
       ds.pointHoverBorderColor = t.surface;
+      ds.borderDash = s.dashed ? [6, 4] : [];
+      ds.borderWidth = s.dashed ? 1.5 : 2;
+      // Dots on every year, if switched on. They grow and shrink smoothly.
+      ds.pointRadius = view.dots ? (s.dashed ? 0 : 2.5) : 0;
       return ds;
     });
     Object.keys(datasetsByCode).forEach((code) => {
@@ -174,7 +212,7 @@ window.Dash = window.Dash || {};
       maintainAspectRatio: false,
       // Lines glide from old to new over the same time as the bars and numbers.
       animation: animate ? { duration: Dash.motion.DURATION, easing: "easeOutQuart" } : false,
-      layout: { padding: { right: showEndLabels ? 100 : 8, top: 6 } },
+      layout: { padding: { right: showEndLabels ? 100 : 8, top: view.focusYear ? 20 : 6 } },
       // Hovering anywhere picks the nearest year and shows every country for it.
       interaction: { mode: "nearest", axis: "x", intersect: false },
       scales: {
@@ -187,6 +225,9 @@ window.Dash = window.Dash || {};
           ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => String(v), maxTicksLimit: 8, precision: 0 },
         },
         y: {
+          // "Log scale" makes equal steps mean equal growth, so small countries aren't squashed flat.
+          type: view.log ? "logarithmic" : "linear",
+          beginAtZero: Boolean(view.zero) && !view.log,
           // Make sure the reference line (if any) is always inside the chart.
           suggestedMin: reference ? reference.value : undefined,
           suggestedMax: reference ? reference.value : undefined,
@@ -199,6 +240,7 @@ window.Dash = window.Dash || {};
         legend: { display: false },
         endLabels: { enabled: showEndLabels },
         referenceLine: reference || {},
+        focusYear: { year: view.focusYear },
         tooltip: Object.assign(tooltipStyle(t), {
           filter: (item) => Number.isFinite(item.parsed.y),
           itemSort: (a, b) => b.parsed.y - a.parsed.y,
@@ -215,7 +257,7 @@ window.Dash = window.Dash || {};
         type: "line",
         data: { datasets },
         options: chartOptions,
-        plugins: [crosshair, referenceLine, endLabels],
+        plugins: [focusYear, crosshair, referenceLine, endLabels],
       });
       return;
     }

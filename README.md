@@ -5,11 +5,12 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 - **Pick a topic** in the left sidebar. Today there are two:
   - **GDP metrics**: GDP, GDP per person, purchasing power (PPP), price level and inflation.
   - **Fertility**: fertility rate (births per woman), birth rate and teen births.
-- **Pick a metric** with the tabs at the top, and **up to 8 countries**.
-- See **four headline numbers** (highest, lowest, average, biggest change), a **line chart over time**, a **ranking for one year** and a **sortable table** with a small trend line per country.
+- **Pick a metric** with the tabs at the top.
+- See **four headline numbers** (highest, lowest, average, biggest change) and an **interactive line chart** (hover to see every country's number for a year).
+- Use the **chart settings** panel next to the chart to tick **up to 8 countries**, pick the first year, pick a **focus year** (marked on the chart and used for the headline numbers), and switch on or off: an average line, dots on each year, names at the line ends, the reference line (like fertility's 2.1), a log scale and starting the axis at zero.
 - **Download** the numbers you're looking at as a CSV file.
 - Your choices are saved in the page address, so you can bookmark or share a view.
-- **Smooth changes:** when you switch metric, years or countries, the lines glide from their old shape to the new one, the ranking bars slide into their new order and the headline numbers count to their new value. Changing topic slides the page softly, and the white highlight glides to whatever you picked. If your computer is set to reduce motion, all of this is replaced by a quick fade or an instant change.
+- **Smooth changes:** when you switch metric, years or countries, the lines glide from their old shape to the new one, the country list slides into its new order and the headline numbers count to their new value. Changing topic slides the page softly, and the white highlight glides to whatever you picked. If your computer is set to reduce motion, all of this is replaced by a quick fade or an instant change.
 - Works in light and dark mode, on phones (the sidebar turns into a row of topics at the top), and with the keyboard.
 
 The numbers come live from the free [World Bank Open Data](https://data.worldbank.org/) API. No account or key is needed.
@@ -38,7 +39,7 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | `js/data.js` | Asks the right source for a metric and remembers the answer. |
 | `js/format.js` | Turns numbers into readable text, like `$410B`. |
 | `js/charts.js` | Draws the line chart. |
-| `js/app.js` | Connects the sidebar, the pickers, the data, the tiles, the ranking and the table. |
+| `js/app.js` | Connects the sidebar, the tabs, the chart settings panel, the data, the tiles and the chart. The chart switches are listed in `CHART_OPTIONS` at the top. |
 | `lib/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.1, the chart library (MIT licence). |
 
 Every data source hands back numbers in the same simple shape, one row per number:
