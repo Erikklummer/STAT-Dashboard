@@ -907,6 +907,68 @@ theme-switch:not(:defined) {
   margin-top: 10px;
 }
 
+/* ---------- Measuring a change by dragging on the line chart ---------- */
+.line-card .chart-box canvas {
+  cursor: crosshair;
+  touch-action: pan-y; /* a sideways drag measures, up and down still scrolls */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.measure-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  min-width: 180px;
+  max-width: min(280px, 100%);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+.measure-box[hidden] {
+  display: none;
+}
+
+.measure-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-box ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.measure-box li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.measure-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.measure-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Chart types and the two statistic menus ---------- */
 
 .card-title {
