@@ -32,6 +32,22 @@
     { key: "zero", label: () => "Start axis at zero", on: false },
   ];
 
+  /*
+   * The "Lines" choices in the chart settings panel. The first of each is
+   * the default; the key goes in the page address (#line=straight&width=bold).
+   */
+  const LINE_SHAPES = [
+    { key: "smooth", label: "Smooth" }, // gentle curves through every number
+    { key: "straight", label: "Straight" }, // straight lines from year to year
+  ];
+  const LINE_WIDTHS = [
+    { key: "thin", label: "Thin", px: 1.5 },
+    { key: "normal", label: "Normal", px: 2 },
+    { key: "bold", label: "Bold", px: 3 },
+  ];
+  const DEFAULT_SHAPE = "smooth";
+  const DEFAULT_WIDTH = "normal";
+
   const countryName = Object.fromEntries(Dash.COUNTRIES.map((c) => [c.code, c.name]));
   const validCodes = new Set(Dash.COUNTRIES.map((c) => c.code));
   const metricById = Object.fromEntries(Dash.METRICS.map((m) => [m.id, m]));
@@ -53,6 +69,9 @@
     loaded: false,
     // Chart settings from the panel, e.g. { avg: false, dots: false, labels: true, ... }
     chart: Object.fromEntries(CHART_OPTIONS.map((o) => [o.key, o.on])),
+    lineShape: DEFAULT_SHAPE,
+    lineWidth: DEFAULT_WIDTH,
+    countryQuery: "", // what's typed in the country search box
   };
 
   const topic = () => topicById[state.topicId];
@@ -86,6 +105,10 @@
       const on = params.get("show").split(",");
       CHART_OPTIONS.forEach((o) => (state.chart[o.key] = on.includes(o.key)));
     }
+    const shape = params.get("line");
+    state.lineShape = LINE_SHAPES.some((o) => o.key === shape) ? shape : DEFAULT_SHAPE;
+    const width = params.get("width");
+    state.lineWidth = LINE_WIDTHS.some((o) => o.key === width) ? width : DEFAULT_WIDTH;
   }
 
   function hashFor(topicId, metricId) {
@@ -104,6 +127,8 @@
     if (CHART_OPTIONS.some((o) => state.chart[o.key] !== o.on)) {
       hash += "&show=" + CHART_OPTIONS.filter((o) => state.chart[o.key]).map((o) => o.key).join(",");
     }
+    if (state.lineShape !== DEFAULT_SHAPE) hash += "&line=" + state.lineShape;
+    if (state.lineWidth !== DEFAULT_WIDTH) hash += "&width=" + state.lineWidth;
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -265,19 +290,34 @@
 
   // ---------- Metric tabs, countries, years ----------
 
-  function buildSinceButtons() {
-    const box = $("since-buttons");
-    SINCE_OPTIONS.forEach((year) => {
+  // A row of glued-together buttons where one is picked ("1990 | 2000 | ...").
+  function buildSegmented(boxId, options, pick) {
+    const box = $(boxId);
+    options.forEach((o) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = year;
-      button.setAttribute("aria-label", "Since " + year);
+      button.textContent = o.label;
+      button.dataset.key = o.key;
+      if (o.ariaLabel) button.setAttribute("aria-label", o.ariaLabel);
       button.addEventListener("click", () => {
-        state.since = year;
+        pick(o.key);
         render();
       });
       box.appendChild(button);
     });
+  }
+
+  function markSegmented(boxId, picked) {
+    $(boxId)
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === String(picked))));
+  }
+
+  function buildSegmentedRows() {
+    const years = SINCE_OPTIONS.map((y) => ({ key: String(y), label: String(y), ariaLabel: "Since " + y }));
+    buildSegmented("since-buttons", years, (key) => (state.since = Number(key)));
+    buildSegmented("line-shape", LINE_SHAPES, (key) => (state.lineShape = key));
+    buildSegmented("line-width", LINE_WIDTHS, (key) => (state.lineWidth = key));
   }
 
   function renderMetricTabs() {
@@ -352,8 +392,81 @@
         if (list.moveBefore && li.parentNode === list) list.moveBefore(li, null);
         else list.appendChild(li);
       });
+      applyCountryFilter();
     });
     if (focused && document.activeElement !== focused) focused.focus();
+  }
+
+  // ---------- Country search ----------
+
+  // Matches the start of any word ("king" finds United Kingdom), the code
+  // ("usa") or the initials ("uk", "eu"). Accents don't matter.
+  const fold = (text) =>
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  const countryWords = Object.fromEntries(
+    Dash.COUNTRIES.map((c) => {
+      const name = fold(c.name);
+      const words = name.split(/[\s-]+/);
+      return [c.code, { name, words, code: c.code.toLowerCase(), initials: words.map((w) => w[0]).join("") }];
+    }),
+  );
+
+  function countryMatches(code, query) {
+    if (!query) return true;
+    const w = countryWords[code];
+    return (
+      w.name.startsWith(query) ||
+      w.words.some((word) => word.startsWith(query)) ||
+      w.code.startsWith(query) ||
+      (query.length > 1 && w.initials.startsWith(query))
+    );
+  }
+
+  // Hides the rows that don't match what's typed in the search box.
+  function applyCountryFilter() {
+    const query = fold(state.countryQuery);
+    let shown = 0;
+    Object.keys(countryRows).forEach((code) => {
+      const match = countryMatches(code, query);
+      countryRows[code].hidden = !match;
+      if (match) shown++;
+    });
+    $("country-empty").textContent = shown ? "" : "No country matches \u201c" + state.countryQuery.trim() + "\u201d.";
+  }
+
+  function buildCountrySearch() {
+    $("country-search-icon").innerHTML = Dash.icon("search");
+    const input = $("country-search");
+    input.addEventListener("input", () => {
+      state.countryQuery = input.value;
+      applyCountryFilter();
+      $("country-list").scrollTop = 0;
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && input.value) {
+        // Escape empties the box (and doesn't close anything else).
+        e.preventDefault();
+        e.stopPropagation();
+        input.value = "";
+        state.countryQuery = "";
+        applyCountryFilter();
+      } else if (e.key === "Enter") {
+        // Enter ticks the first matching country that isn't ticked yet,
+        // then selects the text so you can type the next one.
+        e.preventDefault();
+        const query = fold(state.countryQuery);
+        if (!query || state.countries.length >= Dash.MAX_COUNTRIES) return;
+        const code = Dash.COUNTRIES.map((c) => c.code).find((c) => !state.countries.includes(c) && countryMatches(c, query));
+        if (code) {
+          toggleCountry(code, true);
+          input.select();
+        }
+      }
+    });
   }
 
   function toggleCountry(code, on) {
@@ -490,9 +603,9 @@
     $("topic-title").textContent = t.label;
     $("topic-subtitle").textContent = t.description;
     $("metric-description").textContent = metric().description;
-    document.querySelectorAll("#since-buttons button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.textContent) === state.since));
-    });
+    markSegmented("since-buttons", state.since);
+    markSegmented("line-shape", state.lineShape);
+    markSegmented("line-width", state.lineWidth);
   }
 
   function render(options) {
@@ -551,6 +664,8 @@
       labels: state.chart.labels,
       log: state.chart.log && logPossible,
       zero: state.chart.zero,
+      smooth: state.lineShape === "smooth",
+      lineWidth: LINE_WIDTHS.find((o) => o.key === state.lineWidth).px,
     });
     const reference = state.chart.ref ? m.referenceLine : null;
     Dash.drawLineChart($("line-chart"), series, m.format, reference, view, opts);
@@ -733,8 +848,9 @@
 
   readHash();
   buildSidebar();
-  buildSinceButtons();
+  buildSegmentedRows();
   buildChartOptions();
+  buildCountrySearch();
   $("chevron-icon").innerHTML = Dash.icon("chevron");
   $("download-csv").innerHTML = Dash.icon("download") + "<span>Download data (CSV)</span>";
   $("year-select").addEventListener("change", (e) => {

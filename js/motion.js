@@ -35,7 +35,11 @@ window.Dash = window.Dash || {};
       const before = new Map();
       if (!instant) {
         // Read every position first, before changing anything (no layout thrashing).
-        Array.from(container.children).forEach((el) => before.set(el, el.getBoundingClientRect().top));
+        // Hidden children (no size) count as new: they fade in if they appear.
+        Array.from(container.children).forEach((el) => {
+          const box = el.getBoundingClientRect();
+          if (box.width || box.height) before.set(el, box.top);
+        });
       }
       update();
       if (instant) return;
@@ -44,7 +48,8 @@ window.Dash = window.Dash || {};
         // Stop a slide that's still running; its current spot was measured above.
         el.getAnimations().forEach((a) => a.id === "flip" && a.cancel());
         if (oldTop === undefined) {
-          // A new row fades in.
+          // A new row fades in (a row that stays hidden has nothing to show).
+          if (!el.getClientRects().length) return;
           el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: EASING, id: "flip" });
           return;
         }

@@ -262,7 +262,9 @@ input {
   height: 18px;
 }
 
-.topic-search {
+/* Search boxes: "Find a topic" and "Search countries" */
+.topic-search,
+.search-field {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -277,7 +279,8 @@ input {
   display: none;
 }
 
-.topic-search input {
+.topic-search input,
+.search-field input {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -286,7 +289,8 @@ input {
   font-size: 1rem; /* 16px stops phones from zooming in */
 }
 
-.topic-search:focus-within {
+.topic-search:focus-within,
+.search-field:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -773,6 +777,13 @@ theme-switch:not(:defined) {
   box-shadow: var(--shadow-raised);
 }
 
+/* Lines: shape and thickness side by side, wrapping when there's no room. */
+.line-style {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Line chart: grows to the height of the settings panel next to it. */
 .line-card .chart-box {
   flex: 1 1 auto;
@@ -821,6 +832,38 @@ theme-switch:not(:defined) {
   font-size: 0.75rem;
   line-height: 1.35;
   color: var(--text-secondary);
+}
+
+.country-search {
+  align-self: stretch;
+  height: 34px;
+  cursor: text;
+}
+
+#country-search-icon {
+  display: flex;
+}
+
+.country-search .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.country-search input {
+  font-size: 0.875rem; /* the same size as the country names */
+}
+
+/* On touch screens 16px stops the phone from zooming in when you tap the box. */
+@media (pointer: coarse) {
+  .country-search input {
+    font-size: 1rem;
+  }
+}
+
+/* "No country matches ..." takes no room until there's something to say. */
+#country-empty:empty {
+  position: absolute;
 }
 
 /* Countries: a short scrolling list; the next row peeks in at the bottom. */
@@ -875,7 +918,8 @@ li:not(.is-on) .swatch {
   box-shadow: inset 0 0 0 1.5px var(--border-strong);
 }
 
-li.is-on + li:not(.is-on) {
+/* A thin line between the ticked countries and the rest (counting only rows the search shows). */
+.country-list:has(> li.is-on:not([hidden])) > li:nth-child(1 of :not(.is-on):not([hidden])) {
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid var(--border);
@@ -1011,6 +1055,7 @@ li.is-on + li:not(.is-on) {
       "title title"
       "countries years"
       "countries focus"
+      "countries lines"
       "countries show"
       "download download";
     align-items: start;
@@ -1027,6 +1072,9 @@ li.is-on + li:not(.is-on) {
   }
   .setting-focus {
     grid-area: focus;
+  }
+  .setting-lines {
+    grid-area: lines;
   }
   .setting-show {
     grid-area: show;
@@ -1153,8 +1201,18 @@ li.is-on + li:not(.is-on) {
   .tab[aria-pressed="true"] {
     anchor-name: --active-metric;
   }
+  /* Each row of buttons has its own highlight, so each needs its own anchor name. */
+  #since-buttons {
+    --segment-anchor: --active-since;
+  }
+  #line-shape {
+    --segment-anchor: --active-shape;
+  }
+  #line-width {
+    --segment-anchor: --active-width;
+  }
   .segmented button[aria-pressed="true"] {
-    anchor-name: --active-since;
+    anchor-name: var(--segment-anchor);
   }
 
   .topic-nav::before,
@@ -1180,7 +1238,7 @@ li.is-on + li:not(.is-on) {
     border-radius: 8px;
   }
   .segmented::before {
-    position-anchor: --active-since;
+    position-anchor: var(--segment-anchor);
     border-radius: 7px;
   }
 

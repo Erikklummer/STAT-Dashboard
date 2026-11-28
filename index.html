@@ -6,6 +6,10 @@
     <title>STAT Dashboard</title>
     <meta name="description" content="Compare countries on GDP, purchasing power, prices, fertility and more." />
     <meta name="color-scheme" content="light dark" />
+    <!-- The icon in the browser tab and on a phone's home screen: the STAT logo. -->
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="css/style.css" />
     <!-- The light / dark switch. These two load first (not at the bottom) so the
          page shows the right colours from the start. See js/theme.js. -->
@@ -79,7 +83,13 @@
 
                 <fieldset class="setting-group setting-countries">
                   <legend class="setting-label">Countries <span class="setting-count" id="country-count"></span></legend>
+                  <label class="search-field country-search">
+                    <span class="visually-hidden">Search countries</span>
+                    <span id="country-search-icon"></span>
+                    <input type="search" id="country-search" placeholder="Search countries" autocomplete="off" spellcheck="false" aria-controls="country-list" />
+                  </label>
                   <ul class="country-list" id="country-list"></ul>
+                  <p class="setting-hint" id="country-empty" role="status"></p>
                 </fieldset>
 
                 <div class="setting-group setting-years">
@@ -94,6 +104,14 @@
                     <span id="chevron-icon"></span>
                   </span>
                   <p class="setting-hint" id="year-hint">Marked on the chart and used for the numbers at the top.</p>
+                </div>
+
+                <div class="setting-group setting-lines">
+                  <span class="setting-label" id="lines-label">Lines</span>
+                  <div class="line-style" role="group" aria-labelledby="lines-label">
+                    <div class="segmented" id="line-shape" role="group" aria-label="Line shape"></div>
+                    <div class="segmented" id="line-width" role="group" aria-label="Line thickness"></div>
+                  </div>
                 </div>
 
                 <fieldset class="setting-group setting-show">
