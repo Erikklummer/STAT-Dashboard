@@ -4,87 +4,119 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>STAT Dashboard</title>
-    <meta name="description" content="Compare countries on GDP, purchasing power, prices and more." />
+    <meta name="description" content="Compare countries on GDP, purchasing power, prices, fertility and more." />
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
-    <header class="page-header">
-      <h1>STAT Dashboard</h1>
-      <p class="muted">Compare countries side by side. Pick a metric and the countries you care about.</p>
-    </header>
+    <a class="skip-link" href="#main">Skip to content</a>
 
-    <main>
-      <section class="card controls" aria-label="Choose what to compare">
-        <div class="control-row">
-          <label class="field">
-            <span class="field-label">Metric</span>
-            <select id="metric-select"></select>
-          </label>
-
-          <div class="field">
-            <span class="field-label" id="since-label">Show years since</span>
-            <div class="segmented" id="since-buttons" role="group" aria-labelledby="since-label"></div>
-          </div>
+    <div class="app" id="app">
+      <!-- Left sidebar: one item per topic. The items are built from Dash.TOPICS in js/config.js. -->
+      <aside class="sidebar" aria-label="Topics">
+        <div class="sidebar-head">
+          <span class="brand"><span id="brand-icon"></span><span class="brand-name">STAT</span></span>
+          <button type="button" class="icon-button collapse-button" id="collapse-button" aria-label="Collapse sidebar" aria-expanded="true"></button>
         </div>
 
-        <p class="metric-description" id="metric-description"></p>
+        <label class="topic-search" id="topic-search" hidden>
+          <span class="visually-hidden">Find a topic</span>
+          <span id="search-icon"></span>
+          <input type="search" id="topic-search-input" placeholder="Find a topic" autocomplete="off" />
+        </label>
 
-        <div class="field">
-          <span class="field-label">
-            Countries <span class="muted" id="country-count"></span>
-          </span>
-          <div class="chips" id="country-chips" role="group" aria-label="Countries"></div>
-        </div>
-      </section>
+        <nav class="topic-nav" id="topic-nav" aria-label="Topics"></nav>
+      </aside>
 
-      <p class="status" id="status" role="status" hidden></p>
-
-      <div class="chart-grid">
-        <section class="card chart-card">
-          <div class="chart-head">
-            <div>
-              <h2 id="line-title">Over time</h2>
-              <p class="muted small" id="line-unit"></p>
-            </div>
+      <div class="content">
+        <header class="topbar">
+          <div class="topbar-title">
+            <h1 id="topic-title">GDP metrics</h1>
+            <p class="topic-subtitle" id="topic-subtitle"></p>
           </div>
-          <ul class="legend" id="line-legend" aria-label="Legend"></ul>
-          <div class="chart-box"><canvas id="line-chart" aria-label="Line chart over time" role="img"></canvas></div>
-        </section>
+        </header>
 
-        <section class="card chart-card">
-          <div class="chart-head">
-            <div>
-              <h2 id="bar-title">Ranking</h2>
-              <p class="muted small" id="bar-unit"></p>
+        <main class="panel" id="main" tabindex="-1">
+          <!-- Which metric, and which countries -->
+          <section class="controls" aria-label="Choose what to compare">
+            <div class="metric-tabs" id="metric-tabs" role="group" aria-label="Metric"></div>
+            <p class="metric-description" id="metric-description"></p>
+
+            <div class="country-row">
+              <span class="field-label" id="countries-label">Countries</span>
+              <ul class="country-chips" id="country-chips" aria-labelledby="countries-label"></ul>
+              <label class="add-country" id="add-country">
+                <span class="visually-hidden">Add a country</span>
+                <span id="add-icon"></span>
+                <select id="add-country-select"></select>
+              </label>
             </div>
-            <label class="field inline">
-              <span class="field-label">Year</span>
-              <select id="year-select"></select>
-            </label>
+          </section>
+
+          <p class="status" id="status" role="status"></p>
+
+          <div class="fade-group" id="fade-group">
+            <!-- Four headline numbers -->
+            <section class="kpis" id="kpis" aria-label="Headline numbers"></section>
+
+            <div class="chart-grid">
+              <section class="card line-card" aria-labelledby="line-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="line-title">Over time</h2>
+                    <p class="card-sub" id="line-unit"></p>
+                  </div>
+                  <div class="segmented" id="since-buttons" role="group" aria-label="Show years since"></div>
+                </div>
+                <ul class="legend" id="line-legend" aria-label="Legend"></ul>
+                <div class="chart-box"><canvas id="line-chart" role="img" aria-label="Line chart over time"></canvas></div>
+              </section>
+
+              <section class="card rank-card" aria-labelledby="rank-title">
+                <div class="card-head">
+                  <div>
+                    <h2 id="rank-title">Ranking</h2>
+                    <p class="card-sub" id="rank-unit"></p>
+                  </div>
+                  <label class="select-button">
+                    <span class="visually-hidden">Year</span>
+                    <select id="year-select"></select>
+                    <span id="chevron-icon"></span>
+                  </label>
+                </div>
+                <ol class="rank-list" id="rank-list"></ol>
+                <p class="card-note" id="rank-missing"></p>
+              </section>
+            </div>
+
+            <section class="card table-card" aria-labelledby="table-title">
+              <div class="card-head">
+                <div>
+                  <h2 id="table-title">All numbers</h2>
+                  <p class="card-sub" id="table-sub"></p>
+                </div>
+                <button type="button" class="button" id="download-csv"></button>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead id="table-head"></thead>
+                  <tbody id="table-body"></tbody>
+                </table>
+              </div>
+            </section>
           </div>
-          <div class="chart-box bar-box"><canvas id="bar-chart" aria-label="Ranked bar chart" role="img"></canvas></div>
-          <p class="muted small" id="bar-missing"></p>
-          <details class="table-toggle">
-            <summary>Show as table</summary>
-            <table class="data-table">
-              <thead>
-                <tr><th>Rank</th><th>Country</th><th class="num">Value</th></tr>
-              </thead>
-              <tbody id="rank-table"></tbody>
-            </table>
-          </details>
-        </section>
+
+          <p class="panel-foot">
+            Data from <a href="https://data.worldbank.org/" target="_blank" rel="noopener">World Bank Open Data</a>.
+            Numbers load live each time you open the page.
+          </p>
+        </main>
       </div>
-    </main>
+    </div>
 
-    <footer class="page-footer muted small">
-      <span>Data: <a href="https://data.worldbank.org/" target="_blank" rel="noopener">World Bank Open Data</a>.</span>
-      <button type="button" class="link-button" id="download-csv">Download this data as CSV</button>
-    </footer>
-
-    <!-- Chart.js draws the charts. A copy lives in lib/ so the page works without extra downloads. -->
+    <!-- Chart.js draws the line chart. A copy lives in lib/ so the page works without extra downloads. -->
     <script src="lib/chart.umd.min.js"></script>
     <script src="js/config.js"></script>
+    <script src="js/icons.js"></script>
     <script src="js/format.js"></script>
     <script src="js/sources/worldbank.js"></script>
     <script src="js/data.js"></script>

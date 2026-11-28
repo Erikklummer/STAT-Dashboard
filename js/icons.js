@@ -1,0 +1,61 @@
+/*
+ * icons.js — the small line drawings (glyphs) used in the sidebar and buttons.
+ *
+ * Each icon is drawn on a 24×24 grid with simple SVG shapes. They use the
+ * text colour around them, so they turn blue when a topic is selected and
+ * light in dark mode automatically.
+ *
+ * To give a new topic an icon, pick one of the names below in js/config.js.
+ * Spare icons for future topics: bolt, users, heart, leaf, wallet, briefcase, cap, globe.
+ */
+window.Dash = window.Dash || {};
+
+(function () {
+  const ICONS = {
+    // GDP: an axis with a line going up
+    chart: '<path d="M4 4v16h16"/><path d="m8 15 3.5-4 3 2.5L20 7"/>',
+    // Fertility: an adult and a child
+    family:
+      '<circle cx="9" cy="6.5" r="2.5"/><path d="M4.5 20v-3.5a4.5 4.5 0 0 1 9 0V20"/>' +
+      '<circle cx="17" cy="11" r="2"/><path d="M14 20v-2a3 3 0 0 1 6 0v2"/>',
+    bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/>',
+    users:
+      '<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/>' +
+      '<path d="M16 5.2a3 3 0 0 1 0 5.6"/><path d="M17.5 14.5A5.5 5.5 0 0 1 20.5 20"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/>',
+    leaf: '<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15"/><path d="M5 19 13 11"/>',
+    wallet:
+      '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="2.5"/>' +
+      '<path d="M16 13.5h.01"/>',
+    briefcase: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 13h17"/>',
+    cap: '<path d="m2.5 9.5 9.5-4.5 9.5 4.5-9.5 4.5-9.5-4.5Z"/><path d="M6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5"/>',
+    globe:
+      '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5Z"/>',
+
+    // Interface icons
+    logo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 15.5v-3M12 15.5v-7M16 15.5v-5"/>',
+    collapse: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
+    close: '<path d="M7 7l10 10M17 7 7 17"/>',
+    plus: '<path d="M12 6v12M6 12h12"/>',
+    download: '<path d="M12 4.5v10"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+    arrowUp: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
+    arrowDown: '<path d="M12 5v14"/><path d="m18 13-6 6-6-6"/>',
+    flat: '<path d="M5 12h14"/>',
+    chevron: '<path d="m7 10 5 5 5-5"/>',
+    sort: '<path d="m8 9 4-4 4 4"/><path d="m16 15-4 4-4-4"/>',
+  };
+
+  // Returns the SVG text for an icon, ready to put in innerHTML.
+  Dash.icon = function (name, className) {
+    const body = ICONS[name] || ICONS.chart;
+    return (
+      '<svg class="icon ' +
+      (className || "") +
+      '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      body +
+      "</svg>"
+    );
+  };
+})();
