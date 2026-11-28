@@ -1371,25 +1371,38 @@
     const y = state.year;
     const tiles = [];
     const value = (v) => Dash.formatValue(v, format);
-    const deltaVsLastYear = (code) =>
-      Dash.formatChange(valueAt(selected, code, y - 1), valueAt(selected, code, y), format);
+    // Every tile compares the focus year with the "Years from" year (or a
+    // country's first year after it, when that year has no number).
+    const base = state.since;
+    const startValue = (code) => {
+      const start = startOf(selected, code);
+      return start && start.year < y ? start : null;
+    };
+    const deltaSinceStart = (code) => {
+      const start = startValue(code);
+      return start ? Dash.formatChange(start.value, valueAt(selected, code, y), format) : null;
+    };
+    const noteFor = (code) => {
+      const start = startValue(code);
+      return "since " + (start ? start.year : base);
+    };
 
     if (ranked.length) {
       const top = ranked[0];
       const bottom = ranked[ranked.length - 1];
-      tiles.push({ label: "Highest in " + y, num: top.value, fmt: value, code: top.code, delta: deltaVsLastYear(top.code), deltaNote: "vs " + (y - 1) });
-      tiles.push({ label: "Lowest in " + y, num: bottom.value, fmt: value, code: bottom.code, delta: deltaVsLastYear(bottom.code), deltaNote: "vs " + (y - 1) });
+      tiles.push({ label: "Highest in " + y, num: top.value, fmt: value, code: top.code, delta: deltaSinceStart(top.code), deltaNote: noteFor(top.code) });
+      tiles.push({ label: "Lowest in " + y, num: bottom.value, fmt: value, code: bottom.code, delta: deltaSinceStart(bottom.code), deltaNote: noteFor(bottom.code) });
 
       const avg = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
       const now = ranked.map((r) => r.value);
-      const before = ranked.map((r) => valueAt(selected, r.code, y - 1));
+      const before = ranked.map((r) => (y > base ? valueAt(selected, r.code, base) : null));
       tiles.push({
         label: "Average in " + y,
         num: avg(now),
         fmt: value,
         meta: ranked.length + (ranked.length === 1 ? " country" : " countries"),
         delta: before.every((v) => v != null) ? Dash.formatChange(avg(before), avg(now), format) : null,
-        deltaNote: "vs " + (y - 1),
+        deltaNote: "since " + base,
       });
 
       // Which country changed the most between its first shown year and the chosen year?
