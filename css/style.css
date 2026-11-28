@@ -14,7 +14,6 @@
   --text: #18181b;
   --text-secondary: #5f5f67;
   --grid: #ececee;
-  --track: #ececee; /* the empty part of a ranking bar */
   --accent: #257de0;
   --error: #b42318;
   --error-soft: #fdecea;
@@ -51,7 +50,6 @@
     --text: #efeff1;
     --text-secondary: #a1a1aa;
     --grid: #2a2a2f;
-    --track: #2a2a2f;
     --accent: #338ced;
     --error: #ff8a80;
     --error-soft: #3a1d1b;
@@ -79,7 +77,6 @@
   --text: #efeff1;
   --text-secondary: #a1a1aa;
   --grid: #2a2a2f;
-  --track: #2a2a2f;
   --accent: #338ced;
   --error: #ff8a80;
   --error-soft: #3a1d1b;
@@ -522,102 +519,8 @@ input {
   text-wrap: pretty;
 }
 
-.country-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.field-label {
-  margin-inline-end: 4px;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.country-chips {
-  display: contents;
-  list-style: none;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 3px 4px 3px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 0.875rem;
-  white-space: nowrap;
-}
-
-.chip:not(:has(.chip-remove)) {
-  padding-inline-end: 12px;
-}
-
-.chip-remove {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.chip-remove .icon {
-  width: 14px;
-  height: 14px;
-}
-
-.add-country {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-secondary);
-}
-
-.add-country .icon {
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  margin-top: -8px;
-  width: 16px;
-  height: 16px;
-  pointer-events: none;
-}
-
-.add-country select {
-  appearance: none;
-  min-height: 32px;
-  padding: 4px 14px 4px 30px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.add-country.is-disabled select {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
 @media (hover: hover) {
   .tab:not([aria-pressed="true"]):hover {
-    color: var(--text);
-  }
-  .chip-remove:hover {
-    background: var(--surface-hover);
-    color: var(--text);
-  }
-  .add-country:not(.is-disabled) select:hover {
-    border-color: var(--text-secondary);
     color: var(--text);
   }
 }
@@ -705,7 +608,7 @@ input {
 
 .chart-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 272px;
   gap: 20px;
 }
 
@@ -824,207 +727,218 @@ input {
   box-shadow: var(--shadow-raised);
 }
 
-/* Line chart */
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8125rem;
-}
-
-.legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* Line chart: grows to the height of the settings panel next to it. */
+.line-card .chart-box {
+  flex: 1 1 auto;
 }
 
 .chart-box {
   position: relative;
-  height: 300px;
+  min-height: 320px;
 }
 
-/* Ranking bars */
-.rank-list {
+/* ---------- Chart settings panel ---------- */
+
+.settings {
+  gap: 20px;
+  padding: 20px;
+}
+
+.setting-group {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
   margin: 0;
   padding: 0;
+  border: 0;
+}
+
+.setting-label {
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.setting-count {
+  margin-inline-start: 4px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-hint {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+/* Countries: a short scrolling list; the next row peeks in at the bottom. */
+.country-list {
+  align-self: stretch;
+  max-height: 15.5rem;
+  margin: 0 -8px;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
-.rank-list.is-empty::before {
-  content: attr(data-empty);
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.rank-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 6px;
-  font-size: 0.875rem;
-}
-
-.rank-name {
-  display: inline-flex;
+.country-option {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  min-width: 0;
-}
-
-.rank-value {
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.rank-track {
-  position: relative;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--track);
-}
-
-.rank-bar {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 4px;
-}
-
-.rank-zero {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 1px;
-  background: var(--text-secondary);
-}
-
-.rank-zero[hidden] {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* Bars glide to their new length when you change year or metric. */
-  .rank-bar {
-    transition:
-      width 320ms var(--ease-move),
-      left 320ms var(--ease-move);
-  }
-  @starting-style {
-    .rank-bar {
-      width: 0;
-    }
-  }
-}
-
-/* Table */
-.table-scroll {
-  overflow-x: auto;
-  margin-inline: -8px;
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
   font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.data-table th,
-.data-table td {
-  padding: 10px 8px;
-  text-align: start;
-  white-space: nowrap;
-}
-
-.data-table thead th {
-  border-bottom: 1px solid var(--border);
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.data-table tbody tr + tr > * {
-  border-top: 1px solid var(--border);
-}
-
-.data-table tbody th {
-  font-weight: 500;
-}
-
-.data-table tbody th .swatch {
-  margin-inline-end: 8px;
-}
-
-.data-table .num {
-  text-align: end;
-}
-
-.data-table .trend {
-  width: 112px;
-}
-
-.sort-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
   cursor: pointer;
 }
 
-.num .sort-button {
-  flex-direction: row-reverse;
+.country-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: inherit;
 }
 
-.sort-button .icon {
-  width: 14px;
-  height: 14px;
+/* Where tick boxes can take the country's colour, the extra dot isn't needed. */
+@supports (accent-color: red) {
+  .country-option {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .country-option .swatch {
+    display: none;
+  }
 }
 
-th[aria-sort="none"] .sort-button .icon {
-  opacity: 0.5;
+.country-option:has(input:disabled) {
+  cursor: not-allowed;
 }
 
-th[aria-sort="ascending"],
-th[aria-sort="descending"] {
-  color: var(--text);
+li:not(.is-on) .country-option {
+  color: var(--text-secondary);
 }
 
-.cell-note {
+li:not(.is-on) .swatch {
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+
+li.is-on + li:not(.is-on) {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.country-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.country-value {
   color: var(--text-secondary);
   font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.pill {
-  display: inline-flex;
+/* On/off switches */
+.switches {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+
+.switch-row {
+  display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 8px 2px 6px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.switch-row[hidden] {
+  display: none;
+}
+
+.switch-row.is-disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+.switch-row input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid transparent; /* an edge in Windows high-contrast mode */
   border-radius: 999px;
-  background: var(--surface-muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  background: var(--border-strong);
+  cursor: inherit;
+  transition: background-color 160ms ease;
 }
 
-.pill .icon {
-  width: 13px;
-  height: 13px;
+.switch-row input::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
 }
 
-.sparkline {
-  display: block;
-  overflow: visible;
+.switch-row input:checked {
+  background: var(--accent);
+}
+
+.switch-row input:checked::before {
+  translate: 12px 0;
+}
+
+.switch-row input:disabled {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switch-row input::before {
+    transition: translate 200ms var(--ease-out);
+  }
+}
+
+@media (forced-colors: active) {
+  .switch-row input {
+    border-color: CanvasText;
+  }
+  .switch-row input::before {
+    background: CanvasText;
+  }
+  .switch-row input:checked {
+    background: Highlight;
+  }
+}
+
+.settings-download {
+  align-self: stretch;
+  justify-content: center;
+}
+
+@media (hover: hover) {
+  .country-option:not(:has(input:disabled)):hover {
+    background: var(--surface-muted);
+  }
 }
 
 /* ---------- Narrower panels ---------- */
@@ -1033,8 +947,49 @@ th[aria-sort="descending"] {
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* The settings panel moves under the chart when there's no room beside it. */
+@container (max-width: 760px) {
   .chart-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Under the chart there's room for two columns: countries left, the rest right. */
+@container (min-width: 521px) and (max-width: 760px) {
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "title title"
+      "countries years"
+      "countries focus"
+      "countries show"
+      "download download";
+    align-items: start;
+    column-gap: 32px;
+  }
+  .settings > h2 {
+    grid-area: title;
+  }
+  .setting-countries {
+    grid-area: countries;
+  }
+  .setting-years {
+    grid-area: years;
+  }
+  .setting-focus {
+    grid-area: focus;
+  }
+  .setting-show {
+    grid-area: show;
+  }
+  .settings > .settings-download {
+    grid-area: download;
+  }
+  .country-list {
+    max-height: 22rem;
   }
 }
 
@@ -1224,11 +1179,6 @@ th[aria-sort="descending"] {
 }
 .fade-group.is-loading {
   opacity: 0.55;
-}
-
-/* During a topic change only the slide below plays. */
-.is-instant .rank-bar {
-  transition: none !important;
 }
 
 /* ---------- Topic transitions (View Transitions API) ----------
