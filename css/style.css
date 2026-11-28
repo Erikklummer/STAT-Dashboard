@@ -192,6 +192,7 @@ input {
 /* ---------- Page layout: sidebar + content ---------- */
 
 .app {
+  position: relative; /* for the light / dark switch in the corner */
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
@@ -428,13 +429,58 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 8px 16px;
+  padding: 20px 60px 16px 8px; /* room on the right for the light / dark switch */
   min-height: 68px;
 }
 
 .topic-subtitle {
   color: var(--text-secondary);
   font-size: 0.875rem;
+}
+
+/* The light / dark switch in the top right corner (see js/theme.js).
+ * Its icon is drawn by lib/theme-switch.min.js; it takes its colour from
+ * --theme-switch-icon-color. */
+.theme-corner {
+  position: absolute;
+  top: 26px; /* level with the topic title */
+  right: 24px;
+  z-index: 1; /* above the content, which is its own layer for topic transitions */
+  display: flex;
+}
+
+theme-switch {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  --theme-switch-icon-color: var(--text-secondary);
+  --theme-switch-ring-offset: 10px; /* the focus ring goes round the whole square */
+  transition: transform 160ms var(--ease-out);
+}
+
+theme-switch:active {
+  transform: scale(0.97);
+}
+
+/* If the switch couldn't load, don't leave an empty gap. */
+theme-switch:not(:defined) {
+  display: none;
+}
+
+@media (hover: hover) {
+  theme-switch:hover {
+    --theme-switch-icon-color: var(--text);
+  }
+}
+
+@media (forced-colors: active) {
+  theme-switch {
+    border: 1px solid ButtonText;
+    --theme-switch-icon-color: ButtonText;
+  }
 }
 
 /* The big white panel holding everything */
@@ -1076,6 +1122,12 @@ li.is-on + li:not(.is-on) {
     min-height: 0;
   }
 
+  /* On a phone the switch sits up beside the STAT logo. */
+  .theme-corner {
+    top: 12px;
+    right: 16px;
+  }
+
   .panel {
     padding: 16px;
     border-radius: 16px;
@@ -1255,6 +1307,19 @@ li.is-on + li:not(.is-on) {
   html:active-view-transition-type(backward)::view-transition-new(topic-content) {
     animation-name: topic-in-down;
   }
+}
+
+/* Light and dark: the whole page cross-fades into the new colours, instead
+ * of flashing (js/theme.js starts this). It's only a fade, so it stays the
+ * same when the computer asks for less motion. */
+html:active-view-transition-type(theme)::view-transition-old(root),
+html:active-view-transition-type(theme)::view-transition-old(topic-content) {
+  display: block;
+  animation: 240ms ease both topic-fade-out;
+}
+html:active-view-transition-type(theme)::view-transition-new(root),
+html:active-view-transition-type(theme)::view-transition-new(topic-content) {
+  animation: 240ms ease both topic-fade-in;
 }
 
 /* Less motion: nothing slides or blurs, the topics simply cross-fade. */

@@ -11,7 +11,8 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 - **Download** the numbers you're looking at as a CSV file.
 - Your choices are saved in the page address, so you can bookmark or share a view.
 - **Smooth changes:** when you switch metric, years or countries, the lines glide from their old shape to the new one, the country list slides into its new order and the headline numbers count to their new value. Changing topic slides the page softly, and the white highlight glides to whatever you picked. If your computer is set to reduce motion, all of this is replaced by a quick fade or an instant change.
-- Works in light and dark mode, on phones (the sidebar turns into a row of topics at the top), and with the keyboard.
+- **Light and dark mode:** the switch in the top right corner goes Light → Dark → Auto (the "A" icon, which follows your computer's setting) and remembers your pick. On a first visit the page follows your computer. Switching fades softly between the two looks.
+- Works on phones (the sidebar turns into a row of topics at the top) and with the keyboard.
 
 The numbers come live from the free [World Bank Open Data](https://data.worldbank.org/) API. No account or key is needed.
 
@@ -35,12 +36,14 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | `js/config.js` | **The lists of topics, countries and metrics.** Most changes happen here. |
 | `js/icons.js` | The small line drawings (glyphs) in the sidebar and on buttons. |
 | `js/motion.js` | The small animations: sliding rows, counting numbers and the slide between topics. |
+| `js/theme.js` | Sets up the light / dark switch: the first-visit choice, its tooltip, the soft fade and redrawing the chart in the new colours. |
 | `js/sources/worldbank.js` | Fetches numbers from the World Bank. |
 | `js/data.js` | Asks the right source for a metric and remembers the answer. |
 | `js/format.js` | Turns numbers into readable text, like `$410B`. |
 | `js/charts.js` | Draws the line chart. |
 | `js/app.js` | Connects the sidebar, the tabs, the chart settings panel, the data, the tiles and the chart. The chart switches are listed in `CHART_OPTIONS` at the top. |
 | `lib/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.1, the chart library (MIT licence). |
+| `lib/theme-switch.min.js` | [theme-switch](https://github.com/mahozad/theme-switch) 1.5.2 by Mahdi Hosseinzadeh, the animated light / dark switch (Apache 2.0 licence, in `lib/theme-switch-LICENSE.txt`). |
 
 Every data source hands back numbers in the same simple shape, one row per number:
 

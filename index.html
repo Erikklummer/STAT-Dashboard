@@ -5,7 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>STAT Dashboard</title>
     <meta name="description" content="Compare countries on GDP, purchasing power, prices, fertility and more." />
+    <meta name="color-scheme" content="light dark" />
     <link rel="stylesheet" href="css/style.css" />
+    <!-- The light / dark switch. These two load first (not at the bottom) so the
+         page shows the right colours from the start. See js/theme.js. -->
+    <script src="js/theme.js"></script>
+    <script src="lib/theme-switch.min.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -26,6 +31,14 @@
 
         <nav class="topic-nav" id="topic-nav" aria-label="Topics"></nav>
       </aside>
+
+      <!-- Light / dark switch in the top right corner (github.com/mahozad/theme-switch,
+           set up in js/theme.js). It sits outside the content so it stays still when
+           you change topic. Keep the end tag. -->
+      <div class="theme-corner">
+        <theme-switch></theme-switch>
+        <span class="visually-hidden" id="theme-status" role="status"></span>
+      </div>
 
       <div class="content">
         <header class="topbar">

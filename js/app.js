@@ -743,8 +743,9 @@
     render();
   });
   $("download-csv").addEventListener("click", downloadCSV);
-  // Redraw when the computer switches between light and dark mode.
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render({ instant: true }));
+  // Redraw in the new colours when the page switches between light and dark
+  // (the switch in the top right corner, or the computer's own setting).
+  Dash.theme.onChange(() => render({ instant: true }));
   // If someone edits the address by hand (or pastes a shared link), follow it.
   window.addEventListener("hashchange", () => {
     const beforeTopic = state.topicId;
