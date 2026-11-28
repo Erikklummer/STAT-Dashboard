@@ -1,13 +1,13 @@
 /*
- * charts.js — draws the two charts with Chart.js (https://www.chartjs.org).
+ * charts.js — draws the line chart with Chart.js (https://www.chartjs.org).
  *   Dash.drawLineChart: one line per country, over time.
- *   Dash.drawBarChart:  countries ranked for one year.
+ * The ranking bars and the small trend lines in the table are plain HTML/SVG,
+ * built in js/app.js.
  */
 window.Dash = window.Dash || {};
 
 (function () {
   let lineChart = null;
-  let barChart = null;
 
   // Reads a colour token from css/style.css, so charts follow light/dark mode.
   Dash.cssColor = function (name) {
@@ -90,24 +90,29 @@ window.Dash = window.Dash || {};
     },
   };
 
-  // Writes the value at the end of each bar.
-  const barValues = {
-    id: "barValues",
+  // A dashed horizontal line with a label, e.g. "Replacement level 2.1" for fertility.
+  const referenceLine = {
+    id: "referenceLine",
     afterDatasetsDraw(chart, args, opts) {
+      if (!opts || opts.value == null) return;
+      const y = chart.scales.y.getPixelForValue(opts.value);
+      const { left, right, top, bottom } = chart.chartArea;
+      if (y < top || y > bottom) return;
+      const t = theme();
       const ctx = chart.ctx;
-      const meta = chart.getDatasetMeta(0);
-      const values = chart.data.datasets[0].data;
       ctx.save();
+      ctx.strokeStyle = t.textSecondary;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(left, y);
+      ctx.lineTo(right, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.font = "12px " + baseFont().family;
-      ctx.fillStyle = theme().text;
-      ctx.textBaseline = "middle";
-      meta.data.forEach((bar, i) => {
-        const v = values[i];
-        const text = Dash.formatValue(v, opts.format);
-        // Negative bars point left, so their label goes just right of zero instead.
-        ctx.textAlign = "left";
-        ctx.fillText(text, Math.max(bar.x, bar.base) + 6, bar.y);
-      });
+      ctx.fillStyle = t.textSecondary;
+      ctx.textBaseline = "bottom";
+      ctx.fillText(opts.label || "", left + 6, y - 4);
       ctx.restore();
     },
   };
@@ -115,7 +120,7 @@ window.Dash = window.Dash || {};
   /*
    * series: [{ name, color, points: [{ year, value }] }]
    */
-  Dash.drawLineChart = function (canvas, series, format) {
+  Dash.drawLineChart = function (canvas, series, format, reference) {
     const t = theme();
     const showEndLabels = series.length > 0 && series.length <= 4;
     const years = series.flatMap((s) => s.points.map((p) => p.year));
@@ -153,6 +158,9 @@ window.Dash = window.Dash || {};
             ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => String(v), maxTicksLimit: 8, precision: 0 },
           },
           y: {
+            // Make sure the reference line (if any) is always inside the chart.
+            suggestedMin: reference ? reference.value : undefined,
+            suggestedMax: reference ? reference.value : undefined,
             grid: { color: t.grid },
             border: { display: false },
             ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: 6 },
@@ -161,6 +169,7 @@ window.Dash = window.Dash || {};
         plugins: {
           legend: { display: false },
           endLabels: { enabled: showEndLabels },
+          referenceLine: reference || {},
           tooltip: Object.assign(tooltipStyle(t), {
             itemSort: (a, b) => b.parsed.y - a.parsed.y,
             callbacks: {
@@ -170,63 +179,7 @@ window.Dash = window.Dash || {};
           }),
         },
       },
-      plugins: [crosshair, endLabels],
-    });
-  };
-
-  /*
-   * rows: [{ name, color, value }] already sorted from highest to lowest.
-   */
-  Dash.drawBarChart = function (canvas, rows, format) {
-    const t = theme();
-    if (barChart) barChart.destroy();
-
-    // Give each bar the same height, however many countries there are.
-    canvas.parentElement.style.height = Math.max(120, rows.length * 38 + 30) + "px";
-
-    barChart = new Chart(canvas, {
-      type: "bar",
-      data: {
-        labels: rows.map((r) => r.name),
-        datasets: [
-          {
-            data: rows.map((r) => r.value),
-            backgroundColor: rows.map((r) => r.color),
-            borderRadius: 4,
-            borderSkipped: "start",
-            barThickness: 22,
-          },
-        ],
-      },
-      options: {
-        indexAxis: "y",
-        maintainAspectRatio: false,
-        animation: false,
-        layout: { padding: { right: 64 } },
-        scales: {
-          x: {
-            beginAtZero: true,
-            grid: { color: t.grid },
-            border: { display: false },
-            ticks: { color: t.textSecondary, font: baseFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: 5 },
-          },
-          y: {
-            grid: { display: false },
-            border: { color: t.border },
-            ticks: { color: t.text, font: baseFont() },
-          },
-        },
-        plugins: {
-          legend: { display: false },
-          barValues: { format },
-          tooltip: Object.assign(tooltipStyle(t), {
-            callbacks: {
-              label: (item) => " " + Dash.formatValue(item.parsed.x, format, "long"),
-            },
-          }),
-        },
-      },
-      plugins: [barValues],
+      plugins: [crosshair, referenceLine, endLabels],
     });
   };
 })();

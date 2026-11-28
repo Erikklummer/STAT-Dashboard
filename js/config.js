@@ -1,10 +1,12 @@
 /*
  * config.js — the lists that drive the whole dashboard.
  *
+ * To add a topic (a new item in the left sidebar): add an entry to TOPICS,
+ *   list the metrics it shows, and add those metrics to METRICS below.
  * To add a country: add a line to COUNTRIES.
  * To add a metric: add an entry to METRICS. If the metric comes from a new
- * data source (for example Eurostat), also add a file in js/sources/ and
- * register it in js/data.js.
+ *   data source (for example Eurostat), also add a file in js/sources/ and
+ *   load it in index.html.
  */
 window.Dash = window.Dash || {};
 
@@ -43,13 +45,52 @@ Dash.MAX_COUNTRIES = 8;
 Dash.FIRST_YEAR = 1990;
 
 /*
+ * TOPICS are the items in the left sidebar, in the order they appear.
+ *   id:          short name used in the page address (#topic=...)
+ *   label:       the name shown in the sidebar and as the page title
+ *   description: one short line shown under the name
+ *   icon:        one of the glyph names in js/icons.js
+ *   group:       a heading the topic is listed under (topics with the same group sit together)
+ *   metrics:     the ids of the METRICS this topic shows, first one is the default
+ */
+Dash.TOPICS = [
+  {
+    id: "gdp",
+    label: "GDP metrics",
+    description: "Economy size, income and prices",
+    icon: "chart",
+    group: "Economy",
+    metrics: ["gdp", "gdp_per_capita", "gdp_per_capita_ppp", "price_level", "inflation"],
+  },
+  {
+    id: "fertility",
+    label: "Fertility",
+    description: "Births per woman and birth rates",
+    icon: "family",
+    group: "Population",
+    metrics: ["fertility_rate", "birth_rate", "teen_births"],
+  },
+  // Add the next topic here, for example:
+  // {
+  //   id: "electricity",
+  //   label: "Electricity prices",
+  //   description: "What households pay per kWh",
+  //   icon: "bolt",
+  //   group: "Energy",
+  //   metrics: ["electricity_price"],
+  // },
+];
+
+/*
  * Every metric says where its numbers come from (source + sourceId) and how
  * to show them (unit + format). Formats are defined in js/format.js.
+ * shortLabel is the name on the metric tabs above the charts.
  */
 Dash.METRICS = [
   {
     id: "gdp",
     label: "GDP",
+    shortLabel: "GDP",
     description: "The total value of everything a country produces in a year.",
     unit: "US dollars (current prices)",
     format: "usd",
@@ -59,6 +100,7 @@ Dash.METRICS = [
   {
     id: "gdp_per_capita",
     label: "GDP per person",
+    shortLabel: "Per person",
     description: "GDP divided by the population. A rough measure of how rich the average person is.",
     unit: "US dollars per person (current prices)",
     format: "usd",
@@ -68,6 +110,7 @@ Dash.METRICS = [
   {
     id: "gdp_per_capita_ppp",
     label: "GDP per person, purchasing power (PPP)",
+    shortLabel: "Purchasing power",
     description:
       "GDP per person, adjusted for how much things cost in each country. This is the fairest way to compare living standards.",
     unit: "International dollars per person (current prices)",
@@ -78,6 +121,7 @@ Dash.METRICS = [
   {
     id: "price_level",
     label: "Price level (USA = 1)",
+    shortLabel: "Price level",
     description:
       "How expensive a country is compared with the United States. 1.2 means things cost about 20% more than in the US.",
     unit: "Ratio, United States = 1",
@@ -88,10 +132,44 @@ Dash.METRICS = [
   {
     id: "inflation",
     label: "Inflation",
+    shortLabel: "Inflation",
     description: "How much consumer prices rose during the year.",
     unit: "Percent per year",
     format: "percent",
     source: "worldbank",
     sourceId: "FP.CPI.TOTL.ZG",
+  },
+  {
+    id: "fertility_rate",
+    label: "Fertility rate",
+    shortLabel: "Fertility rate",
+    description:
+      "How many children an average woman would have in her lifetime at today's rates. Around 2.1 keeps a population stable without migration.",
+    unit: "Births per woman",
+    format: "decimal2",
+    source: "worldbank",
+    sourceId: "SP.DYN.TFRT.IN",
+    // Draws a dashed line across the chart at this value.
+    referenceLine: { value: 2.1, label: "Replacement level 2.1" },
+  },
+  {
+    id: "birth_rate",
+    label: "Birth rate",
+    shortLabel: "Birth rate",
+    description: "Babies born during the year for every 1,000 people living in the country.",
+    unit: "Births per 1,000 people",
+    format: "decimal1",
+    source: "worldbank",
+    sourceId: "SP.DYN.CBRT.IN",
+  },
+  {
+    id: "teen_births",
+    label: "Teen births",
+    shortLabel: "Teen births",
+    description: "Babies born to women aged 15 to 19, for every 1,000 women that age.",
+    unit: "Births per 1,000 women aged 15–19",
+    format: "decimal1",
+    source: "worldbank",
+    sourceId: "SP.ADO.TFRT",
   },
 ];

@@ -1,12 +1,15 @@
 # STAT-Dashboard
 
-A clean dashboard for comparing countries on statistics like GDP, purchasing power and prices.
+A clean dashboard for comparing countries on statistics like GDP, purchasing power, prices and fertility.
 
-- **Pick a metric** (GDP, GDP per person, GDP per person adjusted for purchasing power, price level, inflation).
-- **Pick up to 8 countries.**
-- See a **line chart over time** and a **ranking for one year**. The ranking can also be shown as a table.
+- **Pick a topic** in the left sidebar. Today there are two:
+  - **GDP metrics**: GDP, GDP per person, purchasing power (PPP), price level and inflation.
+  - **Fertility**: fertility rate (births per woman), birth rate and teen births.
+- **Pick a metric** with the tabs at the top, and **up to 8 countries**.
+- See **four headline numbers** (highest, lowest, average, biggest change), a **line chart over time**, a **ranking for one year** and a **sortable table** with a small trend line per country.
 - **Download** the numbers you're looking at as a CSV file.
 - Your choices are saved in the page address, so you can bookmark or share a view.
+- Works in light and dark mode, on phones (the sidebar turns into a row of topics at the top), and with the keyboard.
 
 The numbers come live from the free [World Bank Open Data](https://data.worldbank.org/) API. No account or key is needed.
 
@@ -27,12 +30,13 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 |---|---|
 | `index.html` | The page itself: the layout and the pickers. |
 | `css/style.css` | The look: colours, spacing, light and dark mode. |
-| `js/config.js` | **The lists of countries and metrics.** Most changes happen here. |
+| `js/config.js` | **The lists of topics, countries and metrics.** Most changes happen here. |
+| `js/icons.js` | The small line drawings (glyphs) in the sidebar and on buttons. |
 | `js/sources/worldbank.js` | Fetches numbers from the World Bank. |
 | `js/data.js` | Asks the right source for a metric and remembers the answer. |
 | `js/format.js` | Turns numbers into readable text, like `$410B`. |
-| `js/charts.js` | Draws the line chart and the bar chart. |
-| `js/app.js` | Connects the pickers, the data and the charts. |
+| `js/charts.js` | Draws the line chart. |
+| `js/app.js` | Connects the sidebar, the pickers, the data, the tiles, the ranking and the table. |
 | `lib/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.1, the chart library (MIT licence). |
 
 Every data source hands back numbers in the same simple shape, one row per number:
@@ -42,6 +46,14 @@ Every data source hands back numbers in the same simple shape, one row per numbe
 ```
 
 Because of that shared shape, the charts don't care where a number came from.
+
+### Add a topic to the sidebar
+
+1. In `js/config.js`, add an entry to `Dash.TOPICS` with a name, a one-line description, an icon and the metrics it shows. There is a commented-out example (electricity prices) to copy.
+2. Pick an icon name from `js/icons.js`. Spare ones are ready: `bolt`, `users`, `heart`, `leaf`, `wallet`, `briefcase`, `cap`, `globe`.
+3. Add the topic's metrics to `Dash.METRICS` (see below).
+
+Topics with the same `group` are listed together under one heading. Once there are 7 or more topics, a search box appears above the list by itself.
 
 ### Add a country
 
