@@ -1141,6 +1141,16 @@ theme-switch:not(:defined) {
   padding: 16px 20px;
 }
 
+/* The title on the left, the Countries / Regions switch on the right. */
+.country-bar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 34px;
+}
+
 .country-bar-title {
   font-size: 0.75rem;
   font-weight: 500;
@@ -1614,6 +1624,9 @@ theme-switch:not(:defined) {
   }
   #chart-types {
     --segment-anchor: --active-chart-type;
+  }
+  #group-buttons {
+    --segment-anchor: --active-group;
   }
   .segmented button[aria-pressed="true"] {
     anchor-name: var(--segment-anchor);

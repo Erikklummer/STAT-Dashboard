@@ -44,7 +44,45 @@ Dash.COUNTRIES = [
   { code: "HIC", name: "High income", aggregate: true },
 ];
 
+/*
+ * REGIONS: parts of the world, for the "Regions" view (on topics with
+ * regions: true). They follow the United Nations' list of world regions
+ * (the "M49" sub-regions). A region's number is worked out from its
+ * countries: the average weighted by how many people live in each, so big
+ * countries count for more (for GDP and population it's the total instead).
+ * A year only gets a number when countries with at least 80% of the
+ * region's people have one, so a few missing countries can't skew it.
+ * Codes start with R so they never clash with a country code.
+ */
+Dash.REGIONS = [
+  { code: "RNAM", name: "North America", members: ["USA", "CAN", "BMU", "GRL"] },
+  { code: "RCAM", name: "Central America", members: ["MEX", "GTM", "BLZ", "SLV", "HND", "NIC", "CRI", "PAN"] },
+  { code: "RCAR", name: "Caribbean", members: ["ATG", "ABW", "BHS", "BRB", "CUB", "CUW", "DMA", "DOM", "GRD", "HTI", "JAM", "KNA", "LCA", "VCT", "TTO", "TCA", "CYM", "PRI", "SXM", "MAF", "VIR", "VGB"] },
+  { code: "RSAM", name: "South America", members: ["ARG", "BOL", "BRA", "CHL", "COL", "ECU", "GUY", "PRY", "PER", "SUR", "URY", "VEN"] },
+  { code: "RNEU", name: "Northern Europe", members: ["DNK", "EST", "FIN", "ISL", "IRL", "LVA", "LTU", "NOR", "SWE", "GBR", "FRO", "IMN", "CHI"] },
+  { code: "RWEU", name: "Western Europe", members: ["AUT", "BEL", "FRA", "DEU", "LIE", "LUX", "MCO", "NLD", "CHE"] },
+  { code: "RSEU", name: "Southern Europe", members: ["ALB", "AND", "BIH", "HRV", "GRC", "ITA", "MLT", "MNE", "MKD", "PRT", "SMR", "SRB", "SVN", "ESP", "XKX", "GIB"] },
+  { code: "REEU", name: "Eastern Europe", members: ["BLR", "BGR", "CZE", "HUN", "MDA", "POL", "ROU", "RUS", "SVK", "UKR"] },
+  { code: "RNAF", name: "Northern Africa", members: ["DZA", "EGY", "LBY", "MAR", "SDN", "TUN"] },
+  { code: "RWAF", name: "Western Africa", members: ["BEN", "BFA", "CPV", "CIV", "GMB", "GHA", "GIN", "GNB", "LBR", "MLI", "MRT", "NER", "NGA", "SEN", "SLE", "TGO"] },
+  { code: "RMAF", name: "Middle Africa", members: ["AGO", "CMR", "CAF", "TCD", "COG", "COD", "GNQ", "GAB", "STP"] },
+  { code: "REAF", name: "Eastern Africa", members: ["BDI", "COM", "DJI", "ERI", "ETH", "KEN", "MDG", "MWI", "MUS", "MOZ", "RWA", "SYC", "SOM", "SSD", "UGA", "TZA", "ZMB", "ZWE"] },
+  { code: "RSAF", name: "Southern Africa", members: ["BWA", "SWZ", "LSO", "NAM", "ZAF"] },
+  { code: "RWAS", name: "Western Asia (Middle East)", members: ["ARM", "AZE", "BHR", "CYP", "GEO", "IRQ", "ISR", "JOR", "KWT", "LBN", "OMN", "QAT", "SAU", "PSE", "SYR", "TUR", "ARE", "YEM"] },
+  { code: "RCAS", name: "Central Asia", members: ["KAZ", "KGZ", "TJK", "TKM", "UZB"] },
+  { code: "RSAS", name: "Southern Asia", members: ["AFG", "BGD", "BTN", "IND", "IRN", "MDV", "NPL", "PAK", "LKA"] },
+  { code: "REAS", name: "Eastern Asia", members: ["CHN", "HKG", "MAC", "PRK", "JPN", "MNG", "KOR"] },
+  { code: "RSEA", name: "Southeast Asia", members: ["BRN", "KHM", "IDN", "LAO", "MYS", "MMR", "PHL", "SGP", "THA", "TLS", "VNM"] },
+  { code: "ROCE", name: "Oceania", members: ["AUS", "NZL", "FJI", "PNG", "SLB", "VUT", "NCL", "PYF", "KIR", "MHL", "FSM", "NRU", "PLW", "WSM", "TON", "TUV", "GUM", "MNP", "ASM"] },
+];
+
+// Regions sit in the same list as countries (marked region: true), so the
+// chart, the numbers and the chips treat them the same way.
+Dash.REGIONS.forEach((r) => Dash.COUNTRIES.push({ code: r.code, name: r.name, aggregate: true, region: true }));
+
 Dash.DEFAULT_COUNTRIES = ["DNK", "SWE", "NOR", "DEU", "USA"];
+// The regions the "Regions" view starts with.
+Dash.DEFAULT_REGIONS = ["RNAM", "RSAM", "RWEU", "RNEU", "RSEU", "REEU", "RSEA"];
 
 // Up to 8 countries at once: that's how many colours stay easy to tell apart.
 Dash.MAX_COUNTRIES = 8;
@@ -60,6 +98,8 @@ Dash.FIRST_YEAR = 1990;
  *   icon:        one of the glyph names in js/icons.js
  *   group:       a heading the topic is listed under (topics with the same group sit together)
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
+ *   regions:     (optional) true adds a Countries / Regions switch to the country card
+ *   zoomOut:     (optional) true starts the chart's axis at zero with room above
  */
 Dash.TOPICS = [
   {
@@ -77,6 +117,11 @@ Dash.TOPICS = [
     icon: "family",
     group: "Population",
     metrics: ["fertility_rate", "birth_rate", "teen_births"],
+    // A Countries / Regions switch above the chart (see REGIONS above).
+    regions: true,
+    // The chart's up-and-down axis always starts at zero, with some room at the
+    // top, so differences look their true size instead of zoomed in.
+    zoomOut: true,
   },
   // Add the next topic here (above the pre-made views), for example:
   // {
@@ -136,6 +181,7 @@ Dash.METRICS = [
     format: "usd",
     source: "worldbank",
     sourceId: "NY.GDP.MKTP.CD",
+    regionTotal: true, // a region's GDP is its countries' GDP added up
   },
   {
     id: "gdp_per_capita",
@@ -224,5 +270,6 @@ Dash.METRICS = [
     format: "count",
     source: "worldbank",
     sourceId: "SP.POP.TOTL",
+    regionTotal: true,
   },
 ];

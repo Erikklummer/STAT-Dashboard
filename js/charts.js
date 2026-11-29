@@ -534,6 +534,8 @@ window.Dash = window.Dash || {};
           // "Log scale" makes equal steps mean equal growth, so small countries aren't squashed flat.
           type: view.log ? "logarithmic" : "linear",
           beginAtZero: Boolean(view.zero) && !view.log,
+          // "Zoomed out" topics: some empty room above the highest line.
+          grace: view.roomy && !view.log ? "15%" : 0,
           // Make sure the reference line (if any) is always inside the chart.
           suggestedMin: reference ? reference.value : undefined,
           suggestedMax: reference ? reference.value : undefined,
