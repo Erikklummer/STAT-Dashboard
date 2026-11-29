@@ -104,7 +104,7 @@
   const topicIndex = Object.fromEntries(Dash.TOPICS.map((t, i) => [t.id, i]));
   const topicOfMetric = {};
   // Each metric's home topic: the first normal topic that lists it (pre-made views reuse metrics).
-  Dash.TOPICS.forEach((t) => !t.preset && t.metrics.forEach((id) => (topicOfMetric[id] = topicOfMetric[id] || t.id)));
+  Dash.TOPICS.forEach((t) => !t.preset && !t.view && t.metrics.forEach((id) => (topicOfMetric[id] = topicOfMetric[id] || t.id)));
 
   const state = {
     topicId: Dash.TOPICS[0].id,
@@ -143,7 +143,7 @@
     const params = new URLSearchParams(location.hash.slice(1));
     const topicParam = params.get("topic");
     let metricParam = params.get("metric");
-    if (topicById[topicParam] && topicById[topicParam].view) {
+    if (topicById[topicParam] && topicById[topicParam].view === "normal") {
       // A topic with a page of its own (no World Bank statistics): keep the last statistic for later.
       state.topicId = topicParam;
       if (!topicOfMetric[metricParam]) metricParam = null;
@@ -187,6 +187,8 @@
     state.vs = metricById[vs] ? vs : null;
     const dvs = params.get("dvs");
     state.dvs = metricById[dvs] ? dvs : "then";
+    // The starting year on the fertility decline map (#from=2010).
+    if (params.has("from")) Dash.fertilityMap.setYear(Number(params.get("from")));
   }
 
   function hashFor(topicId, metricId) {
@@ -211,6 +213,7 @@
     if (state.vs) hash += "&vs=" + state.vs;
     if (state.dvs !== "then") hash += "&dvs=" + state.dvs;
     if (state.group === "regions") hash += "&group=regions";
+    if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year;
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -898,7 +901,7 @@
   // The statistics, grouped by topic. Statistics that aren't in a topic (Population)
   // come last, and only in the second menu.
   function statisticGroups(withLoose, isDisabled) {
-    const groups = Dash.TOPICS.filter((t) => !t.preset && t.metrics.length).map((t) => ({
+    const groups = Dash.TOPICS.filter((t) => !t.preset && !t.view).map((t) => ({
       label: t.label,
       options: t.metrics.map((id) => ({ value: id, text: metricById[id].label, disabled: isDisabled(id) })),
     }));
@@ -1158,7 +1161,8 @@
    */
   async function load(options) {
     const opts = options || {};
-    if (topic().view) return showView(opts);
+    if (topic().view === "normal") return showView(opts);
+    if (topic().view === "map") return showMap(opts);
     const m = metric();
     const token = ++loadToken;
     stopPlay();
@@ -1245,9 +1249,32 @@
     }
   }
 
+  // The fertility decline map needs nothing from the internet: its numbers
+  // come with the page (js/data/), so it just swaps onto the screen.
+  function showMap(opts) {
+    ++loadToken; // a chart still loading won't jump in on top
+    stopPlay();
+    showStatus("");
+    if (opts.topicChange) {
+      updateSidebar();
+      Dash.motion.viewTransition(
+        () => render({ instant: true }),
+        opts.direction,
+        () => $("main").focus({ preventScroll: true }),
+      );
+    } else render();
+  }
+
   // ---------- Drawing ----------
 
   // Picked things: sidebar, tabs, title. Cheap, and shown immediately.
+  // The line under the panel: where the numbers come from.
+  const chartFoot = $("panel-foot").innerHTML;
+  const MAP_FOOT =
+    'Data from the <a href="https://population.un.org/wpp/" target="_blank" rel="noopener">UN World Population Prospects 2024</a>, ' +
+    'via <a href="https://ourworldindata.org/grapher/children-per-woman-un" target="_blank" rel="noopener">Our World in Data</a>. ' +
+    "Country outlines from Natural Earth.";
+
   function renderChrome() {
     const t = topic();
     assignSlots();
@@ -1258,6 +1285,12 @@
     $("topic-subtitle").textContent = t.description;
     $("metric-description").textContent = metric().description;
     renderStory();
+    // The map page swaps the metric tabs and charts for the map.
+    const isMap = t.view === "map";
+    $("map-view").hidden = !isMap;
+    $("metric-controls").hidden = isMap;
+    $("fade-group").hidden = isMap;
+    $("panel-foot").innerHTML = isMap ? MAP_FOOT : chartFoot;
     markSegmented("since-buttons", state.since);
     markSegmented("line-shape", state.lineShape);
     markSegmented("line-width", state.lineWidth);
@@ -1267,9 +1300,14 @@
 
   function render(options) {
     const opts = options || {};
-    if (topic().view) return renderView();
+    if (topic().view === "normal") return renderView();
     setViewShown(false);
     renderChrome();
+    if (topic().view === "map") {
+      Dash.fertilityMap.render();
+      writeHash();
+      return;
+    }
 
     const m = viewMetric();
     const type = state.loaded ? state.viewType : "lines";
@@ -1635,6 +1673,8 @@
   // Redraw in the new colours when the page switches between light and dark
   // (the switch in the top right corner, or the computer's own setting).
   Dash.theme.onChange(() => render({ instant: true }));
+  // Picking a year on the fertility decline map saves it in the page address.
+  Dash.fertilityMap.onChange = writeHash;
   // If someone edits the address by hand (or pastes a shared link), follow it.
   window.addEventListener("hashchange", () => {
     const beforeTopic = state.topicId;

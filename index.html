@@ -66,12 +66,72 @@
           </section>
 
           <!-- Which metric -->
-          <section class="controls" aria-label="Choose a metric">
+          <section class="controls" id="metric-controls" aria-label="Choose a metric">
             <div class="metric-tabs" id="metric-tabs" role="group" aria-label="Metric"></div>
             <p class="metric-description" id="metric-description"></p>
           </section>
 
           <p class="status" id="status" role="status"></p>
+
+          <!-- The fertility decline map (topics with view: "map" in js/config.js).
+               Drawn by js/fertility-map.js. -->
+          <div class="map-view" id="map-view" hidden>
+            <div class="map-years-row">
+              <span class="setting-label" id="map-years-label">Starting year</span>
+              <div class="segmented map-years" id="map-years" role="group" aria-labelledby="map-years-label"></div>
+            </div>
+
+            <section class="card map-card" aria-labelledby="map-title">
+              <div class="card-title">
+                <h2 id="map-title">Fall in births per woman</h2>
+                <p class="card-sub" id="map-sub"></p>
+              </div>
+              <div class="map-box" id="map-box">
+                <!-- A country's numbers, next to the pointer (under the map on phones). -->
+                <div class="map-tip" id="map-tip" role="status" hidden>
+                  <div class="map-tip-head">
+                    <div>
+                      <p class="map-tip-name" id="map-tip-name"></p>
+                      <p class="map-tip-years" id="map-tip-years"></p>
+                    </div>
+                    <button type="button" class="icon-button map-tip-close" id="map-tip-close" aria-label="Close" hidden></button>
+                  </div>
+                  <dl class="map-tip-numbers">
+                    <div><dt id="map-tip-start-year"></dt><dd id="map-tip-start"></dd></div>
+                    <div><dt id="map-tip-end-year"></dt><dd id="map-tip-end"></dd></div>
+                    <div class="map-tip-change-row"><dt id="map-tip-change-label">Fall</dt><dd id="map-tip-change"></dd></div>
+                  </dl>
+                  <div class="map-tip-spark" id="map-tip-spark-wrap">
+                    <p class="map-tip-spark-label"><span>Births per woman</span><span id="map-tip-spark-max"></span></p>
+                    <svg id="map-tip-spark" aria-hidden="true" focusable="false"></svg>
+                    <p class="map-tip-spark-axis"><span id="map-tip-spark-first"></span><span id="map-tip-spark-last"></span></p>
+                  </div>
+                </div>
+              </div>
+              <ul class="map-legend" id="map-legend" aria-label="Colour key: how much fertility fell"></ul>
+            </section>
+
+            <section class="card map-ranks" aria-labelledby="map-ranks-title">
+              <div class="card-title">
+                <h2 id="map-ranks-title">Biggest falls</h2>
+                <p class="card-sub" id="map-ranks-sub"></p>
+              </div>
+              <div class="map-ranks-scroll">
+                <table class="map-ranks-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="map-rank-n"><span class="visually-hidden">Rank</span></th>
+                      <th scope="col">Country</th>
+                      <th scope="col" class="num" id="map-ranks-start"></th>
+                      <th scope="col" class="num" id="map-ranks-end"></th>
+                      <th scope="col" class="num">Fall</th>
+                    </tr>
+                  </thead>
+                  <tbody id="map-ranks-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
 
           <div class="fade-group" id="fade-group">
             <div class="chart-grid">
@@ -190,7 +250,7 @@
                instead of the charts above, e.g. Normal distribution (js/normal.js). -->
           <section class="custom-view" id="custom-view" aria-labelledby="topic-title" hidden></section>
 
-          <p class="panel-foot">
+          <p class="panel-foot" id="panel-foot">
             Data from <a href="https://data.worldbank.org/" target="_blank" rel="noopener">World Bank Open Data</a>.
             Numbers load live each time you open the page.
           </p>
@@ -208,6 +268,10 @@
     <script src="js/data.js"></script>
     <script src="js/charts.js"></script>
     <script src="js/compare.js"></script>
+    <!-- The fertility decline map: its numbers and country outlines, then the map itself. -->
+    <script src="js/data/fertility-un.js"></script>
+    <script src="js/data/world-shapes.js"></script>
+    <script src="js/fertility-map.js"></script>
     <script src="js/normal.js"></script>
     <script src="js/app.js"></script>
   </body>

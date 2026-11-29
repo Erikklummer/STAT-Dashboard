@@ -54,6 +54,20 @@
 [data-palette="ledger"][data-mode="light"] { --series-6: #1D8C2E; --series-7: #BD4612; --series-8: #707581; }
 [data-palette="ledger"][data-mode="dark"] { --series-6: #4BA953; --series-7: #D8683F; --series-8: #8C919E; }
 
+/* The fertility decline map: one red, from light (a small fall) to dark (a big
+   fall), and a quiet grey for no fall or a rise. In dark mode the steps turn
+   around, so a big fall is the brightest red and still stands out the most. */
+[data-palette="ledger"][data-mode="light"] {
+  --map-none: #DCE0E5;
+  --map-1: #FBD9D3; --map-2: #F3A99E; --map-3: #E2736A; --map-4: #C2413D; --map-5: #7E1A1F;
+  --map-nodata: #C9CFD6; --map-nodata-bg: #F1F3F5;
+}
+[data-palette="ledger"][data-mode="dark"] {
+  --map-none: #343B46;
+  --map-1: #4F2427; --map-2: #7F2F31; --map-3: #B5423E; --map-4: #E56A5C; --map-5: #FFB1A3;
+  --map-nodata: #3A414C; --map-nodata-bg: #1A1F26;
+}
+
 /* ---------- Basics ---------- */
 
 * {
@@ -1628,6 +1642,9 @@ theme-switch:not(:defined) {
   #group-buttons {
     --segment-anchor: --active-group;
   }
+  #map-years {
+    --segment-anchor: --active-map-year;
+  }
   #nd-sex {
     --segment-anchor: --active-sex;
   }
@@ -1843,6 +1860,394 @@ h3,
 /* Ledger: the big panel uses its own, slightly tinted white. */
 .panel {
   background: var(--panel, var(--surface));
+}
+
+/* ---------- Fertility decline map (js/fertility-map.js) ---------- */
+
+.map-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.map-view[hidden],
+.fade-group[hidden],
+.controls[hidden] {
+  display: none;
+}
+
+/* Starting year: two rows of buttons side by side, wrapping on small screens. */
+.map-years-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.map-years {
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+}
+
+.map-years button {
+  min-width: 52px;
+}
+
+/* The thin line between the groups of years. */
+.map-years-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 6px 4px;
+  background: var(--border-strong);
+}
+
+.map-card {
+  gap: 12px;
+}
+
+.map-card .card-title,
+.map-ranks .card-title {
+  flex: none;
+}
+
+.map-box {
+  position: relative;
+}
+
+.map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;
+}
+
+.map-countries path {
+  stroke: var(--panel, var(--surface));
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-countries path {
+    transition: fill 400ms var(--ease-out), opacity 200ms var(--ease-out);
+  }
+}
+
+/* Hovering a step in the key fades the other countries. */
+.map-svg[data-only] .map-countries path {
+  opacity: 0.18;
+}
+.map-svg[data-only="none"] .map-countries path[data-bin="none"],
+.map-svg[data-only="1"] .map-countries path[data-bin="1"],
+.map-svg[data-only="2"] .map-countries path[data-bin="2"],
+.map-svg[data-only="3"] .map-countries path[data-bin="3"],
+.map-svg[data-only="4"] .map-countries path[data-bin="4"],
+.map-svg[data-only="5"] .map-countries path[data-bin="5"],
+.map-svg[data-only="nodata"] .map-countries path[data-bin="nodata"] {
+  opacity: 1;
+}
+
+/* The outline round the country under the pointer, and the one you clicked. */
+.map-outline {
+  fill: none;
+  stroke: var(--text);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.map-hover {
+  stroke-width: 1.2;
+}
+.map-pin {
+  stroke-width: 2;
+}
+
+/* The box with a country's numbers. */
+.map-tip {
+  position: absolute;
+  z-index: 4;
+  width: 240px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  pointer-events: none;
+  font-size: 0.8125rem;
+}
+
+.map-tip[hidden] {
+  display: none;
+}
+
+.map-tip-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.map-tip-name {
+  font-family: var(--font-heading, inherit);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.map-tip-years {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-tip-close {
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px 0 0;
+  pointer-events: auto;
+}
+
+.map-tip-close[hidden] {
+  display: none;
+}
+
+.map-tip-numbers {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+}
+
+.map-tip-numbers > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.map-tip-numbers dt {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-tip-numbers dd {
+  margin: 0;
+  font-family: var(--font-number, inherit);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-tip-change-row {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.map-tip-change-row dd {
+  font-weight: 600;
+}
+
+.map-tip-change-row dd.is-down {
+  color: var(--down);
+}
+
+.map-tip-change-row dd.is-up {
+  color: var(--up);
+}
+
+.map-tip-spark {
+  margin-top: 10px;
+}
+
+.map-tip-spark[hidden] {
+  display: none;
+}
+
+.map-tip-spark-label,
+.map-tip-spark-axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#map-tip-spark {
+  display: block;
+  width: 100%;
+  height: 56px;
+  overflow: visible;
+}
+
+#map-tip-spark .spark-base {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+#map-tip-spark polyline {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+#map-tip-spark .spark-line {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+#map-tip-spark .spark-period {
+  stroke: var(--down);
+  stroke-width: 2.5;
+}
+
+#map-tip-spark .spark-dot {
+  fill: var(--down);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+/* The colour key under the map. */
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.map-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: default;
+}
+
+.map-legend-count {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-key {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.map-legend-item[data-bin="nodata"] .map-key {
+  background: repeating-linear-gradient(45deg, var(--map-nodata) 0 1.5px, var(--map-nodata-bg) 1.5px 4px);
+}
+
+/* The list of the biggest falls. */
+.map-ranks-scroll {
+  overflow-x: auto;
+}
+
+.map-ranks-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-ranks-table th {
+  padding: 0 8px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.map-ranks-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.map-ranks-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.map-ranks-table .num {
+  text-align: right;
+  font-family: var(--font-number, inherit);
+}
+
+.map-ranks-table th.num {
+  font-family: inherit;
+}
+
+.map-rank-n {
+  width: 2em;
+  color: var(--text-secondary);
+}
+
+.map-rank-fall {
+  color: var(--down);
+  font-weight: 500;
+}
+
+.map-rank-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-rank-name[aria-pressed="true"] {
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .map-rank-name:hover {
+    background: var(--surface-hover);
+  }
+}
+
+/* Phones: the numbers box sits under the map instead of on top of it. */
+@media (max-width: 560px) {
+  .map-years button {
+    min-width: 0;
+    padding-inline: 5px;
+  }
+  .map-years-divider {
+    margin-inline: 2px;
+  }
+
+  .map-tip {
+    position: static;
+    width: auto;
+    margin-top: 12px;
+    box-shadow: none;
+    border: 1px solid var(--border);
+    pointer-events: auto;
+  }
+
+  .map-ranks-table td,
+  .map-ranks-table th {
+    padding-inline: 4px;
+  }
+}
+
+@media (forced-colors: active) {
+  .map-countries path {
+    stroke: CanvasText;
+  }
+  .map-outline {
+    stroke: Highlight;
+  }
 }
 
 /* ---------- A topic with a page of its own (view: in js/config.js) ----------
