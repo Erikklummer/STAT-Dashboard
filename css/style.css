@@ -54,17 +54,18 @@
 [data-palette="ledger"][data-mode="light"] { --series-6: #1D8C2E; --series-7: #BD4612; --series-8: #707581; }
 [data-palette="ledger"][data-mode="dark"] { --series-6: #4BA953; --series-7: #D8683F; --series-8: #8C919E; }
 
-/* The fertility decline map: one red, from light (a small fall) to dark (a big
-   fall), and a quiet grey for no fall or a rise. In dark mode the steps turn
-   around, so a big fall is the brightest red and still stands out the most. */
+/* The fertility decline map: from light red (a small fall) to dark red, and
+   the biggest falls (30% or more) in a deep purple (Erik's pick). A quiet grey
+   for no fall or a rise. In dark mode the reds turn around, so a big fall is
+   the brightest red, and the biggest falls are a vivid purple that stands out. */
 [data-palette="ledger"][data-mode="light"] {
   --map-none: #DCE0E5;
-  --map-1: #FBD9D3; --map-2: #F3A99E; --map-3: #E2736A; --map-4: #C2413D; --map-5: #7E1A1F;
+  --map-1: #FBD9D3; --map-2: #F3A99E; --map-3: #E2736A; --map-4: #A3262E; --map-5: #4E1766;
   --map-nodata: #C9CFD6; --map-nodata-bg: #F1F3F5;
 }
 [data-palette="ledger"][data-mode="dark"] {
   --map-none: #343B46;
-  --map-1: #4F2427; --map-2: #7F2F31; --map-3: #B5423E; --map-4: #E56A5C; --map-5: #FFB1A3;
+  --map-1: #4F2427; --map-2: #7F2F31; --map-3: #B5423E; --map-4: #E56A5C; --map-5: #B57BF2;
   --map-nodata: #3A414C; --map-nodata-bg: #1A1F26;
 }
 
