@@ -106,13 +106,19 @@
                     <svg id="map-tip-spark" aria-hidden="true" focusable="false"></svg>
                     <p class="map-tip-spark-axis"><span id="map-tip-spark-first"></span><span id="map-tip-spark-last"></span></p>
                   </div>
+                  <!-- The newest number from the country's own statistics (Dash.LATEST_NATIONAL_FERTILITY in js/config.js). -->
+                  <div class="map-tip-national" id="map-tip-national" hidden>
+                    <p class="map-tip-national-label">Latest national figure</p>
+                    <p class="map-tip-national-value"><span id="map-tip-national-year"></span><span id="map-tip-national-value"></span></p>
+                    <p class="map-tip-national-source" id="map-tip-national-source"></p>
+                  </div>
                 </div>
               </div>
               <ul class="map-legend" id="map-legend" aria-label="Colour key: how much fertility fell"></ul>
               <!-- Say plainly that the UN's numbers stop in 2023 (refresh with tools/build-fertility-map.js). -->
               <p class="card-note map-note">
-                These are the UN's estimates, and they stop in 2023. Fertility has kept falling in some countries since then
-                (Argentina's own statistics put it at about 1.2 births per woman in 2024, against the UN's 1.5 for 2023).
+                The colours use the UN's estimates, which stop in 2023. Fertility has kept falling in some countries since then,
+                so for a few (Argentina and Mexico for now) the box also shows the newest figure from the country's own statistics.
                 The map will be updated when the UN publishes its next figures.
               </p>
             </section>

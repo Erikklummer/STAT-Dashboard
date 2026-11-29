@@ -104,6 +104,24 @@ Dash.FIRST_YEAR = 1990;
  *                fertility decline world map (js/fertility-map.js), "normal" the
  *                Normal distribution page (js/normal.js, where metrics can be [])
  */
+/*
+ * The newest fertility rate from a country's OWN statistics office, shown in
+ * the fertility decline map's box next to the UN's numbers (which stop in 2023).
+ * The map's colours stay on the UN numbers, so every country is compared the
+ * same way. Add a country by its three-letter code:
+ *   year, value: births per woman in that year
+ *   source:      who published it (shown under the number)
+ */
+Dash.LATEST_NATIONAL_FERTILITY = {
+  // RENAPER (Argentina's national population registry), "Nacimientos en Argentina"
+  // dashboard, data as of September 2026: https://estadisticas.renaper.gob.ar/app_myn/
+  // 2012: 2.22, 2014: 2.32, 2020: 1.63, 2023: 1.28, 2024: 1.15, 2025: 1.04.
+  ARG: { year: 2025, value: 1.04, source: "RENAPER, Argentina's national population registry" },
+  // INEGI (Mexico's statistics office), Encuesta Intercensal 2025, published 22 September 2026.
+  // 2019: 1.9, 2024: 1.2 (INEGI gives one decimal).
+  MEX: { year: 2024, value: 1.2, source: "INEGI, Mexico's statistics office (2025 intercensal survey)" },
+};
+
 Dash.TOPICS = [
   {
     id: "gdp",
