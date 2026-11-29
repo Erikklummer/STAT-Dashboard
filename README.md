@@ -2,9 +2,10 @@
 
 A clean dashboard for comparing countries on statistics like GDP, purchasing power, prices and fertility.
 
-- **Pick a topic** in the left sidebar. Today there are two:
+- **Pick a topic** in the left sidebar. Today there are three:
   - **GDP metrics**: GDP, GDP per person, purchasing power (PPP), price level and inflation.
   - **Fertility**: fertility rate (births per woman), birth rate and teen births.
+  - **Fertility decline map**: a world map of how much births per woman fell in each country over ten years. Pick a starting year (2020, 2010, 2000, 1990 or 1980, 1970, 1950) and the map shows the fall from that year to ten years later (2010 shows 2010 → 2020; 2020 shows 2020 → 2023, the latest year there are numbers for). Light red is a small fall, dark red a big one, grey means no fall or a rise. Point at a country for its numbers and a small line of its fertility since 1950; click it (tap on a phone) to keep them. Under the map, the ten biggest falls. Its numbers come from the UN (World Population Prospects 2024, via Our World in Data) and are stored with the dashboard in `js/data/`, because the World Bank's only start in 1960. `tools/build-fertility-map.js` refreshes them.
 - **Pre-made views** sit at the bottom of the sidebar. They open with their own countries and years already picked and a short story on top. The first one, **Fertility change in the world since 2020**, shows births per woman for the world and the World Bank's income groups. Your own picks come back when you go to a normal topic.
 - **Pick a metric** with the tabs at the top.
 - Pick **up to 8 countries** in the card above the chart: each one is a chip with an × to remove it, and **Add a country** searches (type "uk", "king" or "usa"; Enter adds the highlighted match).
@@ -59,6 +60,8 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | `js/format.js` | Turns numbers into readable text, like `$410B`. |
 | `js/charts.js` | Draws the line charts (one, or two for "Two charts"). |
 | `js/compare.js` | Draws the charts of two statistics: bubbles, trails, dumbbell and ranks. |
+| `js/fertility-map.js` | Draws the fertility decline map: the year buttons, the colours, the box with a country's numbers, the colour key and the list of biggest falls. |
+| `js/data/fertility-un.js`, `js/data/world-shapes.js` | The map's numbers (births per woman, every country, every year since 1950) and country outlines (Natural Earth). Made by `tools/build-fertility-map.js`. |
 | `js/app.js` | Connects the sidebar, the tabs, the chart settings panel, the data, the tiles and the chart. The chart switches are listed in `CHART_OPTIONS` and the chart types in `CHART_TYPES` at the top. |
 | `lib/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.1, the chart library (MIT licence). |
 | `lib/theme-switch.min.js` | [theme-switch](https://github.com/mahozad/theme-switch) 1.5.2 by Mahdi Hosseinzadeh, the animated light / dark switch (Apache 2.0 licence, in `lib/theme-switch-LICENSE.txt`). |

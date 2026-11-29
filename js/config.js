@@ -100,6 +100,8 @@ Dash.FIRST_YEAR = 1990;
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
+ *   view:        (optional) "map" shows the fertility decline world map
+ *                (js/fertility-map.js) instead of the charts
  */
 Dash.TOPICS = [
   {
@@ -122,6 +124,17 @@ Dash.TOPICS = [
     // The chart's up-and-down axis always starts at zero, with some room at the
     // top, so differences look their true size instead of zoomed in.
     zoomOut: true,
+  },
+  {
+    // A world map of how much fertility fell in each country over ten years.
+    // Its numbers are stored with the dashboard (js/data/), so it goes back to 1950.
+    id: "fertility-map",
+    label: "Fertility decline map",
+    description: "How much births per woman fell, decade by decade",
+    icon: "globe",
+    group: "Population",
+    metrics: ["fertility_rate"],
+    view: "map",
   },
   // Add the next topic here (above the pre-made views), for example:
   // {
