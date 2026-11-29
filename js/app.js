@@ -188,7 +188,10 @@
     const dvs = params.get("dvs");
     state.dvs = metricById[dvs] ? dvs : "then";
     // The starting year on the fertility decline map (#from=2010).
-    if (params.has("from")) Dash.fertilityMap.setYear(Number(params.get("from")));
+    if (params.has("from")) {
+      const from = params.get("from");
+      Dash.fertilityMap.setYear(from === "latest" ? "latest" : Number(from));
+    }
   }
 
   function hashFor(topicId, metricId) {
@@ -1273,7 +1276,7 @@
   const MAP_FOOT =
     'Data from the <a href="https://population.un.org/wpp/" target="_blank" rel="noopener">UN World Population Prospects 2024</a>, ' +
     'via <a href="https://ourworldindata.org/grapher/children-per-woman-un" target="_blank" rel="noopener">Our World in Data</a>. ' +
-    'Latest national figures from <a href="https://estadisticas.renaper.gob.ar/app_myn/" target="_blank" rel="noopener">RENAPER</a> (Argentina) and INEGI (Mexico). ' +
+    "Latest national figures from each country's statistics office (listed in js/config.js). " +
     "Country outlines from Natural Earth.";
 
   function renderChrome() {

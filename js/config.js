@@ -105,21 +105,68 @@ Dash.FIRST_YEAR = 1990;
  *                Normal distribution page (js/normal.js, where metrics can be [])
  */
 /*
- * The newest fertility rate from a country's OWN statistics office, shown in
- * the fertility decline map's box next to the UN's numbers (which stop in 2023).
- * The map's colours stay on the UN numbers, so every country is compared the
- * same way. Add a country by its three-letter code:
- *   year, value: births per woman in that year
+ * The newest fertility rate from each country's OWN statistics office.
+ * The UN's numbers stop in 2023, so these show the recent fall. They are used
+ * in the fertility decline map's "Latest" view (the fall from 2015 to the
+ * newest number) and in the box when you point at a country.
+ *   year, value: births per woman in that year (as published, often one decimal)
  *   source:      who published it (shown under the number)
+ * Checked in November 2026. Countries not listed use the UN's 2023 estimate.
+ * Add a country by its three-letter code. Some numbers come from surveys or
+ * censuses rather than birth registration, which the source says.
  */
 Dash.LATEST_NATIONAL_FERTILITY = {
-  // RENAPER (Argentina's national population registry), "Nacimientos en Argentina"
-  // dashboard, data as of September 2026: https://estadisticas.renaper.gob.ar/app_myn/
-  // 2012: 2.22, 2014: 2.32, 2020: 1.63, 2023: 1.28, 2024: 1.15, 2025: 1.04.
+  // ----- Latin America and the Caribbean -----
+  // RENAPER "Nacimientos en Argentina" dashboard (data as of Sep 2026):
+  // 2014: 2.32, 2020: 1.63, 2023: 1.28, 2024: 1.15, 2025: 1.04.
   ARG: { year: 2025, value: 1.04, source: "RENAPER, Argentina's national population registry" },
-  // INEGI (Mexico's statistics office), Encuesta Intercensal 2025, published 22 September 2026.
-  // 2019: 1.9, 2024: 1.2 (INEGI gives one decimal).
+  // INE Chile, provisional vital statistics 2025 (May 2026). First time below 1.
+  CHL: { year: 2025, value: 0.99, source: "INE Chile, provisional vital statistics" },
+  // DANE vital statistics bulletin (Sep 2026): 1.7 in 2016, 1.1 in 2024, 1.0 in 2025.
+  COL: { year: 2025, value: 1.0, source: "DANE, Colombia's statistics office" },
+  // INE Uruguay demographic indicators (Nov 2026).
+  URY: { year: 2025, value: 1.16, source: "INE Uruguay" },
+  // INEC Costa Rica, Indicadores Demográficos 2025 (Nov 2026): 1.77 in 2015.
+  CRI: { year: 2025, value: 1.12, source: "INEC Costa Rica" },
+  // Official Cuban statistics (ONEI), as reported in Aug 2026: 1.29 in 2024 and 2025.
+  CUB: { year: 2025, value: 1.29, source: "ONEI, Cuba's statistics office" },
+  // INEGI, Encuesta Intercensal 2025 (Sep 2026): 1.9 in 2019.
   MEX: { year: 2024, value: 1.2, source: "INEGI, Mexico's statistics office (2025 intercensal survey)" },
+  // INEI, ENDES 2025 survey (2026).
+  PER: { year: 2025, value: 1.7, source: "INEI, Peru's statistics office (ENDES 2025 survey)" },
+
+  // ----- Asia -----
+  // Ministry of Data and Statistics (Statistics Korea), Aug 2026: up from 0.75 in 2024.
+  KOR: { year: 2025, value: 0.8, source: "Statistics Korea" },
+  // Ministry of Health, Labour and Welfare (Jun 2026).
+  JPN: { year: 2025, value: 1.14, source: "Japan's Ministry of Health, Labour and Welfare" },
+  // DOSM, Vital Statistics Malaysia 2026 (Oct 2026): 1.6 in 2024.
+  MYS: { year: 2025, value: 1.5, source: "DOSM, Malaysia's statistics office" },
+  // NSO Vietnam, 2025 civil registration and vital statistics report (Nov 2026).
+  // (Vietnam's population department gives 1.93 for 2025 from a different method.)
+  VNM: { year: 2025, value: 1.66, source: "NSO Vietnam, civil registration data" },
+  // PSA survey results (Mar 2026), record low.
+  PHL: { year: 2025, value: 1.7, source: "PSA, Philippine Statistics Authority (survey)" },
+  // BPS, SUPAS 2025 intercensal survey (May 2026).
+  IDN: { year: 2025, value: 2.13, source: "BPS, Indonesia's statistics office (SUPAS 2025 survey)" },
+  // Registrar General of India, Sample Registration System report 2023 (Sep 2025).
+  IND: { year: 2023, value: 1.9, source: "Registrar General of India (Sample Registration System)" },
+  // BBS and UNICEF, MICS 2025 survey: up from 2.3 in 2019.
+  BGD: { year: 2025, value: 2.4, source: "BBS, Bangladesh's statistics office (MICS 2025 survey)" },
+  // Department of Census and Statistics, 2024 census final report (2026).
+  LKA: { year: 2024, value: 1.3, source: "Sri Lanka's Department of Census and Statistics (2024 census)" },
+  // TurkStat birth statistics 2025 (May 2026).
+  TUR: { year: 2025, value: 1.42, source: "TurkStat, Türkiye's statistics office" },
+
+  // ----- Africa -----
+  // CAPMAS, Egypt Family Health Survey 2025, preliminary results (Sep 2026).
+  EGY: { year: 2025, value: 2.33, source: "CAPMAS, Egypt's statistics office (2025 survey, preliminary)" },
+  // HCP, 2024 general census: 2.2 in 2014.
+  MAR: { year: 2024, value: 1.97, source: "HCP, Morocco's planning office (2024 census)" },
+  // INS Tunisia, civil registration.
+  TUN: { year: 2024, value: 1.54, source: "INS, Tunisia's statistics office" },
+  // National Population Commission, NDHS 2023-24 survey (Oct 2025): 5.3 in 2018.
+  NGA: { year: 2024, value: 4.8, source: "National Population Commission (NDHS 2023–24 survey)" },
 };
 
 Dash.TOPICS = [
