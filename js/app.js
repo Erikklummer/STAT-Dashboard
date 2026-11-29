@@ -1273,6 +1273,7 @@
   const MAP_FOOT =
     'Data from the <a href="https://population.un.org/wpp/" target="_blank" rel="noopener">UN World Population Prospects 2024</a>, ' +
     'via <a href="https://ourworldindata.org/grapher/children-per-woman-un" target="_blank" rel="noopener">Our World in Data</a>. ' +
+    'Latest national figures from <a href="https://estadisticas.renaper.gob.ar/app_myn/" target="_blank" rel="noopener">RENAPER</a> (Argentina) and INEGI (Mexico). ' +
     "Country outlines from Natural Earth.";
 
   function renderChrome() {

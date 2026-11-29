@@ -246,6 +246,7 @@ window.Dash = window.Dash || {};
     }
     $("map-tip-close").hidden = state.pinned !== code;
     drawSpark(code);
+    showNational(code);
     tip.hidden = false;
     place(tip, at);
   }
@@ -291,6 +292,18 @@ window.Dash = window.Dash || {};
     else hideTip();
     drawOutlines();
     renderRanks();
+  }
+
+  // The newest number from the country's own statistics, when we have one.
+  const national = (code) => (Dash.LATEST_NATIONAL_FERTILITY || {})[code] || null;
+
+  function showNational(code) {
+    const n = national(code);
+    $("map-tip-national").hidden = !n;
+    if (!n) return;
+    $("map-tip-national-year").textContent = n.year;
+    $("map-tip-national-value").textContent = (Number.isInteger(n.value * 10) ? n.value.toFixed(1) : births(n.value)) + " births";
+    $("map-tip-national-source").textContent = n.source;
   }
 
   // The country's whole story since 1950, with the picked years marked.
@@ -391,6 +404,13 @@ window.Dash = window.Dash || {};
         b.innerHTML = '<span class="map-key" aria-hidden="true"></span><span></span>';
         b.firstChild.style.background = fill(r.bin);
         b.lastChild.textContent = r.name;
+        const n = national(r.code);
+        if (n) {
+          const note = document.createElement("span");
+          note.className = "map-rank-national";
+          note.textContent = "Latest national figure: " + n.value + " in " + n.year;
+          cells[1].appendChild(note);
+        }
         b.setAttribute("aria-pressed", String(r.code === state.pinned));
         b.addEventListener("click", () => {
           if (state.pinned === r.code) return unpin();
