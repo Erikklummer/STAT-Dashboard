@@ -1628,6 +1628,9 @@ theme-switch:not(:defined) {
   #group-buttons {
     --segment-anchor: --active-group;
   }
+  #nd-sex {
+    --segment-anchor: --active-sex;
+  }
   .segmented button[aria-pressed="true"] {
     anchor-name: var(--segment-anchor);
   }
@@ -1840,4 +1843,491 @@ h3,
 /* Ledger: the big panel uses its own, slightly tinted white. */
 .panel {
   background: var(--panel, var(--surface));
+}
+
+/* ---------- A topic with a page of its own (view: in js/config.js) ----------
+ * The charts, numbers and World Bank note are hidden and the topic's own page
+ * (#custom-view) shows instead. */
+
+.panel.is-custom > :not(.custom-view) {
+  display: none;
+}
+
+.custom-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.custom-view[hidden] {
+  display: none;
+}
+
+/* ---------- Normal distribution (js/normal.js) ---------- */
+
+/* Heights on top, the chart under it, "Compare with" down the right. */
+.nd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "people settings"
+    "chart settings";
+  gap: 20px;
+}
+
+.nd-people {
+  grid-area: people;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.nd-chart {
+  grid-area: chart;
+}
+
+.nd-settings {
+  grid-area: settings;
+}
+
+.nd-clear {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.nd-clear[hidden] {
+  display: none;
+}
+
+/* The heights you typed in, as chips. Click one to pick it; it's filled when picked. */
+.nd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nd-chip {
+  padding-left: 0;
+  transition: background-color 160ms ease;
+}
+
+.nd-chip-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 2px 0 12px;
+  border: 0;
+  background: none;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.nd-chip.is-selected {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.nd-chip.is-selected .chip-value,
+.nd-chip.is-selected .chip-remove {
+  color: var(--on-fill);
+}
+
+.nd-empty {
+  font-size: 0.875rem;
+}
+
+.nd-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+}
+
+.nd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 260px;
+}
+
+.nd-field-h {
+  flex: 0 1 140px;
+}
+
+.nd-input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nd-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.nd-input.is-bad {
+  border-color: var(--error);
+}
+
+/* 16px stops phones from zooming in when you tap a box. */
+@media (pointer: coarse) {
+  .nd-input {
+    font-size: 1rem;
+  }
+}
+
+.nd-add {
+  min-height: 34px;
+  background: var(--fill);
+  border-color: var(--fill);
+  color: var(--on-fill);
+}
+
+@media (hover: hover) {
+  .button.nd-add:hover {
+    background: var(--fill);
+    filter: brightness(1.12);
+  }
+}
+
+.nd-error {
+  color: var(--error);
+  font-size: 0.8125rem;
+}
+
+.nd-error:empty {
+  display: none;
+}
+
+.nd-legend {
+  margin-top: -6px;
+}
+
+.nd-line-key {
+  width: 22px;
+  height: 10px;
+  flex: none;
+}
+
+.chart-legend .nd-line-key {
+  width: 22px;
+  height: 10px;
+}
+
+.nd-chart-wrap {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.nd-chart-wrap > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.nd-marker {
+  cursor: pointer;
+}
+
+/* The box that follows the pointer over the chart. */
+.nd-tip {
+  position: absolute;
+  z-index: 2;
+  min-width: 200px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.nd-tip[hidden] {
+  display: none;
+}
+
+.nd-tip-title {
+  margin-bottom: 4px;
+  font-family: var(--font-number, inherit);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.nd-tip ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nd-tip li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.6;
+}
+
+.nd-tip li b {
+  margin-left: auto;
+  padding-left: 12px;
+  font-family: var(--font-number, inherit);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.nd-tip-note {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.nd-settings .switch-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nd-select,
+.nd-select select {
+  width: 100%;
+}
+
+/* The picked height against each country: the same tiles as under the charts. */
+.nd-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nd-result-title {
+  margin: 0;
+  font-family: var(--font-heading, inherit);
+}
+
+.nd-kpis.is-few {
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+}
+
+.nd-kpi {
+  gap: 2px;
+}
+
+.nd-kpi .kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.nd-kpi-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.nd-kpi-of {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.nd-kpi .kpi-delta {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.nd-kpi .kpi-delta:last-child {
+  margin-bottom: 0;
+}
+
+.nd-kpi-empty {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* The table of the distributions. It scrolls sideways on its own on narrow screens. */
+.nd-table-card > .card-title {
+  flex: none; /* in a column, the usual 240px basis would turn into height */
+}
+
+.nd-table-wrap {
+  overflow-x: auto;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+.nd-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.nd-table th,
+.nd-table td {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 400;
+}
+
+.nd-table thead th {
+  padding-top: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.nd-table tbody th .nd-line-key {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.nd-table thead .nd-sigma {
+  text-transform: none;
+}
+
+.nd-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.nd-table .num {
+  text-align: right;
+  font-family: var(--font-number, inherit);
+  font-variant-numeric: tabular-nums;
+}
+
+.nd-table td b {
+  font-weight: 600;
+}
+
+.nd-table .nd-who {
+  padding-left: 12px;
+  color: var(--text-secondary);
+  white-space: normal;
+  min-width: 200px;
+}
+
+.nd-own summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.nd-own[open] summary {
+  margin-bottom: 12px;
+}
+
+.nd-own .setting-hint {
+  margin-top: 10px;
+}
+
+.nd-own-grid {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) repeat(4, minmax(64px, 1fr));
+  gap: 8px 10px;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.nd-own-grid .setting-hint {
+  margin: 0;
+}
+
+.nd-own-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+
+.nd-explain {
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  background: var(--surface-muted);
+  border-color: transparent;
+}
+
+.nd-explain h2 {
+  color: var(--text);
+}
+
+.nd-explain p {
+  max-width: 75ch;
+  text-wrap: pretty;
+}
+
+.nd-explain b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.nd-explain code {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-heading, monospace);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.nd-sources {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.nd-sources li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.nd-sources .swatch {
+  translate: 0 1px;
+}
+
+@container (max-width: 760px) {
+  .nd-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "people"
+      "chart"
+      "settings";
+  }
+}
+
+@container (max-width: 520px) {
+  .nd-own-grid {
+    grid-template-columns: minmax(96px, auto) repeat(4, minmax(56px, 1fr));
+  }
 }

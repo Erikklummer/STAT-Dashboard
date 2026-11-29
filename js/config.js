@@ -100,6 +100,8 @@ Dash.FIRST_YEAR = 1990;
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
+ *   view:        (optional) the name of a page of its own instead of the charts,
+ *                for example "normal" (js/normal.js); then metrics can be []
  */
 Dash.TOPICS = [
   {
@@ -122,6 +124,17 @@ Dash.TOPICS = [
     // The chart's up-and-down axis always starts at zero, with some room at the
     // top, so differences look their true size instead of zoomed in.
     zoomOut: true,
+  },
+  {
+    // Its own page (js/normal.js) instead of the World Bank charts: type in a
+    // height and see it on the bell curves of four countries.
+    id: "normal",
+    label: "Normal distribution",
+    description: "Your height on four countries' bell curves",
+    icon: "bell",
+    group: "Statistics",
+    view: "normal",
+    metrics: [],
   },
   // Add the next topic here (above the pre-made views), for example:
   // {

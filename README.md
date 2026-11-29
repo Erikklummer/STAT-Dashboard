@@ -2,9 +2,10 @@
 
 A clean dashboard for comparing countries on statistics like GDP, purchasing power, prices and fertility.
 
-- **Pick a topic** in the left sidebar. Today there are two:
+- **Pick a topic** in the left sidebar. Today there are three:
   - **GDP metrics**: GDP, GDP per person, purchasing power (PPP), price level and inflation.
   - **Fertility**: fertility rate (births per woman), birth rate and teen births.
+  - **Normal distribution**: type in one or more heights and see them on the bell curves of men and women in Denmark, the Netherlands, the United States and Japan, with the difference from the average, the z-score and the share of people who are shorter. The averages and spreads, with their sources, are in `HEIGHT_DATA` at the top of `js/normal.js`. Your heights are remembered in your browser only.
 - **Pre-made views** sit at the bottom of the sidebar. They open with their own countries and years already picked and a short story on top. The first one, **Fertility change in the world since 2020**, shows births per woman for the world and the World Bank's income groups. Your own picks come back when you go to a normal topic.
 - **Pick a metric** with the tabs at the top.
 - Pick **up to 8 countries** in the card above the chart: each one is a chip with an × to remove it, and **Add a country** searches (type "uk", "king" or "usa"; Enter adds the highlighted match).
@@ -57,6 +58,7 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | `js/sources/worldbank.js` | Fetches numbers from the World Bank. |
 | `js/data.js` | Asks the right source for a metric and remembers the answer. |
 | `js/format.js` | Turns numbers into readable text, like `$410B`. |
+| `js/normal.js` | The Normal distribution topic: the height numbers for each country, the bell-curve chart and the tables. |
 | `js/charts.js` | Draws the line charts (one, or two for "Two charts"). |
 | `js/compare.js` | Draws the charts of two statistics: bubbles, trails, dumbbell and ranks. |
 | `js/app.js` | Connects the sidebar, the tabs, the chart settings panel, the data, the tiles and the chart. The chart switches are listed in `CHART_OPTIONS` and the chart types in `CHART_TYPES` at the top. |
