@@ -24,14 +24,19 @@ window.Dash = window.Dash || {};
    * The starting years, in the groups they're shown in. Each shows the fall
    * over the ten years after it; when the numbers stop sooner (they end in
    * 2023), it shows the fall up to the last year there is.
+   * "Latest" shows the fall from 2015 to each country's newest number: the
+   * figure from its own statistics office where we have one
+   * (Dash.LATEST_NATIONAL_FERTILITY in js/config.js), otherwise the UN's
+   * last year.
    */
-  const YEAR_GROUPS = [
-    [2020, 2010, 2000, 1990],
-    [1980, 1970, 1950],
-  ];
+  const LATEST = "latest";
+  const LATEST_FROM = 2015;
+  const YEAR_GROUPS = [[LATEST], [2020, 2010, 2000, 1990], [1980, 1970, 1950]];
   const YEARS = YEAR_GROUPS.flat();
-  const DEFAULT_YEAR = 2010;
+  const DEFAULT_YEAR = LATEST;
   const SPAN = 10;
+  const isLatest = () => state.year === LATEST;
+  const startOf = (year) => (year === LATEST ? LATEST_FROM : year);
 
   /*
    * The colour steps. Fixed for every year, so a colour means the same fall
@@ -68,7 +73,13 @@ window.Dash = window.Dash || {};
   };
 
   // The end year for a starting year: ten years later, or the last year with numbers.
-  const endOf = (year) => Math.min(year + SPAN, data().last);
+  // (For "Latest" the end year differs by country; this gives the UN's last year.)
+  const endOf = (year) => (year === LATEST ? data().last : Math.min(year + SPAN, data().last));
+
+  // The newest number from the country's own statistics, when we have one.
+  const national = (code) => (Dash.LATEST_NATIONAL_FERTILITY || {})[code] || null;
+  // National figures are often given with one decimal (1.2): show them as given.
+  const nationalText = (n) => (Number.isInteger(Math.round(n.value * 100) / 10) ? n.value.toFixed(1) : births(n.value));
 
   function valueAt(code, year) {
     const c = data().countries[code];
@@ -79,16 +90,22 @@ window.Dash = window.Dash || {};
 
   // Works out every country's fall for the picked years, and its colour step.
   function compute() {
-    const start = state.year;
-    const end = endOf(start);
+    const start = startOf(state.year);
     const rows = {};
     const codes = new Set(Object.keys(shapes().shapes).concat(Object.keys(data().countries)));
     codes.forEach((code) => {
+      let end = endOf(state.year);
       const a = valueAt(code, start);
-      const b = valueAt(code, end);
+      let b = valueAt(code, end);
+      const n = isLatest() ? national(code) : null;
+      if (n) {
+        b = n.value;
+        end = n.year;
+      }
       const name = data().countries[code] ? data().countries[code][0] : shapes().names[code] || code;
+      const base = { code, name, start: a, end: b, startYear: start, endYear: end, fromNational: Boolean(n) };
       if (a == null || b == null || a === 0) {
-        rows[code] = { code, name, start: a, end: b, change: null, bin: "nodata" };
+        rows[code] = Object.assign(base, { change: null, bin: "nodata" });
         return;
       }
       // A fall is a positive number here: 2.0 -> 1.5 births is a 25% fall.
@@ -96,7 +113,7 @@ window.Dash = window.Dash || {};
       const rounded = Math.round(fall * 10) / 10;
       let bin = "none";
       if (rounded > 0) bin = String(STEPS.findIndex((s) => rounded <= s.to) + 1);
-      rows[code] = { code, name, start: a, end: b, change: fall, bin };
+      rows[code] = Object.assign(base, { change: fall, bin });
     });
     state.rows = rows;
   }
@@ -122,8 +139,11 @@ window.Dash = window.Dash || {};
         const b = document.createElement("button");
         b.type = "button";
         b.dataset.year = year;
-        b.textContent = year;
-        b.title = "The fall from " + year + " to " + endOf(year);
+        b.textContent = year === LATEST ? "Latest" : year;
+        b.title =
+          year === LATEST
+            ? "The fall from " + LATEST_FROM + " to each country's newest number"
+            : "The fall from " + year + " to " + endOf(year);
         b.addEventListener("click", () => setYear(year, true));
         years.appendChild(b);
       });
@@ -219,13 +239,14 @@ window.Dash = window.Dash || {};
     const row = state.rows[code];
     const tip = $("map-tip");
     if (!row) return hideTip();
-    const end = endOf(state.year);
     $("map-tip-name").textContent = row.name;
-    $("map-tip-years").textContent = state.year + " → " + end;
-    $("map-tip-start-year").textContent = state.year;
-    $("map-tip-end-year").textContent = end;
+    $("map-tip-years").textContent =
+      row.startYear + " → " + row.endYear + (isLatest() ? (row.fromNational ? " · national figure" : " · UN estimate") : "");
+    $("map-tip-start-year").textContent = row.startYear;
+    $("map-tip-end-year").textContent = row.endYear;
     $("map-tip-start").textContent = row.start == null ? "No data" : births(row.start) + " births";
-    $("map-tip-end").textContent = row.end == null ? "No data" : births(row.end) + " births";
+    $("map-tip-end").textContent =
+      row.end == null ? "No data" : (row.fromNational ? nationalText(national(code)) : births(row.end)) + " births";
     const change = $("map-tip-change");
     const label = $("map-tip-change-label");
     change.classList.remove("is-up", "is-down");
@@ -294,15 +315,12 @@ window.Dash = window.Dash || {};
     renderRanks();
   }
 
-  // The newest number from the country's own statistics, when we have one.
-  const national = (code) => (Dash.LATEST_NATIONAL_FERTILITY || {})[code] || null;
-
   function showNational(code) {
     const n = national(code);
     $("map-tip-national").hidden = !n;
     if (!n) return;
     $("map-tip-national-year").textContent = n.year;
-    $("map-tip-national-value").textContent = (Number.isInteger(n.value * 10) ? n.value.toFixed(1) : births(n.value)) + " births";
+    $("map-tip-national-value").textContent = nationalText(n) + " births";
     $("map-tip-national-source").textContent = n.source;
   }
 
@@ -315,28 +333,43 @@ window.Dash = window.Dash || {};
     const W = 220;
     const H = 52;
     const values = c[1];
-    const max = Math.max(...values.filter((v) => v != null));
-    const x = (i) => (i / (values.length - 1)) * W;
+    // A national figure newer than the UN's numbers is drawn after them, joined by a dashed line.
+    const n = national(code);
+    const lastIndex = values.length - 1;
+    const nIndex = n ? n.year - data().first : null;
+    const span = Math.max(lastIndex, nIndex || 0);
+    const max = Math.max(...values.filter((v) => v != null), n ? n.value : 0);
+    const x = (i) => (i / span) * W;
     const y = (v) => H - 2 - (v / max) * (H - 6);
     const line = (from, to) =>
       values
         .map((v, i) => (v == null || i < from || i > to ? null : x(i).toFixed(1) + "," + y(v).toFixed(1)))
         .filter(Boolean)
         .join(" ");
-    const a = state.year - data().first;
-    const b = endOf(state.year) - data().first;
-    const dot = (i, cls) =>
-      values[i] == null ? "" : '<circle class="' + cls + '" cx="' + x(i).toFixed(1) + '" cy="' + y(values[i]).toFixed(1) + '" r="3"/>';
+    const row = state.rows[code];
+    const a = startOf(state.year) - data().first;
+    const fromNational = Boolean(row && row.fromNational);
+    const b = fromNational ? lastIndex : endOf(state.year) - data().first;
+    const circle = (i, v, cls) =>
+      v == null ? "" : '<circle class="' + cls + '" cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="3"/>';
+    let nationalMarks = "";
+    if (n && values[lastIndex] != null) {
+      nationalMarks =
+        '<line class="' + (fromNational ? "spark-national is-period" : "spark-national") + '" x1="' + x(lastIndex).toFixed(1) + '" y1="' +
+        y(values[lastIndex]).toFixed(1) + '" x2="' + x(nIndex).toFixed(1) + '" y2="' + y(n.value).toFixed(1) + '"/>' +
+        circle(nIndex, n.value, fromNational ? "spark-dot" : "spark-dot is-hollow");
+    }
     svg.setAttribute("viewBox", "-4 -4 " + (W + 8) + " " + (H + 8));
     svg.innerHTML =
       '<line class="spark-base" x1="0" x2="' + W + '" y1="' + (H - 2) + '" y2="' + (H - 2) + '"/>' +
-      '<polyline class="spark-line" points="' + line(0, values.length - 1) + '"/>' +
+      '<polyline class="spark-line" points="' + line(0, lastIndex) + '"/>' +
       '<polyline class="spark-period" points="' + line(a, b) + '"/>' +
-      dot(a, "spark-dot") +
-      dot(b, "spark-dot");
+      nationalMarks +
+      circle(a, values[a], "spark-dot") +
+      (fromNational ? "" : circle(b, values[b], "spark-dot"));
     $("map-tip-spark-max").textContent = "top " + births(max);
     $("map-tip-spark-first").textContent = data().first;
-    $("map-tip-spark-last").textContent = data().last;
+    $("map-tip-spark-last").textContent = data().first + span;
   }
 
   function drawOutlines() {
@@ -369,12 +402,13 @@ window.Dash = window.Dash || {};
 
   // The ten biggest falls, as a list you can click to find the country on the map.
   function renderRanks() {
-    const end = endOf(state.year);
+    const end = isLatest() ? "latest" : endOf(state.year);
+    const start = startOf(state.year);
     const rows = Object.values(state.rows).filter((r) => r.change != null && data().countries[r.code]);
     const falls = rows.filter((r) => r.change > 0.05).length;
     const sorted = rows.map((r) => r.change).sort((a, b) => a - b);
     const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
-    $("map-ranks-title").textContent = "Biggest falls, " + state.year + " → " + end;
+    $("map-ranks-title").textContent = "Biggest falls, " + start + " → " + end;
     $("map-ranks-sub").textContent =
       "Fertility fell in " +
       falls +
@@ -384,8 +418,8 @@ window.Dash = window.Dash || {};
       (median >= 0 ? "fell " : "rose ") +
       percent(median) +
       ".";
-    $("map-ranks-start").textContent = state.year;
-    $("map-ranks-end").textContent = end;
+    $("map-ranks-start").textContent = start;
+    $("map-ranks-end").textContent = isLatest() ? "Latest" : end;
 
     const body = $("map-ranks-body");
     body.innerHTML = "";
@@ -405,7 +439,7 @@ window.Dash = window.Dash || {};
         b.firstChild.style.background = fill(r.bin);
         b.lastChild.textContent = r.name;
         const n = national(r.code);
-        if (n) {
+        if (n && !isLatest()) {
           const note = document.createElement("span");
           note.className = "map-rank-national";
           note.textContent = "Latest national figure: " + n.value + " in " + n.year;
@@ -418,7 +452,13 @@ window.Dash = window.Dash || {};
           $("map-box").scrollIntoView({ block: "nearest", behavior: Dash.motion && Dash.motion.reduced && Dash.motion.reduced() ? "auto" : "smooth" });
         });
         cells[2].textContent = births(r.start);
-        cells[3].textContent = births(r.end);
+        cells[3].textContent = r.fromNational ? nationalText(national(r.code)) : births(r.end);
+        if (isLatest()) {
+          const year = document.createElement("span");
+          year.className = "map-rank-year";
+          year.textContent = " " + r.endYear + (r.fromNational ? " national" : " UN");
+          cells[3].appendChild(year);
+        }
         cells[4].textContent = "−" + percent(r.change);
         body.appendChild(tr);
       });
@@ -439,12 +479,23 @@ window.Dash = window.Dash || {};
     build();
     compute();
     const end = endOf(state.year);
+    const start = startOf(state.year);
+    const count = Object.keys(Dash.LATEST_NATIONAL_FERTILITY || {}).length;
     document.querySelectorAll("#map-years button").forEach((b) => {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.year) === state.year));
+      b.setAttribute("aria-pressed", String(b.dataset.year === String(state.year)));
     });
-    $("map-title").textContent = "Fall in births per woman, " + state.year + " → " + end;
-    $("map-sub").textContent =
-      end - state.year < SPAN
+    $("map-title").textContent = isLatest()
+      ? "Fall in births per woman, " + LATEST_FROM + " → newest figure"
+      : "Fall in births per woman, " + state.year + " → " + end;
+    $("map-sub").textContent = isLatest()
+      ? "How much lower each country's fertility rate is now than in " +
+        LATEST_FROM +
+        ". For " +
+        count +
+        " countries the newest number comes from their own statistics office (mostly 2025); for the rest it is the UN's " +
+        data().last +
+        " estimate. Point at a country to see which."
+      : end - state.year < SPAN
         ? "How much lower each country's fertility rate was in " +
           end +
           " than in " +
@@ -457,7 +508,7 @@ window.Dash = window.Dash || {};
         : "How much lower each country's fertility rate was ten years later. Point at a country to see its numbers, or click it (tap on a phone) to keep them.";
     $("map-svg").setAttribute(
       "aria-label",
-      "World map of the fall in fertility rates from " + state.year + " to " + end + ". The biggest falls are listed below the map.",
+      "World map of the fall in fertility rates from " + start + " to " + (isLatest() ? "the newest figure" : end) + ". The biggest falls are listed below the map.",
     );
     paint();
     renderRanks();

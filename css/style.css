@@ -2105,6 +2105,29 @@ h3,
   stroke-width: 1.5;
 }
 
+/* A national figure newer than the UN's numbers: a dashed line on from the last UN year. */
+#map-tip-spark .spark-national {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+#map-tip-spark .spark-national.is-period {
+  stroke: var(--down);
+  stroke-width: 2;
+}
+
+#map-tip-spark .spark-dot.is-hollow {
+  fill: var(--surface);
+  stroke: var(--muted);
+}
+
+.map-rank-year {
+  color: var(--text-secondary);
+  font-family: var(--font-body, inherit);
+  font-size: 0.6875rem;
+}
+
 /* The newest number from the country's own statistics. */
 .map-tip-national {
   margin-top: 10px;
