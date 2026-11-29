@@ -246,6 +246,10 @@
             <section class="kpis" id="kpis" aria-label="Headline numbers"></section>
           </div>
 
+          <!-- A topic with a page of its own (view: in js/config.js) is drawn here
+               instead of the charts above, e.g. Normal distribution (js/normal.js). -->
+          <section class="custom-view" id="custom-view" aria-labelledby="topic-title" hidden></section>
+
           <p class="panel-foot" id="panel-foot">
             Data from <a href="https://data.worldbank.org/" target="_blank" rel="noopener">World Bank Open Data</a>.
             Numbers load live each time you open the page.
@@ -268,6 +272,7 @@
     <script src="js/data/fertility-un.js"></script>
     <script src="js/data/world-shapes.js"></script>
     <script src="js/fertility-map.js"></script>
+    <script src="js/normal.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

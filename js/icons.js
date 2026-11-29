@@ -29,6 +29,8 @@ window.Dash = window.Dash || {};
       '<path d="M16 13.5h.01"/>',
     briefcase: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 13h17"/>',
     cap: '<path d="m2.5 9.5 9.5-4.5 9.5 4.5-9.5 4.5-9.5-4.5Z"/><path d="M6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5"/>',
+    // Normal distribution: a bell curve over a baseline
+    bell: '<path d="M3 19.5h18"/><path d="M3.5 18.5c3 0 4.5-1.5 5.8-6.5C10.4 7.6 11 5.5 12 5.5s1.6 2.1 2.7 6.5c1.3 5 2.8 6.5 5.8 6.5"/><path d="M12 8v11.5" stroke-dasharray="1.5 2"/>',
     // Pre-made: a line going down
     trendDown: '<path d="M3.5 7 9.5 13l4-4 7 7"/><path d="M20.5 11v5h-5"/>',
     globe:

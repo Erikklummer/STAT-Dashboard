@@ -1,0 +1,768 @@
+/*
+ * normal.js — the "Normal distribution" topic: how tall are you compared
+ * with men and women in Denmark, the Netherlands, the United States and Japan?
+ *
+ * Type in one or more heights. Each one is placed on the bell curves
+ * (normal distributions) of the countries you pick, with how far it is from
+ * the average, its z-score and its percentile (the share of people who are
+ * shorter).
+ *
+ * The page doesn't load anything: the averages (μ) and spreads (σ) are
+ * written below in HEIGHT_DATA, each with its source. To add a country, add
+ * an entry there (slot = which chart colour it gets, 1–8).
+ *
+ * Your heights and picks are remembered in this browser only.
+ */
+window.Dash = window.Dash || {};
+
+(function () {
+  /* ---------- The numbers ---------- */
+
+  // m = men, w = women. mu = average height in cm, sd = spread (standard deviation) in cm.
+  const HEIGHT_DATA = [
+    {
+      code: "DNK",
+      name: "Denmark",
+      adjective: "Danish",
+      slot: 1,
+      sets: [
+        {
+          id: "sif",
+          label: "SIF 2021 · all adults",
+          who: "Adults of all ages, 2021 (self-reported)",
+          m: { mu: 180.2, sd: 7.0 },
+          w: { mu: 166.7, sd: 6.5 },
+          sdNote: "σ isn't published; set to 7.0 cm (men) and 6.5 cm (women), typical for Northern European adults.",
+          source: { text: "SIF (University of Southern Denmark), Ugens tal 35/2022", url: "https://www.sdu.dk/da/sif/ugens_tal/35_2022" },
+        },
+        {
+          id: "ncd",
+          label: "NCD-RisC · 18-year-olds",
+          who: "18-year-olds born in 1996 (NCD-RisC estimate)",
+          m: { mu: 181.4, sd: 7.0 },
+          w: { mu: 167.2, sd: 6.5 },
+          sdNote: "σ isn't published; set to 7.0 cm (men) and 6.5 cm (women), typical for Northern European adults.",
+          source: {
+            text: "NCD-RisC, via University of Southern Denmark, Ask the expert",
+            url: "https://www.sdu.dk/da/nyheder/spoerg_eksperten/spoerg_eksperten/spoerg_eksperten_september18",
+          },
+        },
+      ],
+    },
+    {
+      code: "NLD",
+      name: "Netherlands",
+      adjective: "Dutch",
+      slot: 2,
+      sets: [
+        {
+          id: "dgs",
+          label: "Dutch Growth Study 2009, age 21",
+          who: "21-year-olds, measured, 2009",
+          m: { mu: 183.8, sd: 7.1 },
+          w: { mu: 170.7, sd: 6.3 },
+          sdNote: "σ as reported by the study.",
+          source: {
+            text: "Schönbeck et al., “The world's tallest nation has stopped growing taller”, Pediatric Research 2013",
+            url: "https://doi.org/10.1038/pr.2012.189",
+          },
+        },
+      ],
+    },
+    {
+      code: "USA",
+      name: "United States",
+      adjective: "American",
+      slot: 3,
+      sets: [
+        {
+          id: "nhanes",
+          label: "CDC NHANES 2015–2018, adults 20+",
+          who: "Adults aged 20 and over, measured, 2015–2018",
+          m: { mu: 175.3, sd: 7.5 },
+          w: { mu: 161.3, sd: 6.9 },
+          sdNote:
+            "Women's σ worked out from the CDC's 5th and 95th percentiles (149.8 and 172.5 cm); men's σ set to 7.5 cm.",
+          source: {
+            text: "CDC / NCHS, Anthropometric Reference Data for Children and Adults: United States, 2015–2018 (2021)",
+            url: "https://stacks.cdc.gov/view/cdc/100478",
+          },
+        },
+      ],
+    },
+    {
+      code: "JPN",
+      name: "Japan",
+      adjective: "Japanese",
+      slot: 4,
+      sets: [
+        {
+          id: "mext",
+          label: "School Health Statistics 2018, age 17",
+          who: "17-year-olds, measured, 2018",
+          m: { mu: 170.6, sd: 5.9 },
+          w: { mu: 157.8, sd: 5.3 },
+          sdNote: "σ set to 5.9 cm (men) and 5.3 cm (women), close to the spread the survey reports for 17-year-olds.",
+          source: {
+            text: "Ministry of Education (MEXT), School Health Statistics Survey 2018",
+            url: "https://www.mext.go.jp/b_menu/toukei/chousa05/hoken/1268826.htm",
+          },
+        },
+      ],
+    },
+  ];
+
+  const SEXES = [
+    { key: "m", label: "Men", lower: "men" },
+    { key: "w", label: "Women", lower: "women" },
+  ];
+  const SEX_OPTIONS = [
+    { key: "m", label: "Men" },
+    { key: "w", label: "Women" },
+    { key: "both", label: "Both" },
+  ];
+
+  const byCode = Object.fromEntries(HEIGHT_DATA.map((c) => [c.code, c]));
+  const STORE = "stat-normal-v1";
+
+  /* ---------- What you picked (remembered in this browser) ---------- */
+
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const freshParams = (c, setId) => {
+    const set = c.sets.find((s) => s.id === setId) || c.sets[0];
+    return { m: copy(set.m), w: copy(set.w) };
+  };
+
+  const state = {
+    countries: HEIGHT_DATA.map((c) => c.code),
+    sex: "m",
+    sets: Object.fromEntries(HEIGHT_DATA.map((c) => [c.code, c.sets[0].id])), // or "custom"
+    params: Object.fromEntries(HEIGHT_DATA.map((c) => [c.code, freshParams(c, c.sets[0].id)])),
+    people: [{ id: 1, name: "Example", h: 185 }],
+    selected: 1,
+    next: 2,
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    if (saved && Array.isArray(saved.people)) {
+      state.people = saved.people.filter((p) => p && typeof p.h === "number");
+      state.selected = saved.selected;
+      state.next = saved.next || state.people.reduce((n, p) => Math.max(n, p.id + 1), 1);
+      if (SEX_OPTIONS.some((o) => o.key === saved.sex)) state.sex = saved.sex;
+      const countries = (saved.countries || []).filter((c) => byCode[c]);
+      if (countries.length) state.countries = HEIGHT_DATA.map((c) => c.code).filter((c) => countries.includes(c));
+      HEIGHT_DATA.forEach((c) => {
+        const set = saved.sets && saved.sets[c.code];
+        if (set === "custom" && saved.params && saved.params[c.code]) {
+          state.sets[c.code] = "custom";
+          state.params[c.code] = saved.params[c.code];
+        } else if (c.sets.some((s) => s.id === set)) {
+          state.sets[c.code] = set;
+          state.params[c.code] = freshParams(c, set);
+        }
+      });
+    }
+  } catch (e) {
+    /* nothing saved, or the browser blocks saving: start fresh */
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(state));
+    } catch (e) {
+      /* private window: just don't remember */
+    }
+  }
+
+  /* ---------- Maths ---------- */
+
+  function pdf(x, mu, sd) {
+    const z = (x - mu) / sd;
+    return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
+  }
+  // The error function (Abramowitz & Stegun 7.1.26), good to about 1e-7.
+  function erf(x) {
+    const s = Math.sign(x);
+    x = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * x);
+    const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return s * y;
+  }
+  // The share of people shorter than x (the area under the curve to the left of x).
+  const cdf = (x, mu, sd) => 0.5 * (1 + erf((x - mu) / (sd * Math.SQRT2)));
+
+  /* ---------- Text ---------- */
+
+  const fmt = (n, d = 1) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const signed = (n, d = 1) => (n > 0 ? "+" : n < 0 ? "−" : "±") + fmt(Math.abs(n), d);
+  function pct(p) {
+    const v = p * 100;
+    if (v < 0.1) return "< 0.1%";
+    if (v > 99.9) return "> 99.9%";
+    return fmt(v, v < 1 || v > 99 ? 1 : 0) + "%";
+  }
+  // Accepts "183", "183.5" and "183,5".
+  function parseNum(s) {
+    if (s == null) return NaN;
+    s = String(s).trim().replace(/\s/g, "").replace(",", ".");
+    return s === "" ? NaN : Number(s);
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const color = (code) => "var(--series-" + byCode[code].slot + ")";
+  const mix = (code, amount) => "color-mix(in srgb, " + color(code) + " " + amount + "%, transparent)";
+  const swatch = (code) => '<span class="swatch" aria-hidden="true" style="background:' + color(code) + '"></span>';
+  // A short line sample: solid for men, dashed for women (as on the chart).
+  const lineKey = (code, sex) =>
+    '<svg class="nd-line-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' +
+    color(code) +
+    '" stroke-width="2.25" stroke-linecap="round"' +
+    (sex === "w" ? ' stroke-dasharray="5 3.5"' : "") +
+    "/></svg>";
+
+  const sexes = () => SEXES.filter((s) => state.sex === "both" || state.sex === s.key);
+  // Every curve on screen: one per picked country and sex.
+  const curves = () => {
+    const list = [];
+    state.countries.forEach((code) => sexes().forEach((s) => list.push({ code, sex: s.key, ...state.params[code][s.key] })));
+    return list;
+  };
+  const groupName = (code, sex) => byCode[code].adjective + " " + SEXES.find((s) => s.key === sex).lower;
+
+  /* ---------- Building the page (once) ---------- */
+
+  let root = null;
+  const $ = (id) => root.querySelector("#" + id);
+
+  function build(container) {
+    root = container;
+    root.innerHTML = `
+      <p class="metric-description">Type in a height and see where it falls on the bell curve of men and women in four countries:
+      how far it is from the average, its z-score, and the share of people who are shorter.</p>
+
+      <div class="nd-grid">
+        <section class="card nd-people" aria-labelledby="nd-people-title">
+          <div class="country-bar-head">
+            <h2 class="country-bar-title" id="nd-people-title">Heights <span class="setting-count" id="nd-count"></span></h2>
+            <button type="button" class="nd-clear" id="nd-clear">Clear all</button>
+          </div>
+          <ul class="nd-chips" id="nd-chips" aria-label="Heights on the chart"></ul>
+          <form class="nd-form" id="nd-form" autocomplete="off" novalidate>
+            <label class="nd-field">
+              <span class="setting-hint">Name (optional)</span>
+              <input class="nd-input" type="text" id="nd-name" placeholder="e.g. Erik" maxlength="24" />
+            </label>
+            <label class="nd-field nd-field-h">
+              <span class="setting-hint">Height (cm)</span>
+              <input class="nd-input" type="text" id="nd-height" inputmode="decimal" placeholder="e.g. 183.5" aria-describedby="nd-error" />
+            </label>
+            <button class="button nd-add" type="submit" id="nd-add"></button>
+          </form>
+          <p class="nd-error" id="nd-error" role="status"></p>
+        </section>
+
+        <section class="card nd-chart" aria-labelledby="nd-chart-title">
+          <div class="card-head">
+            <div class="card-title">
+              <h2 id="nd-chart-title">Height distribution</h2>
+              <p class="card-sub">Centimetres. Hover or tap the chart to read off any height.</p>
+            </div>
+            <div class="segmented" id="nd-sex" role="group" aria-label="Men or women"></div>
+          </div>
+          <p class="chart-legend nd-legend" id="nd-legend"></p>
+          <div class="nd-chart-wrap" id="nd-wrap">
+            <svg id="nd-svg" role="img" aria-label="Normal distributions of height"></svg>
+            <div class="nd-tip" id="nd-tip" hidden></div>
+          </div>
+        </section>
+
+        <aside class="card settings nd-settings" aria-labelledby="nd-settings-title">
+          <h2 id="nd-settings-title">Compare with</h2>
+          <fieldset class="setting-group">
+            <legend class="setting-label">Countries</legend>
+            <div class="switches" id="nd-countries"></div>
+          </fieldset>
+          <div class="setting-group" id="nd-sets"></div>
+        </aside>
+      </div>
+
+      <section class="nd-result" aria-labelledby="nd-result-title">
+        <h2 class="setting-label nd-result-title" id="nd-result-title"></h2>
+        <div class="kpis nd-kpis" id="nd-kpis"></div>
+      </section>
+
+      <section class="card nd-table-card" aria-labelledby="nd-table-title">
+        <div class="card-title">
+          <h2 id="nd-table-title">The distributions</h2>
+          <p class="card-sub">On a normal distribution the average and the median are the same.</p>
+        </div>
+        <div class="nd-table-wrap"><table class="nd-table" id="nd-table"></table></div>
+        <details class="nd-own">
+          <summary>Use your own numbers (μ and σ)</summary>
+          <div class="nd-own-grid" id="nd-own"></div>
+          <p class="setting-hint">Changing a number switches that country to “Your own numbers”. Pick its data set again to go back.</p>
+        </details>
+      </section>
+
+      <section class="card nd-explain" aria-labelledby="nd-explain-title">
+        <h2 id="nd-explain-title">How to read it</h2>
+        <p>A normal distribution is symmetric around its average μ, so <b>average = median = mode</b>: exactly half
+        of people are shorter than the average. Real heights are close to normally distributed, so in practice the median
+        sits very close to the average.</p>
+        <p><code>z = (x − μ) / σ</code> says how many spreads (standard deviations, σ) a height x is from the average.
+        <code>Percentile = Φ(z) × 100</code> is the share of people shorter than x: the shaded area on the chart.
+        About 68% of people are within 1σ of the average, and 95% within 1.96σ.</p>
+        <p>The four surveys measured different ages and years (see “Measured” in the table), so a difference of a
+        centimetre or two between countries shouldn't be over-read. Younger groups are usually a little taller than all adults together.</p>
+        <ul class="nd-sources" id="nd-sources"></ul>
+      </section>`;
+
+    // Men / Women / Both
+    const sexBox = $("nd-sex");
+    SEX_OPTIONS.forEach((o) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = o.label;
+      b.dataset.key = o.key;
+      b.addEventListener("click", () => {
+        state.sex = o.key;
+        update();
+      });
+      sexBox.appendChild(b);
+    });
+
+    // Country switches
+    const list = $("nd-countries");
+    HEIGHT_DATA.forEach((c) => {
+      const label = document.createElement("label");
+      label.className = "switch-row";
+      label.innerHTML = '<span class="switch-text">' + swatch(c.code) + esc(c.name) + '</span><input type="checkbox" switch role="switch" />';
+      const input = label.querySelector("input");
+      input.dataset.code = c.code;
+      input.addEventListener("change", () => {
+        const on = input.checked;
+        state.countries = HEIGHT_DATA.map((x) => x.code).filter((x) => (x === c.code ? on : state.countries.includes(x)));
+        update();
+      });
+      list.appendChild(label);
+    });
+
+    // A data-set menu for each country that has more than one.
+    const sets = $("nd-sets");
+    HEIGHT_DATA.filter((c) => c.sets.length > 1).forEach((c) => {
+      const id = "nd-set-" + c.code;
+      const wrap = document.createElement("div");
+      wrap.className = "setting-group";
+      wrap.innerHTML =
+        '<label class="setting-label" for="' + id + '">' + esc(c.adjective) + ' numbers</label>' +
+        '<span class="select-button nd-select"><select id="' + id + '"></select>' + Dash.icon("chevron") + "</span>";
+      const select = wrap.querySelector("select");
+      c.sets.forEach((s) => select.add(new Option(s.label, s.id)));
+      select.add(new Option("Your own numbers", "custom"));
+      select.addEventListener("change", () => pickSet(c.code, select.value));
+      sets.appendChild(wrap);
+    });
+    if (!sets.children.length) sets.remove();
+    else sets.replaceWith(...sets.children);
+
+    // Your own μ and σ
+    const own = $("nd-own");
+    own.innerHTML =
+      '<span></span><span class="setting-hint">Men μ</span><span class="setting-hint">Men σ</span><span class="setting-hint">Women μ</span><span class="setting-hint">Women σ</span>' +
+      HEIGHT_DATA.map(
+        (c) =>
+          '<span class="nd-own-name">' + swatch(c.code) + esc(c.name) + "</span>" +
+          ["m", "w"]
+            .map((sex) =>
+              ["mu", "sd"]
+                .map(
+                  (k) =>
+                    '<input class="nd-input" type="text" inputmode="decimal" data-code="' + c.code + '" data-sex="' + sex + '" data-k="' + k +
+                    '" aria-label="' + esc(c.name) + " " + (sex === "m" ? "men" : "women") + " " + (k === "mu" ? "average μ" : "spread σ") + '" />',
+                )
+                .join(""),
+            )
+            .join(""),
+      ).join("");
+    own.querySelectorAll("input").forEach((input) =>
+      input.addEventListener("input", () => {
+        const { code, sex, k } = input.dataset;
+        const v = parseNum(input.value);
+        const ok = k === "mu" ? v >= 100 && v <= 230 : v >= 1 && v <= 25;
+        input.classList.toggle("is-bad", !ok);
+        if (!ok) return;
+        state.params[code][sex][k] = v;
+        state.sets[code] = "custom";
+        update({ keepInputs: true });
+      }),
+    );
+
+    // Sources
+    $("nd-sources").innerHTML = HEIGHT_DATA.map((c) =>
+      c.sets
+        .map(
+          (s) =>
+            "<li>" + swatch(c.code) + "<span><b>" + esc(c.name) + ":</b> " + '<a href="' + esc(s.source.url) + '" target="_blank" rel="noopener">' +
+            esc(s.source.text) + "</a>. " + esc(s.sdNote) + "</span></li>",
+        )
+        .join(""),
+    ).join("");
+
+    // Adding and removing heights
+    $("nd-add").innerHTML = Dash.icon("plus") + "<span>Add</span>";
+    $("nd-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const hIn = $("nd-height");
+      const nIn = $("nd-name");
+      const h = parseNum(hIn.value);
+      if (!(h >= 100 && h <= 250)) {
+        $("nd-error").textContent = "Type a height between 100 and 250 cm (for example 183 or 183.5).";
+        hIn.classList.add("is-bad");
+        hIn.focus();
+        return;
+      }
+      $("nd-error").textContent = "";
+      hIn.classList.remove("is-bad");
+      const id = state.next++;
+      state.people.push({ id, name: nIn.value.trim(), h: Math.round(h * 10) / 10 });
+      state.selected = id;
+      hIn.value = "";
+      nIn.value = "";
+      update();
+    });
+    $("nd-height").addEventListener("input", () => {
+      $("nd-height").classList.remove("is-bad");
+      $("nd-error").textContent = "";
+    });
+    $("nd-clear").addEventListener("click", () => {
+      state.people = [];
+      state.selected = null;
+      update();
+    });
+    $("nd-chips").addEventListener("click", (e) => {
+      const remove = e.target.closest("[data-remove]");
+      const pick = e.target.closest("[data-pick]");
+      if (remove) {
+        const id = Number(remove.dataset.remove);
+        state.people = state.people.filter((p) => p.id !== id);
+        if (state.selected === id) state.selected = state.people.length ? state.people[state.people.length - 1].id : null;
+        update();
+      } else if (pick) {
+        state.selected = Number(pick.dataset.pick);
+        update();
+      }
+    });
+
+    // The chart
+    const svg = $("nd-svg");
+    svg.addEventListener("pointermove", hover);
+    svg.addEventListener("pointerdown", hover);
+    svg.addEventListener("pointerleave", hideHover);
+    svg.addEventListener("click", (e) => {
+      const marker = e.target.closest("[data-id]");
+      if (marker) {
+        state.selected = Number(marker.dataset.id);
+        update();
+      }
+    });
+    let timer;
+    new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => root.offsetParent && drawChart(), 60);
+    }).observe($("nd-wrap"));
+  }
+
+  function pickSet(code, setId) {
+    state.sets[code] = setId;
+    if (setId !== "custom") state.params[code] = freshParams(byCode[code], setId);
+    update();
+  }
+
+  /* ---------- Drawing ---------- */
+
+  let geo = null;
+
+  function drawChart() {
+    const wrap = $("nd-wrap");
+    const svg = $("nd-svg");
+    const list = curves();
+    const W = Math.max(280, wrap.clientWidth);
+    const H = (W < 560 ? 260 : 340) + Math.min(state.people.length, 5) * 6;
+    const m = { t: 40, r: 12, b: 34, l: 12 };
+    const iw = W - m.l - m.r;
+    const hs = state.people.map((p) => p.h);
+    const xmin = Math.floor(Math.min(140, ...hs.map((h) => h - 6)) / 5) * 5;
+    const xmax = Math.ceil(Math.max(210, ...hs.map((h) => h + 6)) / 5) * 5;
+    let ymax = 0;
+    list.forEach((c) => (ymax = Math.max(ymax, pdf(c.mu, c.mu, c.sd))));
+    ymax = (ymax || 0.07) * 1.1;
+    const X = (v) => m.l + ((v - xmin) / (xmax - xmin)) * iw;
+    const clampX = (h) => Math.min(Math.max(h, xmin), xmax);
+
+    // Name labels at the top, in as many rows as needed so they don't overlap.
+    const styles = getComputedStyle(document.documentElement);
+    const bodyFont = styles.getPropertyValue("--font-body").trim() || "sans-serif";
+    const numberFont = styles.getPropertyValue("--font-number").trim() || bodyFont;
+    const ctx = drawChart.ctx || (drawChart.ctx = document.createElement("canvas").getContext("2d"));
+    ctx.font = "600 12px " + bodyFont;
+    const sorted = [...state.people].sort((a, b) => a.h - b.h);
+    const rowsEnd = [];
+    sorted.forEach((p) => {
+      const cx = X(clampX(p.h));
+      const options = [(p.name ? p.name.slice(0, 14) + " · " : "") + fmt(p.h) + " cm", fmt(p.h)];
+      let pick = null;
+      for (const label of options) {
+        const w = ctx.measureText(label).width + 4;
+        const x0 = Math.min(Math.max(cx - w / 2, 2), W - w - 2);
+        let row = rowsEnd.findIndex((end) => end < x0);
+        if (row < 0 && rowsEnd.length < 5) row = rowsEnd.length;
+        if (row >= 0) {
+          pick = { label, w, x0, row };
+          break;
+        }
+      }
+      if (!pick) {
+        const label = options[1];
+        const w = ctx.measureText(label).width + 4;
+        const x0 = Math.min(Math.max(cx - w / 2, 2), W - w - 2);
+        pick = { label, w, x0, row: rowsEnd.indexOf(Math.min(...rowsEnd)) };
+      }
+      rowsEnd[pick.row] = pick.x0 + pick.w + 8;
+      p._label = { text: pick.label, x: pick.x0 + pick.w / 2, row: pick.row, cx };
+    });
+    m.t = Math.max(24, 14 + rowsEnd.length * 17 + 14);
+    const ih = H - m.t - m.b;
+    const Y = (v) => m.t + ih - (v / ymax) * ih;
+    geo = { X, xmin, xmax, m, iw, W };
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("height", H);
+
+    let o = "";
+    // Grid and the centimetre scale
+    const step = xmax - xmin > 90 ? 20 : 10;
+    for (let t = Math.ceil(xmin / step) * step; t <= xmax; t += step) {
+      o += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${m.t + ih}" style="stroke:var(--grid)" stroke-width="1"/>`;
+      o += `<text x="${X(t)}" y="${m.t + ih + 22}" text-anchor="middle" font-size="12" style="fill:var(--muted);font-family:${numberFont}">${t}</text>`;
+    }
+
+    const selected = state.people.find((p) => p.id === state.selected);
+    const path = (c, from, to) => {
+      let d = "";
+      const n = Math.max(2, Math.round((to - from) * 4));
+      for (let i = 0; i <= n; i++) {
+        const x = from + ((to - from) * i) / n;
+        d += (i ? "L" : "M") + X(x).toFixed(1) + "," + Y(pdf(x, c.mu, c.sd)).toFixed(1);
+      }
+      return d;
+    };
+    const close = (to, from) => `L${X(to)},${Y(0)}L${X(from)},${Y(0)}Z`;
+    // With one or two curves, colour them in, and shade the share shorter than the picked height.
+    // With more, that would turn into a muddle, so only the lines show.
+    const fill = list.length <= 2;
+    if (fill) {
+      list.forEach((c) => {
+        o += `<path d="${path(c, xmin, xmax)}${close(xmax, xmin)}" style="fill:${mix(c.code, 7)}"/>`;
+        if (selected) {
+          const cx = clampX(selected.h);
+          o += `<path d="${path(c, xmin, cx)}${close(cx, xmin)}" style="fill:${mix(c.code, 22)}"/>`;
+        }
+      });
+    }
+    // The average (= median) of each curve
+    list.forEach((c) => {
+      o += `<line x1="${X(c.mu)}" x2="${X(c.mu)}" y1="${Y(0)}" y2="${Y(pdf(c.mu, c.mu, c.sd))}" style="stroke:${color(c.code)}" stroke-width="1.25" stroke-dasharray="2 3" opacity="0.7"/>`;
+    });
+    list.forEach((c) => {
+      o += `<path d="${path(c, xmin, xmax)}" fill="none" style="stroke:${color(c.code)}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"${
+        c.sex === "w" ? ' stroke-dasharray="7 4.5"' : ""
+      }/>`;
+    });
+    if (fill) {
+      list.forEach((c) => {
+        o += `<text x="${X(c.mu)}" y="${Y(pdf(c.mu, c.mu, c.sd)) - 8}" text-anchor="middle" font-size="12" font-weight="500" style="fill:var(--muted);stroke:var(--panel);font-family:${numberFont}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">μ = ${fmt(c.mu)}</text>`;
+      });
+    }
+    o += `<line x1="${m.l}" x2="${m.l + iw}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--border-strong)" stroke-width="1"/>`;
+
+    // Each height: a line down to the scale, dots where it meets each curve, a label on top.
+    let labels = "";
+    const rowY = (row) => 14 + row * 17;
+    sorted.forEach((p) => {
+      const isSel = p.id === state.selected;
+      const L = p._label;
+      o += `<g class="nd-marker" data-id="${p.id}" opacity="${isSel ? 1 : 0.6}">`;
+      o += `<line x1="${L.cx}" x2="${L.cx}" y1="${rowY(L.row) + 5}" y2="${Y(0)}" style="stroke:var(--text)" stroke-width="${isSel ? 1.75 : 1.25}"/>`;
+      list.forEach((c) => {
+        o += `<circle cx="${L.cx}" cy="${Y(pdf(clampX(p.h), c.mu, c.sd))}" r="4.5" style="fill:${color(c.code)};stroke:var(--panel)" stroke-width="2"/>`;
+      });
+      o += `<rect x="${L.cx - 10}" y="${rowY(L.row) - 14}" width="20" height="${Y(0) - rowY(L.row) + 14}" fill="transparent"/>`;
+      o += "</g>";
+      labels += `<text class="nd-marker" data-id="${p.id}" x="${L.x}" y="${rowY(L.row)}" text-anchor="middle" font-size="12" font-weight="${
+        isSel ? 600 : 500
+      }" style="fill:var(--text);stroke:var(--panel);font-family:${bodyFont}" opacity="${isSel ? 1 : 0.75}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${esc(L.text)}</text>`;
+    });
+    o += labels;
+    o += `<line id="nd-hover" x1="0" x2="0" y1="${m.t}" y2="${Y(0)}" style="stroke:var(--muted);display:none;pointer-events:none" stroke-width="1"/>`;
+    svg.innerHTML = o;
+
+    const names = list.map((c) => groupName(c.code, c.sex)).join(", ");
+    svg.setAttribute("aria-label", "Bell curves of height for " + names + ".");
+  }
+
+  function hover(e) {
+    if (!geo) return;
+    const svg = $("nd-svg");
+    const tip = $("nd-tip");
+    const r = svg.getBoundingClientRect();
+    const sx = (e.clientX - r.left) * (geo.W / r.width);
+    if (sx < geo.m.l || sx > geo.m.l + geo.iw) return hideHover();
+    const x = geo.xmin + ((sx - geo.m.l) / geo.iw) * (geo.xmax - geo.xmin);
+    const line = svg.querySelector("#nd-hover");
+    line.setAttribute("x1", sx);
+    line.setAttribute("x2", sx);
+    line.style.display = "";
+    let html = '<p class="nd-tip-title">' + fmt(x) + " cm</p><ul>";
+    curves().forEach((c) => {
+      html += "<li>" + lineKey(c.code, c.sex) + "<span>" + esc(groupName(c.code, c.sex)) + '</span><b>' + pct(cdf(x, c.mu, c.sd)) + "</b></li>";
+    });
+    html += '</ul><p class="nd-tip-note">share who are shorter</p>';
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const px = (sx / geo.W) * r.width;
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, px + 14 + tw > r.width ? px - 14 - tw : px + 14) + "px";
+    tip.style.top = Math.max(0, e.clientY - r.top - tip.offsetHeight - 12) + "px";
+  }
+
+  function hideHover() {
+    $("nd-tip").hidden = true;
+    const line = $("nd-svg").querySelector("#nd-hover");
+    if (line) line.style.display = "none";
+  }
+
+  function renderChips() {
+    $("nd-count").textContent = state.people.length ? String(state.people.length) : "";
+    $("nd-clear").hidden = !state.people.length;
+    $("nd-chips").innerHTML = state.people
+      .map((p) => {
+        const sel = p.id === state.selected;
+        return (
+          '<li class="country-chip nd-chip' + (sel ? " is-selected" : "") + '">' +
+          '<button type="button" class="nd-chip-pick" data-pick="' + p.id + '" aria-pressed="' + sel + '">' +
+          '<span class="nd-chip-name">' + esc(p.name || "No name") + '</span><span class="chip-value">' + fmt(p.h) + " cm</span></button>" +
+          '<button type="button" class="chip-remove" data-remove="' + p.id + '" aria-label="Remove ' + esc(p.name || fmt(p.h) + " cm") + '">' +
+          Dash.icon("close") + "</button></li>"
+        );
+      })
+      .join("");
+    if (!state.people.length) $("nd-chips").innerHTML = '<li class="setting-hint nd-empty">No heights yet. Add one below.</li>';
+  }
+
+  function renderLegend() {
+    const items = [];
+    state.countries.forEach((code) => items.push("<span>" + swatch(code) + esc(byCode[code].name) + "</span>"));
+    if (state.sex === "both") {
+      items.push('<span class="nd-legend-key">' + lineKeyMono("m") + "Men</span>");
+      items.push('<span class="nd-legend-key">' + lineKeyMono("w") + "Women</span>");
+    }
+    $("nd-legend").innerHTML = items.join("");
+  }
+  const lineKeyMono = (sex) =>
+    '<svg class="nd-line-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:var(--text)" stroke-width="2" stroke-linecap="round"' +
+    (sex === "w" ? ' stroke-dasharray="5 3.5"' : "") +
+    "/></svg>";
+
+  function renderKpis() {
+    const p = state.people.find((x) => x.id === state.selected);
+    const title = $("nd-result-title");
+    const box = $("nd-kpis");
+    if (!p) {
+      title.textContent = "How a height compares";
+      box.innerHTML = '<p class="kpi nd-kpi-empty">Add a height above to see how it compares.</p>';
+      return;
+    }
+    title.textContent = (p.name ? p.name + ", " : "") + fmt(p.h) + " cm, is taller than";
+    box.classList.toggle("is-few", state.countries.length < 4);
+    box.innerHTML = state.countries
+      .map((code) => {
+        let tile = '<div class="kpi nd-kpi"><span class="kpi-label">' + swatch(code) + esc(byCode[code].name) + "</span>";
+        sexes().forEach((s) => {
+          const { mu, sd } = state.params[code][s.key];
+          const d = p.h - mu;
+          const z = d / sd;
+          const dir = Math.abs(d) < 0.05 ? "" : d > 0 ? " is-up" : " is-down";
+          tile +=
+            '<div class="nd-kpi-row"><span class="kpi-value">' + pct(cdf(p.h, mu, sd)) + '</span><span class="nd-kpi-of">of ' + s.lower + "</span></div>" +
+            '<p class="kpi-delta' + dir + '">' + (dir ? Dash.icon(d > 0 ? "arrowUp" : "arrowDown") : Dash.icon("flat")) +
+            '<span class="delta-amount">' + signed(d) + " cm</span>" + '<span class="delta-note">vs average · z = ' + signed(z, 2) + "</span></p>";
+        });
+        return tile + "</div>";
+      })
+      .join("");
+  }
+
+  function renderTable() {
+    const head =
+      "<thead><tr><th scope=\"col\">Group</th><th scope=\"col\" class=\"num\">Average</th><th scope=\"col\" class=\"num nd-sigma\">σ</th>" +
+      '<th scope="col" class="num">Middle 68%</th><th scope="col" class="num">Middle 95%</th><th scope="col" class="num">Top 10% from</th>' +
+      '<th scope="col">Measured</th></tr></thead>';
+    let body = "<tbody>";
+    state.countries.forEach((code) => {
+      const set = byCode[code].sets.find((s) => s.id === state.sets[code]);
+      sexes().forEach((s) => {
+        const { mu, sd } = state.params[code][s.key];
+        body +=
+          "<tr><th scope=\"row\">" + lineKey(code, s.key) + esc(byCode[code].name) + ", " + s.lower + "</th>" +
+          '<td class="num"><b>' + fmt(mu) + " cm</b></td>" +
+          '<td class="num">' + fmt(sd) + " cm</td>" +
+          '<td class="num">' + fmt(mu - sd) + "–" + fmt(mu + sd) + "</td>" +
+          '<td class="num">' + fmt(mu - 1.96 * sd) + "–" + fmt(mu + 1.96 * sd) + "</td>" +
+          '<td class="num">' + fmt(mu + 1.2816 * sd) + " cm</td>" +
+          '<td class="nd-who">' + esc(set ? set.who : "Your own numbers") + "</td></tr>";
+      });
+    });
+    $("nd-table").innerHTML = head + body + "</tbody>";
+  }
+
+  function renderControls(opts) {
+    $("nd-sex")
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === state.sex)));
+    root.querySelectorAll("#nd-countries input").forEach((input) => {
+      input.checked = state.countries.includes(input.dataset.code);
+      // Keep at least one country on the chart.
+      input.disabled = input.checked && state.countries.length === 1;
+      input.closest(".switch-row").classList.toggle("is-disabled", input.disabled);
+    });
+    HEIGHT_DATA.forEach((c) => {
+      const select = root.querySelector("#nd-set-" + c.code);
+      if (select) select.value = state.sets[c.code];
+    });
+    if (!(opts && opts.keepInputs)) {
+      root.querySelectorAll("#nd-own input").forEach((input) => {
+        const { code, sex, k } = input.dataset;
+        input.value = fmt(state.params[code][sex][k]);
+        input.classList.remove("is-bad");
+      });
+    }
+  }
+
+  function update(opts) {
+    if (!root) return;
+    renderControls(opts);
+    renderChips();
+    renderLegend();
+    drawChart();
+    renderKpis();
+    renderTable();
+    save();
+  }
+
+  Dash.normal = {
+    // Draws the topic into `container` (builds it the first time).
+    render(container) {
+      if (!root) build(container);
+      update();
+    },
+  };
+})();

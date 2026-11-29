@@ -100,8 +100,9 @@ Dash.FIRST_YEAR = 1990;
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
- *   view:        (optional) "map" shows the fertility decline world map
- *                (js/fertility-map.js) instead of the charts
+ *   view:        (optional) a page of its own instead of the charts: "map" shows the
+ *                fertility decline world map (js/fertility-map.js), "normal" the
+ *                Normal distribution page (js/normal.js, where metrics can be [])
  */
 Dash.TOPICS = [
   {
@@ -135,6 +136,17 @@ Dash.TOPICS = [
     group: "Population",
     metrics: ["fertility_rate"],
     view: "map",
+  },
+  {
+    // Its own page (js/normal.js) instead of the World Bank charts: type in a
+    // height and see it on the bell curves of four countries.
+    id: "normal",
+    label: "Normal distribution",
+    description: "Your height on four countries' bell curves",
+    icon: "bell",
+    group: "Statistics",
+    view: "normal",
+    metrics: [],
   },
   // Add the next topic here (above the pre-made views), for example:
   // {

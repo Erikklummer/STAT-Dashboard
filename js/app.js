@@ -142,8 +142,13 @@
   function readHash() {
     const params = new URLSearchParams(location.hash.slice(1));
     const topicParam = params.get("topic");
-    const metricParam = params.get("metric");
-    if (topicById[topicParam] && topicById[topicParam].metrics.includes(metricParam)) {
+    let metricParam = params.get("metric");
+    if (topicById[topicParam] && topicById[topicParam].view === "normal") {
+      // A topic with a page of its own (no World Bank statistics): keep the last statistic for later.
+      state.topicId = topicParam;
+      if (!topicOfMetric[metricParam]) metricParam = null;
+      if (metricParam) state.metricId = metricParam;
+    } else if (topicById[topicParam] && topicById[topicParam].metrics.includes(metricParam)) {
       // A metric can be in more than one topic (a pre-made view reuses one), so the topic comes first.
       state.topicId = topicParam;
       state.metricId = metricParam;
@@ -452,7 +457,7 @@
     const previous = state.topicId;
     leaveRegionsFor(id);
     state.topicId = id;
-    state.metricId = topicById[id].metrics[0];
+    state.metricId = topicById[id].metrics[0] || state.metricId;
     switchPicks(previous, id);
     load({ topicChange: true, direction });
   }
@@ -1156,6 +1161,7 @@
    */
   async function load(options) {
     const opts = options || {};
+    if (topic().view === "normal") return showView(opts);
     if (topic().view === "map") return showMap(opts);
     const m = metric();
     const token = ++loadToken;
@@ -1294,6 +1300,8 @@
 
   function render(options) {
     const opts = options || {};
+    if (topic().view === "normal") return renderView();
+    setViewShown(false);
     renderChrome();
     if (topic().view === "map") {
       Dash.fertilityMap.render();
@@ -1353,6 +1361,33 @@
       .sort((a, b) => b.value - a.value)
       .map((r) => ({ code: r.country, name: countryName[r.country], value: r.value }));
     renderKpis(selected, ranked, m.format, opts);
+  }
+
+  // ---------- Topics with a page of their own (view: in js/config.js) ----------
+
+  // Shows the topic's own page in place of the charts (or puts the charts back).
+  function setViewShown(shown) {
+    $("main").classList.toggle("is-custom", shown);
+    $("custom-view").hidden = !shown;
+  }
+
+  function renderView() {
+    const t = topic();
+    updateSidebar();
+    writeHash();
+    document.title = t.label + " · STAT Dashboard";
+    $("topic-title").textContent = t.label;
+    $("topic-subtitle").textContent = t.description;
+    setViewShown(true);
+    if (t.view === "normal") Dash.normal.render($("custom-view"));
+  }
+
+  function showView(opts) {
+    loadToken++; // forget any statistic still loading
+    stopPlay();
+    if (!opts.topicChange) return renderView();
+    updateSidebar();
+    Dash.motion.viewTransition(renderView, opts.direction, () => $("main").focus({ preventScroll: true }));
   }
 
   // "Fertility rate" -> "fertility rate", but "GDP per person" stays as it is.
