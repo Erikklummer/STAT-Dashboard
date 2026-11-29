@@ -77,12 +77,16 @@
             <div class="chart-grid">
               <!-- Which countries: chips above the chart, and a searchable list to add more. -->
               <section class="card country-bar" aria-labelledby="countries-title">
-                <h2 class="country-bar-title" id="countries-title">Countries <span class="setting-count" id="country-count"></span></h2>
+                <div class="country-bar-head">
+                  <h2 class="country-bar-title" id="countries-title"><span id="countries-word">Countries</span> <span class="setting-count" id="country-count"></span></h2>
+                  <!-- Countries or world regions (only on topics with regions: true in js/config.js). -->
+                  <div class="segmented group-buttons" id="group-buttons" role="group" aria-label="Show countries or regions" hidden></div>
+                </div>
                 <div class="country-bar-body">
                   <ul class="country-chips" id="country-chips" aria-labelledby="countries-title"></ul>
                   <div class="country-picker">
                     <label class="search-field country-search">
-                      <span class="visually-hidden">Add a country</span>
+                      <span class="visually-hidden" id="country-search-label">Add a country</span>
                       <span id="country-search-icon"></span>
                       <input
                         type="text"

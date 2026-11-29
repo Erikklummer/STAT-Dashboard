@@ -50,7 +50,14 @@
       types: ["lines", "split", "bubbles", "trails"],
     },
     { key: "log", label: () => "Log scale", on: false, types: ["lines", "split", "bubbles", "trails", "dumbbell"] },
-    { key: "zero", label: () => "Start axis at zero", on: false, types: ["lines", "split", "dumbbell"] },
+    {
+      key: "zero",
+      label: () => "Start axis at zero",
+      on: false,
+      types: ["lines", "split", "dumbbell"],
+      // Topics with zoomOut always start the line chart at zero, so the switch isn't needed there.
+      only: (m, type) => !(topic().zoomOut && LINE_TYPES.includes(type)),
+    },
     { key: "size", label: () => "Size by population", on: true, types: ["bubbles"], load: true },
     { key: "others", label: () => "Other countries in grey", on: true, types: ["bubbles", "trails", "dumbbell", "ranks"] },
   ];
@@ -103,6 +110,7 @@
     topicId: Dash.TOPICS[0].id,
     metricId: Dash.TOPICS[0].metrics[0],
     countries: Dash.DEFAULT_COUNTRIES.slice(),
+    group: "countries", // "countries" or "regions" (on topics with regions: true)
     since: DEFAULT_SINCE,
     year: null, // null = pick the latest year with enough data
     userYear: false, // true once you pick a year yourself; then it's kept when you switch metric
@@ -146,9 +154,13 @@
       state.topicId = topicParam;
       state.metricId = topicById[topicParam].metrics[0];
     }
+    const group = params.get("group") === "regions" && topic().regions ? "regions" : "countries";
+    if (group !== state.group) {
+      setGroupPicks(group);
+    }
     const countries = (params.get("countries") || "")
       .split(",")
-      .filter((c) => validCodes.has(c))
+      .filter((c) => validCodes.has(c) && inGroup(c))
       .slice(0, Dash.MAX_COUNTRIES);
     if (countries.length) state.countries = Array.from(new Set(countries));
     const since = Number(params.get("since"));
@@ -193,6 +205,7 @@
     if (state.chartType !== "lines") hash += "&chart=" + state.chartType;
     if (state.vs) hash += "&vs=" + state.vs;
     if (state.dvs !== "then") hash += "&dvs=" + state.dvs;
+    if (state.group === "regions") hash += "&group=regions";
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -217,6 +230,33 @@
 
   const colorVar = (code) => "var(--series-" + state.slots[code] + ")";
   const colorOf = (code) => Dash.cssColor("--series-" + state.slots[code]);
+
+  // ---------- Countries or regions ----------
+  // On a topic with regions: true, the country card has a Countries / Regions
+  // switch. Each side remembers its own picks while you look at the other.
+  const regionCodes = new Set(Dash.REGIONS.map((r) => r.code));
+  const inGroup = (code) => (state.group === "regions") === regionCodes.has(code);
+  const otherPicks = { countries: null, regions: null };
+
+  function setGroupPicks(group) {
+    if (group === state.group) return;
+    otherPicks[state.group] = state.countries;
+    state.group = group;
+    state.countries = otherPicks[group] || (group === "regions" ? Dash.DEFAULT_REGIONS : Dash.DEFAULT_COUNTRIES).slice();
+    otherPicks[group] = null;
+  }
+
+  function setGroup(group) {
+    if (group === state.group) return;
+    setGroupPicks(group);
+    closeOptions();
+    load();
+  }
+
+  // Leaving for a topic without regions brings your countries back.
+  function leaveRegionsFor(topicId) {
+    if (state.group === "regions" && !topicById[topicId].regions) setGroupPicks("countries");
+  }
 
   // ---------- Pre-made views ----------
   // A pre-made view (see js/config.js) brings its own countries and years.
@@ -407,6 +447,7 @@
     if (id === state.topicId) return;
     const direction = topicIndex[id] > topicIndex[state.topicId] ? "forward" : "backward";
     const previous = state.topicId;
+    leaveRegionsFor(id);
     state.topicId = id;
     state.metricId = topicById[id].metrics[0];
     switchPicks(previous, id);
@@ -442,6 +483,21 @@
     $(boxId)
       .querySelectorAll("button")
       .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === String(picked))));
+  }
+
+  function buildGroupButtons() {
+    const box = $("group-buttons");
+    [
+      { key: "countries", label: "Countries" },
+      { key: "regions", label: "Regions" },
+    ].forEach((o) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = o.label;
+      button.dataset.key = o.key;
+      button.addEventListener("click", () => setGroup(o.key));
+      box.appendChild(button);
+    });
   }
 
   function buildSegmentedRows() {
@@ -519,7 +575,16 @@
     return v == null ? "No data" : Dash.formatValue(v, viewMetric().format);
   }
 
+  const groupWord = () => (state.group === "regions" ? { one: "region", many: "Regions" } : { one: "country", many: "Countries" });
+
   function renderCountryBar() {
+    const word = groupWord();
+    $("group-buttons").hidden = !topic().regions;
+    markSegmented("group-buttons", state.group);
+    $("countries-word").textContent = word.many;
+    $("country-search").placeholder = "Add a " + word.one;
+    $("country-search-label").textContent = "Add a " + word.one;
+    $("country-options").setAttribute("aria-label", word.many);
     const list = $("country-chips");
     const onlyOne = state.countries.length === 1;
     $("country-count").textContent = state.countries.length + " of " + Dash.MAX_COUNTRIES;
@@ -552,7 +617,7 @@
         // The last country can't be taken off.
         const remove = li.querySelector(".chip-remove");
         remove.disabled = onlyOne;
-        remove.title = onlyOne ? "One country always stays on the chart" : "";
+        remove.title = onlyOne ? "One " + groupWord().one + " always stays on the chart" : "";
         // In the order you picked them. moveBefore keeps keyboard focus where supported.
         if (list.moveBefore && li.parentNode === list) list.moveBefore(li, null);
         else list.appendChild(li);
@@ -575,7 +640,8 @@
 
   // ----- The "Add a country" list -----
 
-  const matchingCodes = () => Dash.COUNTRIES.map((c) => c.code).filter((c) => countryMatches(c, fold(state.countryQuery)));
+  const matchingCodes = () =>
+    Dash.COUNTRIES.map((c) => c.code).filter((c) => inGroup(c) && countryMatches(c, fold(state.countryQuery)));
 
   // Can this country be picked (or unpicked) right now?
   function selectable(code) {
@@ -622,7 +688,7 @@
       input.removeAttribute("aria-activedescendant");
     }
     $("country-empty").textContent = !codes.length
-      ? "No country matches \u201c" + state.countryQuery.trim() + "\u201d."
+      ? "No " + groupWord().one + " matches \u201c" + state.countryQuery.trim() + "\u201d."
       : full
         ? "That's " + Dash.MAX_COUNTRIES + ", the most the chart can show. Remove one to add another."
         : "";
@@ -791,6 +857,7 @@
     if (topicId === state.topicId) return selectMetric(id);
     const direction = topicIndex[topicId] > topicIndex[state.topicId] ? "forward" : "backward";
     const previous = state.topicId;
+    leaveRegionsFor(topicId);
     state.topicId = topicId;
     state.metricId = id;
     switchPicks(previous, topicId);
@@ -1105,15 +1172,25 @@
       render(); // the tabs show your choice right away
     }
 
+    // In the Regions view each statistic also needs its region numbers.
+    const withRegions = state.group === "regions";
     const fadeGroup = $("fade-group");
     const slow = setTimeout(() => {
       if (token !== loadToken) return;
       fadeGroup.classList.add("is-loading");
       $("main").setAttribute("aria-busy", "true");
-      showStatus("Loading " + m.label.toLowerCase() + " from the World Bank…");
+      showStatus(
+        withRegions
+          ? "Loading " + m.label.toLowerCase() + " for every country in the regions from the World Bank…"
+          : "Loading " + m.label.toLowerCase() + " from the World Bank…",
+      );
     }, 150);
 
-    const results = await Promise.allSettled(metrics.map((x) => Dash.loadMetric(x)));
+    const results = await Promise.allSettled(
+      metrics.map((x) =>
+        withRegions ? Promise.all([Dash.loadMetric(x), Dash.loadRegions(x)]).then(([a, b]) => a.concat(b)) : Dash.loadMetric(x),
+      ),
+    );
     const rowsById = {};
     let error = null;
     let failed = m;
@@ -1297,7 +1374,8 @@
       dots: state.chart.dots,
       labels: state.chart.labels,
       log: state.chart.log && logPossible,
-      zero: state.chart.zero,
+      zero: state.chart.zero || Boolean(topic().zoomOut),
+      roomy: Boolean(topic().zoomOut), // extra room above the highest line
       smooth: state.lineShape === "smooth",
       lineWidth: LINE_WIDTHS.find((o) => o.key === state.lineWidth).px,
       onHover,
@@ -1508,6 +1586,7 @@
   buildSegmentedRows();
   buildChartOptions();
   buildCountryBar();
+  buildGroupButtons();
   $("chevron-icon").innerHTML = Dash.icon("chevron");
   $("download-csv").innerHTML = Dash.icon("download") + "<span>Download data (CSV)</span>";
   $("year-select").addEventListener("change", (e) => {
