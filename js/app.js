@@ -194,6 +194,8 @@
       const from = params.get("from");
       Dash.fertilityMap.setYear(from === "latest" ? "latest" : Number(from));
     }
+    // The "Above replacement level" button on the map (#above=1).
+    Dash.fertilityMap.setAbove(params.get("above") === "1");
   }
 
   function hashFor(topicId, metricId) {
@@ -218,7 +220,7 @@
     if (state.vs) hash += "&vs=" + state.vs;
     if (state.dvs !== "then") hash += "&dvs=" + state.dvs;
     if (state.group === "regions") hash += "&group=regions";
-    if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year;
+    if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "");
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
