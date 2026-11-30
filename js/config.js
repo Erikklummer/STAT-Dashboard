@@ -102,7 +102,8 @@ Dash.FIRST_YEAR = 1990;
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
  *   view:        (optional) a page of its own instead of the charts: "map" shows the
  *                fertility decline world map (js/fertility-map.js), "normal" the
- *                Normal distribution page (js/normal.js, where metrics can be [])
+ *                Normal distribution page (js/normal.js, where metrics can be []),
+ *                "spain" the Spain slide show (js/spain.js, metrics: [])
  */
 /*
  * The newest fertility rate from each country's OWN statistics office.
@@ -211,6 +212,17 @@ Dash.TOPICS = [
     icon: "bell",
     group: "Statistics",
     view: "normal",
+    metrics: [],
+  },
+  {
+    // Its own page (js/spain.js): a click-through slide show about Spain's
+    // economy now and ahead, made from Erik's outline. The slides are in Danish.
+    id: "spain",
+    label: "Spain",
+    description: "Spain's economy now and ahead: a slide show",
+    icon: "slides",
+    group: "Countries",
+    view: "spain",
     metrics: [],
   },
   // Add the next topic here (above the pre-made views), for example:
