@@ -52,6 +52,7 @@ window.Dash = window.Dash || {};
     {
       code: "NLD",
       name: "Netherlands",
+      inName: "the Netherlands", // how it reads in a sentence
       adjective: "Dutch",
       slot: 2,
       sets: [
@@ -72,6 +73,7 @@ window.Dash = window.Dash || {};
     {
       code: "USA",
       name: "United States",
+      inName: "the United States",
       adjective: "American",
       slot: 3,
       sets: [
@@ -136,6 +138,8 @@ window.Dash = window.Dash || {};
   const state = {
     countries: HEIGHT_DATA.map((c) => c.code),
     sex: "m",
+    home: "DNK", // "Where you'd stand": the country you compare from
+    rankSex: "m", // ... and whether you compare with men or women
     sets: Object.fromEntries(HEIGHT_DATA.map((c) => [c.code, c.sets[0].id])), // or "custom"
     params: Object.fromEntries(HEIGHT_DATA.map((c) => [c.code, freshParams(c, c.sets[0].id)])),
     people: [{ id: 1, name: "Example", h: 185 }],
@@ -150,6 +154,8 @@ window.Dash = window.Dash || {};
       state.selected = saved.selected;
       state.next = saved.next || state.people.reduce((n, p) => Math.max(n, p.id + 1), 1);
       if (SEX_OPTIONS.some((o) => o.key === saved.sex)) state.sex = saved.sex;
+      if (byCode[saved.home]) state.home = saved.home;
+      if (SEXES.some((s) => s.key === saved.rankSex)) state.rankSex = saved.rankSex;
       const countries = (saved.countries || []).filter((c) => byCode[c]);
       if (countries.length) state.countries = HEIGHT_DATA.map((c) => c.code).filter((c) => countries.includes(c));
       HEIGHT_DATA.forEach((c) => {
@@ -286,6 +292,25 @@ window.Dash = window.Dash || {};
         </aside>
       </div>
 
+      <section class="card nd-rank" aria-labelledby="nd-rank-title">
+        <div class="card-head">
+          <div class="card-title">
+            <h2 id="nd-rank-title">Where you'd stand</h2>
+            <p class="card-sub">The same height, ranked in each country.</p>
+          </div>
+          <div class="nd-rank-controls">
+            <div class="segmented" id="nd-rank-sex" role="group" aria-label="Compare with men or women"></div>
+            <label class="nd-rank-home">
+              <span class="setting-label">Your country</span>
+              <span class="select-button"><select id="nd-home"></select><span id="nd-home-chevron"></span></span>
+            </label>
+          </div>
+        </div>
+        <p class="nd-rank-headline" id="nd-rank-headline"></p>
+        <ol class="nd-rank-list" id="nd-rank-list"></ol>
+        <p class="setting-hint" id="nd-rank-hint"></p>
+      </section>
+
       <section class="nd-result" aria-labelledby="nd-result-title">
         <h2 class="setting-label nd-result-title" id="nd-result-title"></h2>
         <div class="kpis nd-kpis" id="nd-kpis"></div>
@@ -326,9 +351,32 @@ window.Dash = window.Dash || {};
       b.dataset.key = o.key;
       b.addEventListener("click", () => {
         state.sex = o.key;
+        // "Where you'd stand" follows Men or Women on the chart.
+        if (o.key !== "both") state.rankSex = o.key;
         update();
       });
       sexBox.appendChild(b);
+    });
+
+    // "Where you'd stand": men or women, and your own country
+    const rankSex = $("nd-rank-sex");
+    SEXES.forEach((o) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = o.label;
+      b.dataset.key = o.key;
+      b.addEventListener("click", () => {
+        state.rankSex = o.key;
+        update();
+      });
+      rankSex.appendChild(b);
+    });
+    const home = $("nd-home");
+    HEIGHT_DATA.forEach((c) => home.add(new Option(c.name, c.code)));
+    $("nd-home-chevron").replaceWith(document.createRange().createContextualFragment(Dash.icon("chevron")));
+    home.addEventListener("change", () => {
+      state.home = home.value;
+      update();
     });
 
     // Country switches
@@ -672,6 +720,86 @@ window.Dash = window.Dash || {};
     (sex === "w" ? ' stroke-dasharray="5 3.5"' : "") +
     "/></svg>";
 
+  /* ---------- Where you'd stand: the same height ranked in every country ---------- */
+
+  // "the top 10%" / "the bottom 30%" for the share of people shorter (p, 0–1).
+  function rankText(p) {
+    const above = p >= 0.5;
+    const share = (above ? 1 - p : p) * 100;
+    let n;
+    if (share < 0.1) n = "0.1";
+    else if (share < 1) n = fmt(Math.ceil(share * 10) / 10, 1);
+    else n = String(Math.min(50, Math.ceil(share)));
+    return (above ? "Top " : "Bottom ") + n + "%";
+  }
+
+  function renderRank() {
+    const p = state.people.find((x) => x.id === state.selected);
+    const sex = SEXES.find((s) => s.key === state.rankSex);
+    const homeCode = state.home;
+    const home = byCode[homeCode];
+    $("nd-home").value = homeCode;
+    $("nd-rank-sex")
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === state.rankSex)));
+    const list = $("nd-rank-list");
+    if (!p) {
+      $("nd-rank-headline").textContent = "Add a height above to see where it would rank in each country.";
+      list.innerHTML = "";
+      $("nd-rank-hint").textContent = "";
+      return;
+    }
+
+    // Where the height sits in your own country (as a z-score), and the
+    // height that would sit at the same place in each of the other countries.
+    const hp = state.params[homeCode][sex.key];
+    const zHome = (p.h - hp.mu) / hp.sd;
+    const rows = HEIGHT_DATA.map((c) => {
+      const { mu, sd } = state.params[c.code][sex.key];
+      return { c, P: cdf(p.h, mu, sd), same: mu + zHome * sd, isHome: c.code === homeCode };
+    }).sort((a, b) => b.P - a.P);
+
+    // The headline: your own country, and the country where you'd stand out the most
+    // (or, if that's your own country, the one where you'd stand out the least).
+    const homeRow = rows.find((r) => r.isHome);
+    const others = rows.filter((r) => !r.isHome);
+    const best = others[0];
+    const worst = others[others.length - 1];
+    const who = p.name ? esc(p.name) + " is" : "this height is";
+    const group = (c) => esc(c.adjective) + " " + sex.lower;
+    let line =
+      "At <b>" + fmt(p.h) + " cm</b>, " + who + " in the <b>" + rankText(homeRow.P).toLowerCase() + "</b> of " + group(home);
+    if (best && best.P > homeRow.P) {
+      line += ", and would be in the <b>" + rankText(best.P).toLowerCase() + "</b> in " + esc(best.c.inName || best.c.name) + ".";
+    } else if (worst) {
+      line += ", but only in the <b>" + rankText(worst.P).toLowerCase() + "</b> in " + esc(worst.c.inName || worst.c.name) + ".";
+    }
+    $("nd-rank-headline").innerHTML = line;
+
+    // A ruler above the bars: shortest on the left, tallest on the right.
+    let html =
+      '<li class="nd-rank-row nd-rank-scale" aria-hidden="true"><span></span><span></span><span class="nd-strip-scale">' +
+      '<span style="left:0">Shortest</span><span style="left:50%">Median</span><span style="left:90%">Top 10%</span>' +
+      "</span><span></span></li>";
+    rows.forEach((r) => {
+      const pctShorter = Math.min(100, Math.max(0, r.P * 100));
+      const sameText = r.isHome ? "your own height" : "same rank: " + fmt(r.same) + " cm";
+      html +=
+        '<li class="nd-rank-row' + (r.isHome ? " is-home" : "") + '">' +
+        '<span class="nd-rank-country">' + swatch(r.c.code) + esc(r.c.name) + (r.isHome ? '<span class="nd-home-tag">You</span>' : "") + "</span>" +
+        '<span class="nd-rank-badge">' + rankText(r.P) + "</span>" +
+        '<span class="nd-strip" role="img" aria-label="Taller than ' + pct(r.P) + " of " + group(r.c) + '">' +
+        '<span class="nd-strip-fill" style="width:' + pctShorter.toFixed(2) + "%;background:" + mix(r.c.code, 30) + '"></span>' +
+        '<span class="nd-strip-tick" style="left:50%"></span><span class="nd-strip-tick" style="left:90%"></span>' +
+        '<span class="nd-strip-dot" style="left:' + pctShorter.toFixed(2) + "%;background:" + color(r.c.code) + '"></span></span>' +
+        '<span class="nd-rank-meta">Taller than ' + pct(r.P) + " · " + sameText + "</span></li>";
+    });
+    list.innerHTML = html;
+    $("nd-rank-hint").textContent =
+      "“Same rank” is the height that would put someone at the same place among " + sex.lower + " in that country as " +
+      fmt(p.h) + " cm does in " + (home.inName || home.name) + ".";
+  }
+
   function renderKpis() {
     const p = state.people.find((x) => x.id === state.selected);
     const title = $("nd-result-title");
@@ -753,6 +881,7 @@ window.Dash = window.Dash || {};
     renderChips();
     renderLegend();
     drawChart();
+    renderRank();
     renderKpis();
     renderTable();
     save();

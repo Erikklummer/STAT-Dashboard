@@ -1655,6 +1655,9 @@ theme-switch:not(:defined) {
   #nd-sex {
     --segment-anchor: --active-sex;
   }
+  #nd-rank-sex {
+    --segment-anchor: --active-rank-sex;
+  }
   .segmented button[aria-pressed="true"] {
     anchor-name: var(--segment-anchor);
   }
@@ -2670,6 +2673,164 @@ h3,
 .nd-select,
 .nd-select select {
   width: 100%;
+}
+
+/* Where you'd stand: the same height ranked in each country. */
+.nd-rank-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.nd-rank-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nd-rank-headline {
+  max-width: 70ch;
+  font-size: 1rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.nd-rank-headline b {
+  font-weight: 600;
+}
+
+.nd-rank-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Country, badge, bar, numbers: one row each, lined up in columns. */
+.nd-rank-row {
+  display: grid;
+  grid-template-columns: 150px 92px minmax(120px, 1fr) 270px;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.nd-rank-row.nd-rank-scale {
+  padding: 0 0 6px;
+  border-top: 0;
+}
+
+.nd-rank-country {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.nd-home-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.nd-rank-badge {
+  font-family: var(--font-number, inherit);
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nd-rank-row.is-home .nd-rank-badge {
+  color: var(--text-secondary);
+}
+
+/* The bar: shortest on the left, tallest on the right, the dot where this height sits. */
+.nd-strip {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.nd-strip-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+}
+
+.nd-strip-tick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--border-strong);
+}
+
+.nd-strip-dot {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--panel, var(--surface));
+  border-radius: 50%;
+  translate: -50% -50%;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.nd-strip-scale {
+  position: relative;
+  height: 1.2em;
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.nd-strip-scale > span {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+.nd-strip-scale > span:first-child {
+  translate: 0 0;
+}
+
+.nd-rank-meta {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow: country and badge on one line, the bar under them, then the numbers. */
+@container (max-width: 760px) {
+  .nd-rank-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "country badge"
+      "strip strip"
+      "meta meta";
+    gap: 8px 12px;
+  }
+  .nd-rank-row > :nth-child(1) { grid-area: country; }
+  .nd-rank-row > :nth-child(2) { grid-area: badge; }
+  .nd-rank-row > :nth-child(3) { grid-area: strip; }
+  .nd-rank-row > :nth-child(4) { grid-area: meta; }
+  .nd-rank-row.nd-rank-scale {
+    display: none;
+  }
 }
 
 /* The picked height against each country: the same tiles as under the charts. */
