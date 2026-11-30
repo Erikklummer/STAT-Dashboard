@@ -7,6 +7,10 @@
  * Hover a country (or tap it on a phone) to see its numbers; click it to
  * keep them on screen.
  *
+ * The "Above replacement level" button switches the map to show which
+ * countries have 2.1 or more births per woman in the picked year (in "Latest":
+ * their newest number), the level a population needs to replace itself.
+ *
  * The numbers (js/data/fertility-un.js) and country outlines
  * (js/data/world-shapes.js) are stored with the dashboard, because the UN's
  * numbers go back to 1950 and the World Bank's only to 1960. To refresh
@@ -57,6 +61,18 @@ window.Dash = window.Dash || {};
   ];
   const fill = (bin) => (bin === "nodata" ? "url(#map-hatch)" : "var(--map-" + bin + ")");
 
+  /*
+   * Replacement level: about 2.1 births per woman keeps a population the same
+   * size from one generation to the next (without people moving in or out).
+   * The colours are --map-above and --map-below in css/style.css.
+   */
+  const REPLACEMENT = 2.1;
+  const ABOVE_LEGEND = [
+    { bin: "above", label: "2.1 or more births", note: "At or above replacement level" },
+    { bin: "below", label: "Fewer than 2.1", note: "Below replacement level" },
+    { bin: "nodata", label: "No data", note: "No numbers for this place" },
+  ];
+
   const data = () => Dash.FERTILITY_UN;
   const shapes = () => Dash.WORLD_SHAPES;
   const births = (v) => v.toFixed(2);
@@ -68,6 +84,7 @@ window.Dash = window.Dash || {};
     hover: null, // the country under the pointer
     pinned: null, // the country you clicked (its numbers stay on screen)
     pinAt: null, // where the pinned box sits: { x, y } inside the map
+    above: false, // showing which countries are above replacement level
     lastAt: null, // where the pointer last was over the map
     built: false,
   };
@@ -104,6 +121,12 @@ window.Dash = window.Dash || {};
       }
       const name = data().countries[code] ? data().countries[code][0] : shapes().names[code] || code;
       const base = { code, name, start: a, end: b, startYear: start, endYear: end, fromNational: Boolean(n) };
+      // The number for the replacement view: the picked year itself, or in
+      // "Latest" the newest number (rounded as shown, so 2.10 counts as 2.1).
+      const level = isLatest() ? b : a;
+      base.level = level;
+      base.levelYear = isLatest() ? end : start;
+      base.aboveBin = level == null ? "nodata" : Math.round(level * 100) / 100 >= REPLACEMENT ? "above" : "below";
       if (a == null || b == null || a === 0) {
         rows[code] = Object.assign(base, { change: null, bin: "nodata" });
         return;
@@ -214,6 +237,20 @@ window.Dash = window.Dash || {};
       li.addEventListener("pointerleave", () => svg.removeAttribute("data-only"));
       legend.appendChild(li);
     });
+    ABOVE_LEGEND.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "map-legend-item is-above-mode";
+      li.dataset.bin = item.bin;
+      li.title = item.note;
+      li.innerHTML = '<span class="map-key" aria-hidden="true"></span><span class="map-legend-label"></span><span class="map-legend-count"></span>';
+      li.querySelector(".map-key").style.background = item.bin === "nodata" ? "" : fill(item.bin);
+      li.querySelector(".map-legend-label").textContent = item.label;
+      li.addEventListener("pointerenter", () => svg.setAttribute("data-only", item.bin));
+      li.addEventListener("pointerleave", () => svg.removeAttribute("data-only"));
+      legend.appendChild(li);
+    });
+
+    $("map-above").addEventListener("click", () => setAbove(!state.above, true));
   }
 
   const codeAt = (el) => (el && el.dataset && el.dataset.code) || null;
@@ -264,6 +301,19 @@ window.Dash = window.Dash || {};
     } else {
       label.textContent = "Change";
       change.textContent = "No change";
+    }
+    const status = $("map-tip-status");
+    status.hidden = !state.above;
+    if (state.above) {
+      status.dataset.bin = row.aboveBin;
+      status.textContent =
+        row.aboveBin === "nodata"
+          ? "No number for " + row.levelYear
+          : (row.aboveBin === "above" ? "Above" : "Below") +
+            " replacement · " +
+            (row.fromNational && isLatest() ? nationalText(national(code)) : births(row.level)) +
+            " in " +
+            row.levelYear;
     }
     $("map-tip-close").hidden = state.pinned !== code;
     drawSpark(code);
@@ -365,6 +415,9 @@ window.Dash = window.Dash || {};
       '<polyline class="spark-line" points="' + line(0, lastIndex) + '"/>' +
       '<polyline class="spark-period" points="' + line(a, b) + '"/>' +
       nationalMarks +
+      (state.above && max >= REPLACEMENT
+        ? '<line class="spark-replacement" x1="0" x2="' + W + '" y1="' + y(REPLACEMENT).toFixed(1) + '" y2="' + y(REPLACEMENT).toFixed(1) + '"/>'
+        : "") +
       circle(a, values[a], "spark-dot") +
       (fromNational ? "" : circle(b, values[b], "spark-dot"));
     $("map-tip-spark-max").textContent = "top " + births(max);
@@ -383,25 +436,35 @@ window.Dash = window.Dash || {};
 
   // ---------- Colours, legend and the list ----------
 
+  // A country's colour: by its fall, or (with the button on) above or below 2.1.
+  function binOf(code) {
+    const row = state.rows[code];
+    if (!row) return "nodata";
+    return state.above ? row.aboveBin : row.bin;
+  }
+
   function paint() {
     document.querySelectorAll("#map-svg .map-countries path").forEach((p) => {
-      const row = state.rows[p.dataset.code];
-      const bin = row ? row.bin : "nodata";
+      const bin = binOf(p.dataset.code);
       p.dataset.bin = bin;
       p.style.fill = fill(bin);
     });
     const counts = {};
     Object.keys(shapes().shapes).forEach((code) => {
-      const bin = state.rows[code] ? state.rows[code].bin : "nodata";
+      const bin = binOf(code);
       counts[bin] = (counts[bin] || 0) + 1;
     });
     document.querySelectorAll(".map-legend-item").forEach((li) => {
+      li.hidden = li.classList.contains("is-above-mode") !== state.above;
       li.querySelector(".map-legend-count").textContent = counts[li.dataset.bin] || 0;
     });
+    $("map-legend").setAttribute("aria-label", state.above ? "Colour key: above or below replacement level" : "Colour key: how much fertility fell");
   }
 
   // The ten biggest falls, as a list you can click to find the country on the map.
   function renderRanks() {
+    $("map-ranks-table").classList.toggle("is-above", state.above);
+    if (state.above) return renderAbove();
     const end = isLatest() ? "latest" : endOf(state.year);
     const start = startOf(state.year);
     const rows = Object.values(state.rows).filter((r) => r.change != null && data().countries[r.code]);
@@ -464,6 +527,58 @@ window.Dash = window.Dash || {};
       });
   }
 
+  // With the button on: every country at or above replacement level, highest first.
+  function renderAbove() {
+    const rows = Object.values(state.rows).filter((r) => r.level != null && data().countries[r.code]);
+    const above = rows.filter((r) => r.aboveBin === "above").sort((a, b) => b.level - a.level);
+    const when = isLatest() ? "by their newest number" : "in " + state.year;
+    $("map-ranks-title").textContent = "Above replacement level, " + (isLatest() ? "latest" : state.year);
+    $("map-ranks-sub").textContent =
+      above.length +
+      " of " +
+      rows.length +
+      " countries and territories had " +
+      REPLACEMENT +
+      " or more births per woman " +
+      when +
+      ". That is roughly the number a population needs to replace itself.";
+    $("map-ranks-start").textContent = "Births per woman";
+    $("map-ranks-end").textContent = "";
+    $("map-ranks-fall").textContent = "";
+
+    const body = $("map-ranks-body");
+    body.innerHTML = "";
+    if (!above.length) {
+      body.innerHTML = '<tr><td colspan="3" class="map-rank-empty">No country was at or above replacement level.</td></tr>';
+      return;
+    }
+    above.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      if (r.code === state.pinned) tr.className = "is-picked";
+      tr.innerHTML = '<td class="map-rank-n"></td><td><button type="button" class="map-rank-name"></button></td><td class="num"></td>';
+      const cells = tr.children;
+      cells[0].textContent = i + 1;
+      const b = cells[1].firstChild;
+      b.innerHTML = '<span class="map-key" aria-hidden="true"></span><span></span>';
+      b.firstChild.style.background = fill("above");
+      b.lastChild.textContent = r.name;
+      b.setAttribute("aria-pressed", String(r.code === state.pinned));
+      b.addEventListener("click", () => {
+        if (state.pinned === r.code) return unpin();
+        pinCountry(r.code, centreOf(r.code));
+        $("map-box").scrollIntoView({ block: "nearest", behavior: Dash.motion && Dash.motion.reduced && Dash.motion.reduced() ? "auto" : "smooth" });
+      });
+      cells[2].textContent = r.fromNational && isLatest() ? nationalText(national(r.code)) : births(r.level);
+      if (isLatest()) {
+        const year = document.createElement("span");
+        year.className = "map-rank-year";
+        year.textContent = " " + r.levelYear + (r.fromNational ? " national" : " UN");
+        cells[2].appendChild(year);
+      }
+      body.appendChild(tr);
+    });
+  }
+
   // ---------- Picking a year ----------
 
   function setYear(year, fromClick) {
@@ -475,6 +590,15 @@ window.Dash = window.Dash || {};
     if (changed && fromClick && Dash.fertilityMap.onChange) Dash.fertilityMap.onChange();
   }
 
+  // The "Above replacement level" button.
+  function setAbove(on, fromClick) {
+    const changed = on !== state.above;
+    state.above = on;
+    if (!state.built || !changed) return;
+    render();
+    if (fromClick && Dash.fertilityMap.onChange) Dash.fertilityMap.onChange();
+  }
+
   function render() {
     build();
     compute();
@@ -484,10 +608,20 @@ window.Dash = window.Dash || {};
     document.querySelectorAll("#map-years button").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.year === String(state.year)));
     });
-    $("map-title").textContent = isLatest()
+    $("map-above").setAttribute("aria-pressed", String(state.above));
+    $("map-years-label").textContent = state.above ? "Year" : "Starting year";
+    $("map-title").textContent = state.above
+      ? "Countries above replacement level, " + (isLatest() ? "newest figure" : state.year)
+      : isLatest()
       ? "Fall in births per woman, " + LATEST_FROM + " → newest figure"
       : "Fall in births per woman, " + state.year + " → " + end;
-    $("map-sub").textContent = isLatest()
+    $("map-sub").textContent = state.above
+      ? "Green countries had " +
+        REPLACEMENT +
+        " or more births per woman " +
+        (isLatest() ? "by their newest number (their own statistics office for " + count + " countries, otherwise the UN's " + data().last + " estimate)" : "in " + state.year) +
+        ", enough for each generation to replace the one before. Grey countries had fewer. Turn the button off to see the fall again."
+      : isLatest()
       ? "How much lower each country's fertility rate is now than in " +
         LATEST_FROM +
         ". For " +
@@ -508,7 +642,9 @@ window.Dash = window.Dash || {};
         : "How much lower each country's fertility rate was ten years later. Point at a country to see its numbers, or click it (tap on a phone) to keep them.";
     $("map-svg").setAttribute(
       "aria-label",
-      "World map of the fall in fertility rates from " + start + " to " + (isLatest() ? "the newest figure" : end) + ". The biggest falls are listed below the map.",
+      state.above
+        ? "World map of the countries at or above replacement level (2.1 births per woman) " + (isLatest() ? "by their newest figure" : "in " + state.year) + ". They are listed below the map."
+        : "World map of the fall in fertility rates from " + start + " to " + (isLatest() ? "the newest figure" : end) + ". The biggest falls are listed below the map.",
     );
     paint();
     renderRanks();
@@ -520,7 +656,11 @@ window.Dash = window.Dash || {};
     get year() {
       return state.year;
     },
+    get above() {
+      return state.above;
+    },
     setYear: (year) => setYear(year, false),
+    setAbove: (on) => setAbove(Boolean(on), false),
     render,
     onChange: null, // set by js/app.js to save the year in the page address
   };

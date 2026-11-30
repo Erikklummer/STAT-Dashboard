@@ -63,6 +63,12 @@
   --map-1: #FBD9D3; --map-2: #F3A99E; --map-3: #E2736A; --map-4: #A3262E; --map-5: #4E1766;
   --map-nodata: #C9CFD6; --map-nodata-bg: #F1F3F5;
 }
+/* "Above replacement level" on the map: the palette's green (as for rises),
+   a touch softer so big areas of it aren't heavy; below it is the quiet grey. */
+[data-palette="ledger"] {
+  --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
+  --map-below: var(--map-none);
+}
 [data-palette="ledger"][data-mode="dark"] {
   --map-none: #343B46;
   --map-1: #4F2427; --map-2: #7F2F31; --map-3: #B5423E; --map-4: #E56A5C; --map-5: #B57BF2;
@@ -1895,6 +1901,50 @@ h3,
   min-width: 52px;
 }
 
+/* The "Above replacement level" button: on its own, next to the years. */
+.map-above-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.map-above-toggle .map-key {
+  background: var(--map-above);
+}
+
+.map-above-toggle[aria-pressed="true"] {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--on-fill);
+  box-shadow: var(--shadow-raised);
+}
+
+.map-above-toggle[aria-pressed="true"] .map-key {
+  box-shadow: 0 0 0 1px var(--on-fill);
+}
+
+@media (hover: hover) {
+  .map-above-toggle[aria-pressed="false"]:hover {
+    background: var(--surface-hover);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-above-toggle {
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+}
+
 /* The thin line between the groups of years. */
 .map-years-divider {
   align-self: stretch;
@@ -1946,7 +1996,9 @@ h3,
 .map-svg[data-only="3"] .map-countries path[data-bin="3"],
 .map-svg[data-only="4"] .map-countries path[data-bin="4"],
 .map-svg[data-only="5"] .map-countries path[data-bin="5"],
-.map-svg[data-only="nodata"] .map-countries path[data-bin="nodata"] {
+.map-svg[data-only="nodata"] .map-countries path[data-bin="nodata"],
+.map-svg[data-only="above"] .map-countries path[data-bin="above"],
+.map-svg[data-only="below"] .map-countries path[data-bin="below"] {
   opacity: 1;
 }
 
@@ -2000,6 +2052,18 @@ h3,
 .map-tip-years {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.map-tip-status {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-tip-status[data-bin="above"] {
+  color: var(--up);
 }
 
 .map-tip-close {
@@ -2117,6 +2181,13 @@ h3,
   stroke-width: 2;
 }
 
+/* Replacement level (2.1) across the little chart, with the button on. */
+#map-tip-spark .spark-replacement {
+  stroke: var(--up);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
 #map-tip-spark .spark-dot.is-hollow {
   fill: var(--surface);
   stroke: var(--muted);
@@ -2183,6 +2254,10 @@ h3,
   cursor: default;
 }
 
+.map-legend-item[hidden] {
+  display: none;
+}
+
 .map-legend-count {
   color: var(--text-secondary);
   font-size: 0.75rem;
@@ -2204,6 +2279,27 @@ h3,
 /* The list of the biggest falls. */
 .map-ranks-scroll {
   overflow-x: auto;
+}
+
+/* With the button on, the list has every country above 2.1, so it scrolls. */
+.map-ranks-scroll:has(.is-above) {
+  max-height: 30rem;
+  overflow-y: auto;
+}
+
+.map-ranks-table.is-above thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.map-ranks-table.is-above #map-ranks-end,
+.map-ranks-table.is-above #map-ranks-fall {
+  display: none;
+}
+
+.map-rank-empty {
+  color: var(--text-secondary);
 }
 
 .map-ranks-table {
