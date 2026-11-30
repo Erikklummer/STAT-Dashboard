@@ -133,6 +133,8 @@
     playing: false,
   };
 
+  // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
+  const OWN_PAGE_VIEWS = ["normal", "spain"];
   const topic = () => topicById[state.topicId];
   const metric = () => metricById[state.metricId];
   const viewMetric = () => metricById[state.viewMetricId] || metric();
@@ -143,7 +145,7 @@
     const params = new URLSearchParams(location.hash.slice(1));
     const topicParam = params.get("topic");
     let metricParam = params.get("metric");
-    if (topicById[topicParam] && topicById[topicParam].view === "normal") {
+    if (topicById[topicParam] && OWN_PAGE_VIEWS.includes(topicById[topicParam].view)) {
       // A topic with a page of its own (no World Bank statistics): keep the last statistic for later.
       state.topicId = topicParam;
       if (!topicOfMetric[metricParam]) metricParam = null;
@@ -1164,7 +1166,7 @@
    */
   async function load(options) {
     const opts = options || {};
-    if (topic().view === "normal") return showView(opts);
+    if (OWN_PAGE_VIEWS.includes(topic().view)) return showView(opts);
     if (topic().view === "map") return showMap(opts);
     const m = metric();
     const token = ++loadToken;
@@ -1304,7 +1306,7 @@
 
   function render(options) {
     const opts = options || {};
-    if (topic().view === "normal") return renderView();
+    if (OWN_PAGE_VIEWS.includes(topic().view)) return renderView();
     setViewShown(false);
     renderChrome();
     if (topic().view === "map") {
@@ -1373,6 +1375,23 @@
   function setViewShown(shown) {
     $("main").classList.toggle("is-custom", shown);
     $("custom-view").hidden = !shown;
+    // Leaving the Spain slide show stops its video and animations.
+    if (Dash.spain && topic().view !== "spain") Dash.spain.leave();
+  }
+
+  // Each page keeps its own box inside #custom-view, so going from one to
+  // another and back keeps what you did there. Only the topic's box shows.
+  function viewBox(name) {
+    const container = $("custom-view");
+    let box = container.querySelector(':scope > [data-view="' + name + '"]');
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "custom-view-page";
+      box.dataset.view = name;
+      container.append(box);
+    }
+    container.querySelectorAll(":scope > [data-view]").forEach((b) => (b.hidden = b !== box));
+    return box;
   }
 
   function renderView() {
@@ -1383,7 +1402,8 @@
     $("topic-title").textContent = t.label;
     $("topic-subtitle").textContent = t.description;
     setViewShown(true);
-    if (t.view === "normal") Dash.normal.render($("custom-view"));
+    if (t.view === "normal") Dash.normal.render(viewBox("normal"));
+    if (t.view === "spain") Dash.spain.render(viewBox("spain"));
   }
 
   function showView(opts) {
