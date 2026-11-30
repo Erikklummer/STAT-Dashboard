@@ -79,6 +79,10 @@
             <div class="map-years-row">
               <span class="setting-label" id="map-years-label">Starting year</span>
               <div class="segmented map-years" id="map-years" role="group" aria-labelledby="map-years-label"></div>
+              <!-- Shows only which countries have 2.1 or more births per woman in the picked year. -->
+              <button type="button" class="map-above-toggle" id="map-above" aria-pressed="false">
+                <span class="map-key map-key-above" aria-hidden="true"></span>Above replacement level
+              </button>
             </div>
 
             <section class="card map-card" aria-labelledby="map-title">
@@ -93,6 +97,7 @@
                     <div>
                       <p class="map-tip-name" id="map-tip-name"></p>
                       <p class="map-tip-years" id="map-tip-years"></p>
+                      <p class="map-tip-status" id="map-tip-status" hidden></p>
                     </div>
                     <button type="button" class="icon-button map-tip-close" id="map-tip-close" aria-label="Close" hidden></button>
                   </div>
@@ -129,14 +134,14 @@
                 <p class="card-sub" id="map-ranks-sub"></p>
               </div>
               <div class="map-ranks-scroll">
-                <table class="map-ranks-table">
+                <table class="map-ranks-table" id="map-ranks-table">
                   <thead>
                     <tr>
                       <th scope="col" class="map-rank-n"><span class="visually-hidden">Rank</span></th>
                       <th scope="col">Country</th>
                       <th scope="col" class="num" id="map-ranks-start"></th>
                       <th scope="col" class="num" id="map-ranks-end"></th>
-                      <th scope="col" class="num">Fall</th>
+                      <th scope="col" class="num" id="map-ranks-fall">Fall</th>
                     </tr>
                   </thead>
                   <tbody id="map-ranks-body"></tbody>
@@ -286,6 +291,7 @@
     <script src="js/fertility-map.js"></script>
     <script src="js/normal.js"></script>
     <!-- The Spain slide show (its numbers are inside the file). -->
+    <script src="js/spain-provinces.js"></script>
     <script src="js/spain.js"></script>
     <script src="js/app.js"></script>
   </body>
