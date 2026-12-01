@@ -1658,6 +1658,9 @@ theme-switch:not(:defined) {
   #nd-rank-sex {
     --segment-anchor: --active-rank-sex;
   }
+  #nd-measure {
+    --segment-anchor: --active-measure;
+  }
   .segmented button[aria-pressed="true"] {
     anchor-name: var(--segment-anchor);
   }
@@ -4516,5 +4519,86 @@ h3,
   .sp-vseg,
   .sp-mini-bar {
     forced-color-adjust: none;
+  }
+}
+
+/* Height / Grip strength: which page of the Normal distribution topic. */
+.nd-measure-bar {
+  display: flex;
+  margin-bottom: -4px;
+}
+
+.nd-measure button {
+  min-height: 32px;
+  padding: 4px 14px;
+  font-size: 0.875rem;
+}
+
+.nd-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.nd-view[hidden] {
+  display: none;
+}
+
+/* Grip strength: the chart with its settings beside it. */
+.nd-grip-grid {
+  grid-template-rows: auto;
+  grid-template-areas: "chart settings";
+}
+
+.nd-grip-grid .nd-settings .nd-input {
+  max-width: 160px;
+}
+
+.nd-overlap-swatch {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+.nd-kpi-note {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.nd-grip-table thead th {
+  text-transform: none;
+}
+
+.nd-grip-row {
+  cursor: pointer;
+}
+
+.nd-grip-row > * {
+  transition: background-color 160ms ease;
+}
+
+.nd-grip-row.is-selected > * {
+  background: var(--surface-muted);
+}
+
+.nd-grip-row.is-selected > :first-child {
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .nd-grip-row:not(.is-selected):hover > * {
+    background: color-mix(in srgb, var(--surface-muted) 50%, transparent);
+  }
+}
+
+.nd-grip-table th:first-child,
+.nd-grip-table td:first-child {
+  padding-left: 8px;
+}
+
+@container (max-width: 760px) {
+  .nd-grip-grid {
+    grid-template-areas:
+      "chart"
+      "settings";
   }
 }

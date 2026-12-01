@@ -208,7 +208,7 @@ Dash.TOPICS = [
     // height and see it on the bell curves of four countries.
     id: "normal",
     label: "Normal distribution",
-    description: "Your height on four countries' bell curves",
+    description: "Height and grip strength on bell curves",
     icon: "bell",
     group: "Statistics",
     view: "normal",

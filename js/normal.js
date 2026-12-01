@@ -114,6 +114,29 @@ window.Dash = window.Dash || {};
     },
   ];
 
+  /*
+   * Grip strength (kg, the right hand) for men and women by age group.
+   * Massy-Westropp et al. 2011, "Hand Grip Strength: age and gender stratified
+   * normative data in a population-based study", BMC Research Notes 4:127
+   * (adults in South Australia), Table 1: mean (SD).
+   */
+  const GRIP_SOURCE = {
+    text: "Massy-Westropp et al., “Hand Grip Strength: age and gender stratified normative data in a population-based study”, BMC Research Notes 2011",
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3101655/",
+  };
+  const GRIP_DATA = [
+    { age: "20–29", m: { mu: 47, sd: 9.5 }, w: { mu: 30, sd: 7.0 } },
+    { age: "30–39", m: { mu: 47, sd: 9.7 }, w: { mu: 31, sd: 6.4 } },
+    { age: "40–49", m: { mu: 47, sd: 9.5 }, w: { mu: 29, sd: 5.7 } },
+    { age: "50–59", m: { mu: 45, sd: 8.4 }, w: { mu: 28, sd: 6.3 } },
+    { age: "60–69", m: { mu: 40, sd: 8.3 }, w: { mu: 24, sd: 5.3 } },
+    { age: "70+", m: { mu: 33, sd: 7.8 }, w: { mu: 20, sd: 5.8 } },
+  ];
+  const MEASURES = [
+    { key: "height", label: "Height" },
+    { key: "grip", label: "Grip strength" },
+  ];
+
   const SEXES = [
     { key: "m", label: "Men", lower: "men" },
     { key: "w", label: "Women", lower: "women" },
@@ -138,6 +161,9 @@ window.Dash = window.Dash || {};
   const state = {
     countries: HEIGHT_DATA.map((c) => c.code),
     sex: "m",
+    measure: "height", // "height" or "grip"
+    gripAge: "20–29", // the age group on the grip-strength page
+    grip: null, // your own grip in kg (optional)
     home: "DNK", // "Where you'd stand": the country you compare from
     rankSex: "m", // ... and whether you compare with men or women
     sets: Object.fromEntries(HEIGHT_DATA.map((c) => [c.code, c.sets[0].id])), // or "custom"
@@ -155,6 +181,9 @@ window.Dash = window.Dash || {};
       state.next = saved.next || state.people.reduce((n, p) => Math.max(n, p.id + 1), 1);
       if (SEX_OPTIONS.some((o) => o.key === saved.sex)) state.sex = saved.sex;
       if (byCode[saved.home]) state.home = saved.home;
+      if (MEASURES.some((x) => x.key === saved.measure)) state.measure = saved.measure;
+      if (GRIP_DATA.some((g) => g.age === saved.gripAge)) state.gripAge = saved.gripAge;
+      if (typeof saved.grip === "number") state.grip = saved.grip;
       if (SEXES.some((s) => s.key === saved.rankSex)) state.rankSex = saved.rankSex;
       const countries = (saved.countries || []).filter((c) => byCode[c]);
       if (countries.length) state.countries = HEIGHT_DATA.map((c) => c.code).filter((c) => countries.includes(c));
@@ -243,6 +272,11 @@ window.Dash = window.Dash || {};
   function build(container) {
     root = container;
     root.innerHTML = `
+      <div class="nd-measure-bar">
+        <div class="segmented nd-measure" id="nd-measure" role="group" aria-label="What to measure"></div>
+      </div>
+      <div class="nd-view" id="nd-grip-view" hidden></div>
+      <div class="nd-view" id="nd-height-view">
       <p class="metric-description">Type in a height and see where it falls on the bell curve of men and women in four countries:
       how far it is from the average, its z-score, and the share of people who are shorter.</p>
 
@@ -340,7 +374,22 @@ window.Dash = window.Dash || {};
         <p>The four surveys measured different ages and years (see “Measured” in the table), so a difference of a
         centimetre or two between countries shouldn't be over-read. Younger groups are usually a little taller than all adults together.</p>
         <ul class="nd-sources" id="nd-sources"></ul>
-      </section>`;
+      </section>
+      </div>`;
+
+    // Height / Grip strength
+    MEASURES.forEach((o) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = o.label;
+      b.dataset.key = o.key;
+      b.addEventListener("click", () => {
+        state.measure = o.key;
+        update();
+      });
+      $("nd-measure").appendChild(b);
+    });
+    buildGrip();
 
     // Men / Women / Both
     const sexBox = $("nd-sex");
@@ -875,8 +924,320 @@ window.Dash = window.Dash || {};
     }
   }
 
+  /* ---------- Grip strength: men and women, and how much they overlap ---------- */
+
+  let gripGeo = null;
+  const GRIP_COLORS = { m: "var(--series-1)", w: "var(--series-2)" };
+  const gripGroup = () => GRIP_DATA.find((g) => g.age === state.gripAge) || GRIP_DATA[0];
+
+  // The share of the two curves that lies on top of each other (the overlapping
+  // coefficient): the area under the lower of the two curves, added up.
+  function overlapOf(a, b) {
+    const from = Math.min(a.mu - 6 * a.sd, b.mu - 6 * b.sd);
+    const to = Math.max(a.mu + 6 * a.sd, b.mu + 6 * b.sd);
+    const n = 2000;
+    const dx = (to - from) / n;
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const x = from + (i + 0.5) * dx;
+      sum += Math.min(pdf(x, a.mu, a.sd), pdf(x, b.mu, b.sd)) * dx;
+    }
+    return sum;
+  }
+
+  // Everything the page says about one age group.
+  function gripStats(g) {
+    const { m, w } = g;
+    const pooled = Math.sqrt((m.sd * m.sd + w.sd * w.sd) / 2);
+    return {
+      overlap: overlapOf(m, w),
+      // A woman picked at random is stronger than a man picked at random.
+      womanBeatsMan: cdf(0, m.mu - w.mu, Math.sqrt(m.sd * m.sd + w.sd * w.sd)),
+      // Women stronger than the average man, and men weaker than the average woman.
+      womenAboveMenAvg: 1 - cdf(m.mu, w.mu, w.sd),
+      menBelowWomenAvg: cdf(w.mu, m.mu, m.sd),
+      d: (m.mu - w.mu) / pooled,
+    };
+  }
+
+  function buildGrip() {
+    const box = $("nd-grip-view");
+    box.innerHTML = `
+      <p class="metric-description">How hard men and women can squeeze with their right hand, measured in kilograms with a
+      grip meter. The two bell curves show how far apart men and women are, and the shaded part is where they overlap.</p>
+
+      <div class="nd-grid nd-grip-grid">
+        <section class="card nd-chart nd-grip-chart" aria-labelledby="nd-grip-title">
+          <div class="card-head">
+            <div class="card-title">
+              <h2 id="nd-grip-title">Grip strength, men and women</h2>
+              <p class="card-sub" id="nd-grip-sub"></p>
+            </div>
+          </div>
+          <p class="chart-legend nd-legend" id="nd-grip-legend"></p>
+          <div class="nd-chart-wrap" id="nd-grip-wrap">
+            <svg id="nd-grip-svg" role="img"></svg>
+            <div class="nd-tip" id="nd-grip-tip" hidden></div>
+          </div>
+        </section>
+
+        <aside class="card settings nd-settings" aria-labelledby="nd-grip-settings-title">
+          <h2 id="nd-grip-settings-title">Settings</h2>
+          <div class="setting-group">
+            <label class="setting-label" for="nd-grip-age">Age group</label>
+            <span class="select-button nd-select"><select id="nd-grip-age"></select><span id="nd-grip-chevron"></span></span>
+          </div>
+          <div class="setting-group">
+            <label class="setting-label" for="nd-grip-in">Your grip (kg)</label>
+            <input class="nd-input" type="text" id="nd-grip-in" inputmode="decimal" placeholder="e.g. 52" aria-describedby="nd-grip-you" />
+            <p class="setting-hint" id="nd-grip-you">Optional. Shows where your grip falls among men and women.</p>
+          </div>
+        </aside>
+      </div>
+
+      <section class="nd-result" aria-labelledby="nd-grip-kpi-title">
+        <h2 class="setting-label nd-result-title" id="nd-grip-kpi-title"></h2>
+        <div class="kpis" id="nd-grip-kpis"></div>
+      </section>
+
+      <section class="card nd-table-card" aria-labelledby="nd-grip-table-title">
+        <div class="card-title">
+          <h2 id="nd-grip-table-title">By age group</h2>
+          <p class="card-sub">Right hand, kilograms. Click a row to show that age group on the chart.</p>
+        </div>
+        <div class="nd-table-wrap"><table class="nd-table nd-grip-table" id="nd-grip-table"></table></div>
+      </section>
+
+      <section class="card nd-explain" aria-labelledby="nd-grip-explain-title">
+        <h2 id="nd-grip-explain-title">How to read it</h2>
+        <p><b>Overlap</b> is the share of the two curves that lies on top of each other: the shaded area. 100% would mean men and
+        women are spread out exactly the same; 0% that every man is stronger than every woman.</p>
+        <p><b>A random woman vs a random man</b>: pick one woman and one man at random. This is the chance the woman has the stronger grip.
+        It uses the difference between the two, which is also normally distributed: average μ<sub>men</sub> − μ<sub>women</sub>, spread
+        <code>√(σ<sub>men</sub>² + σ<sub>women</sub>²)</code>.</p>
+        <p><b>Cohen's d</b> is the gap between the averages measured in spreads (σ). About 0.2 counts as small, 0.5 medium and 0.8 large;
+        grip strength is usually around 2, one of the biggest differences between men and women.</p>
+        <ul class="nd-sources"><li><span class="swatch" aria-hidden="true" style="background:var(--muted)"></span><span><b>Source:</b>
+        <a href="${GRIP_SOURCE.url}" target="_blank" rel="noopener">${esc(GRIP_SOURCE.text)}</a>, Table 1 (adults in South Australia, right hand).
+        The curves assume grip strength is normally distributed with that average and spread.</span></li></ul>
+      </section>`;
+
+    const select = $("nd-grip-age");
+    GRIP_DATA.forEach((g) => select.add(new Option(g.age + " years", g.age)));
+    $("nd-grip-chevron").replaceWith(document.createRange().createContextualFragment(Dash.icon("chevron")));
+    select.addEventListener("change", () => {
+      state.gripAge = select.value;
+      update();
+    });
+    const input = $("nd-grip-in");
+    if (state.grip) input.value = fmt(state.grip, state.grip % 1 ? 1 : 0);
+    input.addEventListener("input", () => {
+      const v = parseNum(input.value);
+      const ok = input.value.trim() === "" || (v >= 1 && v <= 150);
+      input.classList.toggle("is-bad", !ok);
+      if (!ok) return;
+      state.grip = input.value.trim() === "" ? null : Math.round(v * 10) / 10;
+      update();
+    });
+    $("nd-grip-table").addEventListener("click", (e) => {
+      const row = e.target.closest("[data-age]");
+      if (!row) return;
+      state.gripAge = row.dataset.age;
+      update();
+    });
+    $("nd-grip-table").addEventListener("keydown", (e) => {
+      const row = e.target.closest("[data-age]");
+      if (!row || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      state.gripAge = row.dataset.age;
+      update();
+      const again = root.querySelector('#nd-grip-table [data-age="' + row.dataset.age + '"]');
+      if (again) again.focus();
+    });
+
+    const svg = $("nd-grip-svg");
+    svg.addEventListener("pointermove", gripHover);
+    svg.addEventListener("pointerdown", gripHover);
+    svg.addEventListener("pointerleave", () => {
+      $("nd-grip-tip").hidden = true;
+      const line = svg.querySelector("#nd-grip-hover");
+      if (line) line.style.display = "none";
+    });
+    let timer;
+    new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => state.measure === "grip" && root.offsetParent && drawGrip(), 60);
+    }).observe($("nd-grip-wrap"));
+  }
+
+  function drawGrip() {
+    const g = gripGroup();
+    const wrap = $("nd-grip-wrap");
+    const svg = $("nd-grip-svg");
+    const W = Math.max(280, wrap.clientWidth);
+    const H = W < 560 ? 260 : 340;
+    const m = { t: state.grip ? 34 : 24, r: 12, b: 34, l: 12 };
+    const iw = W - m.l - m.r;
+    const ih = H - m.t - m.b;
+    const xmin = 0;
+    const xmax = Math.max(80, Math.ceil(((state.grip || 0) + 6) / 10) * 10);
+    const ymax = Math.max(pdf(g.m.mu, g.m.mu, g.m.sd), pdf(g.w.mu, g.w.mu, g.w.sd)) * 1.12;
+    const X = (v) => m.l + ((v - xmin) / (xmax - xmin)) * iw;
+    const Y = (v) => m.t + ih - (v / ymax) * ih;
+    gripGeo = { X, xmin, xmax, m, iw, W };
+    const styles = getComputedStyle(document.documentElement);
+    const bodyFont = styles.getPropertyValue("--font-body").trim() || "sans-serif";
+    const numberFont = styles.getPropertyValue("--font-number").trim() || bodyFont;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("height", H);
+
+    const curve = (f) => {
+      let d = "";
+      const n = 240;
+      for (let i = 0; i <= n; i++) {
+        const x = xmin + ((xmax - xmin) * i) / n;
+        d += (i ? "L" : "M") + X(x).toFixed(1) + "," + Y(f(x)).toFixed(1);
+      }
+      return d;
+    };
+    const close = `L${X(xmax)},${Y(0)}L${X(xmin)},${Y(0)}Z`;
+    const fm = (x) => pdf(x, g.m.mu, g.m.sd);
+    const fw = (x) => pdf(x, g.w.mu, g.w.sd);
+
+    let o = "";
+    for (let t = 0; t <= xmax; t += 10) {
+      o += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${m.t + ih}" style="stroke:var(--grid)" stroke-width="1"/>`;
+      o += `<text x="${X(t)}" y="${m.t + ih + 22}" text-anchor="middle" font-size="12" style="fill:var(--muted);font-family:${numberFont}">${t}</text>`;
+    }
+    o += `<path d="${curve(fm)}${close}" style="fill:color-mix(in srgb, ${GRIP_COLORS.m} 8%, transparent)"/>`;
+    o += `<path d="${curve(fw)}${close}" style="fill:color-mix(in srgb, ${GRIP_COLORS.w} 8%, transparent)"/>`;
+    // The overlap: the area under the lower curve.
+    o += `<path d="${curve((x) => Math.min(fm(x), fw(x)))}${close}" style="fill:color-mix(in srgb, var(--text) 16%, transparent)"/>`;
+    [["m", fm], ["w", fw]].forEach(([k, f]) => {
+      const { mu } = g[k];
+      o += `<line x1="${X(mu)}" x2="${X(mu)}" y1="${Y(0)}" y2="${Y(f(mu))}" style="stroke:${GRIP_COLORS[k]}" stroke-width="1.25" stroke-dasharray="2 3"/>`;
+      o += `<path d="${curve(f)}" fill="none" style="stroke:${GRIP_COLORS[k]}" stroke-width="2.25" stroke-linejoin="round"${k === "w" ? ' stroke-dasharray="7 4.5"' : ""}/>`;
+      o += `<text x="${X(mu)}" y="${Y(f(mu)) - 8}" text-anchor="middle" font-size="12" font-weight="500" style="fill:var(--muted);stroke:var(--panel);font-family:${numberFont}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">μ = ${fmt(mu, 0)} kg</text>`;
+    });
+    // The overlap label, where the two curves cross.
+    let cross = (g.m.mu + g.w.mu) / 2;
+    for (let x = g.w.mu; x <= g.m.mu; x += 0.1) {
+      if (fm(x) >= fw(x)) {
+        cross = x;
+        break;
+      }
+    }
+    const st = gripStats(g);
+    // Inside the shaded part, a little below where the curves cross.
+    o += `<text x="${X(cross)}" y="${Y(fm(cross) * 0.42) + 4}" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--text);stroke:color-mix(in srgb, var(--panel) 70%, transparent);font-family:${bodyFont}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">Overlap ${pct(st.overlap)}</text>`;
+    o += `<line x1="${m.l}" x2="${m.l + iw}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--border-strong)" stroke-width="1"/>`;
+    if (state.grip) {
+      const cx = X(Math.min(state.grip, xmax));
+      o += `<line x1="${cx}" x2="${cx}" y1="${m.t - 12}" y2="${Y(0)}" style="stroke:var(--text)" stroke-width="1.75"/>`;
+      o += `<circle cx="${cx}" cy="${Y(fm(state.grip))}" r="4.5" style="fill:${GRIP_COLORS.m};stroke:var(--panel)" stroke-width="2"/>`;
+      o += `<circle cx="${cx}" cy="${Y(fw(state.grip))}" r="4.5" style="fill:${GRIP_COLORS.w};stroke:var(--panel)" stroke-width="2"/>`;
+      o += `<text x="${Math.min(Math.max(cx, 40), W - 40)}" y="${m.t - 18}" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--text);stroke:var(--panel);font-family:${bodyFont}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">You · ${fmt(state.grip, state.grip % 1 ? 1 : 0)} kg</text>`;
+    }
+    o += `<line id="nd-grip-hover" x1="0" x2="0" y1="${m.t}" y2="${Y(0)}" style="stroke:var(--muted);display:none;pointer-events:none" stroke-width="1"/>`;
+    svg.innerHTML = o;
+    svg.setAttribute(
+      "aria-label",
+      "Bell curves of grip strength, ages " + g.age + ": men average " + g.m.mu + " kg, women " + g.w.mu + " kg, overlap " + pct(st.overlap) + ".",
+    );
+  }
+
+  function gripHover(e) {
+    if (!gripGeo) return;
+    const g = gripGroup();
+    const svg = $("nd-grip-svg");
+    const tip = $("nd-grip-tip");
+    const r = svg.getBoundingClientRect();
+    const sx = (e.clientX - r.left) * (gripGeo.W / r.width);
+    if (sx < gripGeo.m.l || sx > gripGeo.m.l + gripGeo.iw) return;
+    const x = gripGeo.xmin + ((sx - gripGeo.m.l) / gripGeo.iw) * (gripGeo.xmax - gripGeo.xmin);
+    const line = svg.querySelector("#nd-grip-hover");
+    line.setAttribute("x1", sx);
+    line.setAttribute("x2", sx);
+    line.style.display = "";
+    const key = (k) =>
+      '<svg class="nd-line-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + GRIP_COLORS[k] +
+      '" stroke-width="2.25" stroke-linecap="round"' + (k === "w" ? ' stroke-dasharray="5 3.5"' : "") + "/></svg>";
+    tip.innerHTML =
+      '<p class="nd-tip-title">' + fmt(x) + " kg</p><ul>" +
+      "<li>" + key("m") + "<span>Men</span><b>" + pct(cdf(x, g.m.mu, g.m.sd)) + "</b></li>" +
+      "<li>" + key("w") + "<span>Women</span><b>" + pct(cdf(x, g.w.mu, g.w.sd)) + "</b></li>" +
+      '</ul><p class="nd-tip-note">share with a weaker grip</p>';
+    tip.hidden = false;
+    const px = (sx / gripGeo.W) * r.width;
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, px + 14 + tw > r.width ? px - 14 - tw : px + 14) + "px";
+    tip.style.top = Math.max(0, e.clientY - r.top - tip.offsetHeight - 12) + "px";
+  }
+
+  function renderGrip() {
+    const g = gripGroup();
+    const st = gripStats(g);
+    $("nd-grip-age").value = g.age;
+    $("nd-grip-sub").textContent = "Ages " + g.age + ". Kilograms, right hand. Hover or tap the chart to read off any grip.";
+    const key = (k, label) =>
+      '<span class="nd-legend-key"><svg class="nd-line-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' +
+      GRIP_COLORS[k] + '" stroke-width="2" stroke-linecap="round"' + (k === "w" ? ' stroke-dasharray="5 3.5"' : "") + "/></svg>" + label + "</span>";
+    $("nd-grip-legend").innerHTML =
+      key("m", "Men") + key("w", "Women") +
+      '<span><span class="swatch nd-overlap-swatch" aria-hidden="true"></span>Overlap</span>';
+    drawGrip();
+
+    // The headline numbers
+    const tile = (label, value, note) =>
+      '<div class="kpi"><span class="kpi-label">' + label + '</span><span class="kpi-value">' + value + '</span><p class="kpi-meta nd-kpi-note">' + note + "</p></div>";
+    let tiles;
+    if (state.grip) {
+      $("nd-grip-kpi-title").textContent = "Your grip, " + fmt(state.grip, state.grip % 1 ? 1 : 0) + " kg, ages " + g.age;
+      const pm = cdf(state.grip, g.m.mu, g.m.sd);
+      const pw = cdf(state.grip, g.w.mu, g.w.sd);
+      tiles =
+        tile("Stronger than", pct(pm), "of men, ages " + g.age + " · z = " + signed((state.grip - g.m.mu) / g.m.sd, 2)) +
+        tile("Stronger than", pct(pw), "of women, ages " + g.age + " · z = " + signed((state.grip - g.w.mu) / g.w.sd, 2)) +
+        tile("Overlap", pct(st.overlap), "of the two curves lie on top of each other") +
+        tile("A random woman vs a random man", pct(st.womanBeatsMan), "chance the woman has the stronger grip");
+    } else {
+      $("nd-grip-kpi-title").textContent = "How much men and women overlap, ages " + g.age;
+      tiles =
+        tile("Overlap", pct(st.overlap), "of the two curves lie on top of each other") +
+        tile("A random woman vs a random man", pct(st.womanBeatsMan), "chance the woman has the stronger grip") +
+        tile("Women above the average man", pct(st.womenAboveMenAvg), "grip harder than " + fmt(g.m.mu, 0) + " kg") +
+        tile("Gap in spreads (Cohen's d)", fmt(st.d, 1), "the averages are " + fmt(g.m.mu - g.w.mu, 0) + " kg apart");
+    }
+    $("nd-grip-kpis").innerHTML = tiles;
+
+    // The table, one row per age group
+    $("nd-grip-table").innerHTML =
+      '<thead><tr><th scope="col">Age</th><th scope="col" class="num">Men μ</th><th scope="col" class="num nd-sigma">Men σ</th>' +
+      '<th scope="col" class="num">Women μ</th><th scope="col" class="num nd-sigma">Women σ</th><th scope="col" class="num">Overlap</th>' +
+      '<th scope="col" class="num">Woman stronger</th><th scope="col" class="num">Cohen\'s d</th></tr></thead><tbody>' +
+      GRIP_DATA.map((x) => {
+        const s2 = gripStats(x);
+        return (
+          '<tr data-age="' + x.age + '" class="nd-grip-row' + (x.age === g.age ? " is-selected" : "") + '" tabindex="0">' +
+          '<th scope="row">' + x.age + "</th>" +
+          '<td class="num"><b>' + fmt(x.m.mu, 0) + " kg</b></td>" + '<td class="num">' + fmt(x.m.sd) + "</td>" +
+          '<td class="num"><b>' + fmt(x.w.mu, 0) + " kg</b></td>" + '<td class="num">' + fmt(x.w.sd) + "</td>" +
+          '<td class="num">' + pct(s2.overlap) + "</td>" + '<td class="num">' + pct(s2.womanBeatsMan) + "</td>" +
+          '<td class="num">' + fmt(s2.d, 1) + "</td></tr>"
+        );
+      }).join("") +
+      "</tbody>";
+  }
+
   function update(opts) {
     if (!root) return;
+    const isGrip = state.measure === "grip";
+    $("nd-measure")
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === state.measure)));
+    $("nd-height-view").hidden = isGrip;
+    $("nd-grip-view").hidden = !isGrip;
+    if (isGrip) renderGrip();
     renderControls(opts);
     renderChips();
     renderLegend();
