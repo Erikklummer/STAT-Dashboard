@@ -53,6 +53,9 @@
 
 [data-palette="ledger"][data-mode="light"] { --series-6: #1D8C2E; --series-7: #BD4612; --series-8: #707581; }
 [data-palette="ledger"][data-mode="dark"] { --series-6: #4BA953; --series-7: #D8683F; --series-8: #8C919E; }
+/* Colours 9-12, for up to 12 countries at once (Erik, Dec 2026). */
+[data-palette="ledger"][data-mode="light"] { --series-9: #8B5E34; --series-10: #B0369B; --series-11: #6B7F12; --series-12: #2F6F8F; }
+[data-palette="ledger"][data-mode="dark"] { --series-9: #C08A5B; --series-10: #E06BCB; --series-11: #A9BE3E; --series-12: #6FAECF; }
 
 /* The fertility decline map: from light red (a small fall) to dark red, and
    the biggest falls (30% or more) in a deep purple (Erik's pick). A quiet grey
@@ -3138,8 +3141,19 @@ h3,
   flex: none;
 }
 
+.ms-all {
+  justify-content: flex-start;
+  min-height: 28px;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.ms-all input {
+  order: -1;
+}
+
 .ms-chart-box {
-  min-height: 400px;
+  min-height: 440px;
   transition: opacity 200ms ease;
 }
 

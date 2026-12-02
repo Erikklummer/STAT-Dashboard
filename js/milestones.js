@@ -38,9 +38,9 @@ window.Dash = window.Dash || {};
   const YEARS_BEFORE = 15; // how far the x axis goes to the left of year 0
   const YEARS_AFTER = 30; // and to the right
   const GDP_FROM = 1960; // the World Bank's numbers start here
-  const MAX_PICKS = 8; // one colour each (--series-1 … --series-8)
+  const MAX_PICKS = 12; // one colour each (--series-1 … --series-12)
   const MIN_FOR_TYPICAL = 8; // the typical line needs at least this many countries
-  const DEFAULT_PICKS = ["KOR", "CHN", "BRA", "THA", "TUR", "CHL"];
+  const DEFAULT_PICKS = ["KOR", "CHN", "BRA", "THA", "TUR", "CHL", "MEX", "IND", "IRN", "COL", "VNM", "POL"];
   const STORE = "dash.milestones";
   const GDP_INDICATOR = "NY.GDP.PCAP.KD";
 
@@ -51,6 +51,7 @@ window.Dash = window.Dash || {};
   const state = {
     threshold: DEFAULT_THRESHOLD,
     picks: DEFAULT_PICKS.slice(),
+    showAll: true, // every other country as a faint line behind yours
     slots: {}, // country code -> colour number (1-8), kept while picked
     gdp: null, // code -> { first: year, values: Map(year -> dollars) }
     loading: null, // the download, while it runs
@@ -64,6 +65,7 @@ window.Dash = window.Dash || {};
     try {
       const saved = JSON.parse(localStorage.getItem(STORE) || "null");
       if (saved && Array.isArray(saved.picks)) state.picks = saved.picks.filter((c) => typeof c === "string").slice(0, MAX_PICKS);
+      if (saved && typeof saved.showAll === "boolean") state.showAll = saved.showAll;
     } catch (e) {
       /* nothing saved, or a private window */
     }
@@ -71,7 +73,7 @@ window.Dash = window.Dash || {};
 
   function save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ picks: state.picks }));
+      localStorage.setItem(STORE, JSON.stringify({ picks: state.picks, showAll: state.showAll }));
     } catch (e) {
       /* private window: just don't remember */
     }
@@ -251,6 +253,7 @@ window.Dash = window.Dash || {};
             <h2 id="ms-chart-title">Births per woman after passing</h2>
             <p class="card-sub" id="ms-chart-sub"></p>
           </div>
+          <label class="switch-row ms-all"><span class="switch-text">Show every other country as a faint line (point at any line to highlight it)</span><input type="checkbox" switch role="switch" id="ms-all" /></label>
           <p class="ms-status" id="ms-status" role="status"></p>
           <div class="chart-box ms-chart-box" id="ms-box"><canvas id="ms-canvas" role="img"></canvas></div>
           <p class="card-note" id="ms-note"></p>
@@ -315,6 +318,13 @@ window.Dash = window.Dash || {};
       update();
     });
 
+    $("ms-all").checked = state.showAll;
+    $("ms-all").addEventListener("change", (e) => {
+      state.showAll = e.target.checked;
+      save();
+      update();
+    });
+
     Dash.theme.onChange(() => root && !root.hidden && drawChart({ instant: true }));
   }
 
@@ -324,6 +334,13 @@ window.Dash = window.Dash || {};
     const canvas = $("ms-canvas");
     const list = members();
     const series = [];
+    // Every other country, as faint background lines (highlighted when you point at one).
+    if (state.showAll) {
+      const faint = Dash.cssColor("--text-secondary");
+      list
+        .filter((p) => !state.picks.includes(p.code))
+        .forEach((p) => series.push({ code: "bg-" + p.code, name: nameOf(p.code), color: faint, context: true, data: pointsAround(p.code, p.cross.year) }));
+    }
     state.picks.forEach((code) => {
       const cross = anchorOf(code);
       if (!cross || cross.kind !== "passed") return;
@@ -354,6 +371,7 @@ window.Dash = window.Dash || {};
         focusLabel: yearMode ? t : "Passed " + t,
         focusStrong: true,
         greyBefore: 0,
+        highlight: true,
         xText: (v, where) =>
           yearMode
             ? String(center + v)
