@@ -24,6 +24,24 @@ window.Dash = window.Dash || {};
   const instances = {};
 
   // Reads a colour token from css/style.css, so charts follow light/dark mode.
+  // "#2447D8" -> "rgba(36, 71, 216, 0.15)" (other colours are returned as they are).
+  // Any CSS colour (hex, rgb, color-mix…) made see-through. The colour is
+  // painted on a 1×1 canvas and read back, so every colour format works.
+  const rgbCache = {};
+  let probe = null;
+  function withAlpha(color, alpha) {
+    if (!color) return color;
+    if (!rgbCache[color]) {
+      probe = probe || document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      probe.clearRect(0, 0, 1, 1);
+      probe.fillStyle = color;
+      probe.fillRect(0, 0, 1, 1);
+      const d = probe.getImageData(0, 0, 1, 1).data;
+      rgbCache[color] = d[0] + ", " + d[1] + ", " + d[2];
+    }
+    return "rgba(" + rgbCache[color] + ", " + alpha + ")";
+  }
+
   Dash.cssColor = function (name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   };
@@ -107,6 +125,9 @@ window.Dash = window.Dash || {};
       chart.data.datasets.forEach((ds, i) => {
         const meta = chart.getDatasetMeta(i);
         if (meta.hidden) return;
+        // Background lines get no name, unless the pointer is on them.
+        const hl = chart.$highlight;
+        if (ds.$noLabel && hl !== i) return;
         // The last point that has a number and sits inside the chart.
         const right = chart.chartArea.right + 1;
         let last = null;
@@ -118,7 +139,7 @@ window.Dash = window.Dash || {};
           }
         }
         if (!last) return;
-        labels.push({ text: ds.label, x: last.x + 8, y: last.y });
+        labels.push({ text: ds.label, x: last.x + 8, y: last.y, faded: hl != null && hl !== i, strong: hl === i });
       });
       // Nudge labels apart so they don't overlap.
       labels.sort((a, b) => a.y - b.y);
@@ -137,10 +158,85 @@ window.Dash = window.Dash || {};
       ctx.fillStyle = theme().text;
       ctx.textBaseline = "middle";
       // A name too long for the space left is shortened with "…".
-      labels.forEach((l) => ctx.fillText(fit(ctx, l.text, chart.width - l.x - 2), l.x, l.y));
+      labels.forEach((l) => {
+        // While one line is highlighted, the other names fade too.
+        ctx.globalAlpha = l.faded ? 0.3 : 1;
+        ctx.fillText(fit(ctx, l.text, chart.width - l.x - 2), l.x, l.y);
+      });
+      ctx.globalAlpha = 1;
       ctx.restore();
     },
   };
+
+  /*
+   * view.highlight: after each pointer move, the line nearest the pointer is
+   * highlighted (chart.$highlight; the colours are in the dataset's segment
+   * styles) and drawn on top; leaving the chart clears it.
+   */
+  const highlightLine = {
+    id: "highlightLine",
+    afterEvent(chart, args, opts) {
+      if (!opts || !opts.enabled || args.replay) return;
+      const e = args.event;
+      if (e.type !== "mousemove" && e.type !== "mouseout") return;
+      const active = e.type === "mouseout" || !args.inChartArea ? [] : chart.getActiveElements();
+      const hl = active.length ? active[0].datasetIndex : null;
+      if (hl === chart.$highlight) return;
+      chart.$highlight = hl;
+      chart.data.datasets.forEach((d, i) => (d.order = i === hl ? -1 : d.$noLabel ? 10 : 0));
+      chart.update("none");
+    },
+  };
+
+  // Distance from the pointer to a line's drawn segments, for every line; the
+  // closest wins. Many background lines overlap the chosen ones, so a chosen
+  // (coloured) line wins whenever it is within a few pixels of the closest.
+  function nearestLine(chart, px, py) {
+    const PREFER = 6;
+    let best = null;
+    let bestD = Infinity;
+    let bestMain = null;
+    let bestMainD = Infinity;
+    chart.data.datasets.forEach((ds, i) => {
+      const meta = chart.getDatasetMeta(i);
+      if (meta.hidden || !chart.isDatasetVisible(i)) return;
+      let d = Infinity;
+      let prev = null;
+      meta.data.forEach((el) => {
+        if (el.skip) return; // gaps are bridged (spanGaps), so measure across them too
+        d = Math.min(d, prev ? segDist(px, py, prev.x, prev.y, el.x, el.y) : Math.hypot(px - el.x, py - el.y));
+        prev = el;
+      });
+      if (d < bestD) { bestD = d; best = i; }
+      if (!ds.$noLabel && d < bestMainD) { bestMainD = d; bestMain = i; }
+    });
+    if (bestD > 24) return null; // too far from every line
+    return bestMain != null && bestMainD <= bestD + PREFER ? bestMain : best;
+  }
+
+  // As an interaction mode, so the tooltip and the highlight always agree:
+  // the point of the chosen line nearest the pointer's x.
+  if (window.Chart && !Chart.Interaction.modes.line) {
+    Chart.Interaction.modes.line = (chart, e) => {
+      const pos = Chart.helpers.getRelativePosition(e, chart);
+      const i = nearestLine(chart, pos.x, pos.y);
+      if (i == null) return [];
+      const meta = chart.getDatasetMeta(i);
+      let index = -1;
+      meta.data.forEach((el, j) => {
+        if (!el.skip && (index < 0 || Math.abs(el.x - pos.x) < Math.abs(meta.data[index].x - pos.x))) index = j;
+      });
+      return index < 0 ? [] : [{ element: meta.data[index], datasetIndex: i, index }];
+    };
+  }
+
+  function segDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len)) : 0;
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
 
   // A thin vertical line at the focus year, with the year written at the top.
   const focusYear = {
@@ -470,6 +566,10 @@ window.Dash = window.Dash || {};
    *          a dark line instead of a light one.
    *          view.greyBefore (an x value): every line is grey up to it, and in
    *          its own colour after it.
+   *          view.highlight: pointing at a line highlights it (all of it, grey
+   *          part too) and fades the others; the tooltip shows just that line.
+   *          A series with context: true is a thin faint background line with
+   *          no name at its end (until it's highlighted).
    * options: { instant: true } to skip the animation (used when changing topic).
    */
   // Room on the right for the names at the line ends: as wide as the longest
@@ -513,12 +613,31 @@ window.Dash = window.Dash || {};
       ds.backgroundColor = s.color;
       ds.pointHoverBorderColor = t.surface;
       ds.borderDash = s.dashed ? [6, 4] : [];
-      // Grey up to view.greyBefore, the line's own colour after it.
+      ds.$noLabel = Boolean(s.context);
+      ds.order = s.context ? 10 : 0; // background lines are drawn first, under the others
+      // Grey up to view.greyBefore, the line's own colour after it. With
+      // view.highlight, the line under the pointer is all colour and the rest fade.
       const grey = view.greyBefore != null ? Dash.cssColor("--border-strong") : null;
-      ds.segment = grey ? { borderColor: (c) => (c.p1.parsed.x <= view.greyBefore ? grey : undefined) } : undefined;
+      const own = s.context ? withAlpha(s.color, 0.35) : s.color;
+      const strong = s.context ? Dash.cssColor("--text") : s.color;
+      ds.borderColor = own;
+      ds.backgroundColor = strong; // the dot under the pointer
+      if (grey || view.highlight) {
+        ds.segment = {
+          borderColor: (c) => {
+            const hl = c.chart.$highlight;
+            if (view.highlight && hl != null) {
+              if (c.datasetIndex === hl) return strong;
+              return withAlpha(grey && !s.context && c.p1.parsed.x <= view.greyBefore ? grey : s.color, s.context ? 0.06 : 0.16);
+            }
+            return grey && !s.context && c.p1.parsed.x <= view.greyBefore ? grey : own;
+          },
+          borderWidth: (c) => (view.highlight && c.chart.$highlight === c.datasetIndex ? (view.lineWidth || 2) + 1 : undefined),
+        };
+      } else ds.segment = undefined;
       // Line thickness from the settings; it thickens and thins smoothly.
       const width = view.lineWidth || 2;
-      ds.borderWidth = s.dashed ? Math.max(1, width * 0.75) : width;
+      ds.borderWidth = s.context ? 1 : s.dashed ? Math.max(1, width * 0.75) : width;
       // Dots on every year, if switched on. They grow and shrink smoothly.
       ds.pointRadius = view.dots ? (s.dashed ? 0 : Math.max(2.5, width)) : 0;
       return ds;
@@ -531,9 +650,10 @@ window.Dash = window.Dash || {};
       maintainAspectRatio: false,
       // Lines glide from old to new over the same time as the bars and numbers.
       animation: animate ? { duration: Dash.motion.DURATION, easing: "easeOutQuart" } : false,
-      layout: { padding: { right: showEndLabels ? labelRoom(canvas, series) : 8, top: view.focusYear != null ? 20 : 6 } },
-      // Hovering anywhere picks the nearest year and shows every country for it.
-      interaction: { mode: "nearest", axis: "x", intersect: false },
+      layout: { padding: { right: showEndLabels ? labelRoom(canvas, series.filter((x) => !x.context)) : 8, top: view.focusYear != null ? 20 : 6 } },
+      // Hovering anywhere picks the nearest year and shows every country for it
+      // (with view.highlight: the nearest line, and just that line).
+      interaction: view.highlight ? { mode: "line", intersect: false } : { mode: "nearest", axis: "x", intersect: false },
       scales: {
         x: {
           type: "linear",
@@ -559,17 +679,19 @@ window.Dash = window.Dash || {};
           afterFit: view.yWidth ? (scale) => (scale.width = view.yWidth) : undefined,
         },
       },
-      onHover: view.onHover
-        ? (event, active, chart) => {
-            const first = active[0];
-            view.onHover(first ? chart.data.datasets[first.datasetIndex].data[first.index].x : null);
-          }
-        : undefined,
+      onHover:
+        view.onHover
+          ? (event, active, chart) => {
+              const first = active[0];
+              if (view.onHover) view.onHover(first ? chart.data.datasets[first.datasetIndex].data[first.index].x : null);
+            }
+          : undefined,
       plugins: {
         legend: { display: false },
         endLabels: { enabled: showEndLabels },
         referenceLine: reference || {},
         focusYear: { year: view.focusYear, label: view.focusLabel, strong: view.focusStrong },
+        highlightLine: { enabled: Boolean(view.highlight) },
         tooltip: Object.assign(tooltipStyle(t), {
           filter: (item) => Number.isFinite(item.parsed.y),
           itemSort: (a, b) => b.parsed.y - a.parsed.y,
@@ -592,13 +714,14 @@ window.Dash = window.Dash || {};
         type: "line",
         data: { datasets },
         options: chartOptions,
-        plugins: [smoothLines, measure, focusYear, crosshair, referenceLine, endLabels],
+        plugins: [smoothLines, measure, focusYear, crosshair, referenceLine, endLabels, highlightLine],
       });
       setUpMeasuring(canvas, inst);
       return;
     }
     inst.chart.data.datasets = datasets;
     inst.chart.options = chartOptions;
+    inst.chart.$highlight = null; // new lines: nothing highlighted until the pointer moves
     if (!animate) inst.chart.stop(); // a glide still running would otherwise carry on to the old place
     inst.chart.update(animate ? undefined : "none");
     const m = inst.chart.$measure;
