@@ -20,6 +20,8 @@ window.Dash = window.Dash || {};
     decimal1: { short: fixed(1), long: fixed(1) },
     decimal2: { short: fixed(2), long: fixed(2) },
     count: { short: (v) => compact.format(v), long: (v) => full.format(v) },
+    // A change in percent, with its sign: "+12%", "−30%" (long: "−30.4%").
+    change: { short: (v) => (v > 0 ? "+" : "") + fixed(0)(v) + "%", long: (v) => (v > 0 ? "+" : "") + fixed(1)(v) + "%" },
   };
 
   Dash.formatValue = function (value, format, length) {
@@ -41,7 +43,7 @@ window.Dash = window.Dash || {};
     if (before == null || after == null) return null;
     let amount;
     let text;
-    if (format === "percent") {
+    if (format === "percent" || format === "change") {
       amount = after - before;
       text = fixed(1)(Math.abs(amount)) + " pts";
     } else {

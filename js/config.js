@@ -199,7 +199,7 @@ Dash.TOPICS = [
     // country's GDP per person passed $5,000, $10,000 or $15,000.
     id: "fertility-gdp",
     label: "Fertility as countries get richer",
-    description: "Births per woman after GDP per person passed $5K, $10K or $15K",
+    description: "Births per woman before and after GDP per person passed $5K, $10K or $15K",
     icon: "wallet",
     group: "Population",
     view: "milestones",
