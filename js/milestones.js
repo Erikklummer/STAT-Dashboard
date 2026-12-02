@@ -19,8 +19,11 @@
  * A country that was already above the amount when its World Bank numbers
  * start can't show when it passed, so it is left out.
  *
+ * Or pick a calendar year (2000, 2010 or 2019, Erik's addition): then every
+ * country is lined up at that same year instead, still all from one point.
+ *
  * Your countries are remembered in this browser only. The amount is in the
- * page address (#...&passed=10000).
+ * page address (#...&passed=10000), or the year (#...&center=2010).
  */
 window.Dash = window.Dash || {};
 
@@ -28,7 +31,10 @@ window.Dash = window.Dash || {};
   const $ = (id) => document.getElementById(id);
 
   const THRESHOLDS = [5000, 10000, 15000];
+  const CENTER_YEARS = [2000, 2010, 2019]; // or line everyone up at one calendar year
   const DEFAULT_THRESHOLD = 10000;
+  // state.threshold is a GDP amount or one of CENTER_YEARS.
+  const isYearMode = () => CENTER_YEARS.includes(state.threshold);
   const YEARS_BEFORE = 15; // how far the x axis goes to the left of year 0
   const YEARS_AFTER = 30; // and to the right
   const GDP_FROM = 1960; // the World Bank's numbers start here
@@ -156,6 +162,20 @@ window.Dash = window.Dash || {};
       .filter((p) => p.cross && p.cross.kind === "passed");
   }
 
+  // Where a country's line is centred: the year it passed the amount, or the picked year.
+  function anchorOf(code) {
+    if (!isYearMode()) return crossing(code, state.threshold);
+    return fertilityAt(code, state.threshold) == null ? null : { kind: "passed", year: state.threshold };
+  }
+
+  // The countries the typical line is made of.
+  function members() {
+    if (!isYearMode()) return passers(state.threshold);
+    return Object.keys(un().countries)
+      .map((code) => ({ code, cross: anchorOf(code) }))
+      .filter((p) => p.cross);
+  }
+
   // The change in births per woman from the year it passed (year 0), in percent.
   function changeFrom(code, year, k) {
     const base = fertilityAt(code, year);
@@ -168,7 +188,8 @@ window.Dash = window.Dash || {};
     const out = [];
     for (let k = -YEARS_BEFORE; k <= YEARS_AFTER; k++) {
       const v = fertilityAt(code, year + k);
-      out.push({ x: k, y: changeFrom(code, year, k), year: year + k, note: v == null ? "" : births(v) + " births" });
+      // (The calendar year goes in the tooltip only when the x axis doesn't already show it.)
+      out.push({ x: k, y: changeFrom(code, year, k), year: isYearMode() ? null : year + k, note: v == null ? "" : births(v) + " births" });
     }
     return out;
   }
@@ -216,10 +237,11 @@ window.Dash = window.Dash || {};
     root.innerHTML = `
       <p class="metric-description">When a country's GDP per person first passed $5,000, $10,000 or $15,000, how did the number of
       children women have change in the years before and after? Year 0 is the year each country passed the amount, so countries that
-      got there in different decades line up side by side, all starting from the same point.</p>
+      got there in different decades line up side by side, all starting from the same point. Or pick 2000, 2010 or 2019 to start
+      every country from that same year.</p>
 
       <div class="ms-amount-row">
-        <span class="setting-label" id="ms-amount-label">GDP per person passed</span>
+        <span class="setting-label" id="ms-amount-label">Line up at</span>
         <div class="segmented" id="ms-amount" role="group" aria-labelledby="ms-amount-label"></div>
       </div>
 
@@ -247,12 +269,21 @@ window.Dash = window.Dash || {};
         </aside>
       </div>`;
 
+    // The amounts, a thin line, then the years.
     const amount = $("ms-amount");
-    THRESHOLDS.forEach((t) => {
+    THRESHOLDS.concat(["|"], CENTER_YEARS).forEach((t) => {
+      if (t === "|") {
+        const line = document.createElement("span");
+        line.className = "map-years-divider";
+        line.setAttribute("aria-hidden", "true");
+        amount.appendChild(line);
+        return;
+      }
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.amount = t;
-      b.textContent = money(t);
+      b.textContent = CENTER_YEARS.includes(t) ? String(t) : money(t);
+      b.title = CENTER_YEARS.includes(t) ? "Line every country up at " + t : "Line countries up at the year GDP per person passed " + money(t);
       b.addEventListener("click", () => setThreshold(t, true));
       amount.appendChild(b);
     });
@@ -282,10 +313,10 @@ window.Dash = window.Dash || {};
 
   function drawChart(opts) {
     const canvas = $("ms-canvas");
-    const list = passers(state.threshold);
+    const list = members();
     const series = [];
     state.picks.forEach((code) => {
-      const cross = crossing(code, state.threshold);
+      const cross = anchorOf(code);
       if (!cross || cross.kind !== "passed") return;
       series.push({ code, name: nameOf(code), color: Dash.cssColor("--series-" + state.slots[code]), data: pointsAround(code, cross.year) });
     });
@@ -293,7 +324,9 @@ window.Dash = window.Dash || {};
     if (typical.points.some((p) => p.y != null)) {
       series.push({ code: "typical", name: "Typical country", color: Dash.cssColor("--text-secondary"), dashed: true, data: typical.points });
     }
-    const t = money(state.threshold);
+    const yearMode = isYearMode();
+    const center = state.threshold;
+    const t = yearMode ? String(center) : money(center);
     const yearsText = (n) => n + (n === 1 ? " year" : " years");
     Dash.drawLineChart(
       canvas,
@@ -302,17 +335,20 @@ window.Dash = window.Dash || {};
       null,
       {
         min: -YEARS_BEFORE,
-        max: YEARS_AFTER,
+        // A year: up to the last year with numbers.
+        max: yearMode ? Math.min(YEARS_AFTER, un().last - center) : YEARS_AFTER,
         labels: true,
         smooth: true,
         lineWidth: 2,
         // Year 0: a dark line where every line meets; grey before it.
         focusYear: 0,
-        focusLabel: "Passed " + t,
+        focusLabel: yearMode ? t : "Passed " + t,
         focusStrong: true,
         greyBefore: 0,
         xText: (v, where) =>
-          where === "title"
+          yearMode
+            ? String(center + v)
+            : where === "title"
             ? v === 0
               ? "The year it passed " + t
               : v < 0
@@ -332,7 +368,7 @@ window.Dash = window.Dash || {};
         YEARS_BEFORE +
         " years before to " +
         YEARS_AFTER +
-        " years after GDP per person passed " +
+        (yearMode ? " years after " : " years after GDP per person passed ") +
         t +
         ". The numbers are in the list next to it.",
     );
@@ -341,6 +377,16 @@ window.Dash = window.Dash || {};
   // The list on the right: each country's year, and births then, 10 and 20 years later.
   function renderList() {
     const t = state.threshold;
+    const yearMode = isYearMode();
+    // The four boxes: 10 years before, the year itself, 10 and 20 years after.
+    // For a picked year they are named by year, and stop at the last year with numbers.
+    let offsets = [-10, 0, 10, 20];
+    if (yearMode) {
+      const late = offsets.findIndex((k) => t + k > un().last);
+      if (late >= 0) offsets = offsets.slice(0, late).concat(un().last - t > 0 ? [un().last - t] : []);
+    }
+    const labelOf = (k) => (yearMode ? String(t + k) : k === 0 ? "Year 0" : (k > 0 ? "+" : "−") + Math.abs(k) + " years");
+    const cells = (at) => offsets.map((k) => cell(labelOf(k), at(k), k > 0 ? at(0) : null)).join("");
     const list = $("ms-list");
     const rows = [];
     const cell = (label, v, from) => {
@@ -356,35 +402,37 @@ window.Dash = window.Dash || {};
     };
 
     // The typical country first.
-    const all = passers(t);
+    const all = members();
     const typical = typicalLine(all);
     if (all.length) {
       const p = typical.level;
       rows.push(
         '<li class="ms-item is-typical">' +
           '<div class="ms-item-head"><span class="ms-dash" aria-hidden="true"></span><span class="ms-name">Typical country</span></div>' +
-          '<p class="ms-when">The middle of the ' + all.length + " countries that passed " + money(t) + " since " + GDP_FROM + "</p>" +
-          '<dl class="ms-numbers">' + cell("−10 years", p[-10]) + cell("Year 0", p[0]) + cell("+10 years", p[10], p[0]) + cell("+20 years", p[20], p[0]) + "</dl></li>",
+          '<p class="ms-when">' +
+          (yearMode
+            ? "The middle of all " + all.length + " countries and territories"
+            : "The middle of the " + all.length + " countries that passed " + money(t) + " since " + GDP_FROM) +
+          "</p>" +
+          '<dl class="ms-numbers">' + cells((k) => p[k]) + "</dl></li>",
       );
     }
 
     state.picks.forEach((code) => {
-      const cross = crossing(code, t);
+      const cross = anchorOf(code);
       let when = "";
       let numbers = "";
-      if (!cross) when = "No GDP numbers from the World Bank";
+      if (yearMode) {
+        if (cross) {
+          when = births(fertilityAt(code, t)) + " births per woman in " + t;
+          numbers = '<dl class="ms-numbers">' + cells((k) => fertilityAt(code, t + k)) + "</dl>";
+        } else when = "No UN numbers for " + t;
+      } else if (!cross) when = "No GDP numbers from the World Bank";
       else if (cross.kind === "before") when = "Already above " + money(t) + " in " + cross.year + ", when its numbers start";
       else if (cross.kind === "not-yet") when = "Not there yet: " + money(cross.value) + " in " + cross.year;
       else {
-        const y0 = fertilityAt(code, cross.year);
         when = "Passed " + money(t) + " in " + cross.year;
-        numbers =
-          '<dl class="ms-numbers">' +
-          cell("−10 years", fertilityAt(code, cross.year - 10)) +
-          cell("Year 0", y0) +
-          cell("+10 years", fertilityAt(code, cross.year + 10), y0) +
-          cell("+20 years", fertilityAt(code, cross.year + 20), y0) +
-          "</dl>";
+        numbers = '<dl class="ms-numbers">' + cells((k) => fertilityAt(code, cross.year + k)) + "</dl>";
       }
       const off = !cross || cross.kind !== "passed";
       rows.push(
@@ -397,8 +445,9 @@ window.Dash = window.Dash || {};
     });
     list.innerHTML = rows.join("");
     $("ms-count").textContent = state.picks.length ? String(state.picks.length) : "";
-    $("ms-side-hint").textContent =
-      "Births per woman 10 years before each country passed " + money(t) + ", in that year, and 10 and 20 years later, with the change since that year. A dash means that year hasn't come yet, or the UN's numbers (which stop in " + un().last + ") don't reach it.";
+    $("ms-side-hint").textContent = yearMode
+      ? "Births per woman in each year, with the change since " + t + ". The UN's numbers stop in " + un().last + "."
+      : "Births per woman 10 years before each country passed " + money(t) + ", in that year, and 10 and 20 years later, with the change since that year. A dash means that year hasn't come yet, or the UN's numbers (which stop in " + un().last + ") don't reach it.";
 
     // The countries you can add: those that passed this amount, A to Z.
     const select = $("ms-add");
@@ -406,16 +455,25 @@ window.Dash = window.Dash || {};
     const options = all
       .filter((p) => !state.picks.includes(p.code))
       .sort((a, b) => nameOf(a.code).localeCompare(nameOf(b.code)))
-      .map((p) => '<option value="' + p.code + '">' + esc(nameOf(p.code)) + " (" + p.cross.year + ")</option>")
+      .map((p) => '<option value="' + p.code + '">' + esc(nameOf(p.code)) + (yearMode ? "" : " (" + p.cross.year + ")") + "</option>")
       .join("");
     select.innerHTML =
-      '<option value="">' + (full ? "Up to " + MAX_PICKS + " countries: remove one first" : "Pick a country that passed " + money(t)) + "</option>" + (full ? "" : options);
+      '<option value="">' + (full ? "Up to " + MAX_PICKS + " countries: remove one first" : yearMode ? "Pick a country" : "Pick a country that passed " + money(t)) + "</option>" + (full ? "" : options);
     select.value = "";
-    select.disabled = full || !state.gdp;
+    select.disabled = full || (!yearMode && !state.gdp);
   }
 
   function renderNote() {
     const t = state.threshold;
+    if (isYearMode()) {
+      $("ms-note").textContent =
+        "Births per woman are the UN's estimates up to " +
+        un().last +
+        ". Each line is the change since " +
+        t +
+        " in that country. The typical country is the middle change of every country and territory with numbers for that year.";
+      return;
+    }
     const before = Object.keys(state.gdp || {}).filter((code) => {
       const c = crossing(code, t);
       return c && c.kind === "before";
@@ -432,24 +490,33 @@ window.Dash = window.Dash || {};
 
   function update(opts) {
     if (!root) return;
+    const yearMode = isYearMode();
     $("ms-amount")
       .querySelectorAll("button")
       .forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.amount) === state.threshold)));
-    $("ms-chart-title").textContent = "Births per woman before and after GDP per person passed " + money(state.threshold);
-    $("ms-chart-sub").textContent =
-      "Change since the year each country first reached " +
-      money(state.threshold) +
-      " per person (year 0), so every line starts from the same point. Grey is the years before. Point at the chart to see the year and births per woman.";
+    $("ms-chart-title").textContent = yearMode
+      ? "Births per woman before and after " + state.threshold
+      : "Births per woman before and after GDP per person passed " + money(state.threshold);
+    $("ms-chart-sub").textContent = yearMode
+      ? "Change since " +
+        state.threshold +
+        " in each country, so every line starts from the same point. Grey is the years before. Point at the chart to see the year and births per woman."
+      : "Change since the year each country first reached " +
+        money(state.threshold) +
+        " per person (year 0), so every line starts from the same point. Grey is the years before. Point at the chart to see the year and births per woman.";
 
+    // A picked year needs only the UN's numbers, which come with the page.
+    const waiting = !yearMode && !state.gdp;
     const status = $("ms-status");
-    status.classList.toggle("is-error", Boolean(state.error));
-    if (state.error) {
+    status.classList.toggle("is-error", Boolean(state.error) && !yearMode);
+    if (yearMode) status.textContent = "";
+    else if (state.error) {
       status.innerHTML = "Couldn't load GDP per person from the World Bank. Check your internet connection and reload the page. (" + esc(state.error.message) + ")";
     } else status.textContent = state.gdp ? "" : "Loading GDP per person from the World Bank…";
-    $("ms-box").classList.toggle("is-loading", !state.gdp);
+    $("ms-box").classList.toggle("is-loading", waiting);
 
     assignSlots();
-    if (!state.gdp) {
+    if (waiting) {
       $("ms-list").innerHTML = "";
       $("ms-add").disabled = true;
       return;
@@ -460,7 +527,7 @@ window.Dash = window.Dash || {};
   }
 
   function setThreshold(amount, fromClick) {
-    if (!THRESHOLDS.includes(amount)) return;
+    if (!THRESHOLDS.includes(amount) && !CENTER_YEARS.includes(amount)) return;
     const changed = amount !== state.threshold;
     state.threshold = amount;
     if (!root || !changed) return;
@@ -473,6 +540,9 @@ window.Dash = window.Dash || {};
   Dash.milestones = {
     get threshold() {
       return state.threshold;
+    },
+    get yearMode() {
+      return isYearMode();
     },
     setThreshold: (amount) => setThreshold(amount, false),
     // Draws the topic into `container` (builds it the first time).
