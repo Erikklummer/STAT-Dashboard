@@ -256,6 +256,14 @@ window.Dash = window.Dash || {};
           <p class="card-note" id="ms-note"></p>
         </section>
 
+        <div class="ms-side-col">
+        <!-- The average change for every country, for the picked amount or year (Erik's ask). -->
+        <section class="card ms-stats" aria-labelledby="ms-stats-title">
+          <h2 class="country-bar-title" id="ms-stats-title">Average change</h2>
+          <p class="setting-hint" id="ms-stats-hint"></p>
+          <div class="ms-stat-tiles" id="ms-stats"></div>
+        </section>
+
         <aside class="card ms-side" aria-labelledby="ms-side-title">
           <div class="country-bar-head">
             <h2 class="country-bar-title" id="ms-side-title">Before and after <span class="setting-count" id="ms-count"></span></h2>
@@ -267,6 +275,7 @@ window.Dash = window.Dash || {};
             <span class="select-button"><select id="ms-add"></select><span class="chevron-slot"></span></span>
           </label>
         </aside>
+        </div>
       </div>`;
 
     // The amounts, a thin line, then the years.
@@ -518,12 +527,59 @@ window.Dash = window.Dash || {};
     assignSlots();
     if (waiting) {
       $("ms-list").innerHTML = "";
+      $("ms-stats").innerHTML = "";
       $("ms-add").disabled = true;
       return;
     }
     drawChart(opts);
+    renderStats();
     renderList();
     renderNote();
+  }
+
+  /*
+   * The average change in births per woman, over all the countries the
+   * typical line is made of: 10 and 20 years after (for a picked year, as far
+   * as the UN's numbers go). The average of each country's own change in
+   * percent, plus how many countries fell and the average births before and after.
+   */
+  function renderStats() {
+    const yearMode = isYearMode();
+    const t = state.threshold;
+    const all = members();
+    const room = yearMode ? un().last - t : YEARS_AFTER;
+    let horizons = [10, 20].filter((k) => k <= room);
+    if (yearMode && horizons.length < 2 && room > (horizons[horizons.length - 1] || 0)) horizons.push(room);
+    const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+    $("ms-stats-title").textContent = yearMode ? "How fertility changed after " + t : "After passing " + money(t);
+    $("ms-stats-hint").textContent = yearMode
+      ? "The average change in births per woman across all countries and territories, from " + t + "."
+      : "The average change in births per woman across every country that passed " + money(t) + " since " + GDP_FROM + ", from the year it passed.";
+
+    $("ms-stats").innerHTML = horizons
+      .map((k) => {
+        const rows = all
+          .map((p) => ({ a: fertilityAt(p.code, p.cross.year), b: fertilityAt(p.code, p.cross.year + k) }))
+          .filter((r) => r.a != null && r.b != null && r.a > 0);
+        const label = yearMode ? "In the " + k + " years after " + t + " (to " + (t + k) + ")" : "In the " + k + " years after";
+        if (rows.length < MIN_FOR_TYPICAL) {
+          return '<div class="ms-stat"><p class="ms-stat-label">' + esc(label) + '</p><p class="ms-stat-value ms-none">Too few countries yet</p></div>';
+        }
+        const change = mean(rows.map((r) => ((r.b - r.a) / r.a) * 100));
+        const fell = rows.filter((r) => r.b < r.a).length;
+        const cls = change < -0.05 ? "is-down" : change > 0.05 ? "is-up" : "";
+        return (
+          '<div class="ms-stat">' +
+          '<p class="ms-stat-label">' + esc(label) + "</p>" +
+          '<p class="ms-stat-value ' + cls + '">' + Dash.formatValue(change, "change", "long") + "</p>" +
+          '<p class="ms-stat-meta">' +
+          births(mean(rows.map((r) => r.a))) + " → " + births(mean(rows.map((r) => r.b))) + " births per woman on average. " +
+          "Fell in " + fell + " of " + rows.length + " countries." +
+          "</p></div>"
+        );
+      })
+      .join("");
   }
 
   function setThreshold(amount, fromClick) {

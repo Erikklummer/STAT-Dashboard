@@ -3129,7 +3129,8 @@ h3,
 }
 
 /* (Not the chart page's grid areas: this grid places its two cards itself.) */
-.ms-grid > .card {
+.ms-grid > .card,
+.ms-side-col > .card {
   grid-area: auto;
 }
 
@@ -3161,6 +3162,65 @@ h3,
 
 .ms-side {
   gap: 10px;
+}
+
+/* The right column: the average change on top, the countries under it. */
+.ms-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ms-stats {
+  gap: 10px;
+}
+
+.ms-stat-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ms-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.ms-stat-label {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.ms-stat-value {
+  font-family: var(--font-number, inherit);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-stat-value.ms-none {
+  font-size: 0.875rem;
+}
+
+.ms-stat-value.is-down {
+  color: var(--down);
+}
+
+.ms-stat-value.is-up {
+  color: var(--up);
+}
+
+.ms-stat-meta {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .ms-list {
