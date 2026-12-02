@@ -153,17 +153,18 @@ window.Dash = window.Dash || {};
       const t = theme();
       const ctx = chart.ctx;
       ctx.save();
-      ctx.strokeStyle = t.border;
-      ctx.lineWidth = 1;
+      // A "strong" line is dark, like an axis (e.g. year 0 on the GDP milestones page).
+      ctx.strokeStyle = opts.strong ? t.text : t.border;
+      ctx.lineWidth = opts.strong ? 1.5 : 1;
       ctx.beginPath();
       ctx.moveTo(x, top);
       ctx.lineTo(x, bottom);
       ctx.stroke();
       ctx.font = "600 11px " + baseFont().family;
-      ctx.fillStyle = t.textSecondary;
+      ctx.fillStyle = opts.strong ? t.text : t.textSecondary;
       ctx.textAlign = x > right - 20 ? "right" : x < left + 20 ? "left" : "center";
       ctx.textBaseline = "bottom";
-      ctx.fillText(String(opts.year), x, top - 4);
+      ctx.fillText(opts.label || String(opts.year), x, top - 4);
       ctx.restore();
     },
   };
@@ -463,8 +464,12 @@ window.Dash = window.Dash || {};
    *          view.onHover(year or null) is called when the mouse moves over a year.
    *          view.xText(x) (optional) writes the x axis numbers and the tooltip
    *          title, for charts whose x is not a calendar year (e.g. "Year 5").
-   *          A point may carry its calendar year ({ x, y, year }); the tooltip
-   *          then adds it after the value.
+   *          A point may carry its calendar year ({ x, y, year }) and a note
+   *          (e.g. "1.20 births"); the tooltip then adds them after the value.
+   *          view.focusLabel and view.focusStrong: the focus line's text, and
+   *          a dark line instead of a light one.
+   *          view.greyBefore (an x value): every line is grey up to it, and in
+   *          its own colour after it.
    * options: { instant: true } to skip the animation (used when changing topic).
    */
   // Room on the right for the names at the line ends: as wide as the longest
@@ -508,6 +513,9 @@ window.Dash = window.Dash || {};
       ds.backgroundColor = s.color;
       ds.pointHoverBorderColor = t.surface;
       ds.borderDash = s.dashed ? [6, 4] : [];
+      // Grey up to view.greyBefore, the line's own colour after it.
+      const grey = view.greyBefore != null ? Dash.cssColor("--border-strong") : null;
+      ds.segment = grey ? { borderColor: (c) => (c.p1.parsed.x <= view.greyBefore ? grey : undefined) } : undefined;
       // Line thickness from the settings; it thickens and thins smoothly.
       const width = view.lineWidth || 2;
       ds.borderWidth = s.dashed ? Math.max(1, width * 0.75) : width;
@@ -523,7 +531,7 @@ window.Dash = window.Dash || {};
       maintainAspectRatio: false,
       // Lines glide from old to new over the same time as the bars and numbers.
       animation: animate ? { duration: Dash.motion.DURATION, easing: "easeOutQuart" } : false,
-      layout: { padding: { right: showEndLabels ? labelRoom(canvas, series) : 8, top: view.focusYear ? 20 : 6 } },
+      layout: { padding: { right: showEndLabels ? labelRoom(canvas, series) : 8, top: view.focusYear != null ? 20 : 6 } },
       // Hovering anywhere picks the nearest year and shows every country for it.
       interaction: { mode: "nearest", axis: "x", intersect: false },
       scales: {
@@ -561,7 +569,7 @@ window.Dash = window.Dash || {};
         legend: { display: false },
         endLabels: { enabled: showEndLabels },
         referenceLine: reference || {},
-        focusYear: { year: view.focusYear },
+        focusYear: { year: view.focusYear, label: view.focusLabel, strong: view.focusStrong },
         tooltip: Object.assign(tooltipStyle(t), {
           filter: (item) => Number.isFinite(item.parsed.y),
           itemSort: (a, b) => b.parsed.y - a.parsed.y,
@@ -569,7 +577,10 @@ window.Dash = window.Dash || {};
             title: (items) => (items.length ? (view.xText ? view.xText(items[0].parsed.x, "title") : String(items[0].parsed.x)) : ""),
             label: (item) => {
               const year = item.raw && item.raw.year;
-              return " " + item.dataset.label + ": " + Dash.formatValue(item.parsed.y, format, "long") + (year ? " (" + year + ")" : "");
+              const note = item.raw && item.raw.note;
+              return (
+                " " + item.dataset.label + ": " + Dash.formatValue(item.parsed.y, format, "long") + (note ? " · " + note : "") + (year ? " (" + year + ")" : "")
+              );
             },
           },
         }),

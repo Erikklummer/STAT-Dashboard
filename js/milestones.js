@@ -1,11 +1,14 @@
 /*
  * milestones.js — the "Fertility as countries get richer" page.
  *
- * What happened to births per woman after a country's GDP per person first
- * passed $5,000, $10,000 or $15,000? The x axis counts the years after it
- * passed (year 0 is the year it passed), so countries that got there in very
- * different decades sit side by side. The list on the right gives each
- * country's year and its fertility then, 10 years later and 20 years later.
+ * What happened to births per woman before and after a country's GDP per
+ * person first passed $5,000, $10,000 or $15,000? The x axis counts the years
+ * from the year it passed (year 0, the dark line): 15 years before to 30
+ * after, so countries that got there in very different decades sit side by
+ * side. Each line shows the change in percent from year 0, so every line
+ * goes through the same point there (Erik's sketch); the years before are
+ * grey. The list on the right gives each country's year and its fertility
+ * 10 years before, then, 10 years later and 20 years later.
  *
  * The numbers:
  *   GDP per person: the World Bank's "GDP per capita (constant 2015 US$)"
@@ -26,13 +29,13 @@ window.Dash = window.Dash || {};
 
   const THRESHOLDS = [5000, 10000, 15000];
   const DEFAULT_THRESHOLD = 10000;
-  const YEARS_AFTER = 30; // how far the x axis goes
+  const YEARS_BEFORE = 15; // how far the x axis goes to the left of year 0
+  const YEARS_AFTER = 30; // and to the right
   const GDP_FROM = 1960; // the World Bank's numbers start here
   const MAX_PICKS = 8; // one colour each (--series-1 … --series-8)
   const MIN_FOR_TYPICAL = 8; // the typical line needs at least this many countries
   const DEFAULT_PICKS = ["KOR", "CHN", "BRA", "THA", "TUR", "CHL"];
   const STORE = "dash.milestones";
-  const REPLACEMENT = { value: 2.1, label: "Replacement level 2.1" };
   const GDP_INDICATOR = "NY.GDP.PCAP.KD";
 
   const money = (v) => "$" + Math.round(v).toLocaleString("en-US");
@@ -153,31 +156,41 @@ window.Dash = window.Dash || {};
       .filter((p) => p.cross && p.cross.kind === "passed");
   }
 
-  // Births per woman at year 0, 1, 2 … after passing (null where there's no number yet).
-  function pointsAfter(code, year) {
+  // The change in births per woman from the year it passed (year 0), in percent.
+  function changeFrom(code, year, k) {
+    const base = fertilityAt(code, year);
+    const v = fertilityAt(code, year + k);
+    return base == null || v == null || base === 0 ? null : ((v - base) / base) * 100;
+  }
+
+  // One point per year from 15 before to 30 after (null where there's no number).
+  function pointsAround(code, year) {
     const out = [];
-    for (let k = 0; k <= YEARS_AFTER; k++) out.push({ x: k, y: fertilityAt(code, year + k), year: year + k });
+    for (let k = -YEARS_BEFORE; k <= YEARS_AFTER; k++) {
+      const v = fertilityAt(code, year + k);
+      out.push({ x: k, y: changeFrom(code, year, k), year: year + k, note: v == null ? "" : births(v) + " births" });
+    }
     return out;
   }
 
-  // The middle value of every country that passed, for each year after.
+  const median = (values) => {
+    const sorted = values.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  };
+
+  // The middle change of every country that passed, for each year (and the middle births per woman).
   function typicalLine(list) {
     const out = [];
-    const counts = [];
-    for (let k = 0; k <= YEARS_AFTER; k++) {
-      const values = list
-        .map((p) => fertilityAt(p.code, p.cross.year + k))
-        .filter((v) => v != null)
-        .sort((a, b) => a - b);
-      counts.push(values.length);
-      let y = null;
-      if (values.length >= MIN_FOR_TYPICAL) {
-        const mid = Math.floor(values.length / 2);
-        y = values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
-      }
-      out.push({ x: k, y });
+    const level = {};
+    for (let k = -YEARS_BEFORE; k <= YEARS_AFTER; k++) {
+      const changes = list.map((p) => changeFrom(p.code, p.cross.year, k)).filter((v) => v != null);
+      const values = list.map((p) => fertilityAt(p.code, p.cross.year + k)).filter((v) => v != null);
+      const enough = changes.length >= MIN_FOR_TYPICAL;
+      out.push({ x: k, y: enough ? median(changes) : null });
+      level[k] = values.length >= MIN_FOR_TYPICAL ? median(values) : null;
     }
-    return { points: out, counts };
+    return { points: out, level };
   }
 
   // ---------- Colours ----------
@@ -201,9 +214,9 @@ window.Dash = window.Dash || {};
   function build(container) {
     root = container;
     root.innerHTML = `
-      <p class="metric-description">When a country's GDP per person first passed $5,000, $10,000 or $15,000, what happened to the
-      number of children women have in the years after? Year 0 is the year each country passed the amount, so countries that got
-      there in different decades line up side by side.</p>
+      <p class="metric-description">When a country's GDP per person first passed $5,000, $10,000 or $15,000, how did the number of
+      children women have change in the years before and after? Year 0 is the year each country passed the amount, so countries that
+      got there in different decades line up side by side, all starting from the same point.</p>
 
       <div class="ms-amount-row">
         <span class="setting-label" id="ms-amount-label">GDP per person passed</span>
@@ -223,7 +236,7 @@ window.Dash = window.Dash || {};
 
         <aside class="card ms-side" aria-labelledby="ms-side-title">
           <div class="country-bar-head">
-            <h2 class="country-bar-title" id="ms-side-title">Years after <span class="setting-count" id="ms-count"></span></h2>
+            <h2 class="country-bar-title" id="ms-side-title">Before and after <span class="setting-count" id="ms-count"></span></h2>
           </div>
           <p class="setting-hint" id="ms-side-hint"></p>
           <ul class="ms-list" id="ms-list"></ul>
@@ -274,32 +287,54 @@ window.Dash = window.Dash || {};
     state.picks.forEach((code) => {
       const cross = crossing(code, state.threshold);
       if (!cross || cross.kind !== "passed") return;
-      series.push({ code, name: nameOf(code), color: Dash.cssColor("--series-" + state.slots[code]), data: pointsAfter(code, cross.year) });
+      series.push({ code, name: nameOf(code), color: Dash.cssColor("--series-" + state.slots[code]), data: pointsAround(code, cross.year) });
     });
     const typical = typicalLine(list);
     if (typical.points.some((p) => p.y != null)) {
       series.push({ code: "typical", name: "Typical country", color: Dash.cssColor("--text-secondary"), dashed: true, data: typical.points });
     }
+    const t = money(state.threshold);
+    const yearsText = (n) => n + (n === 1 ? " year" : " years");
     Dash.drawLineChart(
       canvas,
       series,
-      "decimal2",
-      REPLACEMENT,
+      "change",
+      null,
       {
-        min: 0,
+        min: -YEARS_BEFORE,
         max: YEARS_AFTER,
         labels: true,
         smooth: true,
         lineWidth: 2,
-        zero: true,
-        roomy: true,
-        xText: (v, where) => (where === "title" ? (v === 0 ? "The year it passed " + money(state.threshold) : v + (v === 1 ? " year" : " years") + " after") : v === 0 ? "Year 0" : "+" + v),
+        // Year 0: a dark line where every line meets; grey before it.
+        focusYear: 0,
+        focusLabel: "Passed " + t,
+        focusStrong: true,
+        greyBefore: 0,
+        xText: (v, where) =>
+          where === "title"
+            ? v === 0
+              ? "The year it passed " + t
+              : v < 0
+                ? yearsText(-v) + " before passing " + t
+                : yearsText(v) + " after"
+            : v === 0
+              ? "0"
+              : v > 0
+                ? "+" + v
+                : "−" + -v,
       },
       opts,
     );
     canvas.setAttribute(
       "aria-label",
-      "Line chart of births per woman in the " + YEARS_AFTER + " years after GDP per person passed " + money(state.threshold) + ". The numbers are in the list next to it.",
+      "Line chart of the change in births per woman from " +
+        YEARS_BEFORE +
+        " years before to " +
+        YEARS_AFTER +
+        " years after GDP per person passed " +
+        t +
+        ". The numbers are in the list next to it.",
     );
   }
 
@@ -324,12 +359,12 @@ window.Dash = window.Dash || {};
     const all = passers(t);
     const typical = typicalLine(all);
     if (all.length) {
-      const p = typical.points;
+      const p = typical.level;
       rows.push(
         '<li class="ms-item is-typical">' +
           '<div class="ms-item-head"><span class="ms-dash" aria-hidden="true"></span><span class="ms-name">Typical country</span></div>' +
           '<p class="ms-when">The middle of the ' + all.length + " countries that passed " + money(t) + " since " + GDP_FROM + "</p>" +
-          '<dl class="ms-numbers">' + cell("Year 0", p[0].y) + cell("+10 years", p[10].y, p[0].y) + cell("+20 years", p[20].y, p[0].y) + "</dl></li>",
+          '<dl class="ms-numbers">' + cell("−10 years", p[-10]) + cell("Year 0", p[0]) + cell("+10 years", p[10], p[0]) + cell("+20 years", p[20], p[0]) + "</dl></li>",
       );
     }
 
@@ -345,6 +380,7 @@ window.Dash = window.Dash || {};
         when = "Passed " + money(t) + " in " + cross.year;
         numbers =
           '<dl class="ms-numbers">' +
+          cell("−10 years", fertilityAt(code, cross.year - 10)) +
           cell("Year 0", y0) +
           cell("+10 years", fertilityAt(code, cross.year + 10), y0) +
           cell("+20 years", fertilityAt(code, cross.year + 20), y0) +
@@ -362,7 +398,7 @@ window.Dash = window.Dash || {};
     list.innerHTML = rows.join("");
     $("ms-count").textContent = state.picks.length ? String(state.picks.length) : "";
     $("ms-side-hint").textContent =
-      "Births per woman in the year each country passed " + money(t) + ", and 10 and 20 years later. A dash means that year hasn't come yet, or the UN's numbers (which stop in " + un().last + ") don't reach it.";
+      "Births per woman 10 years before each country passed " + money(t) + ", in that year, and 10 and 20 years later, with the change since that year. A dash means that year hasn't come yet, or the UN's numbers (which stop in " + un().last + ") don't reach it.";
 
     // The countries you can add: those that passed this amount, A to Z.
     const select = $("ms-add");
@@ -391,7 +427,7 @@ window.Dash = window.Dash || {};
       (before
         ? before + (before === 1 ? " country was" : " countries were") + " already above " + money(t) + " when the World Bank's numbers start, so we can't see when they passed it and they are left out. "
         : "") +
-      "The typical country is the middle value of every country with a number for that year (at least " + MIN_FOR_TYPICAL + "), so its later years only include countries that passed early.";
+      "The typical country is the middle change of every country with numbers for that year (at least " + MIN_FOR_TYPICAL + "), so its later years only include countries that passed early.";
   }
 
   function update(opts) {
@@ -399,9 +435,11 @@ window.Dash = window.Dash || {};
     $("ms-amount")
       .querySelectorAll("button")
       .forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.amount) === state.threshold)));
-    $("ms-chart-title").textContent = "Births per woman after GDP per person passed " + money(state.threshold);
+    $("ms-chart-title").textContent = "Births per woman before and after GDP per person passed " + money(state.threshold);
     $("ms-chart-sub").textContent =
-      "Year 0 is the year each country first reached " + money(state.threshold) + " per person. Point at the chart to see the calendar year.";
+      "Change since the year each country first reached " +
+      money(state.threshold) +
+      " per person (year 0), so every line starts from the same point. Grey is the years before. Point at the chart to see the year and births per woman.";
 
     const status = $("ms-status");
     status.classList.toggle("is-error", Boolean(state.error));

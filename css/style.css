@@ -3062,7 +3062,7 @@ h3,
 }
 
 /* ---------- Fertility as countries get richer (js/milestones.js) ----------
- * The amount buttons on top, the chart on the left and the "Years after"
+ * The amount buttons on top, the chart on the left and the "Before and after"
  * list on the right; on narrow screens the list goes under the chart. */
 
 .ms-amount-row {
@@ -3074,7 +3074,7 @@ h3,
 
 .ms-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   align-items: start;
   gap: 20px;
 }
@@ -3165,8 +3165,8 @@ h3,
 
 .ms-numbers {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
   margin: 4px 0 0;
 }
 
@@ -3174,7 +3174,7 @@ h3,
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 6px 8px;
+  padding: 5px 6px;
   border-radius: var(--radius-xs, 4px);
   background: var(--surface-muted);
 }
