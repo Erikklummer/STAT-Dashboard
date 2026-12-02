@@ -100,6 +100,12 @@ Dash.FIRST_YEAR = 1990;
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
+ *   family:      (optional) the id of a topic this one is a tab of. Only that
+ *                topic is in the sidebar; its pages show as tabs under the
+ *                page title (e.g. every fertility page is under "Fertility")
+ *   tab:         the tab's name, when the topic is in a family
+ *   sidebarDescription: (optional) the line under the name in the sidebar,
+ *                when it should differ from description (a family's first page)
  *   view:        (optional) a page of its own instead of the charts: "map" shows the
  *                fertility decline world map (js/fertility-map.js), "normal" the
  *                Normal distribution page (js/normal.js, where metrics can be []),
@@ -187,6 +193,11 @@ Dash.TOPICS = [
     description: "Births per woman and birth rates",
     icon: "family",
     group: "Population",
+    // All the fertility pages are tabs of this one (Erik, Dec 2026); the
+    // sidebar shows only "Fertility".
+    family: "fertility",
+    tab: "Over time",
+    sidebarDescription: "Births per woman: over time, on a map, as countries get richer",
     metrics: ["fertility_rate", "birth_rate", "teen_births"],
     // A Countries / Regions switch above the chart (see REGIONS above).
     regions: true,
@@ -195,26 +206,30 @@ Dash.TOPICS = [
     zoomOut: true,
   },
   {
-    // Its own page (js/milestones.js): births per woman before and after a
-    // country's GDP per person passed $5,000, $10,000 or $15,000, or 2000/2010/2019.
-    id: "fertility-gdp",
-    label: "Fertility as countries get richer",
-    description: "Births per woman before and after a GDP milestone or a year",
-    icon: "wallet",
-    group: "Population",
-    view: "milestones",
-    metrics: [],
-  },
-  {
     // A world map of how much fertility fell in each country over ten years.
     // Its numbers are stored with the dashboard (js/data/), so it goes back to 1950.
     id: "fertility-map",
+    family: "fertility",
+    tab: "Decline map",
     label: "Fertility decline map",
     description: "How much births per woman fell, decade by decade",
     icon: "globe",
     group: "Population",
     metrics: ["fertility_rate"],
     view: "map",
+  },
+  {
+    // Its own page (js/milestones.js): births per woman before and after a
+    // country's GDP per person passed $5,000, $10,000 or $15,000, or 2000/2010/2019.
+    id: "fertility-gdp",
+    family: "fertility",
+    tab: "As countries get richer",
+    label: "Fertility as countries get richer",
+    description: "Births per woman before and after a GDP milestone or a year",
+    icon: "wallet",
+    group: "Population",
+    view: "milestones",
+    metrics: [],
   },
   {
     // Its own page (js/normal.js) instead of the World Bank charts: type in a
@@ -259,6 +274,8 @@ Dash.TOPICS = [
    */
   {
     id: "fertility-since-2020",
+    family: "fertility",
+    tab: "Since 2020",
     label: "Fertility change in the world since 2020",
     description: "Births per woman, the world and income groups",
     icon: "trendDown",

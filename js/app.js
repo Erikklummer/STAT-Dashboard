@@ -102,6 +102,9 @@
   const metricById = Object.fromEntries(Dash.METRICS.map((m) => [m.id, m]));
   const topicById = Object.fromEntries(Dash.TOPICS.map((t) => [t.id, t]));
   const topicIndex = Object.fromEntries(Dash.TOPICS.map((t, i) => [t.id, i]));
+  // Topics in a family (family: in js/config.js) are tabs of one sidebar entry.
+  const familyOf = (t) => (t.family && topicById[t.family] ? t.family : t.id);
+  const familyTabs = (t) => Dash.TOPICS.filter((x) => familyOf(x) === familyOf(t));
   const topicOfMetric = {};
   // Each metric's home topic: the first normal topic that lists it (pre-made views reuse metrics).
   Dash.TOPICS.forEach((t) => !t.preset && !t.view && t.metrics.forEach((id) => (topicOfMetric[id] = topicOfMetric[id] || t.id)));
@@ -358,7 +361,8 @@
     const nav = $("topic-nav");
     nav.innerHTML = "";
     const groups = [];
-    Dash.TOPICS.forEach((t) => {
+    // Only a family's first topic gets a sidebar entry; the rest are its tabs.
+    Dash.TOPICS.filter((t) => familyOf(t) === t.id).forEach((t) => {
       const name = t.group || "Topics";
       let group = groups.find((g) => g.name === name);
       if (!group) groups.push((group = { name, topics: [] }));
@@ -387,8 +391,10 @@
           Dash.icon(t.icon) +
           '</span><span class="topic-text"><span class="topic-label"></span><span class="topic-desc"></span></span>';
         link.querySelector(".topic-label").textContent = t.label;
-        link.querySelector(".topic-desc").textContent = t.description;
-        link.dataset.search = (t.label + " " + t.description + " " + (t.group || "")).toLowerCase();
+        link.querySelector(".topic-desc").textContent = t.sidebarDescription || t.description;
+        // Searching finds the family by any of its tabs too.
+        const words = familyTabs(t).map((x) => x.label + " " + (x.tab || "") + " " + x.description);
+        link.dataset.search = (words.join(" ") + " " + (t.group || "")).toLowerCase();
         link.addEventListener("click", (e) => {
           // Let Ctrl/Cmd/middle-click open the topic in a new tab as usual.
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -454,13 +460,51 @@
   }
 
   function updateSidebar() {
+    renderFamilyTabs();
+    const here = familyOf(topic());
     document.querySelectorAll(".topic-link").forEach((link) => {
-      const active = link.dataset.topic === state.topicId;
+      const active = link.dataset.topic === here;
       if (active) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
       link.href = hashFor(link.dataset.topic);
     });
   }
+
+  // The tabs under the page title, for a topic in a family (e.g. Fertility).
+  function renderFamilyTabs() {
+    const nav = $("family-tabs");
+    const t = topic();
+    const tabs = familyTabs(t);
+    nav.hidden = tabs.length < 2;
+    if (nav.hidden) return;
+    const family = familyOf(t);
+    if (nav.dataset.family !== family) {
+      nav.dataset.family = family;
+      nav.setAttribute("aria-label", topicById[family].label + " pages");
+      nav.innerHTML = "";
+      tabs.forEach((x) => {
+        const a = document.createElement("a");
+        a.className = "family-tab";
+        a.dataset.topic = x.id;
+        a.textContent = x.tab || x.label;
+        a.title = x.description;
+        a.addEventListener("click", (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          selectTopic(x.id);
+        });
+        nav.appendChild(a);
+      });
+    }
+    nav.querySelectorAll(".family-tab").forEach((a) => {
+      a.href = hashFor(a.dataset.topic);
+      if (a.dataset.topic === t.id) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+  }
+
+  // A family's pages are titled by the family ("Fertility"), with the tab's own line under it.
+  const titleOf = (t) => topicById[familyOf(t)].label;
 
   function selectTopic(id) {
     if (id === state.topicId) return;
@@ -1293,7 +1337,7 @@
     updateSidebar();
     renderMetricTabs();
     document.title = t.label + " · STAT Dashboard";
-    $("topic-title").textContent = t.label;
+    $("topic-title").textContent = titleOf(t);
     $("topic-subtitle").textContent = t.description;
     $("metric-description").textContent = metric().description;
     renderStory();
@@ -1405,7 +1449,7 @@
     updateSidebar();
     writeHash();
     document.title = t.label + " · STAT Dashboard";
-    $("topic-title").textContent = t.label;
+    $("topic-title").textContent = titleOf(t);
     $("topic-subtitle").textContent = t.description;
     setViewShown(true);
     if (t.view === "normal") Dash.normal.render(viewBox("normal"));
