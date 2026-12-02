@@ -134,7 +134,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones"];
   const topic = () => topicById[state.topicId];
   const metric = () => metricById[state.metricId];
   const viewMetric = () => metricById[state.viewMetricId] || metric();
@@ -194,6 +194,8 @@
       const from = params.get("from");
       Dash.fertilityMap.setYear(from === "latest" ? "latest" : Number(from));
     }
+    // The GDP amount on the "Fertility as countries get richer" page (#passed=10000).
+    if (params.has("passed")) Dash.milestones.setThreshold(Number(params.get("passed")));
     // The "Above replacement level" button on the map (#above=1).
     Dash.fertilityMap.setAbove(params.get("above") === "1");
   }
@@ -220,6 +222,7 @@
     if (state.vs) hash += "&vs=" + state.vs;
     if (state.dvs !== "then") hash += "&dvs=" + state.dvs;
     if (state.group === "regions") hash += "&group=regions";
+    if (topic().view === "milestones") hash += "&passed=" + Dash.milestones.threshold;
     if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "");
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
@@ -1406,6 +1409,7 @@
     setViewShown(true);
     if (t.view === "normal") Dash.normal.render(viewBox("normal"));
     if (t.view === "spain") Dash.spain.render(viewBox("spain"));
+    if (t.view === "milestones") Dash.milestones.render(viewBox("milestones"));
   }
 
   function showView(opts) {
@@ -1701,6 +1705,7 @@
   Dash.theme.onChange(() => render({ instant: true }));
   // Picking a year on the fertility decline map saves it in the page address.
   Dash.fertilityMap.onChange = writeHash;
+  Dash.milestones.onChange = writeHash;
   // If someone edits the address by hand (or pastes a shared link), follow it.
   window.addEventListener("hashchange", () => {
     const beforeTopic = state.topicId;

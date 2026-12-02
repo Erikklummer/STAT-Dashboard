@@ -1661,6 +1661,9 @@ theme-switch:not(:defined) {
   #nd-measure {
     --segment-anchor: --active-measure;
   }
+  #ms-amount {
+    --segment-anchor: --active-ms-amount;
+  }
   .segmented button[aria-pressed="true"] {
     anchor-name: var(--segment-anchor);
   }
@@ -3055,6 +3058,193 @@ h3,
 @container (max-width: 520px) {
   .nd-own-grid {
     grid-template-columns: minmax(96px, auto) repeat(4, minmax(56px, 1fr));
+  }
+}
+
+/* ---------- Fertility as countries get richer (js/milestones.js) ----------
+ * The amount buttons on top, the chart on the left and the "Years after"
+ * list on the right; on narrow screens the list goes under the chart. */
+
+.ms-amount-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ms-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 20px;
+}
+
+/* (Not the chart page's grid areas: this grid places its two cards itself.) */
+.ms-grid > .card {
+  grid-area: auto;
+}
+
+.ms-chart .card-title {
+  flex: none;
+}
+
+.ms-chart-box {
+  min-height: 400px;
+  transition: opacity 200ms ease;
+}
+
+.ms-chart-box.is-loading {
+  opacity: 0.35;
+}
+
+.ms-status {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.ms-status:empty {
+  display: none;
+}
+
+.ms-status.is-error {
+  color: var(--down);
+}
+
+.ms-side {
+  gap: 10px;
+}
+
+.ms-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ms-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.ms-item:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.ms-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.ms-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* The typical country's key: a short dashed line, like its line on the chart. */
+.ms-dash {
+  flex: none;
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--text-secondary);
+}
+
+.ms-when {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 0;
+}
+
+.ms-numbers > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: var(--radius-xs, 4px);
+  background: var(--surface-muted);
+}
+
+.ms-numbers dt {
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+}
+
+.ms-numbers dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+  margin: 0;
+  font-family: var(--font-number, inherit);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-change {
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+}
+
+.ms-change.is-down {
+  color: var(--down);
+}
+
+.ms-change.is-up {
+  color: var(--up);
+}
+
+.ms-none {
+  color: var(--text-secondary);
+}
+
+.ms-item.is-off .ms-name {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.ms-item.is-off .swatch {
+  opacity: 0.4;
+}
+
+.ms-add {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.ms-add .select-button,
+.ms-add select {
+  width: 100%;
+}
+
+.ms-add select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@container (max-width: 760px) {
+  .ms-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ms-chart-box {
+    min-height: 320px;
   }
 }
 
