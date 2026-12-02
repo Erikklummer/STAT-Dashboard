@@ -101,6 +101,16 @@ window.Dash = window.Dash || {};
     ],
     denmarkPop: 6025603, // 1 Jan 2026 (Eurostat demo_gind)
 
+    // Barcelona city, people born abroad (municipal register, 1 January).
+    // 2000: 74,169 (Oficina Municipal de Dades, via Ara 20.9.2025; "5 %" of the city, total not
+    // published there, so the total here is 74,169 / 0.05 and only sizes the circle).
+    // 2019: council press release 14.7.2019. 2026: Oficina Municipal de Dades, Padró report 2026.
+    barcelona: [
+      { label: "2000", born: 74169, total: 1483380, approx: true },
+      { label: "2019", born: 433846, total: 1650358 },
+      { label: "2026", born: 626924, total: 1729963 },
+    ],
+
     // New residents vs homes finished, 2019–2025.
     // Population growth = change in population from 1 Jan to 1 Jan (Eurostat demo_gind).
     // Homes finished = free-market homes finished + publicly supported homes given final approval
@@ -216,7 +226,8 @@ window.Dash = window.Dash || {};
     ["Ungdomsarbejdsløshed", "Eurostat une_rt_m og une_rt_a, sæsonkorrigeret."],
     ["Unge der bor hjemme", "Eurostat ilc_lvps08 (EU-SILC) og yth_demo_030. Brud i serien i 2021."],
     ["Befolkningstilvækst", "Eurostat demo_gind (fødselsoverskud og nettoindvandring)."],
-    ["Født i udlandet", "INE, Estadística Continua de Población, tabel 59588."],
+    ["Født i udlandet", "INE, Estadística Continua de Población, tabel 59588 (hele landet) og 59592 (provinser, 1. oktober 2026)."],
+    ["Barcelona", "Ajuntament de Barcelona, Padró Municipal (1. januar 2019 og 2026). 2000: Oficina Municipal de Dades via Ara (20.9.2025)."],
     ["Nye boliger", "Ministerio de Vivienda (færdigmeldte boliger), via Diario Siglo XXI; Banco de España, Informe Anual 2025."],
     ["Boligpriser", "Eurostat prc_hpi_a."],
     ["Pensionsudgifter", "Eurostat spr_exp_pens (ESSPROS); fremskrivning: Europa-Kommissionen, 2024 Ageing Report, via OECD Pensions at a Glance 2025."],
@@ -483,34 +494,147 @@ window.Dash = window.Dash || {};
    * ===================================================================== */
 
   // ---------- Title ----------
+  // Only the name and Spain's coat of arms, which builds itself piece by piece
+  // in front of a dotted Spain in the flag's colours.
   function titleSlide() {
-    const map = h("div", { class: "sp-title-map" });
-    const letters = "Spanien".split("").map((ch, i) => h("span", { class: "sp-letter", style: { "--i": i } }, ch));
+    const art = h("div", { class: "sp-title-art" });
+    const letters = "Spanien".split("").map((ch, i) => h("span", { class: "sp-letter", style: { "--i": i + 6 } }, ch));
     const el = h(
       "section",
       { class: "sp-slide sp-slide--title" },
+      art,
       h(
         "div",
         { class: "sp-title-text" },
-        rise("p", "sp-kicker", 0, "STAT · Landeprofil · november 2026"),
         h("h2", { class: "sp-hero" }, letters),
-        rise("p", "sp-hero-sub", 4, "Europas vækstmirakel – set udefra og indefra."),
-        h(
-          "ul",
-          { class: "sp-ticker sp-a", style: { "--d": 6 } },
-          h("li", null, h("b", null, "49,6 mio."), " indbyggere"),
-          h("li", null, "BNP ", h("b", null, "+12,9 %"), " siden 2019"),
-          h("li", null, h("b", null, "20,9 %"), " født i udlandet"),
-        ),
-        h("p", { class: "sp-start sp-a", style: { "--d": 8 } }, h("span", { class: "sp-mouse", "aria-hidden": "true" }), "Klik for at starte"),
+        h("div", { class: "sp-flagbar", "aria-hidden": "true" }, h("i"), h("i"), h("i")),
       ),
-      map,
     );
-    return { el, draw: (anim) => drawDotMap(map, anim) };
+    return {
+      el,
+      draw: () => {
+        const map = h("div", { class: "sp-title-map" });
+        const arms = h("div", { class: "sp-arms-box" });
+        art.replaceChildren(map, arms);
+        drawDotMap(map);
+        drawArms(arms);
+      },
+    };
+  }
+
+  // Spain's coat of arms, drawn simply: Castile, León, Aragon and Navarre in the four
+  // quarters, Granada at the point, the Bourbon oval in the middle, the royal crown
+  // on top and the Pillars of Hercules with "Plus Ultra" on each side.
+  function drawArms(box) {
+    const svg = s("svg", { class: "sp-arms", viewBox: "0 -34 300 294", role: "img", "aria-label": "Spaniens våbenskjold" });
+    box.replaceChildren(svg);
+    const SHIELD = "M60 40H240V170Q240 236 150 252Q60 236 60 170Z";
+    const clip = "spshield" + Math.random().toString(36).slice(2, 8);
+    svg.append(s("defs", null, s("clipPath", { id: clip }, s("path", { d: SHIELD }))));
+
+    // Pillars of Hercules with their ribbons.
+    const pillar = (x, word, side) =>
+      s(
+        "g",
+        { class: "sp-arms-pillar" },
+        s("path", { d: `M${x - 9} 44l3-8h12l3 8zM${x - 6} 36l2-6 4 3 4-3 2 6z`, class: "sp-arms-gold" }),
+        s("rect", { x: x - 14, y: 44, width: 28, height: 11, rx: 2, class: "sp-arms-gold" }),
+        s("rect", { x: x - 9, y: 55, width: 18, height: 168, class: "sp-arms-silver" }),
+        s("rect", { x: x - 16, y: 223, width: 32, height: 13, rx: 2, class: "sp-arms-gold" }),
+        s("path", { d: `M${x - 22} 236h44v6h-44z`, class: "sp-arms-wave" }),
+        s(
+          "g",
+          { transform: `rotate(${side * -14} ${x} 140)` },
+          s(
+            "g",
+            { class: "sp-arms-ribbon" },
+            s("rect", { x: x - 25, y: 131, width: 50, height: 18, rx: 3, class: "sp-arms-red" }),
+            s("text", { x, y: 144, "text-anchor": "middle" }, word),
+          ),
+        ),
+      );
+    const pillars = [pillar(26, "PLUS", 1), pillar(274, "ULTRA", -1)];
+
+    // The four quarters.
+    const castle = s(
+      "g",
+      { transform: "translate(75 57) scale(1.2)" },
+      s("path", { d: "M4 24h42v24H4zM17 8h16v16H17zM4 14h10v10H4zM36 14h10v10H36zM17 4h4v4h-4zM23 4h4v4h-4zM29 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM36 10h4v4h-4zM42 10h4v4h-4z", class: "sp-arms-gold" }),
+      s("path", { d: "M20 48V38a5 5 0 0 1 10 0v10zM23 12h4v6h-4z", class: "sp-arms-blue" }),
+    );
+    const lion = s(
+      "g",
+      { transform: "translate(168 54) scale(1.3)", class: "sp-arms-lion" },
+      s("path", { d: "M27 33C38 30 40 18 34 12C32 9 36 6 38 8", class: "sp-arms-limb", "stroke-width": 2.5 }),
+      s("ellipse", { cx: 22, cy: 29, rx: 8, ry: 13, transform: "rotate(-20 22 29)" }),
+      s("circle", { cx: 15, cy: 12, r: 7 }),
+      s("circle", { cx: 10, cy: 14, r: 3.5 }),
+      s("path", { d: "M17 22L7 19M18 27L8 29M23 38L17 48M26 37L31 48", class: "sp-arms-limb", "stroke-width": 4 }),
+      s("path", { d: "M9 6l2-5 2 3 2-3 2 3 2-3 1 5z", class: "sp-arms-gold" }),
+    );
+    const pallets = [70, 90, 110, 130].map((x) => s("rect", { x, y: 135, width: 10, height: 120, class: "sp-arms-red" }));
+    const chains = s(
+      "g",
+      { class: "sp-arms-chain" },
+      s("rect", { x: 157, y: 142, width: 76, height: 100 }),
+      s("path", { d: "M150 175H240M195 135V252M160 140L230 210M230 140L160 210" }),
+    );
+    const quarters = [
+      [s("g", null, s("rect", { x: 60, y: 40, width: 90, height: 95, class: "sp-arms-red" }), castle), -1, -1],
+      [s("g", null, s("rect", { x: 150, y: 40, width: 90, height: 95, class: "sp-arms-silver" }), lion), 1, -1],
+      [s("g", null, s("rect", { x: 60, y: 135, width: 90, height: 120, class: "sp-arms-gold" }), ...pallets), -1, 1],
+      [s("g", null, s("rect", { x: 150, y: 135, width: 90, height: 120, class: "sp-arms-red" }), chains, s("circle", { cx: 195, cy: 175, r: 6, class: "sp-arms-green" })), 1, 1],
+    ];
+    const granada = s(
+      "g",
+      null,
+      s("path", { d: "M150 196Q160 230 188 243Q150 258 112 243Q140 230 150 196Z", class: "sp-arms-silver" }),
+      s("path", { d: "M150 226c-3-6-9-6-11-3M150 226c3-6 9-6 11-3", class: "sp-arms-leaf" }),
+      s("circle", { cx: 150, cy: 234, r: 7, class: "sp-arms-red" }),
+      s("path", { d: "M147 227l3-4 3 4z", class: "sp-arms-red" }),
+    );
+    const field = s("g", { "clip-path": `url(#${clip})` }, ...quarters.map((q) => q[0]), granada);
+
+    const FLEUR = "M0-7C2-4 2-1 0 2C-2-1-2-4 0-7ZM-1 2C-4-2-7 0-5 3C-4 1-2 2-1 3ZM1 2C4-2 7 0 5 3C4 1 2 2 1 3ZM-4 3H4V4.5H-4ZM-1 4.5L0 7 1 4.5Z";
+    const oval = s(
+      "g",
+      { class: "sp-arms-oval" },
+      s("ellipse", { cx: 150, cy: 135, rx: 25, ry: 30, class: "sp-arms-red" }),
+      s("ellipse", { cx: 150, cy: 135, rx: 19.5, ry: 24.5, class: "sp-arms-blue" }),
+      ...[[142, 126], [158, 126], [150, 146]].map(([x, y]) => s("path", { d: FLEUR, transform: `translate(${x} ${y}) scale(1.05)`, class: "sp-arms-gold" })),
+    );
+    const outline = s("path", { d: SHIELD, class: "sp-arms-outline" });
+
+    const crown = s(
+      "g",
+      { class: "sp-arms-crown" },
+      s("path", { d: "M84 26C90-2 138-6 150 4C162-6 210-2 216 26M117 26C120 8 140 2 150 4C160 2 180 8 183 26M150 4V26", class: "sp-arms-arch" }),
+      s("rect", { x: 76, y: 24, width: 148, height: 16, rx: 4, class: "sp-arms-gold" }),
+      ...[96, 123, 150, 177, 204].map((x, i) => s("circle", { cx: x, cy: 32, r: 3.4, class: i % 2 ? "sp-arms-blue" : "sp-arms-red" })),
+      s("circle", { cx: 150, cy: -5, r: 8, class: "sp-arms-blue" }),
+      s("path", { d: "M148-30h4v14h-4zM143-26h14v4h-14z", class: "sp-arms-gold" }),
+    );
+
+    // A soft shine that runs across the shield once it is built.
+    const shine = s("rect", { x: -60, y: 20, width: 40, height: 260, class: "sp-arms-shine", transform: "skewX(-20)" });
+    const shineBox = s("g", { "clip-path": `url(#${clip})` }, shine);
+
+    svg.append(...pillars, field, oval, outline, shineBox, crown);
+
+    // Build it: pillars rise, the quarters slide into place, then Granada, the oval and the crown.
+    const spring = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+    pillars.forEach((p, i) => play(p, [{ opacity: 0, transform: "translateY(60px)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 150 + i * 120 }));
+    play(outline, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 250 });
+    quarters.forEach(([g, dx, dy], i) => play(g, [{ opacity: 0, transform: `translate(${dx * 70}px, ${dy * 70}px)` }, { opacity: 1, transform: "none" }], { duration: 800, delay: 350 + i * 150, easing: EASE }));
+    play(granada, [{ opacity: 0, transform: "translateY(40px)" }, { opacity: 1, transform: "none" }], { duration: 700, delay: 1000 });
+    play(oval, [{ opacity: 0, transform: "scale(0) rotate(-120deg)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 1200, easing: spring });
+    play(crown, [{ opacity: 0, transform: "translateY(-80px)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 1500, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
+    svg.querySelectorAll(".sp-arms-ribbon").forEach((r, i) => play(r, [{ opacity: 0, transform: "scaleX(0)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 1900 + i * 150, easing: spring }));
+    play(shine, [{ transform: "skewX(-20deg) translateX(0)" }, { transform: "skewX(-20deg) translateX(420px)" }], { duration: 1300, delay: 2400, easing: "ease-in-out", fill: "both" });
   }
 
   // Spain as dots, coloured like the flag (red, yellow, red), waving gently.
-  function drawDotMap(box, anim) {
+  function drawDotMap(box) {
     const W = 330, H = 260, step = 9;
     const svg = s("svg", { class: "sp-dotmap", viewBox: `-6 -6 ${W + 12} ${H + 12}`, "aria-hidden": "true" });
     box.replaceChildren(svg);
@@ -536,10 +660,6 @@ window.Dash = window.Dash || {};
         easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
       });
     });
-    // Madrid
-    const madrid = s("g", { class: "sp-madrid" }, s("circle", { cx: 160, cy: 118, r: 6 }), s("circle", { cx: 160, cy: 118, r: 6, class: "sp-pulse" }));
-    svg.append(madrid);
-    play(madrid, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1500 });
     box.classList.toggle("is-waving", !reduced());
   }
 
@@ -678,17 +798,37 @@ window.Dash = window.Dash || {};
   // ---------- 3. GDP per person ----------
   // Two dots per country: growth of the whole economy (ring) and per person (dot).
   // The line between them is what population change did to each person's share.
+  // First click shows Spain alone; the next click brings in the rest of Europe.
   function perCapitaSlide() {
-    return chartSlide({
+    const st = { all: false, reveal: false };
+    const slide = chartSlide({
       kicker: "Real BNP · vækst 2019–2026*",
       title: "Men pr. indbygger er Spanien ikke vokset mere end resten af EU",
       sub: "Befolkningen voksede med 2,7 mio. mennesker. Deler man væksten ud på flere, er den kun 6,7 % pr. person – under EU-gennemsnittet.",
       source: "Eurostat (nama_10_gdp, nama_10_pc, demo_gind); UK: ONS. 2026* er et skøn.",
-      draw: drawPerCapita,
+      draw: (box) => drawPerCapita(box, st),
     });
+    slide.step = () => {
+      if (st.all) return false;
+      stopAll();
+      st.all = true;
+      st.reveal = true;
+      live = !reduced();
+      try {
+        slide.draw();
+      } finally {
+        live = false;
+        st.reveal = false;
+      }
+      return true;
+    };
+    return slide;
   }
 
-  function drawPerCapita(box) {
+  function drawPerCapita(box, st) {
+    // When the other countries arrive, everything already on screen is drawn still.
+    const animateAll = live;
+    if (st.reveal) live = false;
     const small = box.clientWidth < 560;
     const f = frame(box, { l: small ? 92 : 130, r: small ? 62 : 214, t: 40, b: 26 });
     const rows = COUNTRIES.map((c) => ({
@@ -727,12 +867,18 @@ window.Dash = window.Dash || {};
     }
     play(legend, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 200 });
 
-    rows.forEach((r, i) => {
+    const order = rows.map((r, i) => [r, i]);
+    const spainFirst = order.filter(([r]) => r.code === "ES").concat(st.all ? order.filter(([r]) => r.code !== "ES") : []);
+    let k = 0;
+    spainFirst.forEach(([r, i]) => {
+      // Spain draws first; the others (on the second click) animate in after it.
+      if (r.code !== "ES" && st.reveal) live = animateAll;
+      const seq = r.code === "ES" ? 0 : st.reveal ? k++ : i;
       const y = yOf(i);
       const es = r.code === "ES" ? " is-spain" : "";
       const down = r.per < r.total;
       const g = s("g", { class: "sp-db-row" + es });
-      if (es) g.append(s("rect", { x: 0, y: y - band / 2 + 2, width: f.W, height: band - 4, rx: 8, class: "sp-db-band" }));
+      if (es) g.append(s("rect", { x: 0, y: y - band / 2 + 2, width: f.W, height: Math.max(0, band - 4), rx: 8, class: "sp-db-band" }));
       g.append(s("text", { x: f.l - 14, y, class: "sp-db-name", "text-anchor": "end", "dominant-baseline": "middle" }, r.name));
       const line = s("path", { d: `M${x(r.total).toFixed(1)},${y}L${x(r.per).toFixed(1)},${y}`, class: "sp-db-line " + (down ? "is-down" : "is-up") });
       const ring = s("circle", { cx: x(r.total), cy: y, r: 7, class: "sp-db-total" });
@@ -742,12 +888,12 @@ window.Dash = window.Dash || {};
       g.append(...[line, ring, dot, small ? null : v1, v2].filter(Boolean));
       f.svg.append(g);
 
-      const t0 = 300 + i * 90;
+      const t0 = (st.reveal ? 0 : 300) + seq * 90;
       play(g, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: t0 });
       play(ring, [{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 500, delay: t0 + 150, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" });
       countTo(v1, r.total, { d: 1, prefix: "+", suffix: " %", delay: t0, duration: 900 });
       // Then each dot travels from the whole economy to "per person", drawing its line.
-      const t1 = 1500 + i * 120;
+      const t1 = (st.reveal ? 700 : 1500) + seq * 120;
       drawLine(line, { delay: t1, duration: 900, easing: EASE });
       play(dot, [{ transform: `translateX(${(x(r.total) - x(r.per)).toFixed(1)}px)`, opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: "none", opacity: 1 }], { duration: 900, delay: t1 });
       countTo(v2, r.per, { from: r.total, d: 1, prefix: "+", suffix: " %", delay: t1, duration: 900 });
@@ -761,6 +907,13 @@ window.Dash = window.Dash || {};
         play(note, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: t1 + 900 });
       }
     });
+    if (!st.all) {
+      // A quiet prompt for the next click.
+      const prompt = s("text", { x: f.r, y: f.b - 10, class: "sp-db-prompt", "text-anchor": "end" }, small ? "Klik: se resten af Europa →" : "Klik for at sammenligne med resten af Europa →");
+      f.svg.append(prompt);
+      play(prompt, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 2800 });
+    }
+    live = animateAll;
   }
 
   // ---------- 4. Youth unemployment ----------
@@ -1054,6 +1207,76 @@ window.Dash = window.Dash || {};
       });
   }
 
+  // ---------- 7b. Barcelona: born abroad, 2000 / 2019 / 2026 ----------
+  // One circle per year: grey is the whole city, purple the people born abroad
+  // (areas to scale), so the purple share of the circle is the share of the city.
+  function barcelonaSlide() {
+    const b = DATA.barcelona;
+    const times = Math.round((b[2].born / b[0].born) * 10) / 10;
+    return chartSlide({
+      kicker: "Barcelona by · født i udlandet · 2000, 2019 og 2026",
+      title: "I Barcelona er mere end hver tredje nu født i udlandet",
+      sub: `I 2000 boede der ${nf(Math.round(b[0].born / 1000), 0)}.000 mennesker født i udlandet i Barcelona – omkring hver 20. indbygger. I 2019 var det ${nf(Math.round(b[1].born / 1000), 0)}.000, og i dag er det ${nf(Math.round(b[2].born / 1000), 0)}.000: ${nf(times, 1)} gange så mange.`,
+      source: "Ajuntament de Barcelona, Padró Municipal: 1. januar 2019 (pressemeddelelse 14.7.2019) og 1. januar 2026 (Oficina Municipal de Dades). 2000: Oficina Municipal de Dades via avisen Ara (20.9.2025), andel ca. 5 %.",
+      draw: drawBarcelona,
+    });
+  }
+
+  function drawBarcelona(box) {
+    const b = DATA.barcelona;
+    const f = frame(box, { l: 0, r: 0, t: 34, b: 0 });
+    const small = f.W < 560;
+    const cols = b.length;
+    const colW = f.W / cols;
+    const textH = small ? 74 : 96;
+    const maxR = Math.max(24, Math.min(colW / 2 - (small ? 10 : 34), (f.b - f.t - textH) / 2));
+    const maxTotal = Math.max(...b.map((d) => d.total));
+    const rOf = (people) => maxR * Math.sqrt(people / maxTotal);
+    const cy = f.t + maxR;
+
+    // Legend
+    const legend = s(
+      "g",
+      { class: "sp-bcn-legend" },
+      s("circle", { cx: 7, cy: 12, r: 6, class: "sp-bcn-city" }),
+      s("text", { x: 19, y: 16 }, "Hele byen"),
+      s("circle", { cx: 107, cy: 12, r: 6, class: "sp-bcn-born" }),
+      s("text", { x: 119, y: 16 }, "Født i udlandet"),
+    );
+    f.svg.append(legend);
+    play(legend, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 100 });
+
+    const spring = "cubic-bezier(0.34, 1.4, 0.64, 1)";
+    b.forEach((d, i) => {
+      const cx = colW * (i + 0.5);
+      const R = rOf(d.total), r = rOf(d.born);
+      const t0 = 300 + i * 1100;
+      const city = s("circle", { cx, cy, r: R, class: "sp-bcn-city" });
+      const born = s("circle", { cx, cy: cy + R - r, r, class: "sp-bcn-born" });
+      const year = s("text", { x: cx, y: cy + maxR + (small ? 24 : 30), class: "sp-bcn-year", "text-anchor": "middle" }, d.label);
+      const pct = s("text", { x: cx, y: cy + maxR + (small ? 52 : 66), class: "sp-bcn-pct", "text-anchor": "middle" });
+      const count = s("text", { x: cx, y: cy + maxR + (small ? 68 : 88), class: "sp-bcn-count", "text-anchor": "middle" }, nf(d.born, 0) + (small ? "" : " personer"));
+      f.svg.append(city, born, year, pct, count);
+      play(city, [{ transform: "scale(0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 700, delay: t0, easing: spring });
+      play(born, [{ transform: "scale(0)" }, { transform: "none" }], { duration: 900, delay: t0 + 350, easing: spring });
+      [year, count].forEach((t) => play(t, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: t0 + 150 }));
+      countTo(pct, d.approx ? 5 : (d.born / d.total) * 100, { d: d.approx ? 0 : 1, prefix: d.approx ? "ca. " : "", suffix: " %", delay: t0 + 350, duration: 900 });
+
+      // Arrow with "× n" to the next year.
+      if (i < cols - 1) {
+        const x1 = cx + R + 8, x2 = colW * (i + 1.5) - rOf(b[i + 1].total) - 8;
+        if (x2 - x1 > 30) {
+          const ay = cy;
+          const arrow = s("path", { d: `M${x1},${ay}L${x2},${ay}M${x2 - 8},${ay - 6}L${x2},${ay}L${x2 - 8},${ay + 6}`, class: "sp-bcn-arrow" });
+          const mult = s("text", { x: (x1 + x2) / 2, y: ay - 10, class: "sp-bcn-mult", "text-anchor": "middle" }, "×" + nf(b[i + 1].born / d.born, 1));
+          f.svg.append(arrow, mult);
+          drawLine(arrow, { delay: t0 + 800, duration: 500 });
+          play(mult, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: t0 + 1000 });
+        }
+      }
+    });
+  }
+
   function drawSpark(box) {
     const f = frame(box, { l: 4, r: 30, t: 10, b: 18 });
     const fb = DATA.foreignBorn;
@@ -1292,7 +1515,7 @@ window.Dash = window.Dash || {};
     return chartSlide({
       kicker: "Offentlige udgifter efter formål · 2024 · andel af alle udgifter",
       title: "Næsten hver fjerde offentlige euro går til alderdom",
-      sub: "22,8 % går til ældre – mest pensioner. Det er næsten lige så meget som sundhed og uddannelse tilsammen. Lægger man politi, forsvar og boliger til, når de fem op på 28,8 %.",
+      sub: "22,8 % går til ældre – mest pensioner. Det er mere end uddannelse, transport, politi, forsvar og boliger tilsammen.",
       source: "Eurostat (gov_10a_exp, COFOG). Alderdom = udgifter til ældre (GF1002).",
       draw: drawBudget,
     });
@@ -1313,8 +1536,8 @@ window.Dash = window.Dash || {};
       play(bar, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 800, delay: 250 + i * 110 });
       countTo(val, d.value, { d: 1, suffix: " %", delay: 250 + i * 110, duration: 800 });
     });
-    // Five core services added up on one bar, with old age marked on it for comparison.
-    const keys = ["health", "edu", "police", "defence", "housing"];
+    // The five smaller ones added up on one bar, with old age marked for comparison.
+    const keys = ["edu", "transport", "police", "defence", "housing"];
     const parts = keys.map((k) => list.find((d) => d.key === k));
     const total = sum(parts.map((p) => p.value));
     const old = list.find((d) => d.key === "old").value;
@@ -1328,7 +1551,7 @@ window.Dash = window.Dash || {};
     stack.append(mark);
     play(mark, [{ opacity: 0, transform: "scaleY(0)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 2700 });
     const totalEl = h("b");
-    const row = h("div", { class: "sp-hrow sp-hrow--sum" }, h("span", { class: "sp-hlabel" }, "Sundhed + uddannelse + politi + forsvar + boliger"), stack, totalEl);
+    const row = h("div", { class: "sp-hrow sp-hrow--sum" }, h("span", { class: "sp-hlabel" }, "Uddannelse + transport + politi + forsvar + boliger"), stack, totalEl);
     wrap.append(row);
     play(row, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1500 });
     countTo(totalEl, total, { d: 1, suffix: " %", delay: 1700, duration: 900 });
@@ -1579,6 +1802,7 @@ window.Dash = window.Dash || {};
     { build: () => actSlide(3, "Millioner af nye indbyggere – men ingen nye boliger", "Befolkningen vokser hurtigere end nogensinde. Boligbyggeriet gør ikke."), label: "Del 3" },
     { build: populationSlide, label: "Befolkningstilvækst" },
     { build: foreignSlide, label: "Født i udlandet" },
+    { build: barcelonaSlide, label: "Barcelona" },
     { build: homesSlide, label: "Nye boliger" },
     { build: pricesSlide, label: "Boligpriser" },
     { build: () => actSlide(4, "Samtidig vokser pensionsregningen", "Flere ældre, færre i arbejdsalderen – og en stat, der bruger mere og mere på pensioner."), label: "Del 4" },
@@ -1681,6 +1905,8 @@ window.Dash = window.Dash || {};
   }
 
   function next() {
+    // Some slides show their content in steps before moving on.
+    if (current && current.step && current.step()) return;
     if (index < SLIDES.length - 1) go(index + 1);
     else if (current && current.el) {
       // Already at the end: a small nudge says so.
