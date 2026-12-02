@@ -195,11 +195,11 @@ Dash.TOPICS = [
     zoomOut: true,
   },
   {
-    // Its own page (js/milestones.js): births per woman in the years after a
-    // country's GDP per person passed $5,000, $10,000 or $15,000.
+    // Its own page (js/milestones.js): births per woman before and after a
+    // country's GDP per person passed $5,000, $10,000 or $15,000, or 2000/2010/2019.
     id: "fertility-gdp",
     label: "Fertility as countries get richer",
-    description: "Births per woman before and after GDP per person passed $5K, $10K or $15K",
+    description: "Births per woman before and after a GDP milestone or a year",
     icon: "wallet",
     group: "Population",
     view: "milestones",

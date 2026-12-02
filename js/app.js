@@ -196,6 +196,7 @@
     }
     // The GDP amount on the "Fertility as countries get richer" page (#passed=10000).
     if (params.has("passed")) Dash.milestones.setThreshold(Number(params.get("passed")));
+    if (params.has("center")) Dash.milestones.setThreshold(Number(params.get("center")));
     // The "Above replacement level" button on the map (#above=1).
     Dash.fertilityMap.setAbove(params.get("above") === "1");
   }
@@ -222,7 +223,7 @@
     if (state.vs) hash += "&vs=" + state.vs;
     if (state.dvs !== "then") hash += "&dvs=" + state.dvs;
     if (state.group === "regions") hash += "&group=regions";
-    if (topic().view === "milestones") hash += "&passed=" + Dash.milestones.threshold;
+    if (topic().view === "milestones") hash += (Dash.milestones.yearMode ? "&center=" : "&passed=") + Dash.milestones.threshold;
     if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "");
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
