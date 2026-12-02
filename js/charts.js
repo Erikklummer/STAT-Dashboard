@@ -340,7 +340,7 @@ window.Dash = window.Dash || {};
     box.innerHTML = "";
     const title = document.createElement("p");
     title.className = "measure-title";
-    title.textContent = from + " → " + to;
+    title.textContent = inst.xText ? inst.xText(from, "tick") + " → " + inst.xText(to, "tick") : from + " → " + to;
     box.append(title);
     const list = document.createElement("ul");
     rows.forEach(({ ds, change }) => {
@@ -461,6 +461,10 @@ window.Dash = window.Dash || {};
    *          Also the chart settings: { focusYear, dots, labels, log, zero,
    *          smooth (true for curves), lineWidth (in pixels) }.
    *          view.onHover(year or null) is called when the mouse moves over a year.
+   *          view.xText(x) (optional) writes the x axis numbers and the tooltip
+   *          title, for charts whose x is not a calendar year (e.g. "Year 5").
+   *          A point may carry its calendar year ({ x, y, year }); the tooltip
+   *          then adds it after the value.
    * options: { instant: true } to skip the animation (used when changing topic).
    */
   // Room on the right for the names at the line ends: as wide as the longest
@@ -478,6 +482,7 @@ window.Dash = window.Dash || {};
     const inst = instances[canvas.id] || (instances[canvas.id] = { chart: null, datasetsByCode: {} });
     const datasetsByCode = inst.datasetsByCode;
     inst.format = format; // the measuring box writes changes in the chart's own units
+    inst.xText = view.xText || null;
     const t = theme();
     const showEndLabels = series.length > 0 && Boolean(view.labels);
     const animate = !(options && options.instant) && !Dash.motion.reduced();
@@ -528,7 +533,7 @@ window.Dash = window.Dash || {};
           max: view.max == null ? undefined : view.max,
           grid: { display: false },
           border: { color: t.border },
-          ticks: { color: t.textSecondary, font: numberFont(), callback: (v) => String(v), maxTicksLimit: 8, precision: 0 },
+          ticks: { color: t.textSecondary, font: numberFont(), callback: (v) => (view.xText ? view.xText(v, "tick") : String(v)), maxTicksLimit: 8, precision: 0 },
         },
         y: {
           // "Log scale" makes equal steps mean equal growth, so small countries aren't squashed flat.
@@ -561,8 +566,11 @@ window.Dash = window.Dash || {};
           filter: (item) => Number.isFinite(item.parsed.y),
           itemSort: (a, b) => b.parsed.y - a.parsed.y,
           callbacks: {
-            title: (items) => (items.length ? String(items[0].parsed.x) : ""),
-            label: (item) => " " + item.dataset.label + ": " + Dash.formatValue(item.parsed.y, format, "long"),
+            title: (items) => (items.length ? (view.xText ? view.xText(items[0].parsed.x, "title") : String(items[0].parsed.x)) : ""),
+            label: (item) => {
+              const year = item.raw && item.raw.year;
+              return " " + item.dataset.label + ": " + Dash.formatValue(item.parsed.y, format, "long") + (year ? " (" + year + ")" : "");
+            },
           },
         }),
       },

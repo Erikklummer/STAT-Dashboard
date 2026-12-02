@@ -103,7 +103,9 @@ Dash.FIRST_YEAR = 1990;
  *   view:        (optional) a page of its own instead of the charts: "map" shows the
  *                fertility decline world map (js/fertility-map.js), "normal" the
  *                Normal distribution page (js/normal.js, where metrics can be []),
- *                "spain" the Spain slide show (js/spain.js, metrics: [])
+ *                "spain" the Spain slide show (js/spain.js, metrics: []),
+ *                "milestones" fertility in the years after a country got richer
+ *                (js/milestones.js, metrics: [])
  */
 /*
  * The newest fertility rate from each country's OWN statistics office.
@@ -191,6 +193,17 @@ Dash.TOPICS = [
     // The chart's up-and-down axis always starts at zero, with some room at the
     // top, so differences look their true size instead of zoomed in.
     zoomOut: true,
+  },
+  {
+    // Its own page (js/milestones.js): births per woman in the years after a
+    // country's GDP per person passed $5,000, $10,000 or $15,000.
+    id: "fertility-gdp",
+    label: "Fertility as countries get richer",
+    description: "Births per woman after GDP per person passed $5K, $10K or $15K",
+    icon: "wallet",
+    group: "Population",
+    view: "milestones",
+    metrics: [],
   },
   {
     // A world map of how much fertility fell in each country over ten years.

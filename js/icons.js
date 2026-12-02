@@ -6,7 +6,7 @@
  * light in dark mode automatically.
  *
  * To give a new topic an icon, pick one of the names below in js/config.js.
- * Spare icons for future topics: bolt, users, heart, leaf, wallet, briefcase, cap, globe.
+ * Spare icons for future topics: bolt, users, heart, leaf, briefcase, cap.
  */
 window.Dash = window.Dash || {};
 
