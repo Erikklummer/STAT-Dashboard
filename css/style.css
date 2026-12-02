@@ -3701,31 +3701,119 @@ h3,
 /* Spending categories */
 .sp-area { opacity: 0.9; }
 .sp-area.is-edu, .sp-hbar.is-edu { fill: var(--c1); background: var(--c1); }
-.sp-area.is-transport, .sp-hbar.is-transport { fill: color-mix(in srgb, var(--c3) 45%, var(--surface)); background: color-mix(in srgb, var(--c3) 45%, var(--surface)); }
+.sp-area.is-transport, .sp-hbar.is-transport { fill: var(--c3); background: var(--c3); }
 .sp-area.is-police, .sp-hbar.is-police { fill: var(--c5); background: var(--c5); }
 .sp-area.is-defence, .sp-hbar.is-defence { fill: color-mix(in srgb, var(--c1) 45%, var(--surface)); background: color-mix(in srgb, var(--c1) 45%, var(--surface)); }
 .sp-area.is-housing, .sp-hbar.is-housing { fill: var(--border-strong); background: var(--border-strong); }
 .sp-hbar.is-old { background: var(--c4); }
-.sp-hbar.is-health { background: var(--c3); }
+.sp-hbar.is-health { background: var(--border-strong); }
 .sp-hbar.is-interest { background: var(--c2); }
 .sp-oldline { fill: none; stroke: var(--c4); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .sp-area-label { fill: var(--muted); font-size: 12px; font-weight: 500; }
 
 /* ----- Title slide ----- */
 .sp-slide--title {
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
+  gap: clamp(16px, 3vw, 48px);
   background:
-    radial-gradient(60% 70% at 80% 50%, color-mix(in srgb, var(--c2) 12%, transparent), transparent 70%),
+    radial-gradient(55% 70% at 28% 50%, color-mix(in srgb, var(--c2) 14%, transparent), transparent 70%),
     var(--surface);
 }
 
+.sp-title-art {
+  position: relative;
+  display: grid;
+  height: 100%;
+  min-height: 0;
+}
+
+.sp-title-art > * {
+  grid-area: 1 / 1;
+}
+
+.sp-title-art .sp-title-map {
+  opacity: 0.28;
+}
+
+.sp-arms-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.sp-arms {
+  width: 100%;
+  height: 100%;
+  max-height: 560px;
+  overflow: visible;
+  filter: drop-shadow(0 18px 30px color-mix(in srgb, var(--text) 14%, transparent));
+}
+
+.sp-arms-gold { fill: var(--c2); }
+.sp-arms-red { fill: var(--c4); }
+.sp-arms-blue { fill: var(--c1); }
+.sp-arms-green { fill: var(--c3); }
+.sp-arms-silver { fill: var(--raised); }
+:root[data-theme="dark"] .sp-arms-silver { fill: color-mix(in srgb, var(--text) 82%, var(--surface)); }
+.sp-arms-lion { fill: var(--c5); }
+.sp-arms-limb { fill: none; stroke: var(--c5); stroke-linecap: round; }
+.sp-arms-leaf { fill: none; stroke: var(--c3); stroke-width: 2.5; stroke-linecap: round; }
+.sp-arms-chain rect,
+.sp-arms-chain path { fill: none; stroke: var(--c2); stroke-width: 4; stroke-dasharray: 5 2.5; }
+.sp-arms-outline { fill: none; stroke: var(--text); stroke-width: 3; }
+.sp-arms-arch { fill: none; stroke: var(--c2); stroke-width: 6; stroke-linecap: round; }
+.sp-arms-pillar .sp-arms-silver { stroke: var(--border-strong); stroke-width: 1.5; }
+.sp-arms-wave { fill: var(--c1); opacity: 0.7; }
+.sp-arms-ribbon text { fill: var(--c2); font: 700 10.5px var(--font-heading); letter-spacing: 0.08em; }
+.sp-arms-shine { fill: var(--surface); opacity: 0.45; }
+
+.sp-arms-oval,
+.sp-arms-ribbon {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sp-title-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+
 .sp-hero {
-  margin: 14px 0 10px;
-  font: 600 clamp(52px, 7vw, 132px)/0.92 var(--font-heading);
+  margin: 0;
+  font: 600 clamp(56px, 8vw, 150px)/0.92 var(--font-heading);
   letter-spacing: -0.05em;
   white-space: nowrap;
+}
+
+.sp-flagbar {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 420px);
+  height: 42px;
+  border-radius: 6px;
+  overflow: hidden;
+  transform-origin: left;
+}
+
+.sp-flagbar i { flex: 1; background: var(--c4); }
+.sp-flagbar i:nth-child(2) { flex: 2; background: var(--c2); }
+
+.is-live .sp-flagbar {
+  animation: sp-flag-in 0.9s var(--ease-out) 1.1s both;
+}
+
+.is-done .sp-flagbar {
+  animation: none;
+}
+
+@keyframes sp-flag-in {
+  from { transform: scaleX(0); }
+  to { transform: none; }
 }
 
 .sp-letter {
@@ -3744,66 +3832,6 @@ h3,
 @keyframes sp-letter {
   from { opacity: 0; transform: translateY(55%) rotate(10deg); }
   to { opacity: 1; transform: none; }
-}
-
-.sp-hero-sub {
-  max-width: 30ch;
-  margin: 0 0 22px;
-  font-size: clamp(17px, 1.5vw, 22px);
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.sp-ticker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 26px;
-  padding: 0;
-  list-style: none;
-}
-
-.sp-ticker li {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 13px;
-  color: var(--muted);
-  background: var(--surface);
-}
-
-.sp-ticker b {
-  font: 500 14px var(--font-number);
-  color: var(--text);
-}
-
-.sp-start {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font: 500 13px var(--font-heading);
-  color: var(--text);
-}
-
-.sp-mouse {
-  position: relative;
-  width: 16px;
-  height: 24px;
-  border: 2px solid currentColor;
-  border-radius: 9px;
-}
-
-.sp-mouse::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: 6px;
-  height: 7px;
-  border-radius: 6px 0 0 0;
-  background: var(--c2);
-  animation: sp-breathe 1.2s ease-in-out infinite;
 }
 
 .sp-title-map {
@@ -3830,19 +3858,6 @@ h3,
 @keyframes sp-wave {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-3.5px); }
-}
-
-.sp-madrid circle { fill: var(--text); }
-.sp-madrid .sp-pulse {
-  fill: none;
-  stroke: var(--text);
-  stroke-width: 1.5;
-  animation: sp-ping 2.2s ease-out infinite;
-}
-
-@keyframes sp-ping {
-  from { opacity: 0.9; transform: scale(1); }
-  to { opacity: 0; transform: scale(3.2); }
 }
 
 /* ----- Act cards ----- */
@@ -4115,6 +4130,7 @@ h3,
 .sp-db-legend text { fill: var(--muted); font-size: 12px; font-weight: 600; }
 .sp-db-legend text.is-strong { fill: var(--text); }
 .sp-db-note { fill: var(--down); font-size: 12.5px; font-weight: 700; }
+.sp-db-prompt { fill: var(--muted); font-size: 13px; font-weight: 600; }
 
 /* New residents vs new homes */
 .sp-hline { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -4133,6 +4149,22 @@ h3,
 .sp-hratio-num { fill: var(--text); font: 500 44px var(--font-number); }
 .sp-svg .sp-hratio-num { font-family: var(--font-number); }
 .sp-hratio-label { fill: var(--muted); font-size: 13px; font-weight: 600; }
+
+/* Barcelona */
+.sp-bcn-city { fill: var(--raised); stroke: var(--border-strong); stroke-width: 1.5; }
+.sp-bcn-born { fill: var(--c5); }
+.sp-bcn-city,
+.sp-bcn-born { transform-box: fill-box; transform-origin: 50% 100%; }
+.sp-bcn-legend text { fill: var(--muted); font-size: 12.5px; font-weight: 600; }
+.sp-bcn-year { fill: var(--text); font: 600 18px var(--font-heading); }
+.sp-svg .sp-bcn-year { font-family: var(--font-heading); }
+.sp-bcn-pct { fill: var(--c5); font: 500 34px var(--font-number); }
+.sp-svg .sp-bcn-pct { font-family: var(--font-number); }
+.sp-bcn-count { fill: var(--muted); font: 500 13px var(--font-number); }
+.sp-svg .sp-bcn-count { font-family: var(--font-number); }
+.sp-bcn-arrow { fill: none; stroke: var(--border-strong); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.sp-bcn-mult { fill: var(--text); font: 600 15px var(--font-number); }
+.sp-svg .sp-bcn-mult { font-family: var(--font-number); }
 
 /* Born abroad */
 .sp-body--fb {
@@ -4697,8 +4729,12 @@ h3,
     height: auto;
   }
 
-  .sp-title-map {
-    height: 230px;
+  .sp-title-art {
+    height: 300px;
+  }
+
+  .sp-title-text {
+    align-items: center;
   }
 
   .sp-sources {
@@ -4767,6 +4803,8 @@ h3,
   }
 
   .sp-hratio-num { font-size: 32px; }
+  .sp-bcn-pct { font-size: 24px; }
+  .sp-bcn-year { font-size: 15px; }
   .sp-hend { font-size: 17px; }
 
   .sp-workers-row {
@@ -4798,9 +4836,8 @@ h3,
   .is-live .sp-letter,
   .is-live .sp-act-ghost,
   .is-waving .sp-dot,
-  .sp-madrid .sp-pulse,
-  .sp-hint,
-  .sp-mouse::after {
+  .is-live .sp-flagbar,
+  .sp-hint {
     animation: none;
   }
 
