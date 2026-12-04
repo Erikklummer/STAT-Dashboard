@@ -24,6 +24,10 @@
 window.Dash = window.Dash || {};
 
 (function () {
+  // The old design (Mono Ledger, before v2 "Quiet Desk" in Dec 2026) is kept:
+  // open the page with ?design=v1 to see it.
+  if (/[?&]design=v1\b/.test(location.search)) document.documentElement.setAttribute("data-palette", "ledger");
+
   const KEY = "theme"; // the name lib/theme-switch.min.js saves the choice under
   const root = document.documentElement;
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
