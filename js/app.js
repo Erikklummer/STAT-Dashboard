@@ -137,7 +137,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration"];
   const topic = () => topicById[state.topicId];
   const metric = () => metricById[state.metricId];
   const viewMetric = () => metricById[state.viewMetricId] || metric();
@@ -202,6 +202,9 @@
     if (params.has("center")) Dash.milestones.setThreshold(Number(params.get("center")));
     // The "Above replacement level" button on the map (#above=1).
     Dash.fertilityMap.setAbove(params.get("above") === "1");
+    // The Immigration page's view and country (#kind=asylum&dest=DEU).
+    if (params.has("kind")) Dash.immigration.setKind(params.get("kind"));
+    if (params.has("dest")) Dash.immigration.setDest(params.get("dest"));
   }
 
   function hashFor(topicId, metricId) {
@@ -228,6 +231,8 @@
     if (state.group === "regions") hash += "&group=regions";
     if (topic().view === "milestones") hash += (Dash.milestones.yearMode ? "&center=" : "&passed=") + Dash.milestones.threshold;
     if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "");
+    // The Immigration page: which view and which country (#kind=asylum&dest=DEU).
+    if (topic().view === "immigration") hash += "&kind=" + Dash.immigration.kind + "&dest=" + Dash.immigration.dest;
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -1455,6 +1460,7 @@
     if (t.view === "normal") Dash.normal.render(viewBox("normal"));
     if (t.view === "spain") Dash.spain.render(viewBox("spain"));
     if (t.view === "milestones") Dash.milestones.render(viewBox("milestones"));
+    if (t.view === "immigration") Dash.immigration.render(viewBox("immigration"));
   }
 
   function showView(opts) {
@@ -1751,6 +1757,7 @@
   // Picking a year on the fertility decline map saves it in the page address.
   Dash.fertilityMap.onChange = writeHash;
   Dash.milestones.onChange = writeHash;
+  Dash.immigration.onChange = writeHash;
   // If someone edits the address by hand (or pastes a shared link), follow it.
   window.addEventListener("hashchange", () => {
     const beforeTopic = state.topicId;

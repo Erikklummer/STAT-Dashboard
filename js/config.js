@@ -309,7 +309,8 @@ Dash.FIRST_YEAR = 1990;
  *                Normal distribution page (js/normal.js, where metrics can be []),
  *                "spain" the Spain slide show (js/spain.js, metrics: []),
  *                "milestones" fertility in the years after a country got richer
- *                (js/milestones.js, metrics: [])
+ *                (js/milestones.js, metrics: []), "immigration" the flow map of
+ *                where immigrants and asylum seekers came from (js/immigration.js)
  */
 /*
  * The newest fertility rate from each country's OWN statistics office.
@@ -427,6 +428,19 @@ Dash.TOPICS = [
     icon: "wallet",
     group: "Population",
     view: "milestones",
+    metrics: [],
+  },
+  {
+    // Its own page (js/immigration.js): a map of Europe and North America.
+    // Click a country to see lines from every country its newcomers came from
+    // since 2020, as immigrants or as asylum seekers. The numbers are stored
+    // with the dashboard (js/data/immigration.js, made by tools/build-immigration.js).
+    id: "immigration",
+    label: "Immigration",
+    description: "Where people moving to Europe and North America came from since 2020",
+    icon: "flow",
+    group: "Population",
+    view: "immigration",
     metrics: [],
   },
   {
