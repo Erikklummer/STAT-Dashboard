@@ -626,7 +626,7 @@ window.Dash = window.Dash || {};
         LATEST_FROM +
         ". For " +
         count +
-        " countries the newest number comes from their own statistics office (mostly 2025); for the rest it is the UN's " +
+        " countries the newest number comes from their own statistics office (2024 to 2026); for the rest it is the UN's " +
         data().last +
         " estimate. Point at a country to see which."
       : end - state.year < SPAN

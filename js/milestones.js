@@ -15,7 +15,8 @@
  *     (NY.GDP.PCAP.KD), loaded live from 1960. Constant dollars take out
  *     inflation, so $10,000 means the same in 1975 as in 2020.
  *   Births per woman: the UN's estimates stored with the dashboard
- *     (js/data/fertility-un.js, 1950 to 2023, the same as the map).
+ *     (js/data/fertility-un.js, 1950 to 2023, the same as the map), then
+ *     2024 to 2026 from js/data/fertility-latest.js where it has a number.
  * A country that was already above the amount when its World Bank numbers
  * start can't show when it passed, so it is left out.
  *
@@ -84,7 +85,21 @@ window.Dash = window.Dash || {};
   const un = () => Dash.FERTILITY_UN;
   const nameOf = (code) => (un().countries[code] ? un().countries[code][0] : code);
 
+  // 2024 and later: the countries' own statistics (js/data/fertility-latest.js),
+  // where the table has a number; every earlier year is the UN's.
+  const latest = () => Dash.FERTILITY_LATEST;
+  const lastYear = () => Math.max(un().last, ...(latest() ? latest().years : []));
+  const SOURCE_TEXT = () =>
+    "Births per woman are the UN's estimates up to " + un().last +
+    (latest() ? ", then each country's own statistics office (collected by @BirthGauge; " + lastYear() + " is only the first months of the year)" : "");
+
   function fertilityAt(code, year) {
+    const t = latest();
+    if (t && year >= t.years[0]) {
+      const row = t.values[code];
+      const v = row ? row[t.years.indexOf(year)] : null;
+      return v == null ? null : v;
+    }
     const c = un().countries[code];
     if (!c) return null;
     const v = c[1][year - un().first];
@@ -362,7 +377,7 @@ window.Dash = window.Dash || {};
       {
         min: -YEARS_BEFORE,
         // A year: up to the last year with numbers.
-        max: yearMode ? Math.min(YEARS_AFTER, un().last - center) : YEARS_AFTER,
+        max: yearMode ? Math.min(YEARS_AFTER, lastYear() - center) : YEARS_AFTER,
         labels: true,
         smooth: true,
         lineWidth: 2,
@@ -409,8 +424,8 @@ window.Dash = window.Dash || {};
     // For a picked year they are named by year, and stop at the last year with numbers.
     let offsets = [-10, 0, 10, 20];
     if (yearMode) {
-      const late = offsets.findIndex((k) => t + k > un().last);
-      if (late >= 0) offsets = offsets.slice(0, late).concat(un().last - t > 0 ? [un().last - t] : []);
+      const late = offsets.findIndex((k) => t + k > lastYear());
+      if (late >= 0) offsets = offsets.slice(0, late).concat(lastYear() - t > 0 ? [lastYear() - t] : []);
     }
     const labelOf = (k) => (yearMode ? String(t + k) : k === 0 ? "Year 0" : (k > 0 ? "+" : "−") + Math.abs(k) + " years");
     const cells = (at) => offsets.map((k) => cell(labelOf(k), at(k), k > 0 ? at(0) : null)).join("");
@@ -453,7 +468,7 @@ window.Dash = window.Dash || {};
         if (cross) {
           when = births(fertilityAt(code, t)) + " births per woman in " + t;
           numbers = '<dl class="ms-numbers">' + cells((k) => fertilityAt(code, t + k)) + "</dl>";
-        } else when = "No UN numbers for " + t;
+        } else when = "No numbers for " + t;
       } else if (!cross) when = "No GDP numbers from the World Bank";
       else if (cross.kind === "before") when = "Already above " + money(t) + " in " + cross.year + ", when its numbers start";
       else if (cross.kind === "not-yet") when = "Not there yet: " + money(cross.value) + " in " + cross.year;
@@ -473,8 +488,8 @@ window.Dash = window.Dash || {};
     list.innerHTML = rows.join("");
     $("ms-count").textContent = state.picks.length ? String(state.picks.length) : "";
     $("ms-side-hint").textContent = yearMode
-      ? "Births per woman in each year, with the change since " + t + ". The UN's numbers stop in " + un().last + "."
-      : "Births per woman 10 years before each country passed " + money(t) + ", in that year, and 10 and 20 years later, with the change since that year. A dash means that year hasn't come yet, or the UN's numbers (which stop in " + un().last + ") don't reach it.";
+      ? "Births per woman in each year, with the change since " + t + ". The numbers stop in " + lastYear() + "."
+      : "Births per woman 10 years before each country passed " + money(t) + ", in that year, and 10 and 20 years later, with the change since that year. A dash means that year hasn't come yet, or the numbers (which stop in " + lastYear() + ") don't reach it.";
 
     // The countries you can add: those that passed this amount, A to Z.
     const select = $("ms-add");
@@ -494,8 +509,7 @@ window.Dash = window.Dash || {};
     const t = state.threshold;
     if (isYearMode()) {
       $("ms-note").textContent =
-        "Births per woman are the UN's estimates up to " +
-        un().last +
+        SOURCE_TEXT() +
         ". Each line is the change since " +
         t +
         " in that country. The typical country is the middle change of every country and territory with numbers for that year.";
@@ -508,7 +522,7 @@ window.Dash = window.Dash || {};
     $("ms-note").innerHTML =
       "GDP per person is in 2015 US dollars, so inflation is taken out (World Bank, " +
       '<a href="https://data.worldbank.org/indicator/' + GDP_INDICATOR + '" target="_blank" rel="noopener">GDP per capita, constant 2015 US$</a>, from ' + GDP_FROM + "). " +
-      "Births per woman are the UN's estimates up to " + un().last + ". " +
+      SOURCE_TEXT() + ". " +
       (before
         ? before + (before === 1 ? " country was" : " countries were") + " already above " + money(t) + " when the World Bank's numbers start, so we can't see when they passed it and they are left out. "
         : "") +
@@ -565,7 +579,7 @@ window.Dash = window.Dash || {};
     const yearMode = isYearMode();
     const t = state.threshold;
     const all = members();
-    const room = yearMode ? un().last - t : YEARS_AFTER;
+    const room = yearMode ? lastYear() - t : YEARS_AFTER;
     let horizons = [10, 20].filter((k) => k <= room);
     if (yearMode && horizons.length < 2 && room > (horizons[horizons.length - 1] || 0)) horizons.push(room);
     const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
