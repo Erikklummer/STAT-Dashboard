@@ -494,147 +494,34 @@ window.Dash = window.Dash || {};
    * ===================================================================== */
 
   // ---------- Title ----------
-  // Only the name and Spain's coat of arms, which builds itself piece by piece
-  // in front of a dotted Spain in the flag's colours.
   function titleSlide() {
-    const art = h("div", { class: "sp-title-art" });
-    const letters = "Spanien".split("").map((ch, i) => h("span", { class: "sp-letter", style: { "--i": i + 6 } }, ch));
+    const map = h("div", { class: "sp-title-map" });
+    const letters = "Spanien".split("").map((ch, i) => h("span", { class: "sp-letter", style: { "--i": i } }, ch));
     const el = h(
       "section",
       { class: "sp-slide sp-slide--title" },
-      art,
       h(
         "div",
         { class: "sp-title-text" },
+        rise("p", "sp-kicker", 0, "STAT · Landeprofil · november 2026"),
         h("h2", { class: "sp-hero" }, letters),
-        h("div", { class: "sp-flagbar", "aria-hidden": "true" }, h("i"), h("i"), h("i")),
-      ),
-    );
-    return {
-      el,
-      draw: () => {
-        const map = h("div", { class: "sp-title-map" });
-        const arms = h("div", { class: "sp-arms-box" });
-        art.replaceChildren(map, arms);
-        drawDotMap(map);
-        drawArms(arms);
-      },
-    };
-  }
-
-  // Spain's coat of arms, drawn simply: Castile, León, Aragon and Navarre in the four
-  // quarters, Granada at the point, the Bourbon oval in the middle, the royal crown
-  // on top and the Pillars of Hercules with "Plus Ultra" on each side.
-  function drawArms(box) {
-    const svg = s("svg", { class: "sp-arms", viewBox: "0 -34 300 294", role: "img", "aria-label": "Spaniens våbenskjold" });
-    box.replaceChildren(svg);
-    const SHIELD = "M60 40H240V170Q240 236 150 252Q60 236 60 170Z";
-    const clip = "spshield" + Math.random().toString(36).slice(2, 8);
-    svg.append(s("defs", null, s("clipPath", { id: clip }, s("path", { d: SHIELD }))));
-
-    // Pillars of Hercules with their ribbons.
-    const pillar = (x, word, side) =>
-      s(
-        "g",
-        { class: "sp-arms-pillar" },
-        s("path", { d: `M${x - 9} 44l3-8h12l3 8zM${x - 6} 36l2-6 4 3 4-3 2 6z`, class: "sp-arms-gold" }),
-        s("rect", { x: x - 14, y: 44, width: 28, height: 11, rx: 2, class: "sp-arms-gold" }),
-        s("rect", { x: x - 9, y: 55, width: 18, height: 168, class: "sp-arms-silver" }),
-        s("rect", { x: x - 16, y: 223, width: 32, height: 13, rx: 2, class: "sp-arms-gold" }),
-        s("path", { d: `M${x - 22} 236h44v6h-44z`, class: "sp-arms-wave" }),
-        s(
-          "g",
-          { transform: `rotate(${side * -14} ${x} 140)` },
-          s(
-            "g",
-            { class: "sp-arms-ribbon" },
-            s("rect", { x: x - 25, y: 131, width: 50, height: 18, rx: 3, class: "sp-arms-red" }),
-            s("text", { x, y: 144, "text-anchor": "middle" }, word),
-          ),
+        rise("p", "sp-hero-sub", 4, "Europas vækstmirakel – set udefra og indefra."),
+        h(
+          "ul",
+          { class: "sp-ticker sp-a", style: { "--d": 6 } },
+          h("li", null, h("b", null, "49,6 mio."), " indbyggere"),
+          h("li", null, "BNP ", h("b", null, "+12,9 %"), " siden 2019"),
+          h("li", null, h("b", null, "20,9 %"), " født i udlandet"),
         ),
-      );
-    const pillars = [pillar(26, "PLUS", 1), pillar(274, "ULTRA", -1)];
-
-    // The four quarters.
-    const castle = s(
-      "g",
-      { transform: "translate(75 57) scale(1.2)" },
-      s("path", { d: "M4 24h42v24H4zM17 8h16v16H17zM4 14h10v10H4zM36 14h10v10H36zM17 4h4v4h-4zM23 4h4v4h-4zM29 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM36 10h4v4h-4zM42 10h4v4h-4z", class: "sp-arms-gold" }),
-      s("path", { d: "M20 48V38a5 5 0 0 1 10 0v10zM23 12h4v6h-4z", class: "sp-arms-blue" }),
+        h("p", { class: "sp-start sp-a", style: { "--d": 8 } }, h("span", { class: "sp-mouse", "aria-hidden": "true" }), "Klik for at starte"),
+      ),
+      map,
     );
-    const lion = s(
-      "g",
-      { transform: "translate(168 54) scale(1.3)", class: "sp-arms-lion" },
-      s("path", { d: "M27 33C38 30 40 18 34 12C32 9 36 6 38 8", class: "sp-arms-limb", "stroke-width": 2.5 }),
-      s("ellipse", { cx: 22, cy: 29, rx: 8, ry: 13, transform: "rotate(-20 22 29)" }),
-      s("circle", { cx: 15, cy: 12, r: 7 }),
-      s("circle", { cx: 10, cy: 14, r: 3.5 }),
-      s("path", { d: "M17 22L7 19M18 27L8 29M23 38L17 48M26 37L31 48", class: "sp-arms-limb", "stroke-width": 4 }),
-      s("path", { d: "M9 6l2-5 2 3 2-3 2 3 2-3 1 5z", class: "sp-arms-gold" }),
-    );
-    const pallets = [70, 90, 110, 130].map((x) => s("rect", { x, y: 135, width: 10, height: 120, class: "sp-arms-red" }));
-    const chains = s(
-      "g",
-      { class: "sp-arms-chain" },
-      s("rect", { x: 157, y: 142, width: 76, height: 100 }),
-      s("path", { d: "M150 175H240M195 135V252M160 140L230 210M230 140L160 210" }),
-    );
-    const quarters = [
-      [s("g", null, s("rect", { x: 60, y: 40, width: 90, height: 95, class: "sp-arms-red" }), castle), -1, -1],
-      [s("g", null, s("rect", { x: 150, y: 40, width: 90, height: 95, class: "sp-arms-silver" }), lion), 1, -1],
-      [s("g", null, s("rect", { x: 60, y: 135, width: 90, height: 120, class: "sp-arms-gold" }), ...pallets), -1, 1],
-      [s("g", null, s("rect", { x: 150, y: 135, width: 90, height: 120, class: "sp-arms-red" }), chains, s("circle", { cx: 195, cy: 175, r: 6, class: "sp-arms-green" })), 1, 1],
-    ];
-    const granada = s(
-      "g",
-      null,
-      s("path", { d: "M150 196Q160 230 188 243Q150 258 112 243Q140 230 150 196Z", class: "sp-arms-silver" }),
-      s("path", { d: "M150 226c-3-6-9-6-11-3M150 226c3-6 9-6 11-3", class: "sp-arms-leaf" }),
-      s("circle", { cx: 150, cy: 234, r: 7, class: "sp-arms-red" }),
-      s("path", { d: "M147 227l3-4 3 4z", class: "sp-arms-red" }),
-    );
-    const field = s("g", { "clip-path": `url(#${clip})` }, ...quarters.map((q) => q[0]), granada);
-
-    const FLEUR = "M0-7C2-4 2-1 0 2C-2-1-2-4 0-7ZM-1 2C-4-2-7 0-5 3C-4 1-2 2-1 3ZM1 2C4-2 7 0 5 3C4 1 2 2 1 3ZM-4 3H4V4.5H-4ZM-1 4.5L0 7 1 4.5Z";
-    const oval = s(
-      "g",
-      { class: "sp-arms-oval" },
-      s("ellipse", { cx: 150, cy: 135, rx: 25, ry: 30, class: "sp-arms-red" }),
-      s("ellipse", { cx: 150, cy: 135, rx: 19.5, ry: 24.5, class: "sp-arms-blue" }),
-      ...[[142, 126], [158, 126], [150, 146]].map(([x, y]) => s("path", { d: FLEUR, transform: `translate(${x} ${y}) scale(1.05)`, class: "sp-arms-gold" })),
-    );
-    const outline = s("path", { d: SHIELD, class: "sp-arms-outline" });
-
-    const crown = s(
-      "g",
-      { class: "sp-arms-crown" },
-      s("path", { d: "M84 26C90-2 138-6 150 4C162-6 210-2 216 26M117 26C120 8 140 2 150 4C160 2 180 8 183 26M150 4V26", class: "sp-arms-arch" }),
-      s("rect", { x: 76, y: 24, width: 148, height: 16, rx: 4, class: "sp-arms-gold" }),
-      ...[96, 123, 150, 177, 204].map((x, i) => s("circle", { cx: x, cy: 32, r: 3.4, class: i % 2 ? "sp-arms-blue" : "sp-arms-red" })),
-      s("circle", { cx: 150, cy: -5, r: 8, class: "sp-arms-blue" }),
-      s("path", { d: "M148-30h4v14h-4zM143-26h14v4h-14z", class: "sp-arms-gold" }),
-    );
-
-    // A soft shine that runs across the shield once it is built.
-    const shine = s("rect", { x: -60, y: 20, width: 40, height: 260, class: "sp-arms-shine", transform: "skewX(-20)" });
-    const shineBox = s("g", { "clip-path": `url(#${clip})` }, shine);
-
-    svg.append(...pillars, field, oval, outline, shineBox, crown);
-
-    // Build it: pillars rise, the quarters slide into place, then Granada, the oval and the crown.
-    const spring = "cubic-bezier(0.34, 1.56, 0.64, 1)";
-    pillars.forEach((p, i) => play(p, [{ opacity: 0, transform: "translateY(60px)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 150 + i * 120 }));
-    play(outline, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 250 });
-    quarters.forEach(([g, dx, dy], i) => play(g, [{ opacity: 0, transform: `translate(${dx * 70}px, ${dy * 70}px)` }, { opacity: 1, transform: "none" }], { duration: 800, delay: 350 + i * 150, easing: EASE }));
-    play(granada, [{ opacity: 0, transform: "translateY(40px)" }, { opacity: 1, transform: "none" }], { duration: 700, delay: 1000 });
-    play(oval, [{ opacity: 0, transform: "scale(0) rotate(-120deg)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 1200, easing: spring });
-    play(crown, [{ opacity: 0, transform: "translateY(-80px)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 1500, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
-    svg.querySelectorAll(".sp-arms-ribbon").forEach((r, i) => play(r, [{ opacity: 0, transform: "scaleX(0)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 1900 + i * 150, easing: spring }));
-    play(shine, [{ transform: "skewX(-20deg) translateX(0)" }, { transform: "skewX(-20deg) translateX(420px)" }], { duration: 1300, delay: 2400, easing: "ease-in-out", fill: "both" });
+    return { el, draw: (anim) => drawDotMap(map, anim) };
   }
 
   // Spain as dots, coloured like the flag (red, yellow, red), waving gently.
-  function drawDotMap(box) {
+  function drawDotMap(box, anim) {
     const W = 330, H = 260, step = 9;
     const svg = s("svg", { class: "sp-dotmap", viewBox: `-6 -6 ${W + 12} ${H + 12}`, "aria-hidden": "true" });
     box.replaceChildren(svg);
@@ -660,6 +547,10 @@ window.Dash = window.Dash || {};
         easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
       });
     });
+    // Madrid
+    const madrid = s("g", { class: "sp-madrid" }, s("circle", { cx: 160, cy: 118, r: 6 }), s("circle", { cx: 160, cy: 118, r: 6, class: "sp-pulse" }));
+    svg.append(madrid);
+    play(madrid, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1500 });
     box.classList.toggle("is-waving", !reduced());
   }
 
