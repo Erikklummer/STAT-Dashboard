@@ -31,3 +31,50 @@
   --font-heading:'Roboto Mono', monospace;
   --font-number:'Roboto Slab', serif;
 }
+
+/* V2: Quiet Desk (frosted glass on a cool blue-grey desk; ink for what is picked)
+   Inspired by github.com/duanebester/quiet-desk. Inter for everything, numbers
+   in tabular figures. Big soft corners, white "light edges" on glass.
+   Usage: <html data-palette="quiet" data-mode="light">
+   Extra names this palette adds (used by css/quiet-desk.css):
+   --tray  = the big recessed panels the cards sit on
+   --edge  = the thin light edge round glass cards
+   --glow  = the soft light that follows the pointer over glass */
+[data-palette="quiet"][data-mode="light"] {
+  color-scheme: light;
+  --bg:#E2EDF2; --tray:#D6E4EB; --panel:#EAF3F7; --surface:#EEF5F9; --raised:#DCE8EE; --border:#CCDCE5;
+  --edge:#F7FCFF; --glow:rgb(255 255 255 / 0.62);
+  --text:#151E33; --muted:#435763; --fill:#151E33; --on-fill:#F6FBFE; --accent:#2D5A8C;
+  --tick-off:#C2D3DD; --up:#1D7A4B;
+  --final-bg:#D9EFE2; --final:#1D6B40; --provisional-bg:#DDE5F6; --provisional:#34508F;
+  --estimate-bg:#F6E9D6; --estimate:#7E4A0E; --revised-bg:#F5DEDF; --revised:#A8333A;
+  --c1:#2F5FB3; --c2:#C0731A; --c3:#12867A; --c4:#C0435F; --c5:#6D55C0;
+  --series-6:#2E8A3E; --series-7:#BF4D1C; --series-8:#6B7A88;
+  --series-9:#8B6038; --series-10:#A83C94; --series-11:#6B7F1A; --series-12:#2C6E8C;
+  --map-none:#CEDCE4;
+  --map-1:#F8D6D1; --map-2:#EFA79C; --map-3:#DE7168; --map-4:#A3262E; --map-5:#4E1766;
+  --map-nodata:#BCCBD5; --map-nodata-bg:#E6EFF4;
+}
+[data-palette="quiet"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg:#0D141C; --tray:#121C27; --panel:#141F2A; --surface:#192533; --raised:#22303F; --border:#263646;
+  --edge:rgb(255 255 255 / 0.07); --glow:rgb(160 200 230 / 0.10);
+  --text:#E8F0F6; --muted:#97AABA; --fill:#E8F0F6; --on-fill:#151E33; --accent:#8FB4E8;
+  --tick-off:#2C3C4D; --up:#5FCF8E;
+  --final-bg:#14301F; --final:#7FD8A0; --provisional-bg:#1E2A4A; --provisional:#AFC2FF;
+  --estimate-bg:#35280F; --estimate:#F0BC6A; --revised-bg:#3A1C20; --revised:#F2959A;
+  --c1:#7AA2F0; --c2:#E0A14A; --c3:#3FC0B0; --c4:#EE7F97; --c5:#A991F0;
+  --series-6:#5CBF6A; --series-7:#E2794B; --series-8:#93A2B0;
+  --series-9:#C99A6C; --series-10:#E07FD0; --series-11:#B2C552; --series-12:#72B6D6;
+  --map-none:#2A3846;
+  --map-1:#4F2427; --map-2:#7F2F31; --map-3:#B5423E; --map-4:#E56A5C; --map-5:#B57BF2;
+  --map-nodata:#33424F; --map-nodata-bg:#16212C;
+}
+[data-palette="quiet"] {
+  --radius:20px;
+  --font-body:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-number:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
+  --map-below: var(--map-none);
+}
