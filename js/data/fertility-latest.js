@@ -5,9 +5,12 @@
  * statistics office or health / interior ministry. The 2026 numbers cover only
  * the first months of the year (3 to 11, by country), so they are estimates.
  *
- * The "Over time" fertility chart uses these for 2024 and later, and the World
- * Bank for every year before (see js/data.js). A null is a year the table
- * leaves empty; the World Bank's number (if any) is used then.
+ * Used on every fertility tab for 2024 and later:
+ *  - Over time: these years, and the World Bank for every year before (js/data.js).
+ *    A null is a year the table leaves empty; the World Bank's number is used then.
+ *  - Standardised reference point: these years after the UN's (js/milestones.js).
+ *  - Decline map: each country's newest number here is its "latest national
+ *    figure" (bottom of this file), replacing the older one in js/config.js.
  *
  * Left out on purpose:
  *  - Kuwait, Saudi Arabia, the UAE and Oman: the table counts only their own
@@ -130,3 +133,24 @@ Dash.FERTILITY_LATEST = {
     PHL: [1.68, 1.68, 1.85],
   },
 };
+
+// The map's "latest national figure" (Dash.LATEST_NATIONAL_FERTILITY in
+// js/config.js): each country's newest number in this table wins; countries
+// not in the table keep theirs.
+(function () {
+  const t = Dash.FERTILITY_LATEST;
+  const list = (Dash.LATEST_NATIONAL_FERTILITY = Dash.LATEST_NATIONAL_FERTILITY || {});
+  const lastYear = t.years[t.years.length - 1];
+  Object.entries(t.values).forEach(([code, values]) => {
+    for (let i = values.length - 1; i >= 0; i--) {
+      if (values[i] == null) continue;
+      const year = t.years[i];
+      list[code] = {
+        year,
+        value: values[i],
+        source: "National statistics, collected by @BirthGauge" + (year === lastYear ? " (first months of " + year + " only)" : ""),
+      };
+      return;
+    }
+  });
+})();
