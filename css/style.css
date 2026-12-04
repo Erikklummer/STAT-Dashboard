@@ -1812,11 +1812,16 @@ theme-switch:not(:defined) {
   opacity: 0.55;
 }
 
-/* ---------- Topic transitions (View Transitions API) ----------
- * Changing topic swaps the right-hand content inside a view transition:
- * the old topic lifts away and fades, the new one rises in. Going to a topic
- * further down the sidebar moves up; going back up moves down.
+/* ---------- Topic transitions: "flow" (View Transitions API) ----------
+ * Changing topic or tab swaps the right-hand content inside a view
+ * transition (started in js/motion.js). The "flow" look: the old page
+ * shoots off sideways through a strong motion blur, the new one slides in
+ * from the other side and comes into focus. Going to a topic further down
+ * the sidebar, or a tab further right, flows to the left (forward); going
+ * back flows to the right. About 0.45 seconds in all.
  * The sidebar isn't part of the slide: it stays live, so its highlight glides.
+ * (Browsers only allow plain blur() here, not a one-direction blur, so the
+ * blur is paired with a small sideways stretch to read as speed.)
  */
 .content {
   view-transition-name: topic-content;
@@ -1830,36 +1835,44 @@ theme-switch:not(:defined) {
 }
 
 ::view-transition-group(topic-content) {
-  animation-duration: 300ms;
+  animation-duration: 450ms;
   animation-timing-function: var(--ease-out);
 }
 
-@keyframes topic-out-up {
+/* The leaving page: speeds up as it goes (a quick ease-in). */
+@keyframes flow-out-left {
   to {
     opacity: 0;
-    transform: translateY(-12px);
-    filter: blur(4px);
+    transform: translateX(-14%) scaleX(1.06);
+    filter: blur(18px);
   }
 }
-@keyframes topic-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
-  }
-}
-@keyframes topic-out-down {
+@keyframes flow-out-right {
   to {
     opacity: 0;
-    transform: translateY(12px);
-    filter: blur(4px);
+    transform: translateX(14%) scaleX(1.06);
+    filter: blur(18px);
   }
 }
-@keyframes topic-in-down {
+/* The arriving page: fast at first, then settles (a strong ease-out). */
+@keyframes flow-in-from-right {
   from {
     opacity: 0;
-    transform: translateY(-12px);
-    filter: blur(4px);
+    transform: translateX(14%) scaleX(1.06);
+    filter: blur(18px);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes flow-in-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-14%) scaleX(1.06);
+    filter: blur(18px);
+  }
+  60% {
+    opacity: 1;
   }
 }
 @keyframes topic-fade-out {
@@ -1872,19 +1885,39 @@ theme-switch:not(:defined) {
     opacity: 0;
   }
 }
+/* The calm version (less motion): a crossfade through a light blur. */
+@keyframes topic-blur-out {
+  to {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+@keyframes topic-blur-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Cut the slide off at the content's left and right edges, so the
+   * blurred page never smears over the sidebar. */
+  ::view-transition-group(topic-content) {
+    clip-path: inset(-100vh 0);
+  }
   ::view-transition-old(topic-content) {
-    animation: 150ms var(--ease-out) both topic-out-up;
+    transform-origin: center;
+    animation: 260ms cubic-bezier(0.55, 0, 1, 0.45) both flow-out-left;
   }
   ::view-transition-new(topic-content) {
-    animation: 300ms var(--ease-out) both topic-in-up;
+    transform-origin: center;
+    animation: 450ms var(--ease-out) 40ms both flow-in-from-right;
   }
   html:active-view-transition-type(backward)::view-transition-old(topic-content) {
-    animation-name: topic-out-down;
+    animation-name: flow-out-right;
   }
   html:active-view-transition-type(backward)::view-transition-new(topic-content) {
-    animation-name: topic-in-down;
+    animation-name: flow-in-from-left;
   }
 }
 
@@ -1901,16 +1934,16 @@ html:active-view-transition-type(theme)::view-transition-new(topic-content) {
   animation: 240ms ease both topic-fade-in;
 }
 
-/* Less motion: nothing slides or blurs, the topics simply cross-fade. */
+/* Less motion: nothing slides, the topics cross-fade through a light blur. */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*) {
     animation: none !important;
   }
   ::view-transition-old(topic-content) {
-    animation: 150ms ease both topic-fade-out;
+    animation: 200ms ease both topic-blur-out;
   }
   ::view-transition-new(topic-content) {
-    animation: 200ms ease both topic-fade-in;
+    animation: 300ms ease both topic-blur-in;
   }
 }
 
