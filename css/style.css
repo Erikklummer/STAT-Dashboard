@@ -4968,6 +4968,7 @@ h3,
    tinted with the accent (stronger = more people), and the picked country
    in the selected-state blue. The flow lines and droplets use the accent. */
 [data-palette] {
+  --im-loss: var(--down);
   --im-sea: var(--surface);
   --im-land: color-mix(in srgb, var(--raised) 70%, var(--surface));
   --im-pickable: color-mix(in srgb, var(--border-strong) 45%, var(--raised));
@@ -5050,6 +5051,11 @@ h3,
 
 .im-land path.is-origin {
   fill: color-mix(in srgb, var(--im-origin) var(--im-tint, 20%), var(--im-land));
+}
+
+/* Net view: countries more people moved away to than came from. */
+.im-land path.is-loss {
+  fill: color-mix(in srgb, var(--im-loss) 30%, var(--im-land));
 }
 
 .im-land path.is-dest {
@@ -5139,12 +5145,38 @@ h3,
   text-align: center;
 }
 
-.im-wide {
+/* Zoom in, zoom out and "Whole map", in the map's top right corner. */
+.im-map-tools {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+
+.im-map-tools .button {
   background: var(--surface);
+}
+
+.im-zoom {
+  min-width: 34px;
+  justify-content: center;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+/* Drag to move around (mouse and pen). */
+.im-map {
+  cursor: grab;
+}
+
+.im-map.is-dragging {
+  cursor: grabbing;
+}
+
+.im-map.is-dragging .im-land path {
+  pointer-events: none;
 }
 
 .im-map-empty[hidden],
@@ -5362,6 +5394,14 @@ h3,
 .im-top-note {
   color: var(--text-secondary);
   font-size: 0.75rem;
+}
+
+.im-loss-title {
+  margin-top: 6px;
+}
+
+.im-loss .im-top-value {
+  color: var(--down);
 }
 
 .im-pie {
