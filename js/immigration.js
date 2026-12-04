@@ -117,7 +117,10 @@ window.Dash = window.Dash || {};
   function flowsOf(code) {
     const rec = record(code);
     const part = rec && rec[state.kind];
-    if (!part) return { missing: "No figures for " + nameOf(code) + " in the sources this page uses." };
+    if (!part) {
+      const what = state.kind === "asylum" ? "asylum applications" : "immigrants by country of origin";
+      return { missing: "No figures on " + what + " for " + nameOf(code) + " in the sources this page uses." };
+    }
     return part;
   }
   function originsOf(part) {
@@ -127,7 +130,8 @@ window.Dash = window.Dash || {};
       .sort((a, b) => b[1] - a[1]);
   }
   const period = (part) => (part.first === part.last ? String(part.first) : part.first + "–" + part.last);
-  const yearsIn = (part) => part.last - part.first + 1;
+  // How many years have a figure (a source can skip a year; the note then says so).
+  const yearsIn = (part) => (part.years ? Object.keys(part.years).length : part.last - part.first + 1);
 
   // ---------- Building the page (once) ----------
 
@@ -519,7 +523,7 @@ window.Dash = window.Dash || {};
     const pop = rec.population;
     const tiles = [];
     if (!part.missing) {
-      tiles.push(tile("Arrivals since 2020", nf.format(part.total), k.noun + ", " + period(part)));
+      tiles.push(tile("Since 2020", nf.format(part.total), k.noun + ", " + period(part)));
       if (pop && pop.value) {
         const perYear = (part.total / yearsIn(part) / pop.value) * 1000;
         tiles.push(tile("Per 1,000 inhabitants", nf1.format(perYear), "a year on average, " + period(part)));
@@ -545,8 +549,12 @@ window.Dash = window.Dash || {};
               '</span><span class="im-top-bar" style="--w:' + ((n / max) * 100).toFixed(1) + '%"></span></li>',
           )
           .join("") +
-        (part.unknown ? '<li class="im-top-note">Country not stated: ' + nf.format(part.unknown) + "</li>" : "");
+        (part.noBreakdown ? '<li class="im-none">' + esc(part.noBreakdown) + "</li>" : "") +
+        (part.others && top.length ? '<li class="im-top-note">Smaller countries, not listed one by one: ' + nf.format(part.others) + "</li>" : "") +
+        (part.unknown && !part.noBreakdown ? '<li class="im-top-note">Country not stated or not broken down by the source: ' + nf.format(part.unknown) + "</li>" : "");
 
+    // The pie is about all immigrants, so say so when the asylum view is on.
+    $("im-pie-title").textContent = state.kind === "asylum" ? "Why immigrants came (all immigrants, not only asylum seekers)" : "Why immigrants came";
     renderPie(rec.reasons);
     renderSources(rec, part);
   }
@@ -599,12 +607,12 @@ window.Dash = window.Dash || {};
   function renderSources(rec, part) {
     const items = [];
     const link = (s) => (s.sourceUrl ? '<a href="' + esc(s.sourceUrl) + '" target="_blank" rel="noopener">' + esc(s.source) + "</a>" : esc(s.source));
-    if (part && !part.missing) items.push("<li><b>" + esc(kindOf(state.kind).label) + "</b>: " + link(part) + ", " + period(part) + (part.note ? ". " + esc(part.note) : "") + "</li>");
+    if (part && !part.missing) items.push("<li><b>" + esc(kindOf(state.kind).label) + "</b>: " + link(part) + ", " + period(part) + ". " + esc(part.note || "") + "</li>");
     else items.push("<li><b>" + esc(kindOf(state.kind).label) + "</b>: " + esc(part.missing) + "</li>");
     if (rec.population) items.push("<li><b>Population</b>: " + link(rec.population) + ", " + rec.population.year + "</li>");
     else items.push("<li><b>Population</b>: no figure</li>");
-    if (rec.reasons && !rec.reasons.missing) items.push("<li><b>Reasons</b>: " + link(rec.reasons) + ", " + period(rec.reasons) + "</li>");
-    else items.push("<li><b>Reasons</b>: " + esc((rec.reasons && rec.reasons.missing) || "no figures") + "</li>");
+    if (rec.reasons && !rec.reasons.missing) items.push("<li><b>Why they came</b>: " + link(rec.reasons) + ", " + period(rec.reasons) + "</li>");
+    else items.push("<li><b>Why they came</b>: no figures</li>");
     $("im-src").innerHTML = items.join("");
   }
 
@@ -636,14 +644,16 @@ window.Dash = window.Dash || {};
       ? "No figures"
       : nf.format(part.total) + " " + k.noun + ", " + period(part) + ", by " + (part.by || "country of origin") + ". Line thickness shows the number of people.";
     const drawn = origins.filter(([, n], i) => i < MAX_LINES && n >= (origins[0] ? origins[0][1] : 0) * MIN_SHARE).length;
-    $("im-map-note").textContent = part.missing
-      ? ""
-      : origins.length > drawn
-        ? "The " + drawn + " biggest countries of origin are drawn; " + (origins.length - drawn) + " smaller ones are too small to see but are counted in the total."
-        : "";
+    const notes = [];
+    if (!part.missing) {
+      if (part.note) notes.push(part.note);
+      if (origins.length > drawn) notes.push("The " + drawn + " biggest countries of origin are drawn; the smaller ones are too thin to see but are counted in the numbers.");
+    }
+    $("im-map-note").textContent = notes.join(" ");
     const empty = $("im-map-empty");
-    empty.hidden = !part.missing;
-    empty.textContent = part.missing ? part.missing : "";
+    const emptyText = part.missing || part.noBreakdown || "";
+    empty.hidden = !emptyText;
+    empty.textContent = emptyText;
     renderKey(part, origins);
     paintLand();
     renderSide();
