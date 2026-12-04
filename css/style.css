@@ -68,11 +68,11 @@
 }
 /* "Above replacement level" on the map: the palette's green (as for rises),
    a touch softer so big areas of it aren't heavy; below it is the quiet grey. */
-[data-palette="ledger"] {
+[data-palette] {
   --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
   --map-below: var(--map-none);
 }
-[data-palette="ledger"][data-mode="dark"] {
+[data-palette][data-mode="dark"] {
   --map-none: #343B46;
   --map-1: #4F2427; --map-2: #7F2F31; --map-3: #B5423E; --map-4: #E56A5C; --map-5: #B57BF2;
   --map-nodata: #3A414C; --map-nodata-bg: #1A1F26;
@@ -4962,7 +4962,7 @@ h3,
    countries you can click a touch darker, the countries people came from
    tinted with the accent (stronger = more people), and the picked country
    in the selected-state blue. The flow lines and droplets use the accent. */
-[data-palette="ledger"] {
+[data-palette] {
   --im-sea: var(--surface);
   --im-land: color-mix(in srgb, var(--raised) 70%, var(--surface));
   --im-pickable: color-mix(in srgb, var(--border-strong) 45%, var(--raised));
@@ -4971,7 +4971,7 @@ h3,
   --im-line: var(--c1);
   --im-drop: var(--fill);
 }
-[data-palette="ledger"][data-mode="dark"] {
+[data-palette][data-mode="dark"] {
   --im-land: color-mix(in srgb, var(--raised) 60%, var(--surface));
   --im-pickable: color-mix(in srgb, var(--border-strong) 55%, var(--raised));
   --im-line: var(--accent);
@@ -5276,6 +5276,7 @@ h3,
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--surface-muted);
+  container-type: inline-size;
 }
 
 .im-tile-label,
@@ -5286,12 +5287,13 @@ h3,
 
 .im-tile-value {
   font-family: var(--font-number, inherit);
-  font-size: 1.5rem;
+  /* Shrinks a little in narrow tiles so a number like 5,426,982 stays on one line. */
+  font-size: min(1.5rem, 16cqi);
   font-weight: 500;
   line-height: 1.2;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .im-tile-value.im-none {
