@@ -400,9 +400,8 @@ Dash.TOPICS = [
     metrics: ["fertility_rate"],
     // A Countries / Regions switch above the chart (see REGIONS above).
     regions: true,
-    // The chart's up-and-down axis always starts at zero, with some room at the
-    // top, so differences look their true size instead of zoomed in.
-    zoomOut: true,
+    // No zoomOut (Erik, Dec 2026): the axis fits the lines so the differences
+    // between countries are easy to see. "Start axis at zero" is in the settings.
   },
   {
     // A world map of how much fertility fell in each country over ten years.

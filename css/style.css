@@ -943,6 +943,11 @@ theme-switch:not(:defined) {
   min-height: 320px;
 }
 
+/* The main line chart grows with the window, so wide screens don't give a long, flat strip. */
+.line-card:not(.is-split) .chart-box {
+  min-height: clamp(320px, 52vh, 560px);
+}
+
 /* "Two charts": two shorter charts on top of each other. */
 .line-card.is-split .chart-box {
   flex: 1 1 0;
