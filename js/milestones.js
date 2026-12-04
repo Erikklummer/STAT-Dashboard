@@ -193,6 +193,25 @@ window.Dash = window.Dash || {};
       .filter((p) => p.cross);
   }
 
+  // The up-and-down range that fits the coloured lines (not the faint ones)
+  // between x = from and x = to, with a little room, in steps of 10%.
+  function fitRange(series, from, to) {
+    let lo = 0;
+    let hi = 0;
+    series.forEach((s) =>
+      s.data.forEach((p) => {
+        if (p.y == null || p.x < from || p.x > to) return;
+        lo = Math.min(lo, p.y);
+        hi = Math.max(hi, p.y);
+      })
+    );
+    const pad = Math.max(5, (hi - lo) * 0.08);
+    // A round step, so the axis ends on a labelled line (e.g. −60% to +100% in 20s).
+    const span = hi - lo + 2 * pad;
+    const step = span <= 60 ? 10 : span <= 120 ? 20 : span <= 250 ? 50 : 100;
+    return { min: Math.floor((lo - pad) / step) * step, max: Math.ceil((hi + pad) / step) * step, step };
+  }
+
   // The change in births per woman from the year it passed (year 0), in percent.
   function changeFrom(code, year, k) {
     const base = fertilityAt(code, year);
@@ -368,6 +387,8 @@ window.Dash = window.Dash || {};
     const yearMode = isYearMode();
     const center = state.threshold;
     const t = yearMode ? String(center) : money(center);
+    const xMax = yearMode ? Math.min(YEARS_AFTER, lastYear() - center) : YEARS_AFTER;
+    const yRange = fitRange(series.filter((s) => !s.context), -YEARS_BEFORE, xMax);
     const yearsText = (n) => n + (n === 1 ? " year" : " years");
     Dash.drawLineChart(
       canvas,
@@ -377,7 +398,12 @@ window.Dash = window.Dash || {};
       {
         min: -YEARS_BEFORE,
         // A year: up to the last year with numbers.
-        max: yearMode ? Math.min(YEARS_AFTER, lastYear() - center) : YEARS_AFTER,
+        max: xMax,
+        // Up and down: just the picked lines and the typical one, so they fill
+        // the chart; the faint background lines that go further are cut off.
+        yMin: yRange.min,
+        yMax: yRange.max,
+        yStep: yRange.step,
         labels: true,
         smooth: true,
         lineWidth: 2,
