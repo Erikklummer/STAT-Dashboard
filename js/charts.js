@@ -617,7 +617,9 @@ window.Dash = window.Dash || {};
       ds.order = s.context ? 10 : 0; // background lines are drawn first, under the others
       // Grey up to view.greyBefore, the line's own colour after it. With
       // view.highlight, the line under the pointer is all colour and the rest fade.
-      const grey = view.greyBefore != null ? Dash.cssColor("--border-strong") : null;
+      // The "before" grey: the muted text colour, half see-through (--border-strong is
+      // the text colour itself in some designs, far too strong for lines).
+      const grey = view.greyBefore != null ? withAlpha(Dash.cssColor("--muted"), 0.5) : null;
       const own = s.context ? withAlpha(s.color, 0.35) : s.color;
       const strong = s.context ? Dash.cssColor("--text") : s.color;
       ds.borderColor = own;
