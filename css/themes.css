@@ -78,3 +78,51 @@
   --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
   --map-below: var(--map-none);
 }
+
+/* V3: Juice (Erik's design made in Juice, Dec 2026)
+   An editorial look: white paper, thin grey rules, square corners, serif
+   titles (Newsreader) over Inter, and one dark green accent.
+   Usage: <html data-palette="juice" data-mode="light">
+   The component layer is css/juice.css. Extra names this palette adds:
+   --plot  = the slightly different paper behind a chart
+   --rule  = the light hairlines between things
+   --tint  = a pale wash of the green, for a highlighted row */
+[data-palette="juice"][data-mode="light"] {
+  color-scheme: light;
+  --bg:#FFFFFF; --panel:#FCFAFC; --surface:#FFFFFF; --raised:#F4F4F4; --border:#DDDDDD;
+  --plot:#FCFCFC; --rule:#EEEEEE; --tint:#EDF3F0;
+  --text:#222222; --muted:#6F6F6F; --fill:#143628; --on-fill:#FFFFFF; --accent:#2D6A4F;
+  --tick-off:#CFCFCF; --up:#2D7A4F;
+  --final-bg:#E3F0E8; --final:#1F5E3D; --provisional-bg:#E4E8F2; --provisional:#3A4E80;
+  --estimate-bg:#F6ECDD; --estimate:#7E4A0E; --revised-bg:#F6E1E0; --revised:#A8333A;
+  --c1:#2D6A4F; --c2:#B8741F; --c3:#3C5E95; --c4:#B04A4A; --c5:#6E4E96;
+  --series-6:#3E8C8A; --series-7:#C25A2C; --series-8:#6B6B6B;
+  --series-9:#8B6038; --series-10:#A3477F; --series-11:#6B7F1A; --series-12:#2C6E8C;
+  --map-none:#E2E2E2;
+  --map-1:#F8D6D1; --map-2:#EFA79C; --map-3:#DE7168; --map-4:#A3262E; --map-5:#4E1766;
+  --map-nodata:#CFCFCF; --map-nodata-bg:#F4F4F4;
+}
+[data-palette="juice"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg:#141514; --panel:#1B1D1B; --surface:#171917; --raised:#232623; --border:#2E332E;
+  --plot:#171917; --rule:#252925; --tint:#1F2D25;
+  --text:#ECEEEC; --muted:#9AA19A; --fill:#52B788; --on-fill:#0E1A13; --accent:#74C69D;
+  --tick-off:#3A403A; --up:#6FCF97;
+  --final-bg:#16301F; --final:#7FD8A0; --provisional-bg:#1E2A4A; --provisional:#AFC2FF;
+  --estimate-bg:#35280F; --estimate:#F0BC6A; --revised-bg:#3A1C20; --revised:#F2959A;
+  --c1:#52B788; --c2:#E0A14A; --c3:#7FA3E0; --c4:#EE7F7A; --c5:#B497E0;
+  --series-6:#5FB8B5; --series-7:#E2794B; --series-8:#9AA09A;
+  --series-9:#C99A6C; --series-10:#E07FC0; --series-11:#B2C552; --series-12:#72B6D6;
+  --map-none:#2E332E;
+  --map-1:#4F2427; --map-2:#7F2F31; --map-3:#B5423E; --map-4:#E56A5C; --map-5:#B57BF2;
+  --map-nodata:#3A403A; --map-nodata-bg:#1B1D1B;
+}
+[data-palette="juice"] {
+  --radius:0px;
+  --font-body:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-number:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif:'Newsreader', Georgia, 'Times New Roman', serif;
+  --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
+  --map-below: var(--map-none);
+}
