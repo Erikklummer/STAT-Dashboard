@@ -666,6 +666,9 @@ window.Dash = window.Dash || {};
         y: {
           // "Log scale" makes equal steps mean equal growth, so small countries aren't squashed flat.
           type: view.log ? "logarithmic" : "linear",
+          // view.yMin / view.yMax: fixed ends (lines outside them are cut off).
+          min: view.yMin == null ? undefined : view.yMin,
+          max: view.yMax == null ? undefined : view.yMax,
           beginAtZero: Boolean(view.zero) && !view.log,
           // "Zoomed out" topics: some empty room above the highest line.
           grace: view.roomy && !view.log ? "15%" : 0,
@@ -674,7 +677,7 @@ window.Dash = window.Dash || {};
           suggestedMax: reference ? reference.value : undefined,
           grid: { color: t.grid },
           border: { display: false },
-          ticks: { color: t.textSecondary, font: numberFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: 6 },
+          ticks: { color: t.textSecondary, font: numberFont(), callback: (v) => Dash.formatValue(v, format), maxTicksLimit: view.yStep ? 12 : 6, stepSize: view.yStep || undefined },
           // A fixed width (when asked) lines up the years of two charts on top of each other.
           afterFit: view.yWidth ? (scale) => (scale.width = view.yWidth) : undefined,
         },
