@@ -197,7 +197,7 @@
       const from = params.get("from");
       Dash.fertilityMap.setYear(from === "latest" ? "latest" : Number(from));
     }
-    // The GDP amount on the "Fertility as countries get richer" page (#passed=10000).
+    // The GDP amount on the "Standardised reference point" fertility page (#passed=10000).
     if (params.has("passed")) Dash.milestones.setThreshold(Number(params.get("passed")));
     if (params.has("center")) Dash.milestones.setThreshold(Number(params.get("center")));
     // The "Above replacement level" button on the map (#above=1).
