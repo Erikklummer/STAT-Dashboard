@@ -208,7 +208,7 @@ window.Dash = window.Dash || {};
     const pad = Math.max(5, (hi - lo) * 0.08);
     // A round step, so the axis ends on a labelled line (e.g. −60% to +100% in 20s).
     const span = hi - lo + 2 * pad;
-    const step = span <= 60 ? 10 : span <= 120 ? 20 : span <= 250 ? 50 : 100;
+    const step = span <= 60 ? 10 : span <= 200 ? 20 : span <= 400 ? 50 : 100;
     return { min: Math.floor((lo - pad) / step) * step, max: Math.ceil((hi + pad) / step) * step, step };
   }
 
