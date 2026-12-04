@@ -62,7 +62,9 @@ window.Dash = window.Dash || {};
 
   // The palette's font for numbers (used for the axis labels).
   function numberFont() {
-    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-number").trim();
+    const styles = getComputedStyle(document.documentElement);
+    // --font-axis (if the palette has one) is for axis labels; else the numbers font.
+    const family = styles.getPropertyValue("--font-axis").trim() || styles.getPropertyValue("--font-number").trim();
     return { family: family || baseFont().family, size: 12 };
   }
 

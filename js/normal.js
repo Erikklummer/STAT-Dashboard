@@ -599,7 +599,7 @@ window.Dash = window.Dash || {};
     // Name labels at the top, in as many rows as needed so they don't overlap.
     const styles = getComputedStyle(document.documentElement);
     const bodyFont = styles.getPropertyValue("--font-body").trim() || "sans-serif";
-    const numberFont = styles.getPropertyValue("--font-number").trim() || bodyFont;
+    const numberFont = styles.getPropertyValue("--font-axis").trim() || styles.getPropertyValue("--font-number").trim() || bodyFont;
     const ctx = drawChart.ctx || (drawChart.ctx = document.createElement("canvas").getContext("2d"));
     ctx.font = "600 12px " + bodyFont;
     const sorted = [...state.people].sort((a, b) => a.h - b.h);
@@ -1087,7 +1087,7 @@ window.Dash = window.Dash || {};
     gripGeo = { X, xmin, xmax, m, iw, W };
     const styles = getComputedStyle(document.documentElement);
     const bodyFont = styles.getPropertyValue("--font-body").trim() || "sans-serif";
-    const numberFont = styles.getPropertyValue("--font-number").trim() || bodyFont;
+    const numberFont = styles.getPropertyValue("--font-axis").trim() || styles.getPropertyValue("--font-number").trim() || bodyFont;
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.setAttribute("height", H);
 
