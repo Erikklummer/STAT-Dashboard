@@ -33,6 +33,8 @@ window.Dash = window.Dash || {};
     bell: '<path d="M3 19.5h18"/><path d="M3.5 18.5c3 0 4.5-1.5 5.8-6.5C10.4 7.6 11 5.5 12 5.5s1.6 2.1 2.7 6.5c1.3 5 2.8 6.5 5.8 6.5"/><path d="M12 8v11.5" stroke-dasharray="1.5 2"/>',
     // Spain: a slide on a screen, with a play mark
     slides: '<rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M12 16.5V20M8.5 20h7"/><path d="m10.5 8.2 3.6 2.3-3.6 2.3V8.2Z"/>',
+    // Immigration: two curved lines running into a dot
+    flow: '<circle cx="18" cy="17" r="2.5"/><path d="M3.5 6.5c5.5 0 10 3.5 12.6 8.6"/><path d="M4 15c4-1.6 7.8-.6 11.2 1.2"/><path d="m12.7 13.9 3.4 1.2.6-3.6"/>',
     // Pre-made: a line going down
     trendDown: '<path d="M3.5 7 9.5 13l4-4 7 7"/><path d="M20.5 11v5h-5"/>',
     globe:

@@ -1716,6 +1716,9 @@ theme-switch:not(:defined) {
   #ms-amount {
     --segment-anchor: --active-ms-amount;
   }
+  #im-kind {
+    --segment-anchor: --active-im-kind;
+  }
   .segmented button[aria-pressed="true"] {
     anchor-name: var(--segment-anchor);
   }
@@ -4950,5 +4953,488 @@ h3,
     grid-template-areas:
       "chart"
       "settings";
+  }
+}
+
+/* ---------- Immigration flow map (js/immigration.js) ---------- */
+
+/* The map's colours, made from the palette: land in quiet greys, the
+   countries you can click a touch darker, the countries people came from
+   tinted with the accent (stronger = more people), and the picked country
+   in the selected-state blue. The flow lines and droplets use the accent. */
+[data-palette="ledger"] {
+  --im-sea: var(--surface);
+  --im-land: color-mix(in srgb, var(--raised) 70%, var(--surface));
+  --im-pickable: color-mix(in srgb, var(--border-strong) 45%, var(--raised));
+  --im-origin: var(--c2);
+  --im-dest: var(--fill);
+  --im-line: var(--c1);
+  --im-drop: var(--fill);
+}
+[data-palette="ledger"][data-mode="dark"] {
+  --im-land: color-mix(in srgb, var(--raised) 60%, var(--surface));
+  --im-pickable: color-mix(in srgb, var(--border-strong) 55%, var(--raised));
+  --im-line: var(--accent);
+  --im-drop: color-mix(in srgb, var(--accent) 35%, var(--text));
+}
+
+.im-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.im-pick {
+  margin-left: auto;
+}
+
+.im-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 20px;
+}
+
+.im-grid > .card {
+  grid-area: auto;
+}
+
+.im-map-card {
+  gap: 12px;
+}
+
+/* On wide screens the map stays in view while you scroll down the panel. */
+@media (min-width: 1101px) {
+  .im-map-card {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.im-map-card .card-title {
+  flex: none;
+}
+
+.im-map-box {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--im-sea);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.im-map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  touch-action: manipulation;
+}
+
+.im-land path {
+  fill: var(--im-land);
+  stroke: var(--im-sea);
+  stroke-width: 0.35;
+  stroke-linejoin: round;
+}
+
+.im-land path.is-pickable {
+  fill: var(--im-pickable);
+  cursor: pointer;
+}
+
+.im-land path.is-origin {
+  fill: color-mix(in srgb, var(--im-origin) var(--im-tint, 20%), var(--im-land));
+}
+
+.im-land path.is-dest {
+  fill: var(--im-dest);
+}
+
+@media (hover: hover) {
+  .im-land path.is-pickable:not(.is-dest):hover {
+    fill: color-mix(in srgb, var(--im-dest) 35%, var(--im-pickable));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .im-land path {
+    transition: fill 400ms var(--ease-out);
+  }
+}
+
+.im-outline {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.im-lines path {
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: stroke;
+  cursor: default;
+}
+
+.im-grad-start {
+  stop-color: var(--im-line);
+  stop-opacity: 0.22;
+}
+
+.im-grad-end {
+  stop-color: var(--im-line);
+  stop-opacity: 0.62;
+}
+
+/* Pointing at a line (or its country) brings it forward and fades the rest. */
+.im-map.has-hover .im-lines path:not(.is-hover) {
+  opacity: 0.25;
+}
+.im-map.has-hover .im-drops path {
+  opacity: 0.35;
+}
+.im-lines path.is-hover {
+  stroke: var(--im-line);
+}
+
+.im-drops path {
+  fill: none;
+  stroke: var(--im-drop);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.im-dot {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 0.6;
+  pointer-events: none;
+}
+
+.im-pulse {
+  fill: none;
+  stroke: var(--im-line);
+  stroke-width: 0.8;
+  pointer-events: none;
+}
+
+.im-map-empty {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.im-wide {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  background: var(--surface);
+}
+
+.im-map-empty[hidden],
+.im-tip[hidden] {
+  display: none;
+}
+
+.im-tip {
+  position: absolute;
+  z-index: 4;
+  max-width: 260px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  pointer-events: none;
+  font-size: 0.8125rem;
+}
+
+.im-tip-name {
+  font-family: var(--font-heading, inherit);
+  font-weight: 600;
+}
+
+.im-tip-value {
+  font-family: var(--font-number, inherit);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.im-tip-text,
+.im-tip-hint {
+  color: var(--text-secondary);
+}
+
+.im-tip-hint {
+  margin-top: 4px;
+  font-size: 0.75rem;
+}
+
+/* The key under the map: three line thicknesses and the droplets. */
+.im-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.im-key:empty {
+  display: none;
+}
+
+.im-key ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.im-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.im-key line {
+  stroke: var(--im-line);
+  stroke-opacity: 0.6;
+  stroke-linecap: round;
+}
+
+.im-key-drops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.im-key-drop {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--im-drop);
+  box-shadow: 0 0 0 1px var(--im-line);
+}
+
+/* The panel on the right. */
+.im-side {
+  gap: 14px;
+}
+
+.im-side-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.im-side-title {
+  font-family: var(--font-heading, inherit);
+  font-size: 1.25rem;
+}
+
+.im-missing {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--estimate-bg);
+  color: var(--estimate);
+  font-size: 0.875rem;
+}
+
+.im-missing[hidden] {
+  display: none;
+}
+
+.im-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.im-tiles:empty {
+  display: none;
+}
+
+.im-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.im-tile-label,
+.im-tile-sub {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.im-tile-value {
+  font-family: var(--font-number, inherit);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.im-tile-value.im-none {
+  font-size: 0.875rem;
+}
+
+.im-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.im-block-title {
+  margin: 0;
+  font-family: var(--font-heading, inherit);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.im-none {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.im-top {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.im-top li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+
+.im-top-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.im-top-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.im-top-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--im-line) var(--w), var(--surface-muted) var(--w));
+}
+
+.im-top-note {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.im-pie {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.im-pie svg {
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+
+.im-pie path {
+  stroke: var(--panel, var(--surface));
+  stroke-width: 0.8;
+}
+
+.im-pie-key {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.im-pie-key li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.im-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.im-pie-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.im-pie-note {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.im-src {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.im-src b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .im-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .im-map {
+    aspect-ratio: 4 / 3.4;
+  }
+  .im-pick {
+    margin-left: 0;
   }
 }
