@@ -10,8 +10,9 @@
  *
  * The ideas:
  *   - white paper, thin grey rules, square corners, no shadows
- *   - serif titles (Newsreader) over a plain sans (Inter), italic serif
- *     subtitles, and small grey labels in capitals
+ *   - Erik's text style: Roboto Mono for headings, labels and tables,
+ *     Roboto Slab for large numbers, Inter for menus, buttons and running text
+ *   - small grey labels in capitals
  *   - one dark green accent: the bar beside the open topic, the line under
  *     the open tab, and the picked chart settings
  *   - segmented buttons are boxes with a dark outline; the picked one is
@@ -55,29 +56,29 @@
 }
 
 [data-palette="juice"] h1 {
-  font-family: var(--font-serif);
-  font-size: 2.375rem; /* 38px */
-  line-height: 1.16;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-family: var(--font-heading);
+  font-size: 1.875rem; /* 30px */
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.03em;
 }
 
 [data-palette="juice"] .card h2,
 [data-palette="juice"] .custom-view h2 {
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
-  line-height: 1.2;
-  font-weight: 400;
-  letter-spacing: -0.005em;
+  font-family: var(--font-heading);
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 [data-palette="juice"] .settings h2 {
-  font-size: 1.25rem;
+  font-size: 1rem;
 }
 
 /* "Countries 5 of 12" stays a small label, not a title. */
 [data-palette="juice"] .card h2.country-bar-title {
-  font-family: var(--font-body);
+  font-family: var(--font-heading);
   font-size: 0.6875rem;
   line-height: 1.4;
   letter-spacing: 0.05em;
@@ -85,11 +86,23 @@
 
 [data-palette="juice"] .topic-subtitle,
 [data-palette="juice"] .card-sub {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 0.9375rem;
-  line-height: 1.35;
-  color: color-mix(in srgb, var(--text) 62%, var(--bg));
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Large numbers in Roboto Slab (style.css already uses --font-number for
+   them); the small numbers inside chips and options stay Inter. */
+[data-palette="juice"] .chip-value,
+[data-palette="juice"] .opt-value {
+  font-family: var(--font-body);
+}
+
+/* Tables in Roboto Mono, numbers included. */
+[data-palette="juice"] table,
+[data-palette="juice"] table .num,
+[data-palette="juice"] table td b {
+  font-family: var(--font-heading);
 }
 
 [data-palette="juice"] .kpi-value,
@@ -103,8 +116,9 @@
 [data-palette="juice"] .nav-group-label,
 [data-palette="juice"] .setting-label,
 [data-palette="juice"] .country-bar-title,
-[data-palette="juice"] .stat-role {
-  font-family: var(--font-body);
+[data-palette="juice"] .stat-role,
+[data-palette="juice"] .kpi-label {
+  font-family: var(--font-heading);
   font-size: 0.6875rem;
   font-weight: 400;
   letter-spacing: 0.05em;
@@ -430,9 +444,9 @@
 }
 
 [data-palette="juice"] .kpi-value {
-  font-size: 1.625rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
 [data-palette="juice"] .story-example,
@@ -696,7 +710,7 @@
     padding: 18px 0 14px;
   }
   [data-palette="juice"] h1 {
-    font-size: 1.875rem;
+    font-size: 1.5rem;
   }
   [data-palette="juice"] .theme-corner {
     top: 12px;
