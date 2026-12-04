@@ -562,11 +562,13 @@ Dash.METRICS = [
     label: "Fertility rate",
     shortLabel: "Fertility rate",
     description:
-      "How many children an average woman would have in her lifetime at today's rates. Around 2.1 keeps a population stable without migration.",
+      "How many children an average woman would have in her lifetime at today's rates. Around 2.1 keeps a population stable without migration. 2024 to 2026 come from each country's own statistics office (collected by @BirthGauge), and 2026 counts only the first months of the year; earlier years come from the World Bank.",
     unit: "Births per woman",
     format: "decimal2",
     source: "worldbank",
     sourceId: "SP.DYN.TFRT.IN",
+    // From 2024 on: the countries' own newest numbers (js/data/fertility-latest.js).
+    latest: "FERTILITY_LATEST",
     // Draws a dashed line across the chart at this value.
     referenceLine: { value: 2.1, label: "Replacement level 2.1" },
   },

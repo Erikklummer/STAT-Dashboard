@@ -13,13 +13,35 @@ window.Dash = window.Dash || {};
       const source = Dash.sources[metric.source];
       if (!source) return Promise.reject(new Error("Unknown data source: " + metric.source));
       const codes = Dash.COUNTRIES.filter((c) => !c.region).map((c) => c.code);
-      cache[metric.id] = source.fetch(metric, codes, Dash.FIRST_YEAR).catch((err) => {
+      cache[metric.id] = source.fetch(metric, codes, Dash.FIRST_YEAR).then((rows) => withLatest(metric, rows)).catch((err) => {
         delete cache[metric.id]; // allow a retry next time
         throw err;
       });
     }
     return cache[metric.id];
   };
+
+  /*
+   * metric.latest names a table of newer numbers from the countries' own
+   * statistics (e.g. Dash.FERTILITY_LATEST in js/data/fertility-latest.js).
+   * Its years replace the source's; every earlier year stays the source's.
+   */
+  function withLatest(metric, rows) {
+    const table = metric.latest && Dash[metric.latest];
+    if (!table) return rows;
+    const fromTable = {};
+    Object.entries(table.values).forEach(([country, values]) =>
+      values.forEach((value, i) => {
+        if (value != null) fromTable[country + " " + table.years[i]] = value;
+      })
+    );
+    const kept = rows.filter((row) => !(row.country + " " + row.year in fromTable));
+    Object.entries(fromTable).forEach(([key, value]) => {
+      const [country, year] = key.split(" ");
+      kept.push({ country, metric: metric.id, year: Number(year), value, unit: metric.unit });
+    });
+    return kept;
+  }
 
   /*
    * Regions (see Dash.REGIONS in config.js): the metric for every country in
