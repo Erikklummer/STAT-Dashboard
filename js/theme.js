@@ -24,9 +24,12 @@
 window.Dash = window.Dash || {};
 
 (function () {
-  // The old design (Mono Ledger, before v2 "Quiet Desk" in Dec 2026) is kept:
-  // open the page with ?design=v1 to see it.
-  if (/[?&]design=v1\b/.test(location.search)) document.documentElement.setAttribute("data-palette", "ledger");
+  // The older designs are kept. The page now uses v3 "Juice" (Erik's design,
+  // Dec 2026); open it with ?design=v2 for "Quiet Desk", or ?design=v1 for
+  // the first one, "Mono Ledger".
+  const design = (location.search.match(/[?&]design=(v[12])\b/) || [])[1];
+  if (design === "v2") document.documentElement.setAttribute("data-palette", "quiet");
+  if (design === "v1") document.documentElement.setAttribute("data-palette", "ledger");
 
   const KEY = "theme"; // the name lib/theme-switch.min.js saves the choice under
   const root = document.documentElement;
@@ -118,6 +121,32 @@ window.Dash = window.Dash || {};
       listeners.push(fn);
     },
   };
+
+  /* ---------- The Light / Dark boxes in the sidebar (design v3) ----------
+   * Two buttons instead of the round switch. A click on the one that isn't
+   * picked clicks the switch for it, so the choice is saved and cross-faded
+   * the same way. */
+  function markBoxes() {
+    const now = choice();
+    document.querySelectorAll("[data-set-theme]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-set-theme") === now));
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    markBoxes();
+    document.querySelectorAll("[data-set-theme]").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (button.getAttribute("data-set-theme") === choice()) return;
+        const sw = switches()[0];
+        if (sw) sw.click();
+      });
+    });
+  });
+  document.addEventListener("themeToggle", () => requestAnimationFrame(markBoxes));
+  window.addEventListener("storage", (event) => {
+    if (event.key === KEY) markBoxes();
+  });
 
   /* ---------- The switch itself ---------- */
 

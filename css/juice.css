@@ -1,0 +1,737 @@
+/*
+ * juice.css — design language v3 ("Juice").
+ *
+ * Erik's own design, made in Juice in December 2026 (a copy of the mock-up
+ * is in the project files: dashboard/juice-design/design.html).
+ *
+ * Loaded after style.css and quiet-desk.css, and only does something when
+ * <html> has data-palette="juice" (its colours are in css/themes.css).
+ * Open the page with ?design=v2 for Quiet Desk, or ?design=v1 for Mono Ledger.
+ *
+ * The ideas:
+ *   - white paper, thin grey rules, square corners, no shadows
+ *   - serif titles (Newsreader) over a plain sans (Inter), italic serif
+ *     subtitles, and small grey labels in capitals
+ *   - one dark green accent: the bar beside the open topic, the line under
+ *     the open tab, and the picked chart settings
+ *   - segmented buttons are boxes with a dark outline; the picked one is
+ *     white paper with bold ink
+ * Rises stay green and falls stay red.
+ */
+
+[data-palette="juice"] {
+  --radius-card: 0px;
+  --radius-sm: 0px;
+  --radius-xs: 0px;
+  --sidebar-width: 260px;
+  --surface-muted: var(--raised);
+  --surface-hover: color-mix(in srgb, var(--raised) 60%, var(--border));
+  --border-strong: var(--text);
+  --grid: var(--rule);
+  --shadow-raised: none;
+  --shadow-panel: none;
+  --shadow-popover: 0 0 0 1px var(--border), 0 8px 24px rgb(0 0 0 / 0.08);
+  --outline: color-mix(in srgb, var(--text) 85%, transparent);
+  --knob: #ffffff;
+}
+
+[data-palette="juice"][data-mode="dark"] {
+  --shadow-popover: 0 0 0 1px var(--border), 0 8px 24px rgb(0 0 0 / 0.5);
+  --outline: #8A948A;
+  --knob: #C9CFC9;
+}
+
+/* Bits of the page that only this design shows (see index.html). */
+.juice-only {
+  display: none;
+}
+
+/* ---------- Paper and type ---------- */
+
+[data-palette="juice"] body {
+  background: var(--bg);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+[data-palette="juice"] h1 {
+  font-family: var(--font-serif);
+  font-size: 2.375rem; /* 38px */
+  line-height: 1.16;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+[data-palette="juice"] .card h2,
+[data-palette="juice"] .custom-view h2 {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+
+[data-palette="juice"] .settings h2 {
+  font-size: 1.25rem;
+}
+
+/* "Countries 5 of 12" stays a small label, not a title. */
+[data-palette="juice"] .card h2.country-bar-title {
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+}
+
+[data-palette="juice"] .topic-subtitle,
+[data-palette="juice"] .card-sub {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--text) 62%, var(--bg));
+}
+
+[data-palette="juice"] .kpi-value,
+[data-palette="juice"] .chip-value,
+[data-palette="juice"] .opt-value,
+[data-palette="juice"] .measure-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small labels: grey capitals with a little air between the letters. */
+[data-palette="juice"] .nav-group-label,
+[data-palette="juice"] .setting-label,
+[data-palette="juice"] .country-bar-title,
+[data-palette="juice"] .stat-role {
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Sidebar: a plain column of words with a rule on its right ---------- */
+
+[data-palette="juice"] .app {
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+[data-palette="juice"] .sidebar {
+  padding: 26px 24px 24px;
+  gap: 22px;
+  border-right: 1px solid var(--rule);
+  background: var(--bg);
+}
+
+[data-palette="juice"] .sidebar-head {
+  padding-inline-start: 0;
+}
+
+[data-palette="juice"] .brand {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* The logo stays for the narrow sidebar; wide, the word is enough. */
+[data-palette="juice"] .brand .icon {
+  color: var(--text);
+}
+
+[data-palette="juice"] .topic-search {
+  height: 34px;
+  border: 1px solid var(--outline);
+  background: var(--raised);
+}
+
+[data-palette="juice"] .topic-nav {
+  gap: 0;
+}
+
+[data-palette="juice"] .nav-group + .nav-group {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+[data-palette="juice"] .nav-group-label {
+  padding: 0 0 6px;
+}
+
+[data-palette="juice"] .nav-group ul {
+  gap: 0;
+}
+
+/* A topic is just its name; the open one is bold with a green bar on its left. */
+[data-palette="juice"] .topic-link {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px 0 4px 10px;
+  margin-left: -12px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--text);
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+[data-palette="juice"] .topic-icon,
+[data-palette="juice"] .topic-desc {
+  display: none;
+}
+
+[data-palette="juice"] .topic-label {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--text) 88%, var(--bg));
+}
+
+[data-palette="juice"] .topic-link[aria-current="page"] {
+  padding: 4px 0 4px 10px;
+  border-left-color: var(--fill);
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-palette="juice"] .topic-link[aria-current="page"] .topic-label {
+  color: var(--text);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  [data-palette="juice"] .topic-link:not([aria-current="page"]):hover {
+    background: transparent;
+    transform: translateX(3px);
+  }
+  [data-palette="juice"] .topic-link:not([aria-current="page"]):hover .topic-label {
+    color: var(--text);
+  }
+  [data-palette="juice"] .icon-button:hover {
+    background: var(--raised);
+  }
+}
+
+[data-palette="juice"] .nav-group.is-premade {
+  border-top-color: var(--rule);
+}
+
+/* Light / Dark as a two-box switch in the sidebar (js/theme.js), and the
+   sources under a dotted rule at the bottom. */
+[data-palette="juice"] .view-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-palette="juice"] .view-mode .segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+[data-palette="juice"] .view-mode .segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 0.75rem;
+}
+
+[data-palette="juice"] .view-mode .icon {
+  width: 14px;
+  height: 14px;
+}
+
+[data-palette="juice"] .sidebar-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px dotted var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+[data-palette="juice"] .sidebar-foot-year {
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* With the sidebar open, the switch lives in it; the corner one is for the
+   narrow sidebar and for phones. */
+@media (min-width: 761px) {
+  [data-palette="juice"] .app:not(.is-collapsed) .theme-corner {
+    display: none;
+  }
+  [data-palette="juice"] .is-collapsed .view-mode,
+  [data-palette="juice"] .is-collapsed .sidebar-foot {
+    display: none;
+  }
+  /* Narrow sidebar: icons only, the open one with its green bar. */
+  [data-palette="juice"] .is-collapsed .sidebar {
+    padding-inline: 12px;
+  }
+  [data-palette="juice"] .is-collapsed .topic-link {
+    grid-template-columns: 1fr;
+    margin-left: 0;
+    padding: 8px 0;
+  }
+  [data-palette="juice"] .is-collapsed .topic-icon {
+    display: grid;
+    color: var(--muted);
+  }
+  [data-palette="juice"] .is-collapsed .topic-link[aria-current="page"] .topic-icon {
+    color: var(--text);
+  }
+  [data-palette="juice"] .is-collapsed .nav-group + .nav-group {
+    border-top-color: var(--rule);
+  }
+}
+
+/* ---------- The page: a serif title over a rule, then the content ---------- */
+
+[data-palette="juice"] .content {
+  padding: 0 48px 48px 40px;
+}
+
+[data-palette="juice"] .topbar {
+  align-items: flex-end;
+  padding: 34px 0 0;
+  min-height: 0;
+}
+
+[data-palette="juice"] .topbar-title {
+  flex: 1;
+}
+
+[data-palette="juice"] .topic-subtitle {
+  margin-top: 4px;
+}
+
+/* A topic's pages: words with a green line under the open one. */
+[data-palette="juice"] .family-tabs {
+  gap: 0;
+  margin-top: 18px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--border);
+}
+
+[data-palette="juice"] .family-tab {
+  margin-bottom: -1px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+[data-palette="juice"] .family-tab[aria-current="page"] {
+  border-color: transparent;
+  border-bottom-color: var(--fill);
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  [data-palette="juice"] .family-tab:not([aria-current]):hover {
+    background: transparent;
+    color: var(--text);
+  }
+}
+
+/* A topic without pages still gets the rule under its title. */
+[data-palette="juice"] .topbar {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 18px;
+}
+
+[data-palette="juice"] .topbar:has(.family-tabs:not([hidden])) {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+[data-palette="juice"] .theme-corner {
+  top: 30px;
+  right: 24px;
+}
+
+[data-palette="juice"] theme-switch {
+  border: 1px solid var(--outline);
+  background: var(--raised);
+}
+
+/* No big panel any more: the cards sit straight on the paper. */
+[data-palette="juice"] .panel {
+  padding: 28px 0 0;
+  gap: 22px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-palette="juice"] .fade-group {
+  gap: 22px;
+}
+
+[data-palette="juice"] .panel-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* ---------- Cards: tinted paper in a thin grey frame ---------- */
+
+[data-palette="juice"] .card {
+  padding: 22px 26px 22px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow: none;
+}
+
+[data-palette="juice"] .chart-grid {
+  gap: 18px;
+}
+
+/* The chart itself sits on its own paper with a hairline round it. */
+[data-palette="juice"] .line-card .chart-box,
+[data-palette="juice"] #box-compare {
+  padding: 14px 16px 10px 10px;
+  border: 1px solid var(--rule);
+  background: var(--plot);
+}
+
+/* Headline numbers: a rule on top, a small grey label, a bold number. */
+[data-palette="juice"] .kpis {
+  gap: 24px;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+[data-palette="juice"] .kpi {
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+}
+
+[data-palette="juice"] .kpi-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+[data-palette="juice"] .kpi-value {
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+[data-palette="juice"] .story-example,
+[data-palette="juice"] .status {
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+[data-palette="juice"] .status:empty {
+  border: 0;
+}
+
+/* ---------- Controls ---------- */
+
+/* Metric tabs: words over a rule, the open one underlined in green. */
+[data-palette="juice"] .metric-tabs {
+  align-self: stretch;
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+
+[data-palette="juice"] .tab {
+  min-height: 0;
+  margin-bottom: -1px;
+  padding: 9px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  box-shadow: none;
+}
+
+[data-palette="juice"] .tab[aria-pressed="true"] {
+  border-bottom-color: var(--fill);
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+[data-palette="juice"] .tab:active {
+  transform: none;
+}
+
+/* Segmented switches: boxes in a dark outline; the picked one is white paper
+   with bold ink, the others light grey. */
+[data-palette="juice"] .segmented {
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--outline);
+  background: var(--raised);
+}
+
+[data-palette="juice"] .segmented button {
+  min-height: 30px;
+  padding: 2px 11px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* Chart types: one row of boxes that scrolls sideways on small screens. */
+[data-palette="juice"] .chart-types {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[data-palette="juice"] .chart-types button {
+  flex: none;
+}
+
+[data-palette="juice"] .segmented button + button {
+  border-left: 1px solid var(--outline);
+}
+
+[data-palette="juice"] .segmented button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  [data-palette="juice"] .segmented button:not([aria-pressed="true"]):hover,
+  [data-palette="juice"] .tab:not([aria-pressed="true"]):hover {
+    color: var(--text);
+  }
+  [data-palette="juice"] .segmented button:not([aria-pressed="true"]):hover {
+    background: var(--surface-hover);
+  }
+}
+
+/* Between groups of years on the map: a slightly heavier line. */
+[data-palette="juice"] .map-years-divider {
+  width: 2px;
+  margin: 0;
+  background: var(--outline);
+}
+
+[data-palette="juice"] .button,
+[data-palette="juice"] .select-button select {
+  border: 1px solid var(--outline);
+  background: var(--raised);
+  box-shadow: none;
+}
+
+[data-palette="juice"] .settings-download {
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+[data-palette="juice"] .country-chip {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 0.8125rem;
+}
+
+/* Picked height chips and the Add button (Normal distribution) stay dark green. */
+[data-palette="juice"] .nd-chip.is-selected,
+[data-palette="juice"] .nd-add {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+[data-palette="juice"] .chip-remove {
+  border-radius: 0;
+}
+
+[data-palette="juice"] .country-search,
+[data-palette="juice"] .search-field {
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+[data-palette="juice"] .country-options {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+}
+
+/* On / off switches: square, dark green when on. */
+[data-palette="juice"] .switch-row input {
+  width: 32px;
+  height: 18px;
+  border-radius: 0;
+  background: var(--tick-off);
+}
+
+[data-palette="juice"] .switch-row input::before {
+  width: 14px;
+  height: 14px;
+  top: 1px;
+  left: 1px;
+  border-radius: 0;
+  background: var(--knob);
+  box-shadow: none;
+}
+
+[data-palette="juice"] .switch-row input:checked {
+  background: var(--fill);
+}
+
+[data-palette="juice"] .switch-row input:checked::before {
+  translate: 14px 0;
+  background: var(--on-fill);
+}
+
+[data-palette="juice"] .measure-box,
+[data-palette="juice"] .map-tip {
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+}
+
+/* ---------- The sliding highlights (newer browsers, see style.css) ----------
+ * The open topic's green bar, the open tab's green line and the picked
+ * white box slide from one to the next. */
+@supports (anchor-name: --a) and (position-anchor: --a) {
+  [data-palette="juice"] .topic-nav::before {
+    inset-inline-end: auto;
+    width: 2px;
+    background: var(--fill);
+    border: 0;
+    box-shadow: none;
+  }
+  [data-palette="juice"] .topic-link[aria-current="page"] {
+    border-left-color: transparent;
+  }
+  [data-palette="juice"] .metric-tabs::before {
+    inset-block-start: auto;
+    height: 2px;
+    background: var(--fill);
+    border: 0;
+    box-shadow: none;
+  }
+  [data-palette="juice"] .tab[aria-pressed="true"] {
+    border-bottom-color: transparent;
+  }
+  #view-mode {
+    --segment-anchor: --active-view-mode;
+  }
+  [data-palette="juice"] .segmented::before {
+    background: var(--bg);
+    border: 0;
+    box-shadow: none;
+  }
+  [data-palette="juice"] .segmented button[aria-pressed="true"] {
+    background: transparent;
+  }
+}
+
+/* ---------- Narrower screens ---------- */
+
+@media (max-width: 1100px) {
+  [data-palette="juice"] .content {
+    padding: 0 24px 32px;
+  }
+}
+
+@media (max-width: 760px) {
+  [data-palette="juice"] .sidebar {
+    padding: 14px 0 0;
+    gap: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  [data-palette="juice"] .sidebar-head {
+    padding-inline: 16px;
+  }
+  [data-palette="juice"] .view-mode,
+  [data-palette="juice"] .sidebar-foot {
+    display: none;
+  }
+  [data-palette="juice"] .nav-group + .nav-group {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  [data-palette="juice"] .topic-link,
+  [data-palette="juice"] .topic-link[aria-current="page"] {
+    margin-left: 0;
+    padding: 6px 12px 8px;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+  }
+  [data-palette="juice"] .topic-link[aria-current="page"] {
+    border-bottom-color: var(--fill);
+  }
+  [data-palette="juice"] .content {
+    padding: 0 16px 24px;
+  }
+  [data-palette="juice"] .topbar {
+    padding: 18px 0 14px;
+  }
+  [data-palette="juice"] h1 {
+    font-size: 1.875rem;
+  }
+  [data-palette="juice"] .theme-corner {
+    top: 12px;
+    right: 16px;
+  }
+  [data-palette="juice"] .panel {
+    padding: 18px 0 0;
+  }
+  [data-palette="juice"] .card {
+    padding: 16px;
+  }
+  [data-palette="juice"] .kpis {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  @supports (anchor-name: --a) and (position-anchor: --a) {
+    [data-palette="juice"] .topic-nav::before {
+      inset-inline-start: anchor(self-start);
+      inset-inline-end: anchor(self-end);
+      inset-block-start: auto;
+      width: auto;
+      height: 2px;
+      margin-left: 0;
+    }
+    [data-palette="juice"] .topic-link[aria-current="page"] {
+      border-bottom-color: transparent;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  [data-palette="juice"] .card,
+  [data-palette="juice"] .segmented {
+    border-color: CanvasText;
+  }
+}
