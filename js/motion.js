@@ -4,7 +4,7 @@
  *   Dash.motion.reduced()        true when the computer asks for less motion
  *   Dash.motion.flip(list, fn)   rows slide from their old place to their new place
  *   Dash.motion.tween(el, ...)   a number counts smoothly from the old value to the new one
- *   Dash.motion.viewTransition() a soft slide between topics (View Transitions API)
+ *   Dash.motion.viewTransition() the "flow" slide between topics and tabs (View Transitions API)
  *
  * The line chart's own gliding is done by Chart.js in js/charts.js.
  * Every animation is skipped when the computer is set to reduce motion,
@@ -92,9 +92,11 @@ window.Dash = window.Dash || {};
     },
 
     /*
-     * Swaps the page content inside a view transition: the old topic fades
-     * and lifts away, the new one rises in. `direction` is "forward" (a
-     * topic further down the sidebar) or "backward". The look lives in
+     * Swaps the page content inside a view transition ("flow"): the old
+     * topic shoots off sideways through a strong motion blur and the new one
+     * slides in from the other side. `direction` is "forward" (a topic
+     * further down the sidebar, or a tab further right) or "backward".
+     * With less motion it's a crossfade instead. The look lives in
      * css/style.css under "Topic transitions".
      */
     viewTransition(update, direction, done) {
