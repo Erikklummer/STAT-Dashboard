@@ -43,9 +43,13 @@ window.Dash = window.Dash || {};
   const CLICKABLE = new Set(EUROPE.concat(NORTH_AMERICA));
   const DEFAULT_DEST = "DEU";
 
-  // The two views. `noun` is used in sentences ("123,000 asylum applications").
+  /*
+   * The three views. `noun` is used in sentences ("123,000 asylum applications").
+   * Net = foreigners who moved in minus foreigners who moved away.
+   */
   const KINDS = [
-    { key: "immigrants", label: "Immigrants", noun: "immigrants", one: "immigrant" },
+    { key: "net", label: "Net immigration", noun: "net immigrants", one: "net immigrant" },
+    { key: "immigrants", label: "All arrivals", noun: "immigrants", one: "immigrant" },
     { key: "asylum", label: "Asylum seekers", noun: "asylum applications", one: "asylum application" },
   ];
   const kindOf = (key) => KINDS.find((k) => k.key === key) || KINDS[0];
@@ -97,7 +101,7 @@ window.Dash = window.Dash || {};
   }
 
   const state = {
-    kind: "immigrants",
+    kind: "net",
     dest: DEFAULT_DEST,
     hover: null, // { code } of an origin or a country under the pointer
     view: null, // the map's current window: { x, y, w, h }
@@ -118,6 +122,13 @@ window.Dash = window.Dash || {};
     const rec = record(code);
     const part = rec && rec[state.kind];
     if (!part) {
+      if (state.kind === "net") {
+        return {
+          missing:
+            "No figures on foreigners moving away from " + nameOf(code) + " by citizenship in the sources this page uses, so net immigration can't be worked out. " +
+            (rec && rec.immigrants ? "Switch to All arrivals to see who came." : ""),
+        };
+      }
       const what = state.kind === "asylum" ? "asylum applications" : "immigrants by country of origin";
       return { missing: "No figures on " + what + " for " + nameOf(code) + " in the sources this page uses." };
     }
@@ -140,7 +151,8 @@ window.Dash = window.Dash || {};
     root.innerHTML = `
       <p class="metric-description">Click a country in Europe or North America to see where the people who moved there since 2020 came from.
       Each line runs from a country of origin to the country you picked, and the thicker the line, the more people.
-      Switch between everyone who immigrated and people who applied for asylum.</p>
+      Net immigration is the people who moved in minus the people who moved away; All arrivals counts everyone who came; Asylum seekers counts asylum applications.
+      Drag the map to move around, and scroll or use the + and − buttons to zoom.</p>
 
       <div class="im-toolbar">
         <span class="setting-label" id="im-kind-label">Show</span>
@@ -161,7 +173,11 @@ window.Dash = window.Dash || {};
             <svg class="im-map" id="im-map" role="img" aria-labelledby="im-map-title im-map-sub" focusable="false"></svg>
             <div class="im-tip" id="im-tip" role="status" hidden></div>
             <p class="im-map-empty" id="im-map-empty" hidden></p>
-            <button type="button" class="button im-wide" id="im-wide" aria-pressed="false">Whole map</button>
+            <div class="im-map-tools">
+              <button type="button" class="button im-zoom" id="im-zoom-in" aria-label="Zoom in">+</button>
+              <button type="button" class="button im-zoom" id="im-zoom-out" aria-label="Zoom out">−</button>
+              <button type="button" class="button im-wide" id="im-wide" aria-pressed="false">Whole map</button>
+            </div>
           </div>
           <div class="im-key" id="im-key" aria-label="Line thickness key"></div>
           <p class="card-note" id="im-map-note"></p>
@@ -217,6 +233,8 @@ window.Dash = window.Dash || {};
       clearFlows();
       zoomTo(targetView(originsOf(flowsOf(state.dest))), drawFlows);
     });
+    $("im-zoom-in").addEventListener("click", () => zoomBy(1 / 1.6));
+    $("im-zoom-out").addEventListener("click", () => zoomBy(1.6));
 
     buildMap();
   }
@@ -250,11 +268,20 @@ window.Dash = window.Dash || {};
     layers.dot = el("circle", { class: "im-dot", r: 2.5 }, layers.marks);
 
     svg.addEventListener("click", (e) => {
+      // The end of a drag is not a click on a country.
+      if (justDragged) {
+        justDragged = false;
+        return;
+      }
       const code = e.target.closest("[data-code]") && e.target.closest("[data-code]").dataset.code;
       if (code && CLICKABLE.has(code)) setDest(code, true);
     });
-    svg.addEventListener("pointermove", onPointer);
-    svg.addEventListener("pointerleave", () => showTip(null));
+    svg.addEventListener("pointerdown", startDrag);
+    svg.addEventListener("pointermove", (e) => (drag ? moveDrag(e) : onPointer(e)));
+    svg.addEventListener("pointerup", endDrag);
+    svg.addEventListener("pointercancel", endDrag);
+    svg.addEventListener("pointerleave", () => drag || showTip(null));
+    svg.addEventListener("wheel", onWheel, { passive: false });
 
     resizeObserver = new ResizeObserver(() => {
       const w = svg.clientWidth;
@@ -351,6 +378,95 @@ window.Dash = window.Dash || {};
     state.anim = requestAnimationFrame(step);
   }
 
+  // ---------- Moving around: drag to pan, scroll or +/− to zoom ----------
+
+  const WORLD = () => ({ w: shapes().width || 1000, h: shapes().height || 441 });
+  const MIN_VIEW_W = 50; // the closest zoom, in map units across
+  let drag = null; // { id, x, y, view, moved }
+  let justDragged = false;
+  let redrawTimer = 0;
+
+  // Keeps the window from drifting off the map, and its zoom within limits.
+  function clampView(v) {
+    const world = WORLD();
+    const ratio = v.w / v.h;
+    let w = Math.max(MIN_VIEW_W, Math.min(v.w, world.w * 1.2));
+    const h = w / ratio;
+    const x = Math.max(-w / 2, Math.min(v.x + (v.w - w) / 2, world.w - w / 2));
+    const y = Math.max(-h / 2, Math.min(v.y + (v.h - h) / 2, world.h - h / 2));
+    return { x, y, w, h };
+  }
+
+  // Lines keep their width in pixels, so they are redrawn once zooming stops.
+  function redrawSoon() {
+    clearTimeout(redrawTimer);
+    redrawTimer = setTimeout(drawFlows, 140);
+  }
+
+  function startDrag(e) {
+    // Mouse and pen only; on a touch screen a swipe keeps scrolling the page.
+    if (e.button !== 0 || e.pointerType === "touch" || !state.view) return;
+    if (state.anim) {
+      cancelAnimationFrame(state.anim);
+      state.anim = null;
+    }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, view: Object.assign({}, state.view), moved: false };
+  }
+
+  function moveDrag(e) {
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < 4) return;
+      drag.moved = true;
+      svg.setPointerCapture(drag.id);
+      svg.classList.add("is-dragging");
+      showTip(null);
+    }
+    const upp = drag.view.w / (svg.clientWidth || 1);
+    setViewBox(clampView({ x: drag.view.x - dx * upp, y: drag.view.y - dy * upp, w: drag.view.w, h: drag.view.h }));
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    if (drag.moved) {
+      justDragged = true;
+      // A click only follows a pointerup on the same element; don't block the next real one.
+      setTimeout(() => (justDragged = false), 0);
+      svg.classList.remove("is-dragging");
+    }
+    drag = null;
+  }
+
+  // Zooms by `factor` (below 1 = closer) around a point on the map (default: the middle).
+  function zoomView(v, factor, fx, fy) {
+    const px = v.x + v.w * fx;
+    const py = v.y + v.h * fy;
+    const w = v.w * factor;
+    const h = v.h * factor;
+    return clampView({ x: px - w * fx, y: py - h * fy, w, h });
+  }
+
+  function onWheel(e) {
+    if (!state.view) return;
+    e.preventDefault();
+    if (state.anim) {
+      cancelAnimationFrame(state.anim);
+      state.anim = null;
+    }
+    const lines = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    const factor = Math.exp(Math.max(-1, Math.min(1, e.deltaY * lines * 0.0015)));
+    const box = svg.getBoundingClientRect();
+    setViewBox(zoomView(state.view, factor, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height));
+    showTip(null);
+    redrawSoon();
+  }
+
+  function zoomBy(factor) {
+    if (!state.view) return;
+    zoomTo(zoomView(state.view, factor, 0.5, 0.5), drawFlows);
+  }
+
   // Map units per pixel on screen, so lines keep their size in pixels at any zoom.
   const unitsPerPx = () => (state.view && svg.clientWidth ? state.view.w / svg.clientWidth : 1);
 
@@ -444,9 +560,12 @@ window.Dash = window.Dash || {};
     const max = origins.length ? origins[0][1] : 1;
     const share = {};
     origins.forEach(([code, n]) => (share[code] = n / max));
+    // Net view: countries more people left for than came from.
+    const losses = (!part.missing && part.losses) || {};
     layers.land.querySelectorAll("path").forEach((p) => {
       const code = p.dataset.code;
       p.classList.toggle("is-dest", code === state.dest);
+      p.classList.toggle("is-loss", code !== state.dest && losses[code] > 0);
       const s = share[code];
       p.classList.toggle("is-origin", s != null);
       // Stronger tint for the countries more people came from (square root, so small ones still show).
@@ -491,6 +610,10 @@ window.Dash = window.Dash || {};
           line.classList.add("is-hover");
           svg.classList.add("has-hover");
         }
+      } else if (part.losses && part.losses[code]) {
+        html +=
+          '<p class="im-tip-value">−' + nf.format(part.losses[code]) + '</p><p class="im-tip-text">More of its citizens moved away from ' + esc(nameOf(state.dest)) +
+          " than arrived, " + period(part) + "</p>";
       } else if (!part.missing) {
         html += '<p class="im-tip-text">No ' + k.noun + " to " + esc(nameOf(state.dest)) + " recorded from here, " + period(part) + "</p>";
       }
@@ -524,6 +647,7 @@ window.Dash = window.Dash || {};
     const tiles = [];
     if (!part.missing) {
       tiles.push(tile("Since 2020", nf.format(part.total), k.noun + ", " + period(part)));
+      if (state.kind === "net") tiles.push(tile("Arrived / left", compact.format(part.arrived) + " / " + compact.format(part.left), "foreigners, " + period(part)));
       if (pop && pop.value) {
         const perYear = (part.total / yearsIn(part) / pop.value) * 1000;
         tiles.push(tile("Per 1,000 inhabitants", nf1.format(perYear), "a year on average, " + period(part)));
@@ -551,12 +675,29 @@ window.Dash = window.Dash || {};
           .join("") +
         (part.noBreakdown ? '<li class="im-none">' + esc(part.noBreakdown) + "</li>" : "") +
         (part.others && top.length ? '<li class="im-top-note">Smaller countries, not listed one by one: ' + nf.format(part.others) + "</li>" : "") +
-        (part.unknown && !part.noBreakdown ? '<li class="im-top-note">Country not stated or not broken down by the source: ' + nf.format(part.unknown) + "</li>" : "");
+        (part.unknown && !part.noBreakdown && Math.abs(part.unknown) >= Math.abs(part.total) * 0.01
+          ? '<li class="im-top-note">Country not stated or not broken down by the source: ' + nf.format(part.unknown) + "</li>"
+          : "") +
+        lossList(part);
 
     // The pie is about all immigrants, so say so when the asylum view is on.
-    $("im-pie-title").textContent = state.kind === "asylum" ? "Why immigrants came (all immigrants, not only asylum seekers)" : "Why immigrants came";
+    $("im-pie-title").textContent =
+      state.kind === "asylum" ? "Why immigrants came (all immigrants, not only asylum seekers)" : state.kind === "net" ? "Why immigrants came (all arrivals, not net)" : "Why immigrants came";
     renderPie(rec.reasons);
     renderSources(rec, part);
+  }
+
+  // Net view: the countries more people left for than came from.
+  function lossList(part) {
+    const losses = Object.entries(part.losses || {}).sort((a, b) => b[1] - a[1]);
+    if (!losses.length) return "";
+    return (
+      '<li class="im-top-note im-loss-title">More moved away than arrived:</li>' +
+      losses
+        .slice(0, 5)
+        .map(([code, n]) => '<li class="im-loss" data-origin="' + code + '"><span class="im-top-name">' + esc(nameOf(code)) + '</span><span class="im-top-value">−' + compact.format(n) + "</span></li>")
+        .join("")
+    );
   }
 
   function tile(label, value, sub, isNone) {
@@ -639,14 +780,21 @@ window.Dash = window.Dash || {};
     $("im-dest").value = state.dest;
     const part = flowsOf(state.dest);
     const origins = originsOf(part);
-    $("im-map-title").textContent = (state.kind === "asylum" ? "Where asylum seekers in " : "Where immigrants to ") + nameOf(state.dest) + " came from";
+    $("im-map-title").textContent =
+      state.kind === "net"
+        ? "Net immigration to " + nameOf(state.dest) + ", by where people came from"
+        : (state.kind === "asylum" ? "Where asylum seekers in " : "Where immigrants to ") + nameOf(state.dest) + " came from";
     $("im-map-sub").textContent = part.missing
       ? "No figures"
-      : nf.format(part.total) + " " + k.noun + ", " + period(part) + ", by " + (part.by || "country of origin") + ". Line thickness shows the number of people.";
+      : state.kind === "net"
+        ? nf.format(part.arrived) + " foreigners arrived and " + nf.format(part.left) + " left, " + period(part) + ": " + nf.format(part.total) +
+          " net, by citizenship. Line thickness shows the net gain from each country."
+        : nf.format(part.total) + " " + k.noun + ", " + period(part) + ", by " + (part.by || "country of origin") + ". Line thickness shows the number of people.";
     const drawn = origins.filter(([, n], i) => i < MAX_LINES && n >= (origins[0] ? origins[0][1] : 0) * MIN_SHARE).length;
     const notes = [];
     if (!part.missing) {
       if (part.note) notes.push(part.note);
+      if (part.losses && Object.keys(part.losses).length) notes.push("Countries shaded red: more of their citizens moved away than arrived, so no line is drawn from them.");
       if (origins.length > drawn) notes.push("The " + drawn + " biggest countries of origin are drawn; the smaller ones are too thin to see but are counted in the numbers.");
     }
     $("im-map-note").textContent = notes.join(" ");

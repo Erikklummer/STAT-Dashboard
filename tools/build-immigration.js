@@ -42,6 +42,10 @@ const SOURCES = {
     source: "Eurostat, immigration by citizenship (migr_imm1ctz)",
     sourceUrl: "https://ec.europa.eu/eurostat/databrowser/view/migr_imm1ctz/default/table",
   },
+  eurostatNet: {
+    source: "Eurostat, immigration and emigration by citizenship (migr_imm1ctz, migr_emi1ctz)",
+    sourceUrl: "https://ec.europa.eu/eurostat/databrowser/view/migr_emi1ctz/default/table",
+  },
   oecdImm: {
     source: "OECD International Migration Database, inflows of foreign population by nationality",
     sourceUrl: "https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_MIG%40DF_MIG&df[ag]=OECD.ELS.IMD",
@@ -116,6 +120,62 @@ read("eurostat-immigration.txt").forEach((line) => {
   if (part.missingYears.length) notes.push("No figure for " + part.missingYears.join(" and ") + ".");
   part.note = notes.join(" ");
   rec(dest).immigrants = part;
+});
+
+// ---------- Net immigrants: Eurostat (immigrants minus emigrants) ----------
+/*
+ * eurostat-net.txt: from the Eurostat API, migr_imm1ctz and migr_emi1ctz,
+ * age TOTAL, sex T, agedef COMPLET, unit NR, 2020 on, worked out in the
+ * browser. Only years where both immigration and emigration of foreigners
+ * are split by citizenship are used. One line per reporting country:
+ *   geo | foreign immigrants (FOR_STLS) per year | foreign emigrants per year |
+ *   the 45 citizenships with the biggest net gain (immigrants minus emigrants,
+ *   own citizens left out) | the 25 with the biggest net loss | the net of all
+ *   other citizenships | share of immigrants with a single citizenship |
+ *   the same for emigrants | how many citizenships | years left out (why)
+ */
+read("eurostat-net.txt").forEach((line) => {
+  const [geo, immText, emiText, posText, negText, rest, immShare, emiShare] = line.split("|");
+  if (!immText) return;
+  const dest = to3(geo);
+  const imm = Object.fromEntries(pairs(immText));
+  const emi = Object.fromEntries(pairs(emiText));
+  const years = {};
+  Object.keys(imm).forEach((y) => (years[y] = imm[y] - emi[y]));
+  const ys = Object.keys(years).map(Number).sort((a, b) => a - b);
+  const origins = {};
+  const losses = {};
+  pairs(posText).forEach(([code, n]) => {
+    const c3 = to3(code);
+    if (c3 && c3 !== dest) origins[c3] = n;
+  });
+  pairs(negText).forEach(([code, n]) => {
+    const c3 = to3(code);
+    if (c3 && c3 !== dest) losses[c3] = -n;
+  });
+  const total = Math.round(sum(years));
+  const others = Math.round(Number(rest) || 0);
+  const unknown = total - sum(origins) + sum(losses) - others;
+  const missingYears = [];
+  for (let y = 2020; y <= 2024; y++) if (!(y in years)) missingYears.push(y);
+  const notes = [
+    "Foreigners who moved to the country for at least a year, minus foreigners who moved away, by citizenship. Its own citizens are left out.",
+  ];
+  const known = Math.min(Number(immShare), Number(emiShare));
+  if (known < 0.95) notes.push("Eurostat gives the citizenship of about " + Math.round(known * 100) + "% of them.");
+  if (missingYears.length) {
+    notes.push(
+      "No net figures by citizenship for " + missingYears.join(", ").replace(/, (\d+)$/, " and $1") +
+        ", because Eurostat does not have both arrivals and departures by citizenship for those years.",
+    );
+  }
+  if (sum(emi) < sum(imm) * 0.02) {
+    notes.push("Eurostat records almost no foreigners moving away from this country, so the net figure is close to the number who arrived.");
+  }
+  rec(dest).net = Object.assign(
+    { first: ys[0], last: ys[ys.length - 1], total, years, arrived: Math.round(sum(imm)), left: Math.round(sum(emi)), origins, losses, others, unknown, missingYears, by: "citizenship", note: notes.join(" ") },
+    SOURCES.eurostatNet,
+  );
 });
 
 // ---------- Immigrants: OECD (USA, Canada, UK, Mexico; France, Switzerland, Portugal) ----------
