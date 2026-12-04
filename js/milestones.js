@@ -1,5 +1,5 @@
 /*
- * milestones.js — the "Fertility as countries get richer" page.
+ * milestones.js — the "Standardised reference point" fertility page.
  *
  * What happened to births per woman before and after a country's GDP per
  * person first passed $5,000, $10,000 or $15,000? The x axis counts the years

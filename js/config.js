@@ -388,15 +388,15 @@ Dash.TOPICS = [
   {
     id: "fertility",
     label: "Fertility",
-    description: "Births per woman and birth rates",
+    description: "Births per woman",
     icon: "family",
     group: "Population",
     // All the fertility pages are tabs of this one (Erik, Dec 2026); the
     // sidebar shows only "Fertility".
     family: "fertility",
     tab: "Over time",
-    sidebarDescription: "Births per woman: over time, on a map, as countries get richer",
-    metrics: ["fertility_rate", "birth_rate", "teen_births"],
+    sidebarDescription: "Births per woman: over time, on a map, from a shared reference point",
+    metrics: ["fertility_rate"],
     // A Countries / Regions switch above the chart (see REGIONS above).
     regions: true,
     // The chart's up-and-down axis always starts at zero, with some room at the
@@ -421,8 +421,8 @@ Dash.TOPICS = [
     // country's GDP per person passed $5,000, $10,000 or $15,000, or 2000/2010/2019.
     id: "fertility-gdp",
     family: "fertility",
-    tab: "As countries get richer",
-    label: "Fertility as countries get richer",
+    tab: "Standardised reference point",
+    label: "Fertility from a standardised reference point",
     description: "Births per woman before and after a GDP milestone or a year",
     icon: "wallet",
     group: "Population",
@@ -569,26 +569,6 @@ Dash.METRICS = [
     sourceId: "SP.DYN.TFRT.IN",
     // Draws a dashed line across the chart at this value.
     referenceLine: { value: 2.1, label: "Replacement level 2.1" },
-  },
-  {
-    id: "birth_rate",
-    label: "Birth rate",
-    shortLabel: "Birth rate",
-    description: "Babies born during the year for every 1,000 people living in the country.",
-    unit: "Births per 1,000 people",
-    format: "decimal1",
-    source: "worldbank",
-    sourceId: "SP.DYN.CBRT.IN",
-  },
-  {
-    id: "teen_births",
-    label: "Teen births",
-    shortLabel: "Teen births",
-    description: "Babies born to women aged 15 to 19, for every 1,000 women that age.",
-    unit: "Births per 1,000 women aged 15–19",
-    format: "decimal1",
-    source: "worldbank",
-    sourceId: "SP.ADO.TFRT",
   },
   {
     // Not in a topic: used for bubble sizes, and can be picked as a second statistic.
