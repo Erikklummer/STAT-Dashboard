@@ -29,7 +29,7 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 - Your choices are saved in the page address, so you can bookmark or share a view.
 - **Smooth changes:** when you switch metric, years or countries, the lines glide from their old shape to the new one, the country list slides into its new order and the headline numbers count to their new value. Changing topic slides the page softly, and the white highlight glides to whatever you picked. If your computer is set to reduce motion, all of this is replaced by a quick fade or an instant change.
 - **Light and dark mode:** the switch in the top right corner flips between Light and Dark and remembers your pick. On a first visit the page starts in your computer's setting. Switching fades softly between the two looks.
-- **Colours and fonts:** the dashboard uses the **Mono Ledger** palette (`css/themes.css`): Inter for text, Roboto Mono for headings and labels, Roboto Slab for numbers, in a light and a dark version. `css/style.css` only uses its variables (like `--surface`, `--fill`, `--c1`), never raw colours. The fonts load from Google Fonts, and a similar built-in font is used until they arrive.
+- **Colours and fonts:** the dashboard uses design v3 **Juice** (Erik's design, `data-palette="juice"`, colours in `css/themes.css`, components in `css/juice.css`): white paper, thin rules, square corners, Newsreader serif titles over Inter, one dark green accent, in a light and a dark version. The older designs are kept: add `?design=v2` to the address for Quiet Desk, or `?design=v1` for Mono Ledger. `css/style.css` only uses its variables (like `--surface`, `--fill`, `--c1`), never raw colours. The fonts load from Google Fonts, and a similar built-in font is used until they arrive.
 - **Rises are green, falls are red:** the changes under the headline numbers, the biggest-change number, the drag-to-measure box and the dumbbell chart's "Up/Down since" line.
 - The STAT logo is the icon in the browser tab and on a phone's home screen (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`).
 - Works on phones (the sidebar turns into a row of topics at the top) and with the keyboard.
@@ -52,7 +52,8 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | File | What it does |
 |---|---|
 | `index.html` | The page itself: the layout and the pickers. |
-| `css/themes.css` | The Mono Ledger palette: colours, fonts and corner roundness, in light and dark. |
+| `css/themes.css` | The palettes (Juice, Quiet Desk, Mono Ledger): colours, fonts and corner roundness, in light and dark. |
+| `css/juice.css` | Design v3 "Juice": the look of the sidebar, tabs, cards and buttons. Only active with `data-palette="juice"`. |
 | `css/style.css` | The look: layout and spacing, using the palette's variables. |
 | `js/config.js` | **The lists of topics, countries and metrics.** Most changes happen here. |
 | `js/icons.js` | The small line drawings (glyphs) in the sidebar and on buttons. |
