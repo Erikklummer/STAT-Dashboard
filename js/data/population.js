@@ -12,7 +12,8 @@
  * Luxembourg. Those are left out of the country picker (js/config.js), the
  * map's lists, counts and comparisons (js/fertility-map.js) and the
  * Standardised reference point page (js/milestones.js). A code with no
- * number is never counted as small.
+ * number is never counted as small. Countries in KEEP always stay in, even
+ * though they are smaller (Erik asked for Iceland, Greenland and Suriname).
  */
 window.Dash = window.Dash || {};
 
@@ -25,5 +26,8 @@ Dash.POPULATION = {"AFG":43844111,"ALB":2349580,"DZA":47435312,"ASM":46029,"AND"
   });
   // The smallest country that is still in: Luxembourg.
   Dash.MIN_POPULATION = Dash.POPULATION.LUX;
-  Dash.isSmallCountry = (code) => Dash.POPULATION[code] != null && Dash.POPULATION[code] < Dash.MIN_POPULATION;
+  // Small, but Erik wants them in anyway.
+  const KEEP = new Set(["ISL", "GRL", "SUR"]);
+  Dash.isSmallCountry = (code) =>
+    !KEEP.has(code) && Dash.POPULATION[code] != null && Dash.POPULATION[code] < Dash.MIN_POPULATION;
 })();
