@@ -749,3 +749,173 @@
     border-color: CanvasText;
   }
 }
+
+/* ---------- Ultrawide screens (21:9 and wider, e.g. 2560×1080, 3440×1440) ----------
+   A very wide, not very tall window. Instead of a 1600px column floating in the
+   middle with empty bands on both sides:
+   - the sidebar sits on the left edge of the screen, like on a laptop;
+   - the page grows with the window, but never more than about twice as wide as
+     the chart is tall, so charts don't turn into long, flat strips;
+   - things that sat under the chart move beside it (countries and the four
+     numbers on the left, settings on the right), so a chart page fits on one screen.
+   Keep the query in step with ULTRAWIDE in js/normal.js. */
+
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  [data-palette="juice"] {
+    /* How tall the main chart is: the window minus the title and tabs above it. */
+    --uw-chart-h: clamp(440px, calc(100dvh - 410px), 1000px);
+    /* Left column (countries and numbers) and the gap between columns. */
+    --uw-rail: 320px;
+    --uw-gap: 24px;
+  }
+
+  [data-palette="juice"] .app {
+    max-width: none;
+  }
+
+  [data-palette="juice"] .content {
+    justify-self: center;
+    width: 100%;
+    /* chart (2 × its height) + the two side columns + gaps + the page margins */
+    max-width: calc(var(--uw-chart-h) * 2 + var(--uw-rail) + 272px + var(--uw-gap) * 2 + 128px);
+    padding: 0 64px 48px;
+  }
+
+  /* Chart pages: countries over the numbers | the chart | the settings.
+     (Only while shown: pages of their own hide these with [hidden] / .is-custom.) */
+  [data-palette="juice"] .panel:not(.is-custom) > .fade-group:not([hidden]) {
+    display: grid;
+    grid-template-columns: var(--uw-rail) minmax(0, 1fr) 272px;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "countries chart settings"
+      "kpis chart settings";
+    gap: 22px var(--uw-gap);
+  }
+
+  [data-palette="juice"] .fade-group > .chart-grid {
+    display: contents;
+  }
+
+  [data-palette="juice"] .kpis {
+    grid-area: kpis;
+    align-self: end;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 20px;
+  }
+
+  /* Tall enough (e.g. 3440×1440): the four numbers stacked, one per row. */
+  @media (min-height: 1250px) {
+    [data-palette="juice"] .kpis {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  [data-palette="juice"] .country-bar,
+  [data-palette="juice"] .settings {
+    align-self: start;
+  }
+
+  [data-palette="juice"] .country-bar-head {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  /* In a narrow column the "Add a country" box takes a row of its own. */
+  /* ...and the chips become a tidy list: name on the left, number on the right. */
+  [data-palette="juice"] .country-bar .country-picker,
+  [data-palette="juice"] .country-bar .country-chip {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  [data-palette="juice"] .country-bar .chip-value {
+    margin-left: auto;
+  }
+
+  /* A set height (not just a smallest one), so the chart fits the window exactly. */
+  [data-palette="juice"] .line-card {
+    align-self: start;
+  }
+
+  [data-palette="juice"] .line-card:not(.is-split) .chart-box,
+  [data-palette="juice"] #box-compare {
+    flex: none;
+    height: var(--uw-chart-h);
+    min-height: 0;
+  }
+
+  [data-palette="juice"] .line-card.is-split .chart-box {
+    flex: none;
+    height: calc((var(--uw-chart-h) - 70px) / 2 - 20px);
+    min-height: 0;
+  }
+
+  /* Bubbles, Trails, Dumbbell, Ranks: room for the two pickers above and Play below. */
+  [data-palette="juice"] .line-card:has(.play-bar:not([hidden])) #box-compare {
+    height: calc(var(--uw-chart-h) - 120px);
+  }
+
+  /* Normal distribution: the heights on the left, the bell curves, the settings. */
+  [data-palette="juice"] .nd-grid {
+    grid-template-columns: var(--uw-rail) minmax(0, 1fr) 272px;
+    grid-template-rows: auto;
+    grid-template-areas: "people chart settings";
+    align-items: start;
+    gap: var(--uw-gap);
+  }
+
+  /* Fertility decline map: the map and the list of biggest falls side by side. */
+  [data-palette="juice"] .panel:not(.is-custom) > .map-view:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 470px;
+    align-items: start;
+    gap: 22px var(--uw-gap);
+  }
+
+  [data-palette="juice"] .map-years-row {
+    grid-column: 1 / -1;
+  }
+
+  [data-palette="juice"] .map-svg {
+    max-height: var(--uw-chart-h);
+  }
+
+  [data-palette="juice"] .map-ranks {
+    position: sticky;
+    top: 24px;
+  }
+
+  [data-palette="juice"] .map-ranks-scroll,
+  [data-palette="juice"] .map-ranks-scroll:has(.is-above) {
+    max-height: calc(var(--uw-chart-h) + 40px);
+    overflow-y: auto;
+  }
+
+  /* Immigration: a map as tall as the window allows, with a wider side panel. */
+  [data-palette="juice"] .im-grid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: var(--uw-gap);
+  }
+
+  [data-palette="juice"] .im-map {
+    aspect-ratio: auto;
+    height: calc(var(--uw-chart-h) - 90px);
+  }
+
+  /* Spain slide show: the slide keeps its full width, but its text and pictures
+     stay together in the middle instead of drifting to the far edges. */
+  [data-palette="juice"] .sp-slide {
+    padding-inline: max(56px, calc((100% - 1800px) / 2));
+  }
+
+  /* Standardised reference point: a taller chart and a wider side column. */
+  [data-palette="juice"] .ms-grid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: var(--uw-gap);
+  }
+
+  [data-palette="juice"] .ms-chart-box {
+    min-height: calc(var(--uw-chart-h) - 200px);
+  }
+}
