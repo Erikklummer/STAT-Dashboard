@@ -715,8 +715,10 @@
 
   // ----- The "Add a country" list -----
 
+  // Countries smaller than Luxembourg aren't offered (js/data/population.js).
+  const tooSmall = (code) => Boolean(Dash.isSmallCountry && Dash.isSmallCountry(code));
   const matchingCodes = () =>
-    Dash.COUNTRIES.map((c) => c.code).filter((c) => inGroup(c) && countryMatches(c, fold(state.countryQuery)));
+    Dash.COUNTRIES.map((c) => c.code).filter((c) => inGroup(c) && !tooSmall(c) && countryMatches(c, fold(state.countryQuery)));
 
   // Can this country be picked (or unpicked) right now?
   function selectable(code) {
@@ -1107,7 +1109,7 @@
     // Grey countries first (drawn underneath), then yours in the order you picked them.
     const countries = [];
     if (state.chart.others) {
-      Dash.COUNTRIES.filter((c) => !c.aggregate && !state.countries.includes(c.code)).forEach((c) =>
+      Dash.COUNTRIES.filter((c) => !c.aggregate && !tooSmall(c.code) && !state.countries.includes(c.code)).forEach((c) =>
         countries.push({ code: c.code, name: c.name, color: null })
       );
     }

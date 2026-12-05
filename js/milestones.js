@@ -83,6 +83,8 @@ window.Dash = window.Dash || {};
   // ---------- The numbers ----------
 
   const un = () => Dash.FERTILITY_UN;
+  // Countries with fewer people than Luxembourg are left out (js/data/population.js).
+  const isSmall = (code) => Boolean(Dash.isSmallCountry && Dash.isSmallCountry(code));
   const nameOf = (code) => (un().countries[code] ? un().countries[code][0] : code);
 
   // 2024 and later: the countries' own statistics (js/data/fertility-latest.js),
@@ -128,7 +130,7 @@ window.Dash = window.Dash || {};
     const gdp = {};
     rows.forEach((r) => {
       const code = r.countryiso3code;
-      if (r.value == null || !un().countries[code]) return;
+      if (r.value == null || !un().countries[code] || isSmall(code)) return;
       const year = Number(r.date);
       const c = gdp[code] || (gdp[code] = { first: year, values: new Map() });
       c.values.set(year, Number(r.value));
@@ -189,6 +191,7 @@ window.Dash = window.Dash || {};
   function members() {
     if (!isYearMode()) return passers(state.threshold);
     return Object.keys(un().countries)
+      .filter((code) => !isSmall(code))
       .map((code) => ({ code, cross: anchorOf(code) }))
       .filter((p) => p.cross);
   }

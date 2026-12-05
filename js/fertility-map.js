@@ -54,10 +54,18 @@ window.Dash = window.Dash || {};
     { to: 30, label: "20–30%" },
     { to: Infinity, label: "30% or more" },
   ];
+  /*
+   * Countries with fewer people than Luxembourg (Erik, Dec 2026) are left out:
+   * a plain pale colour on the map, nothing when you point at them, and not
+   * in any list, count or comparison. See js/data/population.js.
+   */
+  const isSmall = (code) => Boolean(Dash.isSmallCountry && Dash.isSmallCountry(code));
+  const SMALL_ITEM = { bin: "small", label: "Smaller than Luxembourg", note: "Left out: fewer people than Luxembourg" };
   const LEGEND = [
     { bin: "none", label: "No fall, or a rise", note: "Fertility stayed the same or went up" },
     ...STEPS.map((s, i) => ({ bin: String(i + 1), label: s.label, note: "Fertility fell by " + s.label })),
     { bin: "nodata", label: "No data", note: "No UN numbers for this place" },
+    SMALL_ITEM,
   ];
   const fill = (bin) => (bin === "nodata" ? "url(#map-hatch)" : "var(--map-" + bin + ")");
 
@@ -71,6 +79,7 @@ window.Dash = window.Dash || {};
     { bin: "above", label: "2.1 or more births", note: "At or above replacement level" },
     { bin: "below", label: "Fewer than 2.1", note: "Below replacement level" },
     { bin: "nodata", label: "No data", note: "No numbers for this place" },
+    SMALL_ITEM,
   ];
 
   const data = () => Dash.FERTILITY_UN;
@@ -122,7 +131,7 @@ window.Dash = window.Dash || {};
         end = n.year;
       }
       const name = data().countries[code] ? data().countries[code][0] : shapes().names[code] || code;
-      const base = { code, name, start: a, end: b, startYear: start, endYear: end, fromNational: Boolean(n) };
+      const base = { code, name, start: a, end: b, startYear: start, endYear: end, fromNational: Boolean(n), small: isSmall(code) };
       // The number for the replacement view: the picked year itself, or in
       // "Latest" the newest number (rounded as shown, so 2.10 counts as 2.1).
       const level = isLatest() ? b : a;
@@ -258,7 +267,10 @@ window.Dash = window.Dash || {};
     );
   }
 
-  const codeAt = (el) => (el && el.dataset && el.dataset.code) || null;
+  const codeAt = (el) => {
+    const code = (el && el.dataset && el.dataset.code) || null;
+    return code && !isSmall(code) ? code : null; // the left-out small countries can't be picked
+  };
 
   // A point inside the map box, in screen pixels from its top left corner.
   function pointIn(e) {
@@ -404,7 +416,7 @@ window.Dash = window.Dash || {};
       let mark = "";
       if (level != null) {
         if (p.dataset.code === state.pinned) mark = "self";
-        else if (row && row.level != null && rounded(row.level) < level) mark = "yes";
+        else if (row && !row.small && row.level != null && rounded(row.level) < level) mark = "yes";
       }
       if (mark === "yes") lower++;
       if (mark) p.dataset.lower = mark;
@@ -490,6 +502,7 @@ window.Dash = window.Dash || {};
   function binOf(code) {
     const row = state.rows[code];
     if (!row) return "nodata";
+    if (row.small) return "small";
     return state.above ? row.aboveBin : row.bin;
   }
 
@@ -521,7 +534,7 @@ window.Dash = window.Dash || {};
     const end = isLatest() ? "latest" : endOf(state.year);
     const start = startOf(state.year);
     const lowest = state.rank === "lowest";
-    const rows = Object.values(state.rows).filter((r) => (lowest ? r.end != null : r.change != null) && data().countries[r.code]);
+    const rows = Object.values(state.rows).filter((r) => (lowest ? r.end != null : r.change != null) && data().countries[r.code] && !r.small);
     const falls = rows.filter((r) => r.change > 0.05).length;
     const sorted = rows.map((r) => r.change).sort((a, b) => a - b);
     const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
@@ -600,7 +613,7 @@ window.Dash = window.Dash || {};
 
   // With the button on: every country at or above replacement level, highest first.
   function renderAbove() {
-    const rows = Object.values(state.rows).filter((r) => r.level != null && data().countries[r.code]);
+    const rows = Object.values(state.rows).filter((r) => r.level != null && data().countries[r.code] && !r.small);
     const above = rows.filter((r) => r.aboveBin === "above").sort((a, b) => b.level - a.level);
     const when = isLatest() ? "by their newest number" : "in " + state.year;
     $("map-ranks-title").textContent = "Above replacement level, " + (isLatest() ? "latest" : state.year);
