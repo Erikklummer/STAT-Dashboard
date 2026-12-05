@@ -45,7 +45,7 @@ window.Dash = window.Dash || {};
   /*
    * The colour steps. Fixed for every year, so a colour means the same fall
    * whichever year you pick. `to` is the top of each step (a fall of up to
-   * `to` percent); the colours are --map-1 … --map-5 in css/style.css.
+   * `to` percent); the colours are --map-1 … --map-5 in css/themes.css.
    */
   const STEPS = [
     { to: 5, label: "0–5%" },

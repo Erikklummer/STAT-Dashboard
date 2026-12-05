@@ -101,7 +101,9 @@
   --series-6:#3E8C8A; --series-7:#C25A2C; --series-8:#6B6B6B;
   --series-9:#8B6038; --series-10:#A3477F; --series-11:#6B7F1A; --series-12:#2C6E8C;
   --map-none:#E0E0DE;
-  --map-1:#F8D6D1; --map-2:#EFA79C; --map-3:#DE7168; --map-4:#A3262E; --map-5:#4E1766;
+  /* Decline map (Erik's "Gradual Decline" palette, Dec 2026): light tan for a
+     small fall, darker for a bigger one, purple for 30% or more. */
+  --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#491E31; --map-5:#4B2479;
   --map-nodata:#CFCFCF; --map-nodata-bg:#EFEFED;
 }
 [data-palette="juice"][data-mode="dark"] {
@@ -116,7 +118,9 @@
   --series-6:#5FB8B5; --series-7:#E2794B; --series-8:#9AA09A;
   --series-9:#C99A6C; --series-10:#E07FC0; --series-11:#B2C552; --series-12:#72B6D6;
   --map-none:#2E332E;
-  --map-1:#4F2427; --map-2:#7F2F31; --map-3:#B5423E; --map-4:#E56A5C; --map-5:#B57BF2;
+  /* The same "Gradual Decline" colours; the purple is a little brighter so
+     the biggest falls still stand out against the dark page. */
+  --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#491E31; --map-5:#7446B0;
   --map-nodata:#3A403A; --map-nodata-bg:#1B1D1B;
 }
 [data-palette="juice"] {
