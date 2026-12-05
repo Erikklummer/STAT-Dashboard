@@ -2104,6 +2104,57 @@ h3,
   opacity: 1;
 }
 
+/* After a click: the countries with lower fertility than the clicked one are
+   strong red, everything else turns pale grey, and the clicked one is the text colour.
+   (!important beats the fall colour that js/fertility-map.js sets on each country.) */
+.map-svg.is-lower .map-countries path {
+  fill: var(--map-none) !important;
+  opacity: 0.55;
+}
+.map-svg.is-lower .map-countries path[data-lower="yes"] {
+  fill: var(--map-4) !important;
+  opacity: 1;
+}
+.map-svg.is-lower .map-countries path[data-lower="self"] {
+  fill: var(--text) !important;
+  opacity: 1;
+}
+
+.map-lower-key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--map-4);
+  vertical-align: -1px;
+  margin-right: 6px;
+}
+
+.map-lower-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.map-lower-clear {
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.map-lower-clear:hover {
+  background: var(--grid);
+}
+
 /* The outline round the country under the pointer, and the one you clicked. */
 .map-outline {
   fill: none;
