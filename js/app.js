@@ -522,10 +522,15 @@
     load({ topicChange: true, direction });
   }
 
+  // A statistic's tab (e.g. GDP metrics' "GDP per person") swaps the page
+  // with the same "flow" slide as a topic change; a tab further right flows
+  // forward. Keyboard focus stays on the tab that was pressed.
   function selectMetric(id) {
     if (id === state.metricId) return;
+    const order = topic().metrics;
+    const direction = order.indexOf(id) > order.indexOf(state.metricId) ? "forward" : "backward";
     state.metricId = id;
-    load();
+    load({ topicChange: true, direction, keepFocus: true });
   }
 
   // ---------- Metric tabs, countries, years ----------
@@ -1302,7 +1307,7 @@
     if (opts.topicChange) {
       Dash.motion.viewTransition(apply, opts.direction, () => {
         // Move keyboard focus to the new content, as a page change would.
-        $("main").focus({ preventScroll: true });
+        if (!opts.keepFocus) $("main").focus({ preventScroll: true });
       });
     } else {
       apply();

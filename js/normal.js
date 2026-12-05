@@ -384,8 +384,14 @@ window.Dash = window.Dash || {};
       b.textContent = o.label;
       b.dataset.key = o.key;
       b.addEventListener("click", () => {
+        if (state.measure === o.key) return;
+        // Height <-> Grip strength swaps the page with the "flow" slide
+        // (js/motion.js); Grip strength is to the right, so it flows forward.
+        const order = MEASURES.map((x) => x.key);
+        const direction = order.indexOf(o.key) > order.indexOf(state.measure) ? "forward" : "backward";
         state.measure = o.key;
-        update();
+        if (Dash.motion && Dash.motion.viewTransition) Dash.motion.viewTransition(update, direction);
+        else update();
       });
       $("nd-measure").appendChild(b);
     });
