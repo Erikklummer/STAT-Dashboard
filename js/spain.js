@@ -518,17 +518,10 @@ window.Dash = window.Dash || {};
       h(
         "div",
         { class: "sp-title-text" },
-        rise("p", "sp-kicker", 0, "STAT · Landeprofil · november 2026"),
+        // Only the name: Spain's flag colours under it, and a small mouse that says "click".
         h("h2", { class: "sp-hero" }, letters),
-        rise("p", "sp-hero-sub", 4, "Europas vækstmirakel – set udefra og indefra."),
-        h(
-          "ul",
-          { class: "sp-ticker sp-a", style: { "--d": 6 } },
-          h("li", null, h("b", null, "49,6 mio."), " indbyggere"),
-          h("li", null, "BNP ", h("b", null, "+12,9 %"), " siden 2019"),
-          h("li", null, h("b", null, "20,9 %"), " født i udlandet"),
-        ),
-        h("p", { class: "sp-start sp-a", style: { "--d": 8 } }, h("span", { class: "sp-mouse", "aria-hidden": "true" }), "Klik for at starte"),
+        h("span", { class: "sp-flag-rule sp-a", style: { "--d": 7 }, "aria-hidden": "true" }),
+        h("span", { class: "sp-mouse sp-title-mouse sp-a", style: { "--d": 9 }, "aria-hidden": "true" }),
       ),
       map,
     );
@@ -1747,14 +1740,12 @@ window.Dash = window.Dash || {};
     els.stage = h("div", { class: "sp-stage", "aria-live": "polite" });
     els.bar = h("span", { class: "sp-progress-fill" });
     els.curtain = h("div", { class: "sp-curtain", "aria-hidden": "true" });
-    els.hint = h("p", { class: "sp-hint", "aria-hidden": "true" }, "Klik for næste");
     els.deck = h(
       "div",
       { class: "sp-deck", tabindex: "0", role: "region", "aria-roledescription": "slideshow", "aria-label": "Spanien: slideshow. Klik eller brug piletasterne for at gå frem og tilbage." },
       h("div", { class: "sp-progress", "aria-hidden": "true" }, els.bar),
       els.stage,
       els.curtain,
-      els.hint,
     );
     els.prev = h("button", { type: "button", class: "icon-button sp-btn", "aria-label": "Forrige slide", title: "Forrige (←)", html: Dash.icon("collapse") });
     els.next = h("button", { type: "button", class: "icon-button sp-btn sp-btn--next", "aria-label": "Næste slide", title: "Næste (→)", html: Dash.icon("collapse") });
@@ -1893,7 +1884,6 @@ window.Dash = window.Dash || {};
     els.label.textContent = spec.label;
     els.prev.disabled = to === 0;
     els.next.disabled = to === SLIDES.length - 1;
-    els.hint.hidden = to !== 0;
     root.classList.toggle("is-first", to === 0);
   }
 

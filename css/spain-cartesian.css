@@ -461,8 +461,8 @@
 }
 
 .sp-wrap .sp-hero {
-  margin: 18px 0 14px;
-  font: 400 clamp(64px, 8.2vw, 150px)/0.95 var(--cs-display);
+  margin: 0 0 22px;
+  font: 400 clamp(72px, 10vw, 180px)/0.95 var(--cs-display);
   letter-spacing: -0.015em;
   color: var(--cs-ink);
 }
@@ -515,9 +515,33 @@
   background: var(--cs-ink);
 }
 
-/* The flag's stripes, in stone: dark at top and bottom, pale in the middle. */
-.sp-wrap .sp-dot--red { fill: var(--cs-2); }
-.sp-wrap .sp-dot--gold { fill: var(--cs-4); }
+/* The first slide is the one place with colour: Spain's flag, red and yellow. */
+.sp-wrap {
+  --cs-flag-red: #AA151B;
+  --cs-flag-gold: #E8B500;
+}
+
+[data-mode="dark"] .sp-wrap {
+  --cs-flag-red: #D9443C;
+  --cs-flag-gold: #F2C230;
+}
+
+.sp-wrap .sp-dot--red { fill: var(--cs-flag-red); }
+.sp-wrap .sp-dot--gold { fill: var(--cs-flag-gold); }
+
+/* Under "Spanien": a short bar in the flag's stripes (red, yellow twice as wide, red). */
+.sp-wrap .sp-flag-rule {
+  display: block;
+  width: 150px;
+  height: 12px;
+  margin: 6px 0 40px;
+  background: linear-gradient(to bottom, var(--cs-flag-red) 0 25%, var(--cs-flag-gold) 25% 75%, var(--cs-flag-red) 75%);
+}
+
+.sp-wrap .sp-title-mouse {
+  display: block;
+  color: var(--cs-muted);
+}
 .sp-wrap .sp-madrid circle { fill: var(--cs-ink); }
 .sp-wrap .sp-madrid .sp-pulse { stroke: var(--cs-ink); stroke-width: 1; }
 
