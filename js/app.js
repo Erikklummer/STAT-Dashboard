@@ -137,7 +137,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity"];
   const topic = () => topicById[state.topicId];
   const metric = () => metricById[state.metricId];
   const viewMetric = () => metricById[state.viewMetricId] || metric();
@@ -1466,6 +1466,7 @@
     if (t.view === "spain") Dash.spain.render(viewBox("spain"));
     if (t.view === "milestones") Dash.milestones.render(viewBox("milestones"));
     if (t.view === "immigration") Dash.immigration.render(viewBox("immigration"));
+    if (t.view === "singularity") Dash.singularity.render(viewBox("singularity"), t.id);
   }
 
   function showView(opts) {
@@ -1763,6 +1764,8 @@
   Dash.fertilityMap.onChange = writeHash;
   Dash.milestones.onChange = writeHash;
   Dash.immigration.onChange = writeHash;
+  // The Singularity overview's cards open their tab with the same slide as the tabs.
+  Dash.goToTopic = selectTopic;
   // If someone edits the address by hand (or pastes a shared link), follow it.
   window.addEventListener("hashchange", () => {
     const beforeTopic = state.topicId;
