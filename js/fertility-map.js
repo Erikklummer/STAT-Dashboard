@@ -56,16 +56,14 @@ window.Dash = window.Dash || {};
   ];
   /*
    * Countries with fewer people than Luxembourg (Erik, Dec 2026) are left out:
-   * a plain pale colour on the map, nothing when you point at them, and not
-   * in any list, count or comparison. See js/data/population.js.
+   * drawn and counted as "No data" on the map, nothing when you point at them,
+   * and not in any list or comparison. See js/data/population.js.
    */
   const isSmall = (code) => Boolean(Dash.isSmallCountry && Dash.isSmallCountry(code));
-  const SMALL_ITEM = { bin: "small", label: "Smaller than Luxembourg", note: "Left out: fewer people than Luxembourg" };
   const LEGEND = [
     { bin: "none", label: "No fall, or a rise", note: "Fertility stayed the same or went up" },
     ...STEPS.map((s, i) => ({ bin: String(i + 1), label: s.label, note: "Fertility fell by " + s.label })),
     { bin: "nodata", label: "No data", note: "No UN numbers for this place" },
-    SMALL_ITEM,
   ];
   const fill = (bin) => (bin === "nodata" ? "url(#map-hatch)" : "var(--map-" + bin + ")");
 
@@ -79,7 +77,6 @@ window.Dash = window.Dash || {};
     { bin: "above", label: "2.1 or more births", note: "At or above replacement level" },
     { bin: "below", label: "Fewer than 2.1", note: "Below replacement level" },
     { bin: "nodata", label: "No data", note: "No numbers for this place" },
-    SMALL_ITEM,
   ];
 
   const data = () => Dash.FERTILITY_UN;
@@ -502,7 +499,7 @@ window.Dash = window.Dash || {};
   function binOf(code) {
     const row = state.rows[code];
     if (!row) return "nodata";
-    if (row.small) return "small";
+    if (row.small) return "nodata"; // shown like "No data" (Erik, Dec 2026)
     return state.above ? row.aboveBin : row.bin;
   }
 
