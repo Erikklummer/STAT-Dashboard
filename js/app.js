@@ -235,7 +235,18 @@
     if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "") + (Dash.fertilityMap.rank === "lowest" ? "&list=lowest" : "");
     // The Immigration page: which view and which country (#kind=asylum&dest=DEU).
     if (topic().view === "immigration") hash += "&kind=" + Dash.immigration.kind + "&dest=" + Dash.immigration.dest;
-    if (location.hash !== hash) history.replaceState(null, "", hash);
+    if (location.hash === hash) return;
+    // A new page (another topic, tab or statistic) gets its own step in the
+    // browser's history, so the Back button (or the mouse's back button)
+    // goes to the page before instead of leaving the dashboard. Smaller
+    // changes (countries, years, settings) just update the current step.
+    const before = new URLSearchParams(location.hash.slice(1));
+    const after = new URLSearchParams(hash.slice(1));
+    const newPage =
+      before.has("topic") &&
+      (before.get("topic") !== after.get("topic") || (before.has("metric") && before.get("metric") !== after.get("metric")));
+    if (newPage) history.pushState(null, "", hash);
+    else history.replaceState(null, "", hash);
   }
 
   // ---------- Colours ----------
@@ -1770,7 +1781,9 @@
   Dash.immigration.onChange = writeHash;
   // The Singularity overview's cards open their tab with the same slide as the tabs.
   Dash.goToTopic = selectTopic;
-  // If someone edits the address by hand (or pastes a shared link), follow it.
+  // Follow the address when it changes under us: the Back and Forward
+  // buttons (each page you open is a step in the browser's history), or
+  // someone editing the address by hand or pasting a shared link.
   window.addEventListener("hashchange", () => {
     const beforeTopic = state.topicId;
     const beforeMetric = state.metricId;
@@ -1781,9 +1794,16 @@
       Object.assign(state, beforePicks);
       switchPicks(beforeTopic, state.topicId);
     }
-    if (state.topicId !== beforeTopic && state.metricId !== beforeMetric) {
+    if (state.topicId !== beforeTopic) {
+      // Another topic or tab: the same slide as clicking it, so going back
+      // slides the opposite way of how you came.
       const direction = topicIndex[state.topicId] > topicIndex[beforeTopic] ? "forward" : "backward";
       load({ topicChange: true, direction });
+    } else if (state.metricId !== beforeMetric && !OWN_PAGE_VIEWS.includes(topic().view)) {
+      // Another statistic's tab in the same topic (e.g. GDP per person).
+      const order = topic().metrics;
+      const direction = order.indexOf(state.metricId) > order.indexOf(beforeMetric) ? "forward" : "backward";
+      load({ topicChange: true, direction, keepFocus: true });
     } else load();
   });
 
