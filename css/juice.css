@@ -64,7 +64,7 @@
 }
 
 [data-palette="juice"] .card h2,
-[data-palette="juice"] .custom-view h2:not(.sp-hero) {
+[data-palette="juice"] .custom-view h2:not([class*="sp-"]) {
   font-family: var(--font-heading);
   font-size: 1.125rem;
   line-height: 1.3;
