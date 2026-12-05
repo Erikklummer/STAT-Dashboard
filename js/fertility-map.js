@@ -4,8 +4,8 @@
  * A world map where each country is coloured by how much its fertility rate
  * (births per woman) fell over ten years. Pick a starting year and the map
  * shows the fall from that year to ten years later (2010 shows 2010 → 2020).
- * Hover a country (or tap it on a phone) to see its numbers; click it to
- * keep them on screen.
+ * Hover a country (or tap it on a phone) to see its numbers; click it to see
+ * which countries have lower fertility (on a phone the tapped box stays).
  *
  * The "Above replacement level" button switches the map to show which
  * countries have 2.1 or more births per woman in the picked year (in "Latest":
@@ -84,6 +84,7 @@ window.Dash = window.Dash || {};
     hover: null, // the country under the pointer
     pinned: null, // the country you clicked (its numbers stay on screen)
     pinAt: null, // where the pinned box sits: { x, y } inside the map
+    keepBox: false, // the pinned country's box stays on screen (phones only)
     above: false, // showing which countries are above replacement level
     lastAt: null, // where the pointer last was over the map
     built: false,
@@ -214,7 +215,7 @@ window.Dash = window.Dash || {};
     });
     svg.addEventListener("click", (e) => {
       const code = codeAt(e.target);
-      if (code && code !== state.pinned) pinCountry(code, pointIn(e));
+      if (code && code !== state.pinned) pinCountry(code, pointIn(e), e.pointerType === "touch");
       else unpin();
     });
     document.addEventListener("keydown", (e) => {
@@ -222,7 +223,6 @@ window.Dash = window.Dash || {};
     });
     $("map-tip-close").innerHTML = Dash.icon("close");
     $("map-tip-close").addEventListener("click", unpin);
-    $("map-lower-clear").addEventListener("click", unpin);
 
     // The legend: hover a step to see only the countries in it.
     const legend = $("map-legend");
@@ -316,7 +316,7 @@ window.Dash = window.Dash || {};
             " in " +
             row.levelYear;
     }
-    $("map-tip-close").hidden = state.pinned !== code;
+    $("map-tip-close").hidden = !(state.keepBox && state.pinned === code);
     drawSpark(code);
     showNational(code);
     tip.hidden = false;
@@ -343,24 +343,36 @@ window.Dash = window.Dash || {};
     $("map-tip").hidden = true;
   }
 
-  // When the pointer leaves a country: back to the pinned one, or nothing.
+  // When the pointer leaves a country: back to the pinned one (only after a
+  // tap on a phone, where there is no pointing), or nothing.
   function restoreTip() {
-    if (state.pinned) showTip(state.pinned, state.pinAt);
+    if (state.pinned && state.keepBox) showTip(state.pinned, state.pinAt);
     else hideTip();
   }
 
-  function pinCountry(code, at) {
+  // A click picks the country (outline + the lower-fertility colours). With a
+  // mouse its box only shows while you point at a country (Erik, Dec 2026); a
+  // tap on a phone keeps the box, since a phone can't point.
+  function pinCountry(code, at, keepBox) {
     state.pinned = code;
     state.pinAt = at;
-    showTip(code, at);
+    state.keepBox = Boolean(keepBox);
+    if (state.keepBox) showTip(code, at);
+    else restoreTipOrHover();
     drawOutlines();
     renderRanks();
     paintLower();
   }
 
+  function restoreTipOrHover() {
+    if (state.hover) showTip(state.hover, state.lastAt);
+    else restoreTip();
+  }
+
   function unpin() {
     state.pinned = null;
     state.pinAt = null;
+    state.keepBox = false;
     if (state.hover) showTip(state.hover, state.lastAt);
     else hideTip();
     drawOutlines();
@@ -369,8 +381,9 @@ window.Dash = window.Dash || {};
   }
 
   /*
-   * Lower than the clicked country (Erik, Dec 2026): after a click, only the
-   * countries with fewer births per woman keep their colour; the rest fade.
+   * Lower than the clicked country (Erik, Dec 2026): after a click, the
+   * countries with fewer births per woman turn red and the rest grey (CSS);
+   * a second click, a click on the sea, or Esc brings the colours back.
    * The number compared is the same one the replacement button uses: the
    * picked year itself, or in "Latest" each country's newest number.
    */
@@ -394,15 +407,8 @@ window.Dash = window.Dash || {};
       else delete p.dataset.lower;
     });
     svg.classList.toggle("is-lower", level != null);
-    const note = $("map-lower");
-    note.hidden = level == null;
-    if (level == null) return;
-    const shown = pick.fromNational && isLatest() ? nationalText(national(pick.code)) : births(pick.level);
-    $("map-lower-text").textContent =
-      (lower === 0 ? "No country has" : lower + (lower === 1 ? " country has" : " countries have")) +
-      " lower fertility than " + pick.name + " (" + shown + " births per woman " +
-      (isLatest() ? "by the newest numbers" : "in " + pick.levelYear) + ")." +
-      (lower ? " They are in red." : "");
+    // How many, for screen readers (no visible line, so the map doesn't jump).
+    svg.setAttribute("aria-description", level == null ? "" : lower + " countries have lower fertility than " + pick.name + ", shown in red.");
   }
 
   function showNational(code) {
@@ -669,7 +675,7 @@ window.Dash = window.Dash || {};
         count +
         " countries the newest number comes from their own statistics office (2024 to 2026); for the rest it is the UN's " +
         data().last +
-        " estimate. Point at a country to see which."
+        " estimate. Point at a country to see which, or click it to see which countries have lower fertility (in red)."
       : end - state.year < SPAN
         ? "How much lower each country's fertility rate was in " +
           end +
@@ -680,7 +686,7 @@ window.Dash = window.Dash || {};
           ", so this shows " +
           (end - state.year) +
           " years, not ten."
-        : "How much lower each country's fertility rate was ten years later. Point at a country to see its numbers, or click it (tap on a phone) to keep them.";
+        : "How much lower each country's fertility rate was ten years later. Point at a country to see its numbers; click it to see which countries have lower fertility (in red), and click again to go back.";
     $("map-svg").setAttribute(
       "aria-label",
       state.above
@@ -689,7 +695,7 @@ window.Dash = window.Dash || {};
     );
     paint();
     renderRanks();
-    if (state.pinned) showTip(state.pinned, state.pinAt);
+    if (state.pinned && state.keepBox) showTip(state.pinned, state.pinAt);
     else if (!state.hover) hideTip();
   }
 

@@ -19,7 +19,7 @@
     <!-- "?v=10" makes browsers fetch the new files after a design change instead of
          mixing an old copy with the new page. Raise it when the design changes. -->
     <link rel="stylesheet" href="css/themes.css?v=10" />
-    <link rel="stylesheet" href="css/style.css?v=10" />
+    <link rel="stylesheet" href="css/style.css?v=11" />
     <!-- Design v2 ("Quiet Desk"): frosted glass on a cool blue-grey desk.
          It only applies with data-palette="quiet" (open the page with ?design=v2). -->
     <link rel="stylesheet" href="css/quiet-desk.css?v=10" />
@@ -124,11 +124,6 @@
                 <h2 id="map-title">Fall in births per woman</h2>
                 <p class="card-sub" id="map-sub"></p>
               </div>
-              <!-- After a click on a country: how many have lower fertility (those stay in colour). -->
-              <p class="map-lower-note" id="map-lower" role="status" hidden>
-                <span><span class="map-lower-key" aria-hidden="true"></span><span id="map-lower-text"></span></span>
-                <button type="button" class="map-lower-clear" id="map-lower-clear">Show all</button>
-              </p>
               <div class="map-box" id="map-box">
                 <!-- A country's numbers, next to the pointer (under the map on phones). -->
                 <div class="map-tip" id="map-tip" role="status" hidden>
@@ -329,7 +324,7 @@
     <script src="js/data/fertility-un.js?v=10"></script>
     <script src="js/data/fertility-latest.js?v=10"></script>
     <script src="js/data/world-shapes.js?v=10"></script>
-    <script src="js/fertility-map.js?v=10"></script>
+    <script src="js/fertility-map.js?v=11"></script>
     <script src="js/normal.js?v=10"></script>
     <script src="js/milestones.js?v=10"></script>
     <!-- The Immigration flow map: its numbers, the start/end points of the lines, then the page. -->
