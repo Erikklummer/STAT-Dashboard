@@ -222,6 +222,7 @@ window.Dash = window.Dash || {};
     });
     $("map-tip-close").innerHTML = Dash.icon("close");
     $("map-tip-close").addEventListener("click", unpin);
+    $("map-lower-clear").addEventListener("click", unpin);
 
     // The legend: hover a step to see only the countries in it.
     const legend = $("map-legend");
@@ -354,6 +355,7 @@ window.Dash = window.Dash || {};
     showTip(code, at);
     drawOutlines();
     renderRanks();
+    paintLower();
   }
 
   function unpin() {
@@ -363,6 +365,44 @@ window.Dash = window.Dash || {};
     else hideTip();
     drawOutlines();
     renderRanks();
+    paintLower();
+  }
+
+  /*
+   * Lower than the clicked country (Erik, Dec 2026): after a click, only the
+   * countries with fewer births per woman keep their colour; the rest fade.
+   * The number compared is the same one the replacement button uses: the
+   * picked year itself, or in "Latest" each country's newest number.
+   */
+  const rounded = (v) => Math.round(v * 100) / 100;
+
+  function paintLower() {
+    const svg = $("map-svg");
+    if (!svg) return;
+    const pick = state.pinned && state.rows[state.pinned];
+    const level = pick && pick.level != null ? rounded(pick.level) : null;
+    let lower = 0;
+    document.querySelectorAll("#map-svg .map-countries path").forEach((p) => {
+      const row = state.rows[p.dataset.code];
+      let mark = "";
+      if (level != null) {
+        if (p.dataset.code === state.pinned) mark = "self";
+        else if (row && row.level != null && rounded(row.level) < level) mark = "yes";
+      }
+      if (mark === "yes") lower++;
+      if (mark) p.dataset.lower = mark;
+      else delete p.dataset.lower;
+    });
+    svg.classList.toggle("is-lower", level != null);
+    const note = $("map-lower");
+    note.hidden = level == null;
+    if (level == null) return;
+    const shown = pick.fromNational && isLatest() ? nationalText(national(pick.code)) : births(pick.level);
+    $("map-lower-text").textContent =
+      (lower === 0 ? "No country has" : lower + (lower === 1 ? " country has" : " countries have")) +
+      " lower fertility than " + pick.name + " (" + shown + " births per woman " +
+      (isLatest() ? "by the newest numbers" : "in " + pick.levelYear) + ")." +
+      (lower ? " They are in red." : "");
   }
 
   function showNational(code) {
@@ -444,6 +484,7 @@ window.Dash = window.Dash || {};
   }
 
   function paint() {
+    paintLower();
     document.querySelectorAll("#map-svg .map-countries path").forEach((p) => {
       const bin = binOf(p.dataset.code);
       p.dataset.bin = bin;

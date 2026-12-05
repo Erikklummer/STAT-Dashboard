@@ -124,6 +124,11 @@
                 <h2 id="map-title">Fall in births per woman</h2>
                 <p class="card-sub" id="map-sub"></p>
               </div>
+              <!-- After a click on a country: how many have lower fertility (those stay in colour). -->
+              <p class="map-lower-note" id="map-lower" role="status" hidden>
+                <span><span class="map-lower-key" aria-hidden="true"></span><span id="map-lower-text"></span></span>
+                <button type="button" class="map-lower-clear" id="map-lower-clear">Show all</button>
+              </p>
               <div class="map-box" id="map-box">
                 <!-- A country's numbers, next to the pointer (under the map on phones). -->
                 <div class="map-tip" id="map-tip" role="status" hidden>
