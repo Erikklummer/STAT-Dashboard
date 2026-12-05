@@ -90,8 +90,9 @@
    --tint  = a pale wash of the green, for a highlighted row */
 [data-palette="juice"][data-mode="light"] {
   color-scheme: light;
-  --bg:#FFFFFF; --panel:#FCFAFC; --surface:#FFFFFF; --raised:#F4F4F4; --border:#DDDDDD;
-  --plot:#FCFCFC; --rule:#EEEEEE; --tint:#EDF3F0;
+  /* A hint of grey instead of pure white (Erik's pick, Dec 2026). */
+  --bg:#F7F7F6; --panel:#FBFBFA; --surface:#FBFBFA; --raised:#EEEEEC; --border:#D8D8D5;
+  --plot:#FCFCFB; --rule:#E9E9E7; --tint:#EDF3F0;
   --text:#222222; --muted:#6F6F6F; --fill:#143628; --on-fill:#FFFFFF; --accent:#2D6A4F;
   --tick-off:#CFCFCF; --up:#2D7A4F;
   --final-bg:#E3F0E8; --final:#1F5E3D; --provisional-bg:#E4E8F2; --provisional:#3A4E80;
@@ -99,9 +100,9 @@
   --c1:#2D6A4F; --c2:#B8741F; --c3:#3C5E95; --c4:#B04A4A; --c5:#6E4E96;
   --series-6:#3E8C8A; --series-7:#C25A2C; --series-8:#6B6B6B;
   --series-9:#8B6038; --series-10:#A3477F; --series-11:#6B7F1A; --series-12:#2C6E8C;
-  --map-none:#E2E2E2;
+  --map-none:#E0E0DE;
   --map-1:#F8D6D1; --map-2:#EFA79C; --map-3:#DE7168; --map-4:#A3262E; --map-5:#4E1766;
-  --map-nodata:#CFCFCF; --map-nodata-bg:#F4F4F4;
+  --map-nodata:#CFCFCF; --map-nodata-bg:#EFEFED;
 }
 [data-palette="juice"][data-mode="dark"] {
   color-scheme: dark;
