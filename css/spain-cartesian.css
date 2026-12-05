@@ -1,0 +1,882 @@
+/* =====================================================================
+ * Spain slide show: the "Cartesian" look (Erik's ask, December 2026)
+ *
+ * A quiet museum-catalogue style: warm stone paper, ink headlines in
+ * Playfair Display (never bold), small grey capital labels in Inter,
+ * 1px hairlines instead of boxes, square corners, no shadows, and thin
+ * compass rings drawn behind the content like on tracing paper.
+ *
+ * Colour is stone and ink. Spain (and whatever a slide is about) is ink,
+ * comparisons are taupe and dashed. The one exception is Erik's rule:
+ * rises stay green and falls stay red (muted to suit the stone).
+ *
+ * Everything here applies only inside the slide show (.sp-wrap), in every
+ * design of the dashboard. It loads after css/style.css and css/juice.css.
+ * ===================================================================== */
+
+/* === TOKENS === */
+.sp-wrap {
+  /* The Cartesian palette */
+  --cs-paper: #EDE8E0;   /* the slide */
+  --cs-stone: #E2DBD1;   /* a slightly deeper stone for regions */
+  --cs-ink: #1A1A1A;     /* headlines, the main series */
+  --cs-gray: #5A5A5A;    /* body text */
+  --cs-muted: #6F665C;   /* labels and small text (taupe, dark enough to read) */
+  --cs-line: #B8B0A4;    /* every 1px line */
+  --cs-overlay: rgba(255, 255, 255, 0.3);
+  /* Stone steps for charts, darkest first */
+  --cs-1: #1A1A1A;
+  --cs-2: #514B45;
+  --cs-mid: #6B635A;
+  --cs-3: #8A8178;
+  --cs-4: #B8B0A4;
+  --cs-5: #D3CBBF;
+  --cs-up: #4E7049;
+  --cs-down: #9C4A36;
+  --cs-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --cs-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* The slide show's own names, pointed at the palette */
+  --bg: var(--cs-paper);
+  --surface: var(--cs-paper);
+  --panel: var(--cs-overlay);
+  --raised: var(--cs-stone);
+  --surface-muted: var(--cs-stone);
+  --border: var(--cs-line);
+  --border-strong: var(--cs-line);
+  --grid: var(--cs-stone);
+  --text: var(--cs-ink);
+  --text-secondary: var(--cs-gray);
+  --muted: var(--cs-muted);
+  --fill: var(--cs-stone);
+  --on-fill: var(--cs-ink);
+  --accent: var(--cs-ink);
+  --up: var(--cs-up);
+  --down: var(--cs-down);
+  --final-bg: transparent;
+  --revised-bg: transparent;
+  --c1: var(--cs-3);   /* EU and other comparisons */
+  --c2: var(--cs-ink); /* Spain */
+  --c3: var(--cs-4);   /* homes */
+  --c4: var(--cs-ink); /* older people, pensions */
+  --c5: var(--cs-ink); /* people born abroad */
+  --radius: 0px;
+  --radius-sm: 0px;
+  --shadow-panel: none;
+  --shadow-raised: none;
+  --shadow-popover: none;
+  --font-heading: var(--cs-sans);
+  --font-body: var(--cs-sans);
+  --font-number: var(--cs-display);
+}
+
+/* Dark: the same drawing on charcoal paper, with stone for ink. */
+[data-mode="dark"] .sp-wrap {
+  --cs-paper: #1B1A18;
+  --cs-stone: #262421;
+  --cs-ink: #EDE8E0;
+  --cs-gray: #BDB5AA;
+  --cs-muted: #A0978B;
+  --cs-line: #4A453F;
+  --cs-overlay: rgba(255, 255, 255, 0.025);
+  --cs-1: #EDE8E0;
+  --cs-2: #C9C1B6;
+  --cs-mid: #9C9387;
+  --cs-3: #7A7166;
+  --cs-4: #5A544C;
+  --cs-5: #3C3833;
+  --cs-up: #8DB487;
+  --cs-down: #DB8C74;
+  --grid: #2D2A27;
+}
+
+/* === DECK AND CONTROLS === */
+.sp-wrap .sp-deck {
+  border: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: var(--cs-paper);
+  box-shadow: none;
+}
+
+.sp-wrap .sp-deck:focus-visible {
+  box-shadow: none;
+  outline: 1px solid var(--cs-ink);
+  outline-offset: 3px;
+}
+
+.sp-wrap .sp-progress {
+  height: 1px;
+  background: var(--cs-line);
+}
+
+.sp-wrap .sp-progress-fill {
+  background: var(--cs-ink);
+}
+
+.sp-wrap .sp-curtain {
+  background: var(--cs-stone);
+  border-inline: 1px solid var(--cs-line);
+}
+
+.sp-wrap .sp-hint {
+  font: 500 10.5px var(--cs-sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cs-muted);
+}
+
+/* Buttons: square, 1px line, ink when pressed or pointed at. */
+.sp-wrap .sp-btn,
+.sp-wrap .sp-tool,
+.sp-wrap .sp-restart {
+  min-height: 40px;
+  border: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--cs-ink);
+  box-shadow: none;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.sp-wrap .sp-btn {
+  width: 40px;
+  min-width: 40px;
+}
+
+.sp-wrap .sp-tool,
+.sp-wrap .sp-restart {
+  padding: 0 16px;
+  font: 500 11px var(--cs-sans);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.sp-wrap .sp-btn:not(:disabled):hover,
+.sp-wrap .sp-tool:hover,
+.sp-wrap .sp-restart:hover {
+  border-color: var(--cs-ink);
+  background: var(--cs-ink);
+  color: var(--cs-paper);
+}
+
+.sp-wrap .sp-btn:disabled {
+  opacity: 0.35;
+}
+
+.sp-wrap .sp-count {
+  font: 400 17px var(--cs-display);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--cs-ink);
+}
+
+.sp-wrap .sp-count-label {
+  margin-top: 2px;
+  font: 500 10px var(--cs-sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cs-muted);
+}
+
+.sp-wrap.is-full {
+  background: var(--cs-paper);
+}
+
+/* === SLIDES AND THE COMPASS DRAWING ===
+ * Each slide carries two rings: a solid one and a dashed one inside it,
+ * as if drawn with a compass. They sit behind everything (z-index -1 inside
+ * the slide) and only set the mood. Chart slides keep them in the top-right
+ * corner, away from the data. */
+.sp-wrap .sp-slide {
+  isolation: isolate;
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+}
+
+.sp-wrap .sp-slide::before,
+.sp-wrap .sp-slide::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.sp-wrap .sp-slide::before {
+  width: 56vmin;
+  top: -27vmin;
+  right: -17vmin;
+  border: 1px solid var(--cs-line);
+  opacity: 0.6;
+}
+
+.sp-wrap .sp-slide::after {
+  width: 42vmin;
+  top: -20vmin;
+  right: -10vmin;
+  border: 1px dashed var(--cs-line);
+  opacity: 0.5;
+}
+
+/* === TEXT === */
+.sp-wrap .sp-kicker {
+  gap: 12px;
+  font: 500 11px/1.4 var(--cs-sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cs-muted);
+}
+
+/* A short hairline before each label, like a catalogue entry. */
+.sp-wrap .sp-kicker::before {
+  width: 28px;
+  height: 1px;
+  border-radius: 0;
+  background: var(--cs-muted);
+}
+
+.sp-wrap .sp-title,
+.sp-wrap .sp-act-title,
+.sp-wrap .sp-end-title,
+.sp-wrap .sp-hero {
+  font-variant-numeric: lining-nums;
+}
+
+.sp-wrap .sp-title {
+  margin-top: 12px;
+  font: 400 clamp(26px, 2.35vw, 40px)/1.14 var(--cs-display);
+  letter-spacing: -0.005em;
+  color: var(--cs-ink);
+}
+
+.sp-wrap .sp-sub {
+  margin-top: 10px;
+  font: 400 clamp(14px, 1.02vw, 16px)/1.6 var(--cs-sans);
+  color: var(--cs-gray);
+}
+
+.sp-wrap .sp-source {
+  padding-top: 9px;
+  border-top: 1px solid var(--cs-line);
+  font: 400 11px/1.5 var(--cs-sans);
+  letter-spacing: 0.01em;
+  color: var(--cs-muted);
+}
+
+.sp-wrap .sp-note {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--cs-gray);
+}
+
+.sp-wrap .sp-mini-title,
+.sp-wrap .sp-fbmap-cap,
+.sp-wrap .sp-fb-stat span,
+.sp-wrap .sp-sources h3 {
+  font: 500 10.5px/1.5 var(--cs-sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cs-muted);
+}
+
+/* Big numbers: Playfair, regular weight, ink. */
+.sp-wrap .sp-big-num {
+  font: 400 clamp(40px, 4.2vw, 68px)/1 var(--cs-display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.sp-wrap .sp-big-label {
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--cs-gray);
+}
+
+.sp-wrap .sp-chip {
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  border-radius: 0;
+  background: transparent;
+  font: 600 12px/1.4 var(--cs-sans);
+  letter-spacing: 0.02em;
+}
+
+/* === CHARTS === */
+.sp-wrap .sp-grid line { stroke: var(--grid); }
+.sp-wrap .sp-grid line.sp-zero { stroke: var(--cs-line); }
+.sp-wrap .sp-axis { stroke: var(--cs-line); }
+
+.sp-wrap .sp-tick,
+.sp-wrap .sp-svg .sp-tick {
+  fill: var(--cs-muted);
+  font: 500 11px var(--cs-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.sp-wrap .sp-svg .sp-tick--strong {
+  fill: var(--cs-ink);
+  font-size: 12.5px;
+}
+
+.sp-wrap .sp-end {
+  fill: var(--cs-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Notes inside charts read like a catalogue caption: Playfair italic. */
+.sp-wrap .sp-annot,
+.sp-wrap .sp-svg .sp-annot {
+  fill: var(--cs-gray);
+  font: italic 400 14px var(--cs-display);
+}
+
+.sp-wrap .sp-note-g circle { fill: var(--cs-paper); stroke: var(--cs-ink); stroke-width: 1.25; }
+.sp-wrap .sp-note-g text { fill: var(--cs-ink); font: italic 400 14px var(--cs-display); }
+
+/* A rim of paper behind captions, so they stay readable over lines and areas. */
+.sp-wrap .sp-annot,
+.sp-wrap .sp-note-g text {
+  font-variant-numeric: lining-nums;
+  paint-order: stroke;
+  stroke: var(--cs-paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.sp-wrap .sp-legend text {
+  fill: var(--cs-gray);
+  font-size: 12px;
+}
+
+.sp-wrap .sp-legend rect,
+.sp-wrap .sp-pbar,
+.sp-wrap .sp-db-band,
+.sp-wrap .sp-map-inset {
+  rx: 0;
+  ry: 0;
+}
+
+/* Lines: thin stone for the rest, ink for Spain, dashed taupe for the EU. */
+.sp-wrap .sp-cline,
+.sp-wrap .sp-slope,
+.sp-wrap .sp-line {
+  stroke: var(--cs-4);
+  stroke-width: 1.25;
+}
+
+.sp-wrap .sp-cdot,
+.sp-wrap .sp-slope-dot { fill: var(--cs-4); }
+
+.sp-wrap .sp-cline.is-spain,
+.sp-wrap .sp-slope.is-spain { stroke: var(--cs-ink); stroke-width: 2.5; }
+.sp-wrap .sp-cline.is-eu,
+.sp-wrap .sp-slope.is-eu { stroke: var(--cs-3); stroke-width: 1.75; stroke-dasharray: 5 5; stroke-linecap: butt; }
+.sp-wrap .sp-cdot.is-spain,
+.sp-wrap .sp-slope-dot.is-spain { fill: var(--cs-ink); }
+.sp-wrap .sp-cdot.is-eu,
+.sp-wrap .sp-slope-dot.is-eu { fill: var(--cs-3); }
+.sp-wrap .sp-end.is-spain { fill: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-end.is-eu { fill: var(--cs-muted); font-weight: 600; }
+
+/* Age groups: the older group is ink; the others step down through the stones. */
+.sp-wrap .sp-cline.is-old { stroke: var(--cs-ink); stroke-width: 2.5; }
+.sp-wrap .sp-cline.is-work,
+.sp-wrap .sp-cline.is-a45 { stroke: var(--cs-2); stroke-width: 1.5; }
+.sp-wrap .sp-cline.is-a30 { stroke: var(--cs-3); stroke-width: 1.5; }
+.sp-wrap .sp-cline.is-young { stroke: var(--cs-3); stroke-width: 1.75; stroke-dasharray: 5 5; stroke-linecap: butt; }
+.sp-wrap .sp-cdot.is-old { fill: var(--cs-ink); }
+.sp-wrap .sp-cdot.is-work,
+.sp-wrap .sp-cdot.is-a45 { fill: var(--cs-2); }
+.sp-wrap .sp-cdot.is-a30,
+.sp-wrap .sp-cdot.is-young { fill: var(--cs-3); }
+.sp-wrap .sp-end.is-old { fill: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-end.is-work,
+.sp-wrap .sp-end.is-a45 { fill: var(--cs-gray); }
+.sp-wrap .sp-end.is-a30,
+.sp-wrap .sp-end.is-young { fill: var(--cs-muted); }
+
+/* Youth unemployment */
+.sp-wrap .sp-line--young { stroke: var(--cs-ink); stroke-width: 2.5; }
+.sp-wrap .sp-line--all { stroke: var(--cs-3); stroke-width: 1.75; stroke-dasharray: 5 5; stroke-linecap: butt; }
+.sp-wrap .sp-gap { fill: var(--cs-ink); opacity: 0.06; }
+.sp-wrap .sp-end.is-youth { fill: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-end.is-all { fill: var(--cs-muted); font-weight: 600; }
+
+/* Population bars: natural change taupe, migration ink. */
+.sp-wrap .sp-bar--nat { fill: var(--cs-3); }
+.sp-wrap .sp-bar--mig { fill: var(--cs-ink); }
+
+/* Pensions: ink bars, projections hatched like a technical drawing. */
+.sp-wrap .sp-pbar { fill: var(--cs-ink); }
+.sp-wrap .sp-pbar.is-proj { fill: url(#sp-hatch); stroke: var(--cs-ink); stroke-width: 1; }
+.sp-wrap .sp-hatch-bg { fill: var(--cs-paper); }
+.sp-wrap .sp-hatch-line { stroke: var(--cs-ink); stroke-width: 1.25; }
+.sp-wrap .sp-svg .sp-pval {
+  fill: var(--cs-ink);
+  font: 400 19px var(--cs-display);
+  font-variant-numeric: lining-nums;
+}
+.sp-wrap .sp-eu-mark line { stroke: var(--cs-3); stroke-width: 1.25; stroke-dasharray: 5 5; }
+.sp-wrap .sp-eu-mark text { fill: var(--cs-muted); font-size: 11.5px; font-weight: 600; }
+
+/* Spending categories (the same stone for a category on both budget slides) */
+.sp-wrap .sp-area { opacity: 1; stroke: var(--cs-paper); stroke-width: 1; }
+.sp-wrap .sp-area.is-edu, .sp-wrap .sp-hbar.is-edu { fill: var(--cs-2); background: var(--cs-2); }
+.sp-wrap .sp-area.is-transport, .sp-wrap .sp-hbar.is-transport { fill: var(--cs-3); background: var(--cs-3); }
+.sp-wrap .sp-area.is-police, .sp-wrap .sp-hbar.is-police { fill: var(--cs-4); background: var(--cs-4); }
+.sp-wrap .sp-area.is-defence, .sp-wrap .sp-hbar.is-defence { fill: var(--cs-5); background: var(--cs-5); }
+.sp-wrap .sp-area.is-housing, .sp-wrap .sp-hbar.is-housing { fill: var(--cs-mid); background: var(--cs-mid); }
+.sp-wrap .sp-hbar.is-old { background: var(--cs-ink); }
+/* Not part of the comparison: drawn as outlines only. */
+.sp-wrap .sp-hbar.is-health,
+.sp-wrap .sp-hbar.is-interest {
+  box-sizing: border-box;
+  border: 1px solid var(--cs-3);
+  background: transparent;
+}
+.sp-wrap .sp-oldline { stroke: var(--cs-ink); stroke-width: 2.5; }
+.sp-wrap .sp-area-label { fill: var(--cs-gray); font-size: 11.5px; }
+
+/* === TITLE SLIDE === */
+.sp-wrap .sp-slide--title {
+  background: var(--cs-paper);
+}
+
+/* The rings frame the map. */
+.sp-wrap .sp-slide--title::before {
+  width: 74vmin;
+  top: calc(50% - 37vmin);
+  right: calc(25% - 37vmin);
+  opacity: 0.7;
+}
+
+.sp-wrap .sp-slide--title::after {
+  width: 58vmin;
+  top: calc(50% - 29vmin);
+  right: calc(25% - 29vmin);
+  opacity: 0.6;
+}
+
+.sp-wrap .sp-hero {
+  margin: 18px 0 14px;
+  font: 400 clamp(64px, 8.2vw, 150px)/0.95 var(--cs-display);
+  letter-spacing: -0.015em;
+  color: var(--cs-ink);
+}
+
+.sp-wrap .sp-hero-sub {
+  margin-bottom: 30px;
+  font: 400 clamp(16px, 1.35vw, 20px)/1.55 var(--cs-sans);
+  color: var(--cs-gray);
+}
+
+/* Key numbers as a stats row: a hairline above, a hairline between. */
+.sp-wrap .sp-ticker {
+  flex-direction: column;
+  gap: 0;
+  max-width: 420px;
+  margin-bottom: 30px;
+  border-top: 1px solid var(--cs-line);
+}
+
+.sp-wrap .sp-ticker li {
+  padding: 8px 0 7px;
+  border: 0;
+  border-bottom: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--cs-gray);
+}
+
+.sp-wrap .sp-ticker b {
+  font: 400 21px var(--cs-display);
+  font-variant-numeric: lining-nums;
+  color: var(--cs-ink);
+}
+
+.sp-wrap .sp-start {
+  gap: 14px;
+  font: 500 10.5px var(--cs-sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cs-ink);
+}
+
+.sp-wrap .sp-mouse {
+  border-width: 1px;
+}
+
+.sp-wrap .sp-mouse::after {
+  left: 1px;
+  background: var(--cs-ink);
+}
+
+/* The flag's stripes, in stone: dark at top and bottom, pale in the middle. */
+.sp-wrap .sp-dot--red { fill: var(--cs-2); }
+.sp-wrap .sp-dot--gold { fill: var(--cs-4); }
+.sp-wrap .sp-madrid circle { fill: var(--cs-ink); }
+.sp-wrap .sp-madrid .sp-pulse { stroke: var(--cs-ink); stroke-width: 1; }
+
+/* === SECTION CARDS === */
+.sp-wrap .sp-slide--act {
+  background: var(--cs-stone);
+  color: var(--cs-ink);
+}
+
+/* One large compass drawing around the outlined numeral. */
+.sp-wrap .sp-slide--act::before {
+  width: 92vmin;
+  top: calc(50% - 46vmin);
+  right: -24vmin;
+  opacity: 0.85;
+}
+
+.sp-wrap .sp-slide--act::after {
+  width: 72vmin;
+  top: calc(50% - 36vmin);
+  right: -14vmin;
+  opacity: 0.75;
+}
+
+.sp-wrap .sp-act-ghost {
+  right: 3%;
+  bottom: -10%;
+  font: 400 clamp(220px, 32vw, 480px)/1 var(--cs-display);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--cs-3);
+  opacity: 0.55;
+}
+
+.sp-wrap .sp-act-num {
+  font: 500 11px var(--cs-sans);
+  letter-spacing: 0.24em;
+  color: var(--cs-muted);
+  opacity: 1;
+}
+
+/* The one ink rule: a short line under the section number. */
+.sp-wrap .sp-act-rule {
+  width: 120px;
+  height: 1px;
+  margin: 22px 0 26px;
+  border-radius: 0;
+  background: var(--cs-ink);
+}
+
+.sp-wrap .sp-act-title {
+  max-width: 17ch;
+  font: 400 clamp(36px, 4.6vw, 72px)/1.08 var(--cs-display);
+  letter-spacing: -0.01em;
+}
+
+.sp-wrap .sp-act-sub {
+  margin-top: 22px;
+  font: 400 clamp(15px, 1.3vw, 19px)/1.6 var(--cs-sans);
+  color: var(--cs-gray);
+  opacity: 1;
+}
+
+/* === GDP RACE === */
+.sp-wrap .sp-race-year-wrap {
+  font: 400 clamp(60px, 8.4vw, 128px)/1 var(--cs-display);
+  font-variant-numeric: lining-nums;
+  color: var(--cs-4);
+}
+
+.sp-wrap .sp-race-row.is-spain {
+  background: var(--cs-stone);
+}
+
+.sp-wrap .sp-race-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--cs-gray);
+}
+
+.sp-wrap .sp-race-row.is-spain .sp-race-name {
+  font-weight: 600;
+  color: var(--cs-ink);
+}
+
+.sp-wrap .sp-race-zero { background: var(--cs-ink); }
+.sp-wrap .sp-race-bar { border-radius: 0; }
+
+.sp-wrap .sp-race-val {
+  font: 500 12.5px var(--cs-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* === SMALL BARS AND PEOPLE === */
+.sp-wrap .sp-mini-row { font-size: 13px; color: var(--cs-gray); }
+.sp-wrap .sp-mini-row b { font: 500 12.5px var(--cs-sans); font-variant-numeric: tabular-nums; }
+.sp-wrap .sp-mini-track { height: 6px; border-radius: 0; background: var(--cs-stone); }
+.sp-wrap .sp-mini-bar { border-radius: 0; background: var(--cs-3); }
+.sp-wrap .sp-mini-row.is-spain { color: var(--cs-ink); }
+.sp-wrap .sp-mini-row.is-spain .sp-mini-bar { background: var(--cs-ink); }
+
+.sp-wrap .sp-ic-off { fill: var(--cs-stone); }
+.sp-wrap .sp-ic { fill: var(--cs-3); }
+.sp-wrap .sp-ic.is-spain { fill: var(--cs-ink); }
+.sp-wrap .sp-ic.is-worker { fill: var(--cs-3); }
+.sp-wrap .sp-ic.is-elder { fill: var(--cs-ink); }
+
+.sp-wrap .sp-home-label { font-size: 14px; font-weight: 500; color: var(--cs-gray); }
+.sp-wrap .sp-home-row.is-spain .sp-home-label { color: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-home-num { font: 400 30px var(--cs-display); font-variant-numeric: lining-nums; color: var(--cs-ink); }
+
+.sp-wrap .sp-ages-row { gap: 0; }
+.sp-wrap .sp-age { padding-right: 28px; }
+.sp-wrap .sp-age + .sp-age { padding-left: 28px; border-left: 1px solid var(--cs-line); }
+.sp-wrap .sp-age b { font: 400 clamp(42px, 4.4vw, 64px)/1 var(--cs-display); font-variant-numeric: lining-nums; color: var(--cs-3); }
+.sp-wrap .sp-age.is-spain b { color: var(--cs-ink); }
+.sp-wrap .sp-age span { font-size: 12.5px; color: var(--cs-gray); }
+
+/* === GDP PER PERSON (dumbbells) === */
+.sp-wrap .sp-db-total { fill: var(--cs-paper); stroke: var(--cs-3); stroke-width: 1.5; }
+.sp-wrap .sp-db-per { fill: var(--cs-2); }
+.sp-wrap .sp-db-per.is-spain { fill: var(--cs-ink); }
+.sp-wrap .sp-db-line { stroke-width: 2.5; stroke-linecap: butt; }
+.sp-wrap .sp-db-band { fill: var(--cs-stone); }
+.sp-wrap .sp-db-name { fill: var(--cs-gray); font-size: 13.5px; font-weight: 500; }
+.sp-wrap .sp-db-row.is-spain .sp-db-name { fill: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-svg .sp-db-val { fill: var(--cs-muted); font: 500 13px var(--cs-sans); font-variant-numeric: tabular-nums; }
+.sp-wrap .sp-svg .sp-db-val.is-strong { fill: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-db-legend text { fill: var(--cs-muted); font-size: 12px; font-weight: 500; }
+.sp-wrap .sp-db-legend text.is-strong { fill: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-db-note { fill: var(--cs-down); font-size: 12px; font-weight: 600; }
+.sp-wrap .sp-db-prompt { fill: var(--cs-ink); font-size: 12.5px; font-weight: 500; }
+
+/* === NEW RESIDENTS VS NEW HOMES === */
+.sp-wrap .sp-hline { stroke-linecap: butt; }
+.sp-wrap .sp-hline.is-people { stroke: var(--cs-ink); stroke-width: 2.5; }
+.sp-wrap .sp-hline.is-homes { stroke: var(--cs-3); stroke-width: 1.75; stroke-dasharray: 5 5; }
+.sp-wrap .sp-hdot { stroke: var(--cs-paper); stroke-width: 1.5; }
+.sp-wrap .sp-hdot.is-people { fill: var(--cs-ink); }
+.sp-wrap .sp-hdot.is-homes { fill: var(--cs-3); }
+.sp-wrap .sp-hgap { fill: var(--cs-ink); opacity: 0.05; }
+.sp-wrap .sp-harea { fill: var(--cs-3); opacity: 0.12; }
+.sp-wrap .sp-svg .sp-hend { font: 400 23px var(--cs-display); font-variant-numeric: lining-nums; }
+.sp-wrap .sp-hend.is-people { fill: var(--cs-ink); }
+.sp-wrap .sp-hend.is-homes { fill: var(--cs-muted); }
+.sp-wrap .sp-hend-sub { fill: var(--cs-gray); font-size: 12px; font-weight: 500; }
+.sp-wrap .sp-svg .sp-hratio-num { fill: var(--cs-ink); font: 400 48px var(--cs-display); font-variant-numeric: lining-nums; }
+.sp-wrap .sp-hratio-label { fill: var(--cs-gray); font-size: 12.5px; font-weight: 500; }
+
+/* === BARCELONA === */
+.sp-wrap .sp-bcn-city { fill: var(--cs-stone); stroke: var(--cs-line); stroke-width: 1; }
+.sp-wrap .sp-bcn-born { fill: var(--cs-ink); }
+.sp-wrap .sp-bcn-legend text { fill: var(--cs-gray); font-size: 12px; font-weight: 500; }
+.sp-wrap .sp-svg .sp-bcn-year { fill: var(--cs-muted); font: 500 12px var(--cs-sans); letter-spacing: 0.24em; }
+.sp-wrap .sp-svg .sp-bcn-pct { fill: var(--cs-ink); font: 400 36px var(--cs-display); font-variant-numeric: lining-nums; }
+.sp-wrap .sp-svg .sp-bcn-count { fill: var(--cs-muted); font: 500 12px var(--cs-sans); font-variant-numeric: tabular-nums; }
+.sp-wrap .sp-bcn-arrow { stroke: var(--cs-3); stroke-width: 1.25; stroke-linecap: butt; stroke-linejoin: miter; }
+.sp-wrap .sp-svg .sp-bcn-mult { fill: var(--cs-ink); font: italic 400 17px var(--cs-display); font-variant-numeric: lining-nums; }
+
+/* === BORN ABROAD === */
+.sp-wrap .sp-map-base path,
+.sp-wrap .sp-map-base circle { fill: var(--cs-stone); }
+
+.sp-wrap .sp-map-fill path,
+.sp-wrap .sp-map-fill circle {
+  fill: color-mix(in srgb, var(--cs-ink) calc(var(--p) * 0.9%), var(--cs-stone));
+  stroke: var(--cs-paper);
+  stroke-width: 1;
+}
+
+.sp-wrap .sp-map-fill path:hover,
+.sp-wrap .sp-map-fill circle:hover { stroke: var(--cs-ink); stroke-width: 1.5; }
+
+.sp-wrap .sp-map-inset { stroke: var(--cs-line); stroke-width: 1; stroke-dasharray: 4 4; }
+
+.sp-wrap .sp-map-labels text {
+  fill: var(--cs-ink);
+  font: 500 20px var(--cs-sans);
+  stroke: var(--cs-paper);
+  stroke-width: 5px;
+}
+
+.sp-wrap .sp-map-labels .is-num { font: 400 23px var(--cs-display); font-variant-numeric: lining-nums; }
+
+.sp-wrap .sp-fbmap-legend { font: 500 11px var(--cs-sans); color: var(--cs-muted); }
+.sp-wrap .sp-fbmap-legend i {
+  height: 6px;
+  border-radius: 0;
+  background: linear-gradient(to right, color-mix(in srgb, var(--cs-ink) 7%, var(--cs-stone)), color-mix(in srgb, var(--cs-ink) 86%, var(--cs-stone)));
+}
+
+.sp-wrap .sp-dot-person { fill: var(--cs-stone); }
+.sp-wrap .sp-dot-person.is-on { fill: var(--cs-ink); }
+
+.sp-wrap .sp-fb-panel { gap: 16px; }
+.sp-wrap .sp-fb-stat { padding-top: 8px; border-top: 1px solid var(--cs-line); }
+.sp-wrap .sp-fb-stat b { font: 400 clamp(28px, 2.8vw, 40px)/1.1 var(--cs-display); font-variant-numeric: lining-nums tabular-nums; }
+.sp-wrap .sp-fb-stat.is-fb b { font-size: clamp(40px, 3.8vw, 58px); color: var(--cs-ink); }
+.sp-wrap .sp-spark-line { stroke: var(--cs-ink); stroke-width: 1.5; }
+.sp-wrap .sp-spark-area { fill: var(--cs-ink); opacity: 0.06; }
+
+/* === WORKERS PER OLDER PERSON === */
+.sp-wrap .sp-workers-year { font: 500 12px var(--cs-sans); letter-spacing: 0.2em; color: var(--cs-muted); }
+.sp-wrap .sp-workers-carry { color: var(--cs-3); }
+.sp-wrap .sp-workers-num { font: 400 28px var(--cs-display); font-variant-numeric: lining-nums tabular-nums; color: var(--cs-ink); }
+.sp-wrap .sp-workers-row.is-proj .sp-workers-num { font-style: italic; color: var(--cs-ink); }
+
+/* === BUDGET BARS === */
+.sp-wrap .sp-hrow { font-size: 13.5px; color: var(--cs-gray); }
+.sp-wrap .sp-hrow b { font: 400 17px var(--cs-display); font-variant-numeric: lining-nums tabular-nums; color: var(--cs-ink); }
+.sp-wrap .sp-htrack { height: 18px; }
+.sp-wrap .sp-hbar,
+.sp-wrap .sp-hstack .sp-hbar,
+.sp-wrap .sp-hstack .sp-hbar:first-child,
+.sp-wrap .sp-hstack .sp-hbar:last-child { border-radius: 0; }
+/* A hairline of paper between the parts of the added-up bar. */
+.sp-wrap .sp-hstack .sp-hbar + .sp-hbar { box-sizing: border-box; border-left: 1px solid var(--cs-paper); }
+.sp-wrap .sp-hrow.is-old-row { color: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-hrow.is-old-row b { color: var(--cs-ink); }
+.sp-wrap .sp-hrow--sum { border-top: 1px solid var(--cs-line); color: var(--cs-ink); font-weight: 600; }
+.sp-wrap .sp-hmark { border-left: 1px dashed var(--cs-ink); }
+.sp-wrap .sp-hmark span { font: 600 11px var(--cs-sans); letter-spacing: 0.04em; color: var(--cs-ink); }
+
+/* === VOTING === */
+.sp-wrap .sp-vlegend { font-size: 12.5px; color: var(--cs-gray); }
+.sp-wrap .sp-vlegend i { border-radius: 0; }
+/* Six parties in stone and ink: Sumar is hatched like a drawing, "others" is an outline. */
+.sp-wrap .sp-party.is-left {
+  background: repeating-linear-gradient(135deg, var(--cs-ink) 0 1.5px, var(--cs-paper) 1.5px 5px);
+  color: var(--cs-ink);
+}
+.sp-wrap .sp-party.is-psoe { background: var(--cs-ink); color: var(--cs-paper); }
+.sp-wrap .sp-party.is-reg { background: var(--cs-4); color: var(--cs-ink); }
+.sp-wrap .sp-party.is-other { box-sizing: border-box; border: 1px solid var(--cs-3); background: transparent; color: var(--cs-ink); }
+.sp-wrap .sp-party.is-pp { background: var(--cs-3); color: var(--cs-ink); }
+.sp-wrap .sp-party.is-vox { background: var(--cs-2); color: var(--cs-paper); }
+.sp-wrap .sp-vseg.is-left > span { padding: 0 4px; background: var(--cs-paper); }
+/* On dark paper the light stones sit too close to PSOE, so the right side steps down instead. */
+[data-mode="dark"] .sp-wrap .sp-party.is-reg { background: var(--cs-5); color: var(--cs-ink); }
+[data-mode="dark"] .sp-wrap .sp-party.is-pp { background: var(--cs-4); color: var(--cs-ink); }
+[data-mode="dark"] .sp-wrap .sp-party.is-vox { background: var(--cs-mid); color: var(--cs-paper); }
+.sp-wrap .sp-vname b { font-size: 13px; color: var(--cs-ink); }
+.sp-wrap .sp-vname small { color: var(--cs-muted); }
+.sp-wrap .sp-vbar,
+.sp-wrap .sp-vseg:first-child,
+.sp-wrap .sp-vseg:nth-last-child(2) { border-radius: 0; }
+.sp-wrap .sp-vseg { font: 600 11px var(--cs-sans); font-variant-numeric: tabular-nums; }
+.sp-wrap .sp-vseg + .sp-vseg:not(.is-other) { box-sizing: border-box; border-left: 1px solid var(--cs-paper); }
+.sp-wrap .sp-vhalf { border-left: 1px dashed var(--cs-ink); opacity: 0.6; }
+
+/* === TV 2 AND VIDEO === */
+.sp-wrap .sp-shot,
+.sp-wrap .sp-shot--a,
+.sp-wrap .sp-shot--b {
+  border: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: var(--cs-overlay);
+  box-shadow: none;
+  transform: none;
+}
+
+.sp-wrap .sp-shot:hover { transform: none; border-color: var(--cs-ink); }
+.sp-wrap .sp-shot img { background: #FFFFFF; }
+
+.sp-wrap .sp-video {
+  border: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: #000000;
+  box-shadow: none;
+}
+
+/* === THE END === */
+.sp-wrap .sp-slide--end::before {
+  width: 64vmin;
+  top: auto;
+  right: auto;
+  bottom: -30vmin;
+  left: -20vmin;
+}
+
+.sp-wrap .sp-slide--end::after {
+  width: 50vmin;
+  top: auto;
+  right: auto;
+  bottom: -23vmin;
+  left: -13vmin;
+}
+
+.sp-wrap .sp-end-title {
+  margin: 16px 0 30px;
+  font: 400 clamp(30px, 3.2vw, 52px)/1.12 var(--cs-display);
+  letter-spacing: -0.01em;
+}
+
+.sp-wrap .sp-sources {
+  padding: 20px 22px;
+  border: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: var(--cs-overlay);
+  box-shadow: none;
+}
+
+.sp-wrap .sp-sources h3 { margin-bottom: 12px; }
+
+.sp-wrap .sp-sources dt {
+  padding-top: 8px;
+  border-top: 1px solid var(--cs-line);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cs-ink);
+}
+
+.sp-wrap .sp-sources dd {
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--cs-gray);
+}
+
+/* === PHONES === */
+@media (max-width: 820px) {
+  /* Every slide keeps the corner drawing; it is smaller and stays clear of the text. */
+  .sp-wrap .sp-slide::before,
+  .sp-wrap .sp-slide--title::before,
+  .sp-wrap .sp-slide--act::before,
+  .sp-wrap .sp-slide--end::before {
+    width: 64vmin;
+    top: -32vmin;
+    right: -22vmin;
+    bottom: auto;
+    left: auto;
+  }
+
+  .sp-wrap .sp-slide::after,
+  .sp-wrap .sp-slide--title::after,
+  .sp-wrap .sp-slide--act::after,
+  .sp-wrap .sp-slide--end::after {
+    width: 48vmin;
+    top: -24vmin;
+    right: -14vmin;
+    bottom: auto;
+    left: auto;
+  }
+
+  .sp-wrap .sp-hero { font-size: clamp(56px, 17vw, 84px); }
+  .sp-wrap .sp-act-ghost { font-size: clamp(180px, 52vw, 260px); }
+  .sp-wrap .sp-svg .sp-hratio-num { font-size: 34px; }
+  .sp-wrap .sp-svg .sp-bcn-pct { font-size: 24px; }
+  .sp-wrap .sp-svg .sp-bcn-year { font-size: 11px; letter-spacing: 0.16em; }
+  .sp-wrap .sp-svg .sp-hend { font-size: 18px; }
+  .sp-wrap .sp-map-labels text,
+  .sp-wrap .sp-map-labels .is-num { font-size: 24px; }
+  .sp-wrap .sp-workers-num { font-size: 21px; }
+  .sp-wrap .sp-svg .sp-pval { font-size: 13px; }
+  .sp-wrap .sp-svg .sp-tick--strong { font-size: 11px; }
+  .sp-wrap .sp-annot,
+  .sp-wrap .sp-svg .sp-annot,
+  .sp-wrap .sp-note-g text { font-size: 12.5px; }
+  /* The race's year sits behind the bars on a phone, so it stays faint. */
+  .sp-wrap .sp-race-year-wrap { color: var(--cs-5); }
+}
