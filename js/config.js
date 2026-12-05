@@ -310,7 +310,8 @@ Dash.FIRST_YEAR = 1990;
  *                "spain" the Spain slide show (js/spain.js, metrics: []),
  *                "milestones" fertility in the years after a country got richer
  *                (js/milestones.js, metrics: []), "immigration" the flow map of
- *                where immigrants and asylum seekers came from (js/immigration.js)
+ *                where immigrants and asylum seekers came from (js/immigration.js),
+ *                "singularity" the AI singularity charts (js/singularity.js)
  */
 /*
  * The newest fertility rate from each country's OWN statistics office.
@@ -462,6 +463,66 @@ Dash.TOPICS = [
     icon: "slides",
     group: "Countries",
     view: "spain",
+    metrics: [],
+  },
+  {
+    // Its own pages (js/singularity.js): charts that people point to as signs
+    // of an AI "singularity", rebuilt from Erik's pictures (Dec 2026). The
+    // numbers and their sources are in js/data/singularity.js. Its pages are
+    // tabs, like Fertility's; all use view "singularity".
+    id: "singularity",
+    label: "Singularity",
+    description: "Curves that bent upward as AI sped up: the web, games, math, cyber attacks",
+    sidebarDescription: "AI speeding things up: the web, games, math, security",
+    icon: "curve",
+    group: "Technology",
+    family: "singularity",
+    tab: "Overview",
+    view: "singularity",
+    metrics: [],
+  },
+  {
+    id: "singularity-web",
+    family: "singularity",
+    tab: "The web",
+    label: "Singularity: the web",
+    description: "AI-written webpages and articles, and bot traffic",
+    icon: "curve",
+    group: "Technology",
+    view: "singularity",
+    metrics: [],
+  },
+  {
+    id: "singularity-games",
+    family: "singularity",
+    tab: "Games & apps",
+    label: "Singularity: games and apps",
+    description: "New Steam games, games disclosing AI, and new iOS apps",
+    icon: "curve",
+    group: "Technology",
+    view: "singularity",
+    metrics: [],
+  },
+  {
+    id: "singularity-math",
+    family: "singularity",
+    tab: "Mathematics",
+    label: "Singularity: mathematics",
+    description: "Famous problems solved since 2000, and open problems solved by AI in 2026",
+    icon: "curve",
+    group: "Technology",
+    view: "singularity",
+    metrics: [],
+  },
+  {
+    id: "singularity-agents",
+    family: "singularity",
+    tab: "Security & agents",
+    label: "Singularity: security and agents",
+    description: "Cyber incidents and attacks, and how much AI agents use AI",
+    icon: "curve",
+    group: "Technology",
+    view: "singularity",
     metrics: [],
   },
   // Add the next topic here (above the pre-made views), for example:
