@@ -202,6 +202,8 @@
     if (params.has("center")) Dash.milestones.setThreshold(Number(params.get("center")));
     // The "Above replacement level" button on the map (#above=1).
     Dash.fertilityMap.setAbove(params.get("above") === "1");
+    // The list under the map: biggest falls or lowest fertility (#list=lowest).
+    Dash.fertilityMap.setRank(params.get("list") === "lowest" ? "lowest" : "fall");
     // The Immigration page's view and country (#kind=asylum&dest=DEU).
     if (params.has("kind")) Dash.immigration.setKind(params.get("kind"));
     if (params.has("dest")) Dash.immigration.setDest(params.get("dest"));
@@ -230,7 +232,7 @@
     if (state.dvs !== "then") hash += "&dvs=" + state.dvs;
     if (state.group === "regions") hash += "&group=regions";
     if (topic().view === "milestones") hash += (Dash.milestones.yearMode ? "&center=" : "&passed=") + Dash.milestones.threshold;
-    if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "");
+    if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "") + (Dash.fertilityMap.rank === "lowest" ? "&list=lowest" : "");
     // The Immigration page: which view and which country (#kind=asylum&dest=DEU).
     if (topic().view === "immigration") hash += "&kind=" + Dash.immigration.kind + "&dest=" + Dash.immigration.dest;
     if (location.hash !== hash) history.replaceState(null, "", hash);

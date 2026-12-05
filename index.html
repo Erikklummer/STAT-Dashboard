@@ -169,6 +169,11 @@
                 <h2 id="map-ranks-title">Biggest falls</h2>
                 <p class="card-sub" id="map-ranks-sub"></p>
               </div>
+              <!-- Which ten countries the list shows (hidden while "Above replacement level" is on). -->
+              <div class="segmented map-rank-mode" id="map-rank-mode" role="group" aria-label="What the list shows">
+                <button type="button" data-rank="fall" aria-pressed="true">Biggest falls</button>
+                <button type="button" data-rank="lowest" aria-pressed="false">Lowest fertility</button>
+              </div>
               <div class="map-ranks-scroll">
                 <table class="map-ranks-table" id="map-ranks-table">
                   <thead>
@@ -337,7 +342,7 @@
     <script src="js/spain.js?v=12"></script>
     <script src="js/data/singularity.js?v=12"></script>
     <script src="js/singularity.js?v=12"></script>
-    <script src="js/app.js?v=12"></script>
+    <script src="js/app.js?v=13"></script>
     <script src="js/glass.js?v=12"></script>
   </body>
 </html>

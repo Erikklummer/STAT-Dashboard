@@ -1725,6 +1725,9 @@ theme-switch:not(:defined) {
   #im-kind {
     --segment-anchor: --active-im-kind;
   }
+  #map-rank-mode {
+    --segment-anchor: --active-map-rank;
+  }
   .segmented button[aria-pressed="true"] {
     anchor-name: var(--segment-anchor);
   }
@@ -2121,6 +2124,12 @@ h3,
   opacity: 1;
 }
 
+/* "Biggest falls / Lowest fertility" above the list under the map. */
+.map-rank-mode {
+  margin: 0 0 12px;
+  width: fit-content;
+}
+
 /* The outline round the country under the pointer, and the one you clicked. */
 .map-outline {
   fill: none;
@@ -2463,6 +2472,12 @@ h3,
 .map-rank-fall {
   color: var(--down);
   font-weight: 500;
+}
+.map-rank-fall.is-up {
+  color: var(--up);
+}
+.map-rank-fall.is-flat {
+  color: var(--text-secondary);
 }
 
 .map-rank-name {
