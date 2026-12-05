@@ -72,7 +72,8 @@
   --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
   --map-below: var(--map-none);
 }
-[data-palette][data-mode="dark"] {
+/* (Only for the old Mono Ledger look: newer palettes set their own map colours in css/themes.css.) */
+[data-palette="ledger"][data-mode="dark"] {
   --map-none: #343B46;
   --map-1: #4F2427; --map-2: #7F2F31; --map-3: #B5423E; --map-4: #E56A5C; --map-5: #B57BF2;
   --map-nodata: #3A414C; --map-nodata-bg: #1A1F26;
@@ -2105,14 +2106,14 @@ h3,
 }
 
 /* After a click: the countries with lower fertility than the clicked one are
-   strong red, everything else turns pale grey, and the clicked one is the text colour.
+   red (--revised), everything else turns pale grey, and the clicked one is the text colour.
    (!important beats the fall colour that js/fertility-map.js sets on each country.) */
 .map-svg.is-lower .map-countries path {
   fill: var(--map-none) !important;
   opacity: 0.55;
 }
 .map-svg.is-lower .map-countries path[data-lower="yes"] {
-  fill: var(--map-4) !important;
+  fill: var(--revised) !important;
   opacity: 1;
 }
 .map-svg.is-lower .map-countries path[data-lower="self"] {
@@ -2125,7 +2126,7 @@ h3,
   width: 12px;
   height: 12px;
   border-radius: 2px;
-  background: var(--map-4);
+  background: var(--revised);
   vertical-align: -1px;
   margin-right: 6px;
 }
@@ -2138,6 +2139,10 @@ h3,
   margin: 0 0 12px;
   color: var(--text);
   font-size: 0.875rem;
+}
+
+.map-lower-note[hidden] {
+  display: none;
 }
 
 .map-lower-clear {
