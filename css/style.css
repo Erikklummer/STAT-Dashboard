@@ -71,6 +71,8 @@
 [data-palette] {
   --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
   --map-below: var(--map-none);
+  /* Countries left out for being smaller than Luxembourg: barely there. */
+  --map-small: color-mix(in srgb, var(--map-none) 40%, var(--surface));
 }
 /* (Only for the old Mono Ledger look: newer palettes set their own map colours in css/themes.css.) */
 [data-palette="ledger"][data-mode="dark"] {
@@ -2092,6 +2094,10 @@ h3,
   }
 }
 
+.map-countries path[data-bin="small"] {
+  cursor: default;
+}
+
 /* Hovering a step in the key fades the other countries. */
 .map-svg[data-only] .map-countries path {
   opacity: 0.18;
@@ -2104,7 +2110,8 @@ h3,
 .map-svg[data-only="5"] .map-countries path[data-bin="5"],
 .map-svg[data-only="nodata"] .map-countries path[data-bin="nodata"],
 .map-svg[data-only="above"] .map-countries path[data-bin="above"],
-.map-svg[data-only="below"] .map-countries path[data-bin="below"] {
+.map-svg[data-only="below"] .map-countries path[data-bin="below"],
+.map-svg[data-only="small"] .map-countries path[data-bin="small"] {
   opacity: 1;
 }
 
