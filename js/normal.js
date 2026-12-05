@@ -579,12 +579,21 @@ window.Dash = window.Dash || {};
 
   let geo = null;
 
+  // Ultrawide screens (the same query as the "Ultrawide screens" part of css/juice.css):
+  // the chart is very wide there, so it gets taller too instead of a flat strip.
+  const ULTRAWIDE = "(min-width: 2000px) and (min-aspect-ratio: 2/1)";
+  function chartHeight(W) {
+    if (W < 560) return 260;
+    if (!window.matchMedia(ULTRAWIDE).matches) return 340;
+    return Math.round(Math.max(340, Math.min(W * 0.45, window.innerHeight - 420, 640)));
+  }
+
   function drawChart() {
     const wrap = $("nd-wrap");
     const svg = $("nd-svg");
     const list = curves();
     const W = Math.max(280, wrap.clientWidth);
-    const H = (W < 560 ? 260 : 340) + Math.min(state.people.length, 5) * 6;
+    const H = chartHeight(W) + Math.min(state.people.length, 5) * 6;
     const m = { t: 40, r: 12, b: 34, l: 12 };
     const iw = W - m.l - m.r;
     const hs = state.people.map((p) => p.h);
@@ -1075,7 +1084,7 @@ window.Dash = window.Dash || {};
     const wrap = $("nd-grip-wrap");
     const svg = $("nd-grip-svg");
     const W = Math.max(280, wrap.clientWidth);
-    const H = W < 560 ? 260 : 340;
+    const H = chartHeight(W);
     const m = { t: state.grip ? 34 : 24, r: 12, b: 34, l: 12 };
     const iw = W - m.l - m.r;
     const ih = H - m.t - m.b;
