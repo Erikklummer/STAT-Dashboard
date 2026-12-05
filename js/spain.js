@@ -291,12 +291,27 @@ window.Dash = window.Dash || {};
   // A line that draws itself from start to end.
   function drawLine(path, opts) {
     if (!live) return;
+    // A dashed line can't draw itself with a dash offset, so it is uncovered from left to right instead.
+    const dash = getComputedStyle(path).strokeDasharray;
+    if (dash && dash !== "none") return wipeIn(path, opts);
     const length = path.getTotalLength();
     if (!length) return;
     path.style.strokeDasharray = length + " " + length;
     const a = play(path, [{ strokeDashoffset: length }, { strokeDashoffset: 0 }], Object.assign({ duration: 1600, easing: EASE_IN_OUT }, opts));
     if (a) a.onfinish = () => (path.style.strokeDasharray = "");
     else path.style.strokeDasharray = "";
+  }
+
+  function wipeIn(path, opts) {
+    const svg = path.ownerSVGElement;
+    if (!svg) return;
+    const b = path.getBBox();
+    const pad = 8;
+    const id = "spw" + Math.random().toString(36).slice(2, 9);
+    const rect = s("rect", { x: b.x - pad, y: b.y - pad, width: b.width + 2 * pad, height: b.height + 2 * pad });
+    svg.append(s("clipPath", { id }, rect));
+    path.setAttribute("clip-path", `url(#${id})`);
+    play(rect, [{ width: "0px" }, { width: b.width + 2 * pad + "px" }], Object.assign({ duration: 1600, easing: EASE_IN_OUT }, opts));
   }
 
   // A number that counts up to its value.
@@ -985,6 +1000,10 @@ window.Dash = window.Dash || {};
       const ty = nn.below ? y(nn.v) + 18 : y(nn.v) - 6;
       const t = s("text", { x: tx2, y: ty, class: "sp-annot", "text-anchor": anchor }, nn.text);
       f.svg.append(t);
+      // Keep the note inside the chart (a phone is narrow).
+      const bb = t.getBBox();
+      if (bb.x + bb.width > f.W - 2) t.setAttribute("x", tx2 - (bb.x + bb.width - f.W + 2));
+      else if (bb.x < 2) t.setAttribute("x", tx2 + (2 - bb.x));
       play(t, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: 600 + nn.i * 28 });
     });
   }
@@ -1396,7 +1415,7 @@ window.Dash = window.Dash || {};
         play(row, [{ opacity: 0, transform: "translateX(-14px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay });
         countTo(num, per, { d: 1, from: 0, delay, duration: 900 });
       });
-      rows.append(h("p", { class: "sp-note" }, "* Fremskrivning. Hver grå figur er en person i arbejdsalderen, den røde en person over 65."));
+      rows.append(h("p", { class: "sp-note" }, "* Fremskrivning. Hver lille figur er en person i arbejdsalderen, figuren med stok en person over 65."));
     };
     return { el, draw };
   }
@@ -1640,8 +1659,8 @@ window.Dash = window.Dash || {};
     );
     const draw = () => {
       const [a, b] = shots.children;
-      play(a, [{ opacity: 0, transform: "translate(-60px, 30px) rotate(-14deg)" }, { opacity: 1, transform: "rotate(-3deg)" }], { duration: 900, delay: 300, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
-      play(b, [{ opacity: 0, transform: "translate(60px, 40px) rotate(12deg)" }, { opacity: 1, transform: "rotate(2.5deg)" }], { duration: 900, delay: 750, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
+      play(a, [{ opacity: 0, transform: "translateY(36px)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 300, easing: EASE });
+      play(b, [{ opacity: 0, transform: "translateY(36px)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 650, easing: EASE });
     };
     return { el, draw };
   }
