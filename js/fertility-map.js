@@ -85,6 +85,7 @@ window.Dash = window.Dash || {};
     pinned: null, // the country you clicked (its numbers stay on screen)
     pinAt: null, // where the pinned box sits: { x, y } inside the map
     keepBox: false, // the pinned country's box stays on screen (phones only)
+    rank: "fall", // the list under the map: "fall" (biggest falls) or "lowest" (lowest fertility)
     above: false, // showing which countries are above replacement level
     lastAt: null, // where the pointer last was over the map
     built: false,
@@ -252,6 +253,9 @@ window.Dash = window.Dash || {};
     });
 
     $("map-above").addEventListener("click", () => setAbove(!state.above, true));
+    document.querySelectorAll("#map-rank-mode button").forEach((b) =>
+      b.addEventListener("click", () => setRank(b.dataset.rank, true))
+    );
   }
 
   const codeAt = (el) => (el && el.dataset && el.dataset.code) || null;
@@ -511,16 +515,24 @@ window.Dash = window.Dash || {};
   // The ten biggest falls, as a list you can click to find the country on the map.
   function renderRanks() {
     $("map-ranks-table").classList.toggle("is-above", state.above);
+    $("map-rank-mode").hidden = state.above;
+    document.querySelectorAll("#map-rank-mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.rank === state.rank)));
     if (state.above) return renderAbove();
     const end = isLatest() ? "latest" : endOf(state.year);
     const start = startOf(state.year);
-    const rows = Object.values(state.rows).filter((r) => r.change != null && data().countries[r.code]);
+    const lowest = state.rank === "lowest";
+    const rows = Object.values(state.rows).filter((r) => (lowest ? r.end != null : r.change != null) && data().countries[r.code]);
     const falls = rows.filter((r) => r.change > 0.05).length;
     const sorted = rows.map((r) => r.change).sort((a, b) => a - b);
     const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
-    $("map-ranks-title").textContent = "Biggest falls, " + start + " → " + end;
-    $("map-ranks-sub").textContent =
-      "Fertility fell in " +
+    $("map-ranks-title").textContent = lowest
+      ? "Lowest fertility, " + (isLatest() ? "newest figure" : end)
+      : "Biggest falls, " + start + " → " + end;
+    $("map-ranks-sub").textContent = lowest
+      ? "The ten countries and territories with the fewest births per woman " +
+        (isLatest() ? "by their newest number" : "in " + end) +
+        ", out of " + rows.length + ". Fall is the change since " + start + "."
+      : "Fertility fell in " +
       falls +
       " of " +
       rows.length +
@@ -534,7 +546,7 @@ window.Dash = window.Dash || {};
     const body = $("map-ranks-body");
     body.innerHTML = "";
     rows
-      .sort((a, b) => b.change - a.change)
+      .sort(lowest ? (a, b) => a.end - b.end : (a, b) => b.change - a.change)
       .slice(0, 10)
       .forEach((r, i) => {
         const tr = document.createElement("tr");
@@ -569,7 +581,19 @@ window.Dash = window.Dash || {};
           year.textContent = " " + r.endYear + (r.fromNational ? " national" : " UN");
           cells[3].appendChild(year);
         }
-        cells[4].textContent = "−" + percent(r.change);
+        // The lowest countries may have risen, so the sign and colour follow the change.
+        const fall = cells[4];
+        if (r.change == null) {
+          fall.textContent = "–";
+          fall.classList.replace("is-down", "is-flat");
+        } else if (Math.abs(r.change) < 0.05) {
+          fall.textContent = "No change";
+          fall.classList.replace("is-down", "is-flat");
+        } else if (r.change > 0) fall.textContent = "−" + percent(r.change);
+        else {
+          fall.textContent = "+" + percent(-r.change);
+          fall.classList.replace("is-down", "is-up");
+        }
         body.appendChild(tr);
       });
   }
@@ -638,6 +662,18 @@ window.Dash = window.Dash || {};
   }
 
   // The "Above replacement level" button.
+  function setRank(rank, fromClick) {
+    rank = rank === "lowest" ? "lowest" : "fall";
+    if (rank === state.rank) return;
+    state.rank = rank;
+    const update = () => {
+      if (state.built) renderRanks();
+    };
+    if (fromClick && Dash.motion && Dash.motion.viewTransition) Dash.motion.viewTransition(update, rank === "lowest" ? "forward" : "backward");
+    else update();
+    if (fromClick && Dash.fertilityMap.onChange) Dash.fertilityMap.onChange();
+  }
+
   function setAbove(on, fromClick) {
     const changed = on !== state.above;
     state.above = on;
@@ -708,6 +744,10 @@ window.Dash = window.Dash || {};
     },
     setYear: (year) => setYear(year, false),
     setAbove: (on) => setAbove(Boolean(on), false),
+    get rank() {
+      return state.rank;
+    },
+    setRank: (rank) => setRank(rank, false),
     render,
     onChange: null, // set by js/app.js to save the year in the page address
   };
