@@ -301,7 +301,7 @@ window.Dash = window.Dash || {};
           <div class="card-head">
             <div class="card-title">
               <h2 id="wt-trend-title">Minutes of work over time</h2>
-              <p class="card-sub">Pick up to ${MAX_PICKS} items. Each point is one year's average. Gaps are years with too few prices.</p>
+              <p class="card-sub">Minutes of work to buy each item, one point per year. Gaps are years with too few prices. Click up to ${MAX_PICKS} items below.</p>
             </div>
           </div>
           <div class="wt-picks" id="wt-picks" role="group" aria-label="Items on the chart"></div>

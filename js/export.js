@@ -69,7 +69,7 @@ window.Dash = window.Dash || {};
         const line = item.querySelector("line");
         const rect = item.querySelector("rect");
         const circle = item.querySelector("circle");
-        const swatch = item.querySelector(".swatch");
+        const swatch = item.querySelector(".swatch, .wt-swatch");
         if (swatch) return { label, kind: "box", color: getComputedStyle(swatch).backgroundColor };
         if (line) {
           const cs = getComputedStyle(line);
@@ -224,20 +224,37 @@ window.Dash = window.Dash || {};
     // The Singularity tabs: one item per chart card.
     singularity: () =>
       Array.from(document.querySelectorAll("#custom-view [data-view='singularity'] .sg-card"))
+        .map((card) => cardItem(card, sgSource))
+        .filter(Boolean),
+
+    // The Work time tabs (js/worktime.js): the same cards as Singularity's.
+    // The chart over time has no legend under its title: its picked items
+    // (the pressed buttons) become the legend. The rows of bars are not a
+    // chart, so they have no picture.
+    worktime: () =>
+      Array.from(document.querySelectorAll("#custom-view [data-view='worktime'] .sg-card"))
         .map((card) =>
           cardItem(card, (c) => {
-            const foot = c.querySelector(".sg-source > span:last-child");
-            const badge = text(c.querySelector(".sg-badge"));
-            // "Source: X. Period: Y. More." -> source "X", notes "Period: Y. More."
-            const all = text(foot);
-            const m = all.match(/^Source:\s*(.*?)\.\s*(Period:.*)$/);
-            const notes = [m ? m[2] : ""];
-            if (badge && badge !== "Exact numbers") notes.push("Numbers " + badge.toLowerCase() + ".");
-            return { source: m ? m[1] : all.replace(/^Source:\s*/, ""), notes: notes.filter(Boolean) };
+            const picks = Array.from(c.querySelectorAll(".wt-pick[aria-pressed='true']"));
+            const extra = sgSource(c);
+            if (picks.length) extra.legend = picks.map((b) => ({ label: text(b), kind: "line", color: getComputedStyle(b).getPropertyValue("--pick").trim() }));
+            return extra;
           }),
         )
         .filter(Boolean),
   };
+
+  // Source and notes from a Singularity-style card's footer line.
+  function sgSource(c) {
+    const foot = c.querySelector(".sg-source > span:last-child");
+    const badge = text(c.querySelector(".sg-badge"));
+    // "Source: X. Period: Y. More." -> source "X", notes "Period: Y. More."
+    const all = text(foot);
+    const m = all.match(/^Source:\s*(.*?)\.\s*(Period:.*)$/);
+    const notes = [m ? m[2] : ""];
+    if (badge && badge !== "Exact numbers") notes.push("Numbers " + badge.toLowerCase() + ".");
+    return { source: m ? m[1] : all.replace(/^Source:\s*/, ""), notes: notes.filter(Boolean) };
+  }
 
   function pageOf(topic) {
     if (!topic || NO_BUTTON.has(topic.id) || topic.view === "spain") return null;
