@@ -11,7 +11,7 @@ Python, or a prompt for an AI tool. Every value here is read from the live code
 | `css/juice.css` | The component look (sidebar, tabs, cards, buttons, ultrawide) |
 | `css/style.css` | Layout, derived tokens, motion ("flow" transition), download button |
 | `js/charts.js`, `js/compare.js` | Chart.js styling shared by every chart |
-| `js/export.js` | The downloaded PNG layout with the "Chart by @Statisticus_eng" line |
+| `js/export.js` | The download editor and the picture layout with the "Chart by @Statisticus_eng" line |
 | `js/motion.js` | Animation timing |
 
 Older designs are still in the code: `?design=v2` (Quiet Desk) and `?design=v1`
@@ -220,7 +220,8 @@ the open one bold ink with a 2px green underline, sitting on a 1px rule.
 
 **Download button.** A 36×36px square in the top right of a chart page, 1px
 `--outline`, `--raised` background, download icon. If a page has several charts
-it opens a small square menu ("Download which chart?").
+it opens a small square menu ("Download which chart?"). Either way it then opens
+the download editor (section 9).
 
 **Cards.** `--panel` paper, 1px `--border` frame, square, no shadow.
 
@@ -296,30 +297,58 @@ switch with light/dark automatically.
 - Every change animates for 420ms ("easeOutQuart"); the chart is updated, not
   redrawn, so lines morph into their new shape.
 
-## 9. Downloaded chart picture (PNG)
+## 9. Downloaded chart picture and the download editor
 
-The download button saves the chart exactly as set up on screen, laid out like a
-chart you would post online. Everything is centred:
+The download button opens the **download editor**: a live preview on the left, a
+settings panel on the right (on phones the preview sits on top). Nothing done in
+the editor changes the chart on the page. The picture is laid out like a chart
+you would post online:
 
 ```
-            Bold title                      Inter 700, 30px
-          Grey subtitle                     Inter 400, 18px, --muted
-     ● Key  ● Key  (only if needed)         Inter 500, 15px
+            Bold title                      Inter 700, 30
+          Grey subtitle                     Inter 400, 17, --muted
+     ● Key  ● Key  (only if needed)         Inter 500, 14
   ┌──────────────────────────────────┐
-  │            the chart             │      960–1800px wide
+  │            the chart             │      fills the space left over
   └──────────────────────────────────┘
-      Chart by @Statisticus_eng             Inter 400, 15px, ink
+      Chart by @Statisticus_eng             Inter 400, 13.5, ink
       Source: World Bank (NY.GDP.PCAP.CD)
       Note: anything worth knowing
 ```
 
-- Background = the page paper of the current mode (light or dark).
-- 56px margin round the edge; saved at 2× pixels for sharpness.
-- Text sizes grow up to 1.35× on very wide charts.
-- The creator line is **always** "Chart by @Statisticus_eng".
+Sizes are layout units on a page whose short side is 720 units; the file is
+scaled up from that, so text keeps the same share of the picture at any size.
+
+- **Default:** 16:9, Full HD (1920 × 1080), PNG, centred, page colours.
+- **Shapes:** 16:9, 4:3, 1:1, 4:5, 3:4, 9:16 and 1.91:1. The layout is rebuilt
+  for each shape, never cropped or stretched: text wraps to the new width, the
+  key gets more rows, and the chart is redrawn into the box that is left. On tall
+  shapes the chart is at most about as tall as it is wide, with the spare room
+  shared above and below it.
+- **Sizes:** short side 720, 1080 (Full HD), 1440 (2K) or 2160 (4K) pixels.
+- **Formats:** PNG (can be see-through), JPEG and WebP (with a quality slider).
+- Margin round the edge = 5.5% of the short side. The footer is pinned to the
+  bottom.
+- When text leaves the chart too little room (under half the height, 40% on tall
+  shapes), all text shrinks step by step to as little as 70% of its size.
+- Every text block can be clicked, dragged (snaps to the centre line), edited,
+  made bigger or smaller, removed or put back. Extra text boxes can be added.
+- Colours: presets (Page, White, Paper, Dark, Black) or own picks for background,
+  title/footer text, chart text and gridlines. Each line's colour and name can
+  be changed; a renamed line is renamed in the key and at its line end too.
+- Chart text size (70 to 200%), line thickness (50 to 300%), gridlines on/off,
+  names at the line ends on/off.
+- Undo, redo and Reset to the original; Copy puts the picture on the clipboard.
+- The style settings (shape, size, format, colours, sizes) are remembered in the
+  browser for the next download; text changes are not.
+- The creator line is **always** "Chart by @Statisticus_eng" (it can be moved
+  or hidden in the editor, but is on by default). **(Erik)**
 - Sentences that only make sense on screen ("Hover…", "Click…", "Press Play…")
   are dropped from the subtitle.
-- File name: `stat-dashboard-<title-in-lowercase-with-dashes>.png`.
+- The file holds the picture only: no text chunks, no date, no link to the site.
+  **(Erik)**
+- File name: `stat-dashboard-<title-in-lowercase-with-dashes>.png` (can be
+  changed in the editor).
 
 ## 10. Motion
 
