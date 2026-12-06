@@ -19,7 +19,7 @@
     <!-- "?v=12" makes browsers fetch the new files after a design change instead of
          mixing an old copy with the new page. Raise it when the design changes. -->
     <link rel="stylesheet" href="css/themes.css?v=12" />
-    <link rel="stylesheet" href="css/style.css?v=14" />
+    <link rel="stylesheet" href="css/style.css?v=15" />
     <!-- Design v2 ("Quiet Desk"): frosted glass on a cool blue-grey desk.
          It only applies with data-palette="quiet" (open the page with ?design=v2). -->
     <link rel="stylesheet" href="css/quiet-desk.css?v=12" />
@@ -91,6 +91,14 @@
             <p class="topic-subtitle" id="topic-subtitle"></p>
             <!-- A topic's other pages (family: in js/config.js), e.g. every fertility page. -->
             <nav class="family-tabs" id="family-tabs" hidden></nav>
+          </div>
+          <!-- Download the chart as a picture (PNG), with its title, source and
+               "Chart by @Statisticus_eng". See js/export.js. -->
+          <div class="export-wrap" id="export-wrap" hidden>
+            <button type="button" class="icon-button export-button" id="export-button" aria-expanded="false" aria-controls="export-menu"
+              aria-label="Download the chart as a picture" title="Download the chart as a picture (PNG)"></button>
+            <div class="export-menu" id="export-menu" role="menu" aria-label="Charts on this page" hidden></div>
+            <span class="visually-hidden" id="export-status" role="status"></span>
           </div>
         </header>
 
@@ -334,7 +342,7 @@
     <script src="js/data/world-shapes.js?v=12"></script>
     <script src="js/fertility-map.js?v=14"></script>
     <script src="js/normal.js?v=12"></script>
-    <script src="js/milestones.js?v=13"></script>
+    <script src="js/milestones.js?v=14"></script>
     <!-- The Immigration flow map: its numbers, the start/end points of the lines, then the page. -->
     <script src="js/data/immigration.js?v=12"></script>
     <script src="js/data/world-anchors.js?v=12"></script>
@@ -346,7 +354,9 @@
     <script src="js/singularity.js?v=12"></script>
     <script src="js/data/worktime.js?v=17"></script>
     <script src="js/worktime.js?v=17"></script>
-    <script src="js/app.js?v=17"></script>
+    <!-- The download button (save the chart as a picture). -->
+    <script src="js/export.js?v=1"></script>
+    <script src="js/app.js?v=18"></script>
     <script src="js/glass.js?v=12"></script>
   </body>
 </html>

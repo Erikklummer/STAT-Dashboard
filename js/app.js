@@ -1368,6 +1368,7 @@
     $("topic-title").textContent = titleOf(t);
     $("topic-subtitle").textContent = t.description;
     $("metric-description").textContent = metric().description;
+    Dash.chartExport.sync(t); // the download button in the top right corner
     renderStory();
     // The map page swaps the metric tabs and charts for the map.
     const isMap = t.view === "map";
@@ -1480,6 +1481,7 @@
     $("topic-title").textContent = titleOf(t);
     $("topic-subtitle").textContent = t.description;
     setViewShown(true);
+    Dash.chartExport.sync(t);
     if (t.view === "normal") Dash.normal.render(viewBox("normal"));
     if (t.view === "spain") Dash.spain.render(viewBox("spain"));
     if (t.view === "milestones") Dash.milestones.render(viewBox("milestones"));
@@ -1750,6 +1752,79 @@
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
+
+  // ---------- Download the chart as a picture (js/export.js) ----------
+
+  // What the picture of the chart shows: title, subtitle, key, the chart
+  // itself, and the source and notes for the footer.
+  Dash.chartExportSpec = function () {
+    const m = viewMetric();
+    const type = state.viewType;
+    const second = state.viewSecond;
+    const m2 = second && second !== "then" ? metricById[second] : null;
+    const shown = (id) => !$(id).hidden;
+
+    // Title and subtitle: the chart card's own, without the "Hover…" hints.
+    // A line chart also says which years it shows.
+    const title = $("line-title").textContent;
+    let subtitle = $("line-unit").textContent;
+    if (type === "lines") {
+      const years = state.rows.filter((r) => state.countries.includes(r.country) && r.year >= state.since).map((r) => r.year);
+      if (years.length) subtitle += ", " + Math.min(...years) + "–" + Math.max(...years);
+    }
+    if (type === "split") subtitle = m.label + " (top) and " + lower(m2 ? m2.label : "") + " (bottom)";
+
+    // A key with each country's colour, unless the names are on the chart already.
+    const namesOnChart =
+      (state.chart.labels && ["lines", "split", "bubbles", "trails"].includes(type)) || type === "ranks" || type === "dumbbell";
+    const legend = namesOnChart
+      ? []
+      : state.countries.map((code) => ({ kind: LINE_TYPES.includes(type) ? "line" : "dot", color: colorOf(code), label: countryName[code] }));
+    if (LINE_TYPES.includes(type) && state.chart.avg && state.countries.length > 1)
+      legend.push({ kind: "line", dash: true, color: Dash.cssColor("--text-secondary"), label: "Average" });
+    if (type === "dumbbell") {
+      const ink = Dash.cssColor("--text-secondary");
+      const keys = $("chart-legend").querySelectorAll(":scope > span > span");
+      legend.push({ kind: "ring", color: ink, label: keys[0] ? keys[0].textContent : "" }, { kind: "dot", color: ink, label: keys[1] ? keys[1].textContent : "" });
+    }
+
+    const parts =
+      type === "split"
+        ? [
+            { el: $("line-chart"), label: $("split-label-1").textContent },
+            { el: $("line-chart-2"), label: $("split-label-2").textContent },
+          ]
+        : shown("box-compare")
+          ? [{ el: $("compare-chart") }]
+          : [{ el: $("line-chart") }];
+
+    // Where the numbers come from: every statistic on the chart.
+    const metrics = [m];
+    if (m2 && m2 !== m) metrics.push(m2);
+    if (type === "bubbles" && state.chart.size && !metrics.includes(metricById.population)) metrics.push(metricById.population);
+    const source =
+      "World Bank, World Development Indicators (" + metrics.map((x) => x.label + ": " + x.sourceId).join("; ") + ")" +
+      (metrics.some((x) => x.latest) ? "; fertility from 2024 on from each country's statistics office, collected by @BirthGauge" : "");
+
+    const notes = [];
+    if (metrics.some((x) => x.latest)) notes.push("2026 counts only the first months of the year.");
+    if (state.group === "regions")
+      notes.push("Regions are UN sub-regions" + (metrics.some((x) => x.regionTotal) ? "; totals add up their countries, other numbers are population-weighted averages." : ": population-weighted averages of their countries."));
+    const logRow = $("chart-options").querySelector('[data-key="log"]');
+    if (logRow && !logRow.hidden && logRow.querySelector("input").checked) notes.push("Log scale.");
+    if (["bubbles", "trails", "dumbbell", "ranks"].includes(type) && state.chart.others) notes.push("Grey: other countries.");
+    if (type === "bubbles" && state.chart.size) notes.push("Bubble size: population.");
+
+    return {
+      title,
+      subtitle,
+      legend,
+      parts,
+      source,
+      notes: notes.length ? [notes.join(" ")] : [],
+      background: getComputedStyle($("line-card")).backgroundColor,
+    };
+  };
 
   // ---------- Start ----------
 
