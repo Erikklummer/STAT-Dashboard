@@ -39,7 +39,7 @@ The numbers come live from the free [World Bank Open Data](https://data.worldban
 
 ## Design language
 
-[DESIGN.md](DESIGN.md) describes the look (colours, fonts, components, charts, motion and Erik's rules) so it can be reused in other projects.
+[dashboard design.md](dashboard%20design.md) describes the look (colours, fonts, components, charts, motion and Erik's rules) so it can be reused in other projects.
 
 ## See it online (GitHub Pages)
 
