@@ -378,6 +378,12 @@ Dash.LATEST_NATIONAL_FERTILITY = {
   NGA: { year: 2024, value: 4.8, source: "National Population Commission (NDHS 2023–24 survey)" },
 };
 
+/*
+ * Old topic ids that now open another page, so saved and shared links keep
+ * working: "fertility" was the Fertility "Over time" tab (removed Dec 2026).
+ */
+Dash.TOPIC_ALIASES = { fertility: "fertility-map" };
+
 Dash.TOPICS = [
   {
     id: "gdp",
@@ -388,31 +394,19 @@ Dash.TOPICS = [
     metrics: ["gdp", "gdp_per_capita", "gdp_per_capita_ppp", "price_level", "inflation"],
   },
   {
-    id: "fertility",
-    label: "Fertility",
-    description: "Births per woman",
-    icon: "family",
-    group: "Population",
-    // All the fertility pages are tabs of this one (Erik, Dec 2026); the
-    // sidebar shows only "Fertility".
-    family: "fertility",
-    tab: "Over time",
-    sidebarDescription: "Births per woman: over time, on a map, from a shared reference point",
-    metrics: ["fertility_rate"],
-    // A Countries / Regions switch above the chart (see REGIONS above).
-    regions: true,
-    // No zoomOut (Erik, Dec 2026): the axis fits the lines so the differences
-    // between countries are easy to see. "Start axis at zero" is in the settings.
-  },
-  {
     // A world map of how much fertility fell in each country over ten years.
     // Its numbers are stored with the dashboard (js/data/), so it goes back to 1950.
+    // All the fertility pages are tabs of this one (Erik, Dec 2026); the
+    // sidebar shows only "Fertility", and the map is the first page you see.
+    // (The "Over time" line charts were removed in Dec 2026, Erik's ask; old
+    // links to them, #topic=fertility, open this map: see TOPIC_ALIASES.)
     id: "fertility-map",
-    family: "fertility",
+    family: "fertility-map",
     tab: "Decline map",
-    label: "Fertility decline map",
+    label: "Fertility",
     description: "How much births per woman fell, decade by decade",
-    icon: "globe",
+    sidebarDescription: "Births per woman: on a map, from a shared reference point",
+    icon: "family",
     group: "Population",
     metrics: ["fertility_rate"],
     view: "map",
@@ -421,7 +415,7 @@ Dash.TOPICS = [
     // Its own page (js/milestones.js): births per woman before and after a
     // country's GDP per person passed $5,000, $10,000 or $15,000, or 2000/2010/2019.
     id: "fertility-gdp",
-    family: "fertility",
+    family: "fertility-map",
     tab: "Standardised reference point",
     label: "Fertility from a standardised reference point",
     description: "Births per woman before and after a GDP milestone or a year",
@@ -546,7 +540,7 @@ Dash.TOPICS = [
    */
   {
     id: "fertility-since-2020",
-    family: "fertility",
+    family: "fertility-map",
     tab: "Since 2020",
     label: "Fertility change in the world since 2020",
     description: "Births per woman, the world and income groups",
