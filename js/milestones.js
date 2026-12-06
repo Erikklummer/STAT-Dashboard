@@ -669,5 +669,21 @@ window.Dash = window.Dash || {};
       update(opts);
     },
     onChange: null, // set by js/app.js to save the amount in the page address
+    // The source and notes under the chart when it is saved as a picture (js/export.js).
+    exportInfo() {
+      const yearMode = isYearMode();
+      const source =
+        "UN World Population Prospects 2024 (births per woman up to " + un().last + ")" +
+        (latest() ? "; each country's statistics office from " + latest().years[0] + ", collected by @BirthGauge" : "") +
+        (yearMode ? "" : "; World Bank, GDP per capita (constant 2015 US$, " + GDP_INDICATOR + ")");
+      const notes = [
+        (latest() ? lastYear() + " counts only the first months of the year. " : "") +
+          (yearMode
+            ? "Each line is the change since " + state.threshold + " in that country."
+            : "GDP per person is in 2015 US dollars, so inflation is taken out.") +
+          " The typical country is the middle change of every country with numbers for that year.",
+      ];
+      return { source, notes };
+    },
   };
 })();
