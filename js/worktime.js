@@ -89,23 +89,25 @@ window.Dash = window.Dash || {};
       const p = palette();
       ctx.save();
       o.items.forEach((m) => {
-        const x = scales.x.getPixelForValue(m.x);
-        if (x < a.left || x > a.right) return;
         ctx.strokeStyle = p.textSecondary;
-        ctx.globalAlpha = 0.7;
-        ctx.setLineDash([4, 4]);
         ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x, a.top);
-        ctx.lineTo(x, a.bottom);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 1;
-        if (m.label) {
-          ctx.fillStyle = p.textSecondary;
-          ctx.font = "500 11px " + Dash.chartFont().family;
-          ctx.textAlign = m.side === "left" ? "right" : "left";
-          ctx.fillText(m.label, x + (m.side === "left" ? -6 : 6), a.top + 12);
+        // A mark with only a y gets just its level line.
+        const x = m.x != null ? scales.x.getPixelForValue(m.x) : NaN;
+        if (x >= a.left && x <= a.right) {
+          ctx.globalAlpha = 0.7;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(x, a.top);
+          ctx.lineTo(x, a.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+          if (m.label) {
+            ctx.fillStyle = p.textSecondary;
+            ctx.font = "500 11px " + Dash.chartFont().family;
+            ctx.textAlign = m.side === "left" ? "right" : "left";
+            ctx.fillText(m.label, x + (m.side === "left" ? -6 : 6), a.top + 12);
+          }
         }
         if (m.y != null) {
           const y = scales.y.getPixelForValue(m.y);
@@ -545,7 +547,6 @@ window.Dash = window.Dash || {};
             const r = rows.find((q) => q[0] === items[0].raw.x);
             return r ? "All food: " + fmt(conv(r[3])) + (mins ? "" : " (1 dollar in " + oneIn(r[1]) + " on groceries)") : "";
           },
-          marks: [{ x: SWITCH_YEAR, label: "New USDA method", side: "right" }],
         }),
       })
     );
@@ -583,7 +584,7 @@ window.Dash = window.Dash || {};
           title: (x) => String(x),
           label: (item) => " Eating out: " + num(item.raw.y, 1) + "% of food spending",
           endFormat: (pt) => num(pt.y, 0) + "%",
-          marks: [{ x: SWITCH_YEAR, y: 50, label: "New USDA method", side: "left" }],
+          marks: [{ y: 50 }],
         }),
       })
     );
