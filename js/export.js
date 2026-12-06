@@ -5,6 +5,8 @@
  * chart type, light or dark) as a PNG picture, laid out like a chart you
  * would post online:
  *
+ * The picture is always 1920 × 1080 pixels:
+ *
  *        Bold title
  *        Grey subtitle
  *        (key, when the chart has no names on it)
@@ -23,10 +25,14 @@ window.Dash = window.Dash || {};
   const $ = (id) => document.getElementById(id);
   // The creator line under every chart (Erik, Dec 2026: always this handle).
   const CREATOR = "Chart by @Statisticus_eng";
-  const SCALE = 2; // the picture has twice the pixels of the chart on screen
-  const MIN_W = 960; // small screens (phones) still give a full-size picture
-  const MAX_W = 1800;
-  const PAD = 56; // space round the edges of the picture
+  // Every picture is 1920 × 1080 pixels (Erik, Dec 2026), whatever the screen.
+  // It is laid out on a 1280 × 720 page and drawn at 1.5 times the pixels, so
+  // the chart's own text (12px on the page) comes out at a readable size.
+  const PICTURE = { w: 1920, h: 1080 };
+  const SCALE = 1.5;
+  const W = PICTURE.w / SCALE;
+  const H = PICTURE.h / SCALE;
+  const PAD = 40; // space round the edges of the picture
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   // Topics without a button: a slide show, and the overview of small cards.
@@ -259,7 +265,7 @@ window.Dash = window.Dash || {};
             title: text(card.querySelector("h2")),
             subtitle: forPicture(text(card.querySelector(".card-sub"))),
             legend: legendFrom(card.querySelector(".chart-legend")),
-            parts: [{ el: list, picture: (w) => Dash.worktime.comparePicture(w, SCALE) }],
+            parts: [{ el: list, picture: (box) => Dash.worktime.comparePicture(box, SCALE) }],
             background: getComputedStyle(card).backgroundColor,
           },
           extra,
@@ -301,23 +307,15 @@ window.Dash = window.Dash || {};
     });
   }
 
-  // The size the chart gets in the picture: as wide as on screen, but at
-  // least MIN_W (so a phone gives a full picture) and at most MAX_W.
-  function pictureSize(cssW, cssH, width) {
-    const w = width;
-    if (Math.abs(w - cssW) < 1) return { w, h: cssH };
-    const h = cssH * (w / cssW);
-    return { w, h: Math.round(Math.min(Math.max(h, w * 0.4), Math.max(w * 0.62, cssH))) };
-  }
-
-  // A Chart.js chart: drawn again at picture size and twice the pixels, copied,
-  // then put back. It all happens before the screen repaints, so nothing flickers.
-  async function chartPicture(canvas, width) {
+  // A Chart.js chart: drawn again to fill the space it gets in the picture, at
+  // the picture's pixels, copied, then put back. It all happens before the
+  // screen repaints, so nothing flickers.
+  async function chartPicture(canvas, box) {
     const chart = Chart.getChart(canvas);
-    if (!chart) return { image: canvas, w: canvas.clientWidth, h: canvas.clientHeight };
+    if (!chart) return { image: canvas, w: box.w, h: box.h };
     await settled(chart);
     const before = { w: canvas.clientWidth, h: canvas.clientHeight };
-    const size = pictureSize(before.w, before.h, width);
+    const size = { w: Math.round(box.w), h: Math.round(box.h) };
     const highlight = chart.$highlight;
     chart.platform.getDevicePixelRatio = () => SCALE;
     try {
@@ -350,9 +348,11 @@ window.Dash = window.Dash || {};
     "text-anchor", "dominant-baseline", "letter-spacing", "mix-blend-mode", "filter", "stop-color", "stop-opacity",
   ];
 
-  async function svgPicture(svg, width) {
+  async function svgPicture(svg, box) {
     const rect = svg.getBoundingClientRect();
-    const size = pictureSize(rect.width, rect.height, width);
+    // A map keeps its shape: as big as fits in the space it gets.
+    const fit = Math.min(box.w / rect.width, box.h / rect.height);
+    const size = { w: rect.width * fit, h: rect.height * fit };
     const clone = svg.cloneNode(true);
     const from = [svg, ...svg.querySelectorAll("*")];
     const to = [clone, ...clone.querySelectorAll("*")];
@@ -384,8 +384,8 @@ window.Dash = window.Dash || {};
     }
   }
 
-  function partPicture(el, width) {
-    return el instanceof HTMLCanvasElement ? chartPicture(el, width) : svgPicture(el, width);
+  function partPicture(el, box) {
+    return el instanceof HTMLCanvasElement ? chartPicture(el, box) : svgPicture(el, box);
   }
 
   // ---------- Laying out the picture ----------
@@ -451,27 +451,10 @@ window.Dash = window.Dash || {};
     const fonts = getComputedStyle(document.documentElement);
     const bodyFont = fonts.getPropertyValue("--font-body").trim() || getComputedStyle(document.body).fontFamily;
     await Promise.all(
-      ["700 30px", "400 18px", "500 15px", "400 15px"].map((f) => document.fonts.load(f + " " + bodyFont).catch(() => null)),
+      ["700 30px", "400 17px", "500 14px", "400 14px"].map((f) => document.fonts.load(f + " " + bodyFont).catch(() => null)),
     );
-
-    // How wide: the widest chart part as on screen, within MIN_W…MAX_W.
     const parts = spec.parts.filter((p) => p.el && visible(p.el));
-    const screenW = Math.max(...parts.map((p) => p.el.getBoundingClientRect().width), 0);
-    const chartW = Math.round(Math.min(MAX_W, Math.max(MIN_W, screenW)));
-    const pictures = [];
-    for (const p of parts) pictures.push(Object.assign({ label: p.label }, await (p.picture ? p.picture(chartW) : partPicture(p.el, chartW))));
-
-    const k = Math.min(1.35, Math.max(1, chartW / 1200)); // bigger text on very wide charts
-    const W = chartW + PAD * 2;
-    const inner = chartW;
-    const F = {
-      title: "700 " + Math.round(30 * k) + "px " + bodyFont,
-      sub: "400 " + Math.round(18 * k) + "px " + bodyFont,
-      legend: "500 " + Math.round(15 * k) + "px " + bodyFont,
-      part: "600 " + Math.round(15 * k) + "px " + bodyFont,
-      foot: "400 " + Math.round(15 * k) + "px " + bodyFont,
-    };
-    const LH = { title: 38 * k, sub: 26 * k, legend: 24 * k, part: 24 * k, foot: 22 * k };
+    const inner = W - PAD * 2;
 
     const color = {
       bg: spec.background && spec.background !== "rgba(0, 0, 0, 0)" ? spec.background : fonts.getPropertyValue("--bg").trim(),
@@ -479,30 +462,52 @@ window.Dash = window.Dash || {};
       muted: fonts.getPropertyValue("--text-secondary").trim() || fonts.getPropertyValue("--muted").trim(),
     };
 
-    // Measure first, then draw.
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
-    ctx.font = F.title;
-    const titleLines = wrap(ctx, spec.title || "", inner);
-    ctx.font = F.sub;
-    const subLines = wrap(ctx, forPicture(spec.subtitle), inner);
-    const legend = legendRows(ctx, spec.legend || [], inner, F.legend);
-    ctx.font = F.foot;
     const foot = [CREATOR];
     if (spec.source) foot.push("Source: " + spec.source.replace(/\.$/, ""));
     (spec.notes || []).filter(Boolean).forEach((n, i) => foot.push((i === 0 ? "Note: " : "") + n));
-    const footLines = foot.flatMap((line) => wrap(ctx, line, inner));
 
-    let H = PAD * 0.8;
-    H += titleLines.length * LH.title;
-    H += subLines.length ? 6 * k + subLines.length * LH.sub : 0;
-    H += legend.length ? 14 * k + legend.length * LH.legend : 0;
-    H += 22 * k;
-    pictures.forEach((p) => (H += (p.label ? LH.part : 0) + p.h + 10 * k));
-    H += 26 * k + footLines.length * LH.foot + PAD * 0.7;
+    // Measure the text; when it leaves the chart too little room (long
+    // notes), make the text a little smaller and measure again.
+    let k, F, LH, titleLines, subLines, legend, footLines, chartH;
+    for (k = 1; ; k -= 0.05) {
+      F = {
+        title: "700 " + 30 * k + "px " + bodyFont,
+        sub: "400 " + 17 * k + "px " + bodyFont,
+        legend: "500 " + 14 * k + "px " + bodyFont,
+        part: "600 " + 14 * k + "px " + bodyFont,
+        foot: "400 " + 13.5 * k + "px " + bodyFont,
+      };
+      LH = { title: 38 * k, sub: 23 * k, legend: 22 * k, part: 22 * k, foot: 19 * k };
+      ctx.font = F.title;
+      titleLines = wrap(ctx, spec.title || "", inner);
+      ctx.font = F.sub;
+      subLines = wrap(ctx, forPicture(spec.subtitle), inner);
+      legend = legendRows(ctx, spec.legend || [], inner, F.legend);
+      ctx.font = F.foot;
+      footLines = foot.flatMap((line) => wrap(ctx, line, inner));
+      const used =
+        PAD * 0.8 +
+        titleLines.length * LH.title +
+        (subLines.length ? 4 * k + subLines.length * LH.sub : 0) +
+        (legend.length ? 10 * k + legend.length * LH.legend : 0) +
+        16 * k +
+        parts.reduce((sum, p) => sum + (p.label ? LH.part : 0) + 8 * k, 0) +
+        18 * k +
+        footLines.length * LH.foot +
+        PAD * 0.6;
+      chartH = H - used;
+      if (chartH >= H * 0.5 || k <= 0.71) break;
+    }
 
-    canvas.width = Math.round(W * SCALE);
-    canvas.height = Math.round(H * SCALE);
+    // The chart (or the two charts of "Two charts") fills the space that is left.
+    const box = { w: inner, h: Math.max(120, chartH / Math.max(1, parts.length)) };
+    const pictures = [];
+    for (const p of parts) pictures.push(Object.assign({ label: p.label }, await (p.picture ? p.picture(box) : partPicture(p.el, box))));
+
+    canvas.width = PICTURE.w;
+    canvas.height = PICTURE.h;
     ctx.scale(SCALE, SCALE);
     ctx.fillStyle = color.bg;
     ctx.fillRect(0, 0, W, H);
@@ -517,7 +522,7 @@ window.Dash = window.Dash || {};
       y += LH.title;
     });
     if (subLines.length) {
-      y += 6 * k;
+      y += 4 * k;
       ctx.fillStyle = color.muted;
       ctx.font = F.sub;
       subLines.forEach((l) => {
@@ -526,7 +531,7 @@ window.Dash = window.Dash || {};
       });
     }
     if (legend.length) {
-      y += 14 * k;
+      y += 10 * k;
       ctx.font = F.legend;
       ctx.textAlign = "left";
       legend.forEach((row) => {
@@ -542,7 +547,7 @@ window.Dash = window.Dash || {};
       });
       ctx.textAlign = "center";
     }
-    y += 22 * k;
+    y += 16 * k;
     pictures.forEach((p) => {
       if (p.label) {
         ctx.font = F.part;
@@ -552,10 +557,12 @@ window.Dash = window.Dash || {};
         ctx.textAlign = "center";
         y += LH.part;
       }
-      ctx.drawImage(p.image, PAD + (inner - p.w) / 2, y, p.w, p.h);
-      y += p.h + 10 * k;
+      // A map that is less tall than its space sits in the middle of it.
+      ctx.drawImage(p.image, PAD + (inner - p.w) / 2, y + Math.max(0, (box.h - p.h) / 2), p.w, p.h);
+      y += box.h + 8 * k;
     });
-    y += 26 * k;
+    // The footer sits at the bottom of the picture.
+    y = H - PAD * 0.6 - footLines.length * LH.foot;
     ctx.font = F.foot;
     ctx.fillStyle = color.text;
     footLines.forEach((l) => {

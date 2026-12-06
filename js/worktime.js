@@ -969,10 +969,12 @@ window.Dash = window.Dash || {};
   // ---------- The item rows as a picture (for the download button) ----------
 
   // The "Minutes of work to buy each item" rows are HTML, not a chart, so the
-  // download button gets them drawn here on a canvas, `width` CSS pixels wide,
-  // with `scale` times the pixels. Colours and fonts come from the page, so the
-  // picture follows light/dark. Returns { image, w, h } like js/export.js's parts.
-  function comparePicture(width, scale) {
+  // download button gets them drawn here on a canvas that fits `box` ({ w, h }
+  // in CSS pixels), with `scale` times the pixels. Colours and fonts come from
+  // the page, so the picture follows light/dark. Returns { image, w, h } like
+  // the parts in js/export.js.
+  function comparePicture(box, scale) {
+    const width = box.w;
     const list = $("rows");
     if (!list) return null;
     const { rows } = compared(state.from, state.to);
@@ -994,8 +996,10 @@ window.Dash = window.Dash || {};
     const cols = width >= 900 ? 2 : 1;
     const gap = 48;
     const colW = (width - gap * (cols - 1)) / cols;
-    const rowH = 50;
     const perCol = Math.ceil(rows.length / cols);
+    // Rows 50px high, smaller (text and bars too) when that won't fit the box.
+    const rowH = Math.min(50, box.h / perCol);
+    const f = rowH / 50;
     const h = perCol * rowH;
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(width * scale);
@@ -1013,27 +1017,27 @@ window.Dash = window.Dash || {};
       const y = (i % perCol) * rowH;
       const mid = y + rowH / 2;
       ctx.fillStyle = colour.text;
-      ctx.font = "600 15px " + body;
+      ctx.font = "600 " + 15 * f + "px " + body;
       ctx.textAlign = "left";
-      ctx.fillText(r.item.name, x, mid - 8, nameW);
+      ctx.fillText(r.item.name, x, mid - 8 * f, nameW);
       ctx.fillStyle = colour.muted;
-      ctx.font = "400 12px " + body;
-      ctx.fillText(r.item.unit, x, mid + 9, nameW);
+      ctx.font = "400 " + 12 * f + "px " + body;
+      ctx.fillText(r.item.unit, x, mid + 9 * f, nameW);
       const more = r.pct >= 0;
       [
         [r.a[1], colour.from, colour.muted],
         [r.b[1], more ? colour.more : colour.less, colour.text],
       ].forEach(([v, fill, textColour], k) => {
-        const by = mid - 15 + k * 16;
+        const by = mid + (-15 + k * 16) * f;
         const bw = Math.max(2, (v / max) * (barsW - room));
         ctx.fillStyle = fill;
-        ctx.fillRect(x + barsX, by, bw, 13);
+        ctx.fillRect(x + barsX, by, bw, 13 * f);
         ctx.fillStyle = textColour;
-        ctx.font = "400 12px " + numFont;
-        ctx.fillText(minutes(v), x + barsX + bw + 8, by + 7);
+        ctx.font = "400 " + 12 * f + "px " + numFont;
+        ctx.fillText(minutes(v), x + barsX + bw + 8, by + 6.5 * f);
       });
       ctx.fillStyle = more ? colour.more : colour.less;
-      ctx.font = "600 16px " + numFont;
+      ctx.font = "600 " + 16 * f + "px " + numFont;
       ctx.textAlign = "right";
       ctx.fillText(change(r.pct), x + colW, mid);
       ctx.strokeStyle = colour.rule;

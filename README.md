@@ -37,6 +37,10 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 
 The numbers come live from the free [World Bank Open Data](https://data.worldbank.org/) API. No account or key is needed.
 
+## Design language
+
+[DESIGN.md](DESIGN.md) describes the look (colours, fonts, components, charts, motion and Erik's rules) so it can be reused in other projects.
+
 ## See it online (GitHub Pages)
 
 1. On GitHub, open this repository and click **Settings**.
