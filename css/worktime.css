@@ -271,3 +271,26 @@
     width: 100%;
   }
 }
+
+/* Ultrawide screens (same test as css/juice.css). Juice puts .kpis in a named
+   grid area there for its chart pages; on these pages that would push the
+   cards into odd columns, so the numbers stay one row of four above the cards.
+   The two cards of "Share of income" sit side by side; on "Minutes per item"
+   each card keeps the full width. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .wt-page .wt-kpis.kpis {
+    grid-area: auto / 1 / auto / -1;
+    align-self: auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .wt-page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wt-page > :not(.sg-card),
+  .wt-page > .sg-card:has(.wt-rows),
+  .wt-page > .sg-card:has(.wt-picks) {
+    grid-column: 1 / -1;
+  }
+}

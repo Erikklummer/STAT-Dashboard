@@ -235,12 +235,12 @@ window.Dash = window.Dash || {};
 
     // The Work time tabs (js/worktime.js): the same cards as Singularity's.
     // The chart over time has no legend under its title: its picked items
-    // (the pressed buttons) become the legend. The rows of bars are not a
-    // chart, so they have no picture.
+    // (the pressed buttons) become the legend. The rows of bars are HTML, so
+    // js/worktime.js draws them on a canvas for the picture.
     worktime: () =>
       Array.from(document.querySelectorAll("#custom-view [data-view='worktime'] .sg-card"))
         .map((card) =>
-          cardItem(card, (c) => {
+          card.querySelector(".wt-rows") ? worktimeRowsItem(card) : cardItem(card, (c) => {
             const picks = Array.from(c.querySelectorAll(".wt-pick[aria-pressed='true']"));
             const extra = sgSource(c);
             if (picks.length) extra.legend = picks.map((b) => ({ label: text(b), kind: "line", color: getComputedStyle(b).getPropertyValue("--pick").trim() }));
@@ -249,6 +249,30 @@ window.Dash = window.Dash || {};
         )
         .filter(Boolean),
   };
+
+  // The Work time item rows: HTML bars, drawn on a canvas by js/worktime.js.
+  function worktimeRowsItem(card) {
+    const list = card.querySelector(".wt-rows");
+    if (!visible(list)) return null;
+    return {
+      label: text(card.querySelector("h2")),
+      build: () => {
+        const extra = sgSource(card);
+        const missing = text(card.querySelector(".wt-note"));
+        if (missing) extra.notes.unshift(missing);
+        return Object.assign(
+          {
+            title: text(card.querySelector("h2")),
+            subtitle: forPicture(text(card.querySelector(".card-sub"))),
+            legend: legendFrom(card.querySelector(".chart-legend")),
+            parts: [{ el: list, picture: (box) => Dash.worktime.comparePicture(box, SCALE) }],
+            background: getComputedStyle(card).backgroundColor,
+          },
+          extra,
+        );
+      },
+    };
+  }
 
   // Source and notes from a Singularity-style card's footer line.
   function sgSource(c) {
@@ -480,7 +504,7 @@ window.Dash = window.Dash || {};
     // The chart (or the two charts of "Two charts") fills the space that is left.
     const box = { w: inner, h: Math.max(120, chartH / Math.max(1, parts.length)) };
     const pictures = [];
-    for (const p of parts) pictures.push(Object.assign({ label: p.label }, await partPicture(p.el, box)));
+    for (const p of parts) pictures.push(Object.assign({ label: p.label }, await (p.picture ? p.picture(box) : partPicture(p.el, box))));
 
     canvas.width = PICTURE.w;
     canvas.height = PICTURE.h;
