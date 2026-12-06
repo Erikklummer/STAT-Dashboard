@@ -966,8 +966,90 @@ window.Dash = window.Dash || {};
     drawTrend(animate);
   }
 
+  // ---------- The item rows as a picture (for the download button) ----------
+
+  // The "Minutes of work to buy each item" rows are HTML, not a chart, so the
+  // download button gets them drawn here on a canvas, `width` CSS pixels wide,
+  // with `scale` times the pixels. Colours and fonts come from the page, so the
+  // picture follows light/dark. Returns { image, w, h } like js/export.js's parts.
+  function comparePicture(width, scale) {
+    const list = $("rows");
+    if (!list) return null;
+    const { rows } = compared(state.from, state.to);
+    const max = Math.max(...rows.map((r) => Math.max(r.a[1], r.b[1])));
+    const css = (sel, prop) => {
+      const el = list.querySelector(sel);
+      return el ? getComputedStyle(el).getPropertyValue(prop) : "";
+    };
+    const body = getComputedStyle(list).fontFamily;
+    const numFont = css(".wt-val", "font-family") || body;
+    const colour = {
+      text: getComputedStyle(list).color,
+      muted: css(".wt-name span", "color"),
+      rule: css(".wt-row", "border-bottom-color"),
+      from: css(".wt-fill.is-from", "background-color"),
+      less: getComputedStyle(document.documentElement).getPropertyValue("--up").trim() || css(".wt-change.is-less", "color"),
+      more: getComputedStyle(document.documentElement).getPropertyValue("--down").trim() || css(".wt-change.is-more", "color"),
+    };
+    const cols = width >= 900 ? 2 : 1;
+    const gap = 48;
+    const colW = (width - gap * (cols - 1)) / cols;
+    const rowH = 50;
+    const perCol = Math.ceil(rows.length / cols);
+    const h = perCol * rowH;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(h * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+    ctx.textBaseline = "middle";
+    const nameW = Math.min(190, colW * 0.3);
+    const changeW = 70;
+    const barsX = nameW + 16;
+    const barsW = colW - barsX - changeW - 16;
+    const room = 76; // kept free after the longest bar for its number
+    rows.forEach((r, i) => {
+      const x = Math.floor(i / perCol) * (colW + gap);
+      const y = (i % perCol) * rowH;
+      const mid = y + rowH / 2;
+      ctx.fillStyle = colour.text;
+      ctx.font = "600 15px " + body;
+      ctx.textAlign = "left";
+      ctx.fillText(r.item.name, x, mid - 8, nameW);
+      ctx.fillStyle = colour.muted;
+      ctx.font = "400 12px " + body;
+      ctx.fillText(r.item.unit, x, mid + 9, nameW);
+      const more = r.pct >= 0;
+      [
+        [r.a[1], colour.from, colour.muted],
+        [r.b[1], more ? colour.more : colour.less, colour.text],
+      ].forEach(([v, fill, textColour], k) => {
+        const by = mid - 15 + k * 16;
+        const bw = Math.max(2, (v / max) * (barsW - room));
+        ctx.fillStyle = fill;
+        ctx.fillRect(x + barsX, by, bw, 13);
+        ctx.fillStyle = textColour;
+        ctx.font = "400 12px " + numFont;
+        ctx.fillText(minutes(v), x + barsX + bw + 8, by + 7);
+      });
+      ctx.fillStyle = more ? colour.more : colour.less;
+      ctx.font = "600 16px " + numFont;
+      ctx.textAlign = "right";
+      ctx.fillText(change(r.pct), x + colW, mid);
+      ctx.strokeStyle = colour.rule;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y + rowH - 0.5);
+      ctx.lineTo(x + colW, y + rowH - 0.5);
+      ctx.stroke();
+    });
+    return { image: canvas, w: width, h };
+  }
+
   Dash.worktime = {
     // Draws the page for `topicId` (one of the Work time tabs) into `container`.
     render,
+    // The item rows of the "Minutes per item" tab as a picture (js/export.js).
+    comparePicture,
   };
 })();
