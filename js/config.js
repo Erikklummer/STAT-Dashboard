@@ -311,7 +311,8 @@ Dash.FIRST_YEAR = 1990;
  *                "milestones" fertility in the years after a country got richer
  *                (js/milestones.js, metrics: []), "immigration" the flow map of
  *                where immigrants and asylum seekers came from (js/immigration.js),
- *                "singularity" the AI singularity charts (js/singularity.js)
+ *                "singularity" the AI singularity charts (js/singularity.js),
+ *                "worktime" groceries in minutes of work (js/worktime.js)
  */
 /*
  * The newest fertility rate from each country's OWN statistics office.
@@ -392,6 +393,33 @@ Dash.TOPICS = [
     icon: "chart",
     group: "Economy",
     metrics: ["gdp", "gdp_per_capita", "gdp_per_capita_ppp", "price_level", "inflation"],
+  },
+  {
+    // Its own pages (js/worktime.js): how many minutes of work it takes to
+    // buy groceries, and how much of income goes to food (Erik, Dec 2026).
+    // United States only: no other country publishes prices of single items
+    // this far back. Numbers and sources: js/data/worktime.js.
+    id: "worktime",
+    label: "Work time",
+    description: "How many minutes an American worker works to buy each grocery item, 1980 to now",
+    sidebarDescription: "How long you work to buy groceries",
+    icon: "basket",
+    group: "Economy",
+    family: "worktime",
+    tab: "Minutes per item",
+    view: "worktime",
+    metrics: [],
+  },
+  {
+    id: "worktime-share",
+    family: "worktime",
+    tab: "Share of income",
+    label: "Work time: share of income",
+    description: "How much of Americans' after-tax income goes to groceries and eating out, 1929 to 2025",
+    icon: "basket",
+    group: "Economy",
+    view: "worktime",
+    metrics: [],
   },
   {
     // A world map of how much fertility fell in each country over ten years.

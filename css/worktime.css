@@ -1,0 +1,273 @@
+/*
+ * worktime.css — the "Work time" pages (js/worktime.js).
+ * The cards, charts and source lines reuse the Singularity page's classes
+ * (css/singularity.css); this file adds the item rows, the pickers and the
+ * controls. Uses only the palette's colour names, so it follows light/dark.
+ */
+
+.wt-kpis {
+  margin: 0;
+}
+
+/* ---------- Controls in a card's head ---------- */
+
+.wt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+
+.wt-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wt-control-label {
+  color: var(--text-secondary);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ---------- Legend swatches ---------- */
+
+.wt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.wt-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.wt-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  background: var(--tick-off, var(--raised));
+}
+
+.wt-swatch.is-from {
+  background: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+}
+
+.wt-swatch.is-less {
+  background: var(--up);
+}
+
+.wt-swatch.is-more {
+  background: var(--down);
+}
+
+/* ---------- Then and now: one row per item ---------- */
+
+.wt-rows {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wt-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.8fr) minmax(0, 2fr) 56px;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule, var(--border));
+}
+
+.wt-name {
+  display: grid;
+  min-width: 0;
+}
+
+.wt-name b {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.wt-name span {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.wt-bars {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wt-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 14px;
+}
+
+/* --f is the bar's length from 0 to 1; 64px stays free for the number after it. */
+.wt-fill {
+  flex: none;
+  width: calc((100% - 64px) * var(--f));
+  min-width: 2px;
+  height: 100%;
+  background: var(--up);
+  transform-origin: left center;
+  animation: wt-grow 520ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.wt-fill.is-from {
+  background: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+}
+
+.wt-fill.is-more {
+  background: var(--down);
+}
+
+@keyframes wt-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.wt-val {
+  flex: none;
+  color: var(--text-secondary);
+  font-family: var(--font-number, inherit);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wt-bar:last-child .wt-val {
+  color: var(--text);
+}
+
+.wt-change {
+  font-family: var(--font-number, inherit);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-change.is-less {
+  color: var(--up);
+}
+
+.wt-change.is-more {
+  color: var(--down);
+}
+
+.wt-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.wt-note:empty {
+  display: none;
+}
+
+/* ---------- Item picker for the chart over time ---------- */
+
+.wt-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wt-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 4px);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, transform 120ms ease;
+}
+
+.wt-pick::before {
+  content: "";
+  width: 10px;
+  height: 3px;
+  background: var(--pick, transparent);
+}
+
+.wt-pick[aria-pressed="false"]::before {
+  display: none;
+}
+
+.wt-pick[aria-pressed="true"] {
+  border-color: var(--pick, var(--text));
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wt-pick:hover {
+    border-color: var(--text-secondary);
+    color: var(--text);
+  }
+}
+
+.wt-pick:active {
+  transform: scale(0.97);
+}
+
+.wt-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wt-fill {
+    animation: none;
+  }
+
+  .wt-pick {
+    transition: none;
+  }
+}
+
+/* Wide screens: the item rows in two columns. */
+@media (min-width: 1280px) {
+  .wt-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .wt-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wt-row {
+    grid-template-columns: minmax(92px, 0.9fr) minmax(0, 2fr) 46px;
+    gap: 10px;
+  }
+
+  .wt-change {
+    font-size: 0.875rem;
+  }
+
+  .wt-controls {
+    width: 100%;
+  }
+}
