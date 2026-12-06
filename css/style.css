@@ -5532,3 +5532,125 @@ h3,
     margin-left: 0;
   }
 }
+
+/* ---------- Download the chart as a picture (js/export.js) ----------
+ * A square button in the top right corner of the page title. On pages with
+ * several charts it opens a small menu to pick one. */
+.export-wrap {
+  position: relative;
+  align-self: flex-start;
+  flex: none;
+}
+
+.export-wrap[hidden] {
+  display: none;
+}
+
+.export-button {
+  width: 36px;
+  height: 36px;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--text-secondary);
+}
+
+.export-button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (hover: hover) {
+  .export-button:hover {
+    color: var(--text);
+  }
+}
+
+.export-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.export-button[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 240px;
+  max-width: min(360px, 80vw);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.export-menu[hidden] {
+  display: none;
+}
+
+.export-menu-head {
+  padding: 6px 10px 4px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.export-menu button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.export-menu button:hover,
+.export-menu button:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+/* Design v3 ("Juice"): square, with the same thin dark outline as its other boxes.
+ * Where the light / dark switch shows in the corner (narrow sidebar), the
+ * button moves left of it. */
+[data-palette="juice"] .export-button {
+  border: 1px solid var(--outline);
+  border-radius: 0;
+  background: var(--raised);
+  box-shadow: none;
+}
+
+[data-palette="juice"] .export-menu {
+  border-color: var(--outline);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+[data-palette="juice"] .export-menu button {
+  border-radius: 0;
+}
+
+[data-palette="juice"] .export-wrap {
+  margin-top: -4px;
+}
+
+@media (min-width: 761px) {
+  [data-palette="juice"] .app.is-collapsed .export-wrap {
+    margin-right: 24px;
+  }
+}
+
+/* On a phone the light / dark switch sits up by the logo, so nothing moves. */
+@media (max-width: 760px) {
+  [data-palette="juice"] .export-wrap {
+    margin-top: 0;
+  }
+}
