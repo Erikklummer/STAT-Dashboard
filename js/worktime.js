@@ -10,6 +10,8 @@
  *                      then and now, and over time (United States, 1980 on)
  *   Share of income    how much of after-tax income goes to groceries and
  *                      eating out (United States, 1929 on)
+ *   Public mood        what polls say people feel about grocery prices, next
+ *                      to what prices and pay actually did
  *
  * The numbers are in js/data/worktime.js (made by tools/build-worktime.js
  * from the BLS and USDA files). Only the United States publishes average
@@ -139,8 +141,10 @@ window.Dash = window.Dash || {};
           grid: { display: false },
           border: { display: false },
           afterBuildTicks: (scale) => {
-            // Every 5 or 10 years; twice as far apart on a narrow chart (phones).
-            const step = (o.xStep || 10) * (scale.chart.width < 560 && (o.xStep || 10) < 10 ? 2 : 1);
+            // Every 5 or 10 years; twice as far apart when the labels would
+            // sit closer than 80 pixels (phones, small cards).
+            const base = o.xStep || 10;
+            const step = base * (base < 10 && scale.chart.width / ((scale.max - scale.min) / base) < 80 ? 2 : 1);
             const t = [];
             for (let v = Math.ceil(scale.min / step) * step; v <= scale.max; v += step) t.push({ value: v });
             scale.ticks = t;
@@ -191,7 +195,7 @@ window.Dash = window.Dash || {};
   }
 
   const BLS_PRICES = { text: "US Bureau of Labor Statistics, Average Price Data (CPI), US city average", url: "https://www.bls.gov/cpi/factsheets/average-prices.htm" };
-  const BLS_WAGE = { text: "BLS Current Employment Statistics, series CES0500000008", url: "https://data.bls.gov/timeseries/CES0500000008" };
+  const BLS_WAGE = { text: "BLS Current Employment Statistics, series CEU0500000008", url: "https://data.bls.gov/timeseries/CEU0500000008" };
   const ERS = { text: "USDA Economic Research Service, Food Expenditure Series", url: "https://www.ers.usda.gov/data-products/food-expenditure-series" };
 
   function segmentedHtml(id, label, options, current) {
@@ -595,6 +599,326 @@ window.Dash = window.Dash || {};
     });
   }
 
+  /* ---------- Page 3: what people feel about grocery prices ---------- */
+
+  const GALLUP = { text: "Gallup, “Affordability Still Dominates Americans' Financial Worries” (Apr 28, 2026)", url: "https://news.gallup.com/poll/708905/affordability-dominates-americans-financial-worries.aspx" };
+  const APNORC = { text: "AP-NORC poll, July 10–14, 2025 (1,437 adults), question ECO6", url: "https://apnorc.org/projects/food-housing-and-health-care-costs-are-a-source-of-major-stress-for-many-people/" };
+  const NYFED = { text: "Federal Reserve Bank of New York, Survey of Consumer Expectations", url: "https://www.newyorkfed.org/microeconomics/sce" };
+  const BLS_CPI = { text: "BLS consumer price index, food at home (CUUR0000SAF11)", url: "https://data.bls.gov/timeseries/CUUR0000SAF11" };
+  const BASE_YEAR = 2019;
+
+  // "Jan 2026" for a month written as a year with decimals.
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthName = (x) => {
+    const y = Math.floor(x + 1e-6);
+    return MONTHS[Math.min(11, Math.round((x - y) * 12))] + " " + y;
+  };
+  const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+  // Grocery prices and hourly pay as an index, BASE_YEAR = 100.
+  function indexRows() {
+    const m = D().mood;
+    const rows = [];
+    for (let y = 2010; y <= lastYear(); y++) {
+      if (!m.cpiAnnual[y] || !D().wage[y]) continue;
+      rows.push([y, (m.cpiAnnual[y] / m.cpiAnnual[BASE_YEAR]) * 100, (wageOf(y) / wageOf(BASE_YEAR)) * 100]);
+    }
+    return rows;
+  }
+
+  function moodKpis() {
+    const m = D().mood;
+    const g = m.stress[0];
+    const gl = m.gallup[m.gallup.length - 1];
+    const peak = m.gallup.reduce((a, b) => (b[1] > a[1] ? b : a));
+    const idx = indexRows();
+    const last = idx[idx.length - 1];
+    const s = shareRows();
+    const shareAt = (y) => s.find((r) => r[0] === y)[1];
+    const lastShare = s[s.length - 1];
+    const expNow = m.expected[m.expected.length - 1];
+    const actNow = m.actual[m.actual.length - 1];
+    return [
+      { label: "Stressed by grocery costs", value: g[1] + g[2] + "%", meta: g[1] + "% a major source of stress, " + g[2] + "% minor (July 2025). Groceries topped the list, above housing." },
+      { label: "Prices: top money worry", value: gl[1] + "%", meta: "named the cost of living as their family's biggest money problem in " + Math.floor(gl[0]) + ", from " + m.gallup.find((r) => Math.floor(r[0]) === BASE_YEAR)[1] + "% in " + BASE_YEAR + " (peak " + peak[1] + "% in " + Math.floor(peak[0]) + ")" },
+      { label: "Since " + BASE_YEAR, value: change(last[1] - 100), meta: "grocery prices, while hourly pay rose " + change(last[2] - 100) + " (" + BASE_YEAR + " to " + yearName(last[0]) + ")" },
+      { label: "Groceries' share of income", value: num(lastShare[1], 1) + "%", meta: "in " + lastShare[0] + ", against " + num(shareAt(BASE_YEAR), 1) + "% in " + BASE_YEAR + ". People expect +" + num(expNow[1], 1) + "% a year; prices rose " + num(actNow[1], 1) + "% (" + monthName(actNow[0]) + ")" },
+    ];
+  }
+
+  function moodPageHtml() {
+    return `
+      <div class="sg-page wt-page">
+        <p class="metric-description sg-intro">Many Americans say groceries have become painfully expensive. Here is what the polls say, next to the numbers.
+        Grocery prices did jump in 2021–2023, by about a quarter in three years. But pay rose about as much, so groceries take
+        almost the same share of income as before (the <a href="#topic=worktime-share" data-tab="worktime-share">Share of income</a> tab).
+        Worry follows how <b>fast</b> prices rise, and people remember the old prices.
+        Eating out is the part that grew over the long run: it was a third of food spending in 1980 and is about half today.
+        Since ${BASE_YEAR}, though, both groceries and eating out take a slightly smaller share of income.</p>
+        <div class="kpis wt-kpis">${moodKpis().map(kpiHtml).join("")}</div>
+        <div class="sg-charts">
+          <section class="card sg-card" aria-labelledby="wt-stress-title">
+            <div class="card-head"><div class="card-title">
+              <h2 id="wt-stress-title">Groceries top the list of money stress</h2>
+              <p class="card-sub">“Is each of the following a major source of stress, a minor source of stress, or not a source of stress in your life right now?” Share of US adults.</p>
+            </div></div>
+            <p class="chart-legend wt-legend" id="wt-stress-legend"></p>
+            <div class="sg-chart" style="--sg-h:340px"><canvas id="wt-stress-canvas" role="img" aria-label="Share of adults saying each cost is a major or minor source of stress"></canvas></div>
+            ${sourceHtml([APNORC], "July 10–14, 2025", "Margin of error ±3.6 points.")}
+          </section>
+          <section class="card sg-card" aria-labelledby="wt-worry-title">
+            <div class="card-head"><div class="card-title">
+              <h2 id="wt-worry-title">Worry rises and falls with price jumps</h2>
+              <p class="card-sub">Share naming the high cost of living as their family's most important financial problem (dots), and how much grocery prices rose over the past 12 months.</p>
+            </div></div>
+            <p class="chart-legend wt-legend" id="wt-worry-legend"></p>
+            <div class="sg-chart" style="--sg-h:340px"><canvas id="wt-worry-canvas" role="img" aria-label="Gallup worry about the cost of living, and yearly change in grocery prices"></canvas></div>
+            ${sourceHtml([GALLUP, BLS_CPI], "Jan 2005 to Apr 2026 (Gallup), Jan 2005 to Oct 2026 (prices)", "Gallup's question is open-ended: people answer in their own words.")}
+          </section>
+          <section class="card sg-card" aria-labelledby="wt-index-title">
+            <div class="card-head"><div class="card-title">
+              <h2 id="wt-index-title">Grocery prices and pay since ${BASE_YEAR}</h2>
+              <p class="card-sub">Both as an index, ${BASE_YEAR} = 100. Yearly averages. When the pay line is above the price line, groceries take less work than in ${BASE_YEAR}.</p>
+            </div></div>
+            <p class="chart-legend wt-legend" id="wt-index-legend"></p>
+            <div class="sg-chart" style="--sg-h:340px"><canvas id="wt-index-canvas" role="img" aria-label="Grocery prices and hourly pay, index ${BASE_YEAR} = 100"></canvas></div>
+            ${sourceHtml([BLS_CPI, BLS_WAGE], "2010 to " + yearName(lastYear()) + " (2026 = January to October for prices, to November for pay)", "Pay is average hourly earnings of production and nonsupervisory workers, before tax.")}
+          </section>
+          <section class="card sg-card" aria-labelledby="wt-expect-title">
+            <div class="card-head"><div class="card-title">
+              <h2 id="wt-expect-title">People expect food to rise about 5% a year, whatever happens</h2>
+              <p class="card-sub">What people expect food prices to do over the next 12 months (median answer), and what grocery prices actually did over the past 12 months.</p>
+            </div></div>
+            <p class="chart-legend wt-legend" id="wt-expect-legend"></p>
+            <div class="sg-chart" style="--sg-h:340px"><canvas id="wt-expect-canvas" role="img" aria-label="Expected and actual change in food prices, monthly"></canvas></div>
+            ${sourceHtml([NYFED, BLS_CPI], "Jun 2013 to Oct 2026", "About 1,300 US household heads asked each month.")}
+          </section>
+        </div>
+      </div>`;
+  }
+
+  const lineKey = (label, c, dash) =>
+    '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + c +
+    '" stroke-width="2.5" stroke-linecap="round"' + (dash ? ' stroke-dasharray="4 3"' : "") + "/></svg>" + esc(label) + "</span>";
+  const dotKey = (label, c) => '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><circle cx="11" cy="5" r="4" style="fill:' + c + '"/></svg>' + esc(label) + "</span>";
+  const boxKey = (label, c) => '<span><i class="wt-swatch" style="background:' + c + '"></i>' + esc(label) + "</span>";
+
+  function drawStress(animate) {
+    const p = palette();
+    const rows = D().mood.stress;
+    const major = p.down;
+    const minor = alpha(p.down, 0.35);
+    $("stress-legend").innerHTML = boxKey("Major source of stress", major) + boxKey("Minor source", minor);
+    const ticks = { color: p.textSecondary, font: Dash.chartFont(), padding: 6 };
+    charts.set(
+      "stress",
+      new window.Chart($("stress-canvas"), {
+        type: "bar",
+        data: {
+          labels: rows.map((r) => r[0].replace(/^The /, "").replace(/^./, (c) => c.toUpperCase())),
+          datasets: [
+            { label: "Major source of stress", data: rows.map((r) => r[1]), backgroundColor: major, borderWidth: 0, barPercentage: 0.78 },
+            { label: "Minor source", data: rows.map((r) => r[2]), backgroundColor: minor, borderWidth: 0, barPercentage: 0.78 },
+          ],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: animate ? { duration: 700, easing: "easeOutQuart" } : false,
+          layout: { padding: { right: 36 } },
+          scales: {
+            x: { stacked: true, min: 0, max: 100, grid: { color: p.grid, drawTicks: false }, border: { display: false }, ticks: { ...ticks, font: Dash.chartNumberFont(), callback: (v) => v + "%" } },
+            y: {
+              stacked: true,
+              grid: { display: false },
+              border: { display: false },
+              ticks: {
+                ...ticks,
+                autoSkip: false,
+                // On a narrow chart (phones) long names go on two lines.
+                callback: function (v) {
+                  const label = this.getLabelForValue(v);
+                  if (this.chart.width >= 480 || label.length <= 16) return label;
+                  const words = label.split(" ");
+                  const half = Math.ceil(words.length / 2);
+                  return [words.slice(0, half).join(" "), words.slice(half).join(" ")];
+                },
+              },
+            },
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...Dash.chartTooltipStyle(p),
+              callbacks: {
+                label: (item) => " " + item.dataset.label + ": " + item.raw + "%",
+                footer: (items) => "Not a source: " + rows[items[0].dataIndex][3] + "%",
+              },
+              footerColor: p.textSecondary,
+            },
+          },
+        },
+        plugins: [
+          {
+            id: "wtTotals",
+            afterDatasetsDraw(chart) {
+              const { ctx } = chart;
+              const meta = chart.getDatasetMeta(1);
+              ctx.save();
+              ctx.font = "600 12px " + Dash.chartNumberFont().family;
+              ctx.textBaseline = "middle";
+              ctx.fillStyle = p.text;
+              meta.data.forEach((bar, k) => ctx.fillText(rows[k][1] + rows[k][2] + "%", bar.x + 6, bar.y));
+              ctx.restore();
+            },
+          },
+        ],
+      })
+    );
+  }
+
+  function drawWorry(animate) {
+    const p = palette();
+    const m = D().mood;
+    const worry = p.series[3];
+    const prices = p.series[2];
+    $("worry-legend").innerHTML = dotKey("Cost of living is our top money problem (Gallup)", worry) + lineKey("Grocery prices, change over 12 months", prices);
+    const first = 2005;
+    charts.set(
+      "worry",
+      newChart($("worry-canvas"), {
+        type: "line",
+        data: {
+          datasets: [
+            {
+              label: "Cost of living top problem",
+              data: m.gallup.map((r) => ({ x: r[0], y: r[1], date: r[2] })),
+              borderColor: worry,
+              backgroundColor: worry,
+              borderWidth: 1.5,
+              pointRadius: 3.5,
+              pointHoverRadius: 5,
+              tension: 0,
+              wtNoEnd: true,
+            },
+            {
+              label: "Grocery prices, 12-month change",
+              data: m.actual.filter((r) => r[0] >= first).map((r) => ({ x: r[0], y: r[1] })),
+              borderColor: prices,
+              backgroundColor: prices,
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              tension: 0,
+              wtNoEnd: true,
+            },
+          ],
+        },
+        options: (() => {
+          const o = yearOptions({
+            animate,
+            padRight: 16,
+            xMin: first,
+            xMax: 2026.9,
+            xStep: 5,
+            yFormat: (v) => num(v) + "%",
+            title: monthName,
+            label: (item) => " " + item.dataset.label + ": " + num(item.raw.y, item.datasetIndex ? 1 : 0) + "%",
+          });
+          o.scales.y.beginAtZero = false;
+          o.interaction = { mode: "nearest", intersect: false, axis: "x" };
+          return o;
+        })(),
+      })
+    );
+  }
+
+  function drawIndex(animate) {
+    const p = palette();
+    const rows = indexRows();
+    const priceC = p.series[2];
+    const payC = p.series[0];
+    $("index-legend").innerHTML = lineKey("Grocery prices", priceC) + lineKey("Hourly pay", payC);
+    const ds = (label, k, c) => ({
+      label,
+      data: rows.map((r) => ({ x: r[0], y: r[k] })),
+      borderColor: c,
+      backgroundColor: c,
+      borderWidth: 2.25,
+      pointRadius: 2.5,
+      pointHoverRadius: 4,
+      tension: 0,
+    });
+    charts.set(
+      "index",
+      newChart($("index-canvas"), {
+        type: "line",
+        data: { datasets: [ds("Grocery prices", 1, priceC), ds("Hourly pay", 2, payC)] },
+        options: (() => {
+          const o = yearOptions({
+            animate,
+            xMin: rows[0][0],
+            xMax: rows[rows.length - 1][0],
+            xStep: 2,
+            yFormat: (v) => num(v),
+            label: (item) => " " + item.dataset.label + ": " + num(item.raw.y, 1) + " (" + change(item.raw.y - 100) + " since " + BASE_YEAR + ")",
+            endFormat: (pt) => num(pt.y),
+            marks: [{ x: BASE_YEAR, y: 100, label: BASE_YEAR + " = 100", side: "right" }],
+          });
+          o.scales.y.beginAtZero = false;
+          return o;
+        })(),
+      })
+    );
+  }
+
+  function drawExpect(animate) {
+    const p = palette();
+    const m = D().mood;
+    const expC = p.series[4];
+    const actC = p.series[2];
+    const first = m.expected[0][0];
+    $("expect-legend").innerHTML = lineKey("Expected, next 12 months", expC, true) + lineKey("Actual, past 12 months", actC);
+    charts.set(
+      "expect",
+      newChart($("expect-canvas"), {
+        type: "line",
+        data: {
+          datasets: [
+            { label: "Expected", data: m.expected.map((r) => ({ x: r[0], y: r[1] })), borderColor: expC, backgroundColor: expC, borderWidth: 2, borderDash: [5, 3], pointRadius: 0, pointHoverRadius: 4, tension: 0 },
+            { label: "Actual", data: m.actual.filter((r) => r[0] >= first - 1e-6).map((r) => ({ x: r[0], y: r[1] })), borderColor: actC, backgroundColor: actC, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0 },
+          ],
+        },
+        options: (() => {
+          const o = yearOptions({
+            animate,
+            xMin: 2013,
+            xMax: 2026.9,
+            xStep: 2,
+            yFormat: (v) => num(v) + "%",
+            title: monthName,
+            label: (item) => " " + item.dataset.label + ": " + num(item.raw.y, 1) + "%",
+            endFormat: (pt) => num(pt.y, 1) + "%",
+          });
+          o.scales.y.beginAtZero = false;
+          return o;
+        })(),
+      })
+    );
+  }
+
+  function wireMoodPage() {
+    // The link to the Share of income tab opens it with the usual slide.
+    root.querySelectorAll("a[data-tab]").forEach((a) =>
+      a.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !Dash.goToTopic) return;
+        e.preventDefault();
+        Dash.goToTopic(a.dataset.tab);
+      })
+    );
+  }
+
   /* ---------- Drawing ---------- */
 
   let root = null;
@@ -619,6 +943,15 @@ window.Dash = window.Dash || {};
     lastKey = key;
     destroyAll();
 
+    if (topicId === "worktime-mood") {
+      root.innerHTML = moodPageHtml();
+      wireMoodPage();
+      drawStress(animate);
+      drawWorry(animate);
+      drawIndex(animate);
+      drawExpect(animate);
+      return;
+    }
     if (topicId === "worktime-share") {
       root.innerHTML = sharePageHtml();
       wireSharePage();
