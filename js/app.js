@@ -139,6 +139,8 @@
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
   const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity"];
   const topic = () => topicById[state.topicId];
+  // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
+  const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
   const metric = () => metricById[state.metricId];
   const viewMetric = () => metricById[state.viewMetricId] || metric();
 
@@ -146,7 +148,8 @@
 
   function readHash() {
     const params = new URLSearchParams(location.hash.slice(1));
-    const topicParam = params.get("topic");
+    // An old link to a page that moved (e.g. Fertility's removed "Over time" tab) opens its new page.
+    const topicParam = aliasOf(params.get("topic"));
     let metricParam = params.get("metric");
     if (topicById[topicParam] && OWN_PAGE_VIEWS.includes(topicById[topicParam].view)) {
       // A topic with a page of its own (no World Bank statistics): keep the last statistic for later.
@@ -244,7 +247,7 @@
     const after = new URLSearchParams(hash.slice(1));
     const newPage =
       before.has("topic") &&
-      (before.get("topic") !== after.get("topic") || (before.has("metric") && before.get("metric") !== after.get("metric")));
+      (aliasOf(before.get("topic")) !== after.get("topic") || (before.has("metric") && before.get("metric") !== after.get("metric")));
     if (newPage) history.pushState(null, "", hash);
     else history.replaceState(null, "", hash);
   }

@@ -443,7 +443,7 @@ input {
 }
 
 /* A topic's pages as tabs under its title (family: in js/config.js), e.g.
- * Over time · Decline map · As countries get richer · Since 2020. */
+ * Decline map · Standardised reference point · Since 2020. */
 .topbar-title {
   min-width: 0;
 }
