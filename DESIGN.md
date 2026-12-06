@@ -1,0 +1,457 @@
+# STAT Dashboard design language: "Juice" (v3)
+
+This file describes how the STAT Dashboard looks and behaves, so the same style
+can be rebuilt somewhere else: another website, a slide deck, a chart made in
+Python, or a prompt for an AI tool. Every value here is read from the live code
+(December 2026). The code is the final word if the two ever disagree.
+
+| Where it lives in this repo | What it holds |
+| --- | --- |
+| `css/themes.css` (`[data-palette="juice"]`) | Colour, font and corner tokens, light and dark |
+| `css/juice.css` | The component look (sidebar, tabs, cards, buttons, ultrawide) |
+| `css/style.css` | Layout, derived tokens, motion ("flow" transition), download button |
+| `js/charts.js`, `js/compare.js` | Chart.js styling shared by every chart |
+| `js/export.js` | The downloaded PNG layout with the "Chart by @Statisticus_eng" line |
+| `js/motion.js` | Animation timing |
+
+Older designs are still in the code: `?design=v2` (Quiet Desk) and `?design=v1`
+(Mono Ledger). This document covers only Juice, the live one.
+
+---
+
+## 1. The design in one paragraph
+
+> An editorial, newspaper-like data dashboard. Slightly grey paper, thin grey
+> hairlines, **square corners everywhere**, **no shadows**, and **one dark green
+> accent**. Headings and small labels are set in **Roboto Mono**, big numbers in
+> **Roboto Slab**, and menus, buttons and running text in **Inter**. Small labels
+> are grey capitals with a little letter spacing. The open item is shown with a
+> thin green bar or underline, never a filled pill. Numbers that **rise are green
+> and numbers that fall are red**. Charts are clean: no legend box, country names
+> written at the end of each line, faint horizontal grid lines only. There are
+> light and dark modes, and nothing else.
+
+Paste that paragraph into an AI tool together with the tokens in section 3 and it
+will get close to the look.
+
+## 2. Principles
+
+1. **Paper, not app.** The page reads like a printed report: content sits on the
+   paper, framed by 1px lines instead of floating cards with shadows.
+2. **One accent.** Dark green marks "you are here" (open topic, open tab, switches
+   that are on). Everything else is ink and greys. Colour is saved for data.
+3. **Data colours carry meaning.** Green = up, red = down, always. A country keeps
+   its colour for as long as it is on the chart.
+4. **Square and thin.** Corner radius is 0. Lines are 1px; only "selected" marks
+   are 2px.
+5. **Quiet type, loud numbers.** Labels are small, grey and capitalised; the
+   headline numbers are big serif figures.
+6. **Charts, not tables.** Show numbers as charts and headline tiles. No data
+   tables (Erik's rule).
+7. **Calm motion.** Things glide from the old state to the new one so changes are
+   easy to follow, and every animation turns off when the computer asks for less
+   motion.
+
+## 3. Colour tokens
+
+Components use only these names, never raw hex codes (Erik's rule: "no raw hex
+in CSS"). Hex values live in one place, `css/themes.css`.
+
+### 3.1 Core palette
+
+| Token | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| `--bg` | `#F7F7F6` | `#141514` | Page paper (a hint of grey, not pure white) |
+| `--panel` | `#FBFBFA` | `#1B1D1B` | Card background |
+| `--surface` | `#FBFBFA` | `#171917` | Tooltips, menus, inputs |
+| `--plot` | `#FCFCFB` | `#171917` | Paper behind a chart |
+| `--raised` | `#EEEEEC` | `#232623` | Unpicked buttons, search box, segmented background |
+| `--rule` | `#E9E9E7` | `#252925` | Light hairlines; chart grid lines |
+| `--border` | `#D8D8D5` | `#2E332E` | Card frames, chips, tab baseline |
+| `--tint` | `#EDF3F0` | `#1F2D25` | Pale green wash for a highlighted row |
+| `--text` | `#222222` | `#ECEEEC` | Ink |
+| `--muted` | `#6F6F6F` | `#9AA19A` | Secondary text, labels, axis ticks |
+| `--fill` | `#143628` | `#52B788` | **The green accent**: selected bar/underline, switch on |
+| `--on-fill` | `#FFFFFF` | `#0E1A13` | Text on `--fill` |
+| `--accent` | `#2D6A4F` | `#74C69D` | Links, focus rings, measuring shade |
+| `--tick-off` | `#CFCFCF` | `#3A403A` | Switch track when off |
+| `--up` | `#2D7A4F` | `#6FCF97` | **Rises (green)** |
+| `--down` (= `--revised`) | `#A8333A` | `#F2959A` | **Falls (red)** |
+
+Derived tokens (made from the ones above):
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `--outline` | light: `--text` at 85%; dark: `#8A948A` | The dark outline round buttons and segmented controls |
+| `--grid` | `var(--rule)` | Chart grid lines |
+| `--text-secondary` | `var(--muted)` | Same as muted |
+| `--surface-hover` | `--raised` mixed 60% with `--border` | Hover on unpicked buttons |
+| `--knob` | light `#FFFFFF`, dark `#C9CFC9` | Switch knob when off |
+| `--shadow-popover` | `0 0 0 1px var(--border), 0 8px 24px rgb(0 0 0 / .08)` (dark: `.5`) | The only shadow: drop-down menus, map tooltip, measuring box |
+
+### 3.2 Status colours (data quality badges)
+
+| Pair | Light bg / text | Dark bg / text |
+| --- | --- | --- |
+| final | `#E3F0E8` / `#1F5E3D` | `#16301F` / `#7FD8A0` |
+| provisional | `#E4E8F2` / `#3A4E80` | `#1E2A4A` / `#AFC2FF` |
+| estimate | `#F6ECDD` / `#7E4A0E` | `#35280F` / `#F0BC6A` |
+| revised | `#F6E1E0` / `#A8333A` | `#3A1C20` / `#F2959A` |
+
+### 3.3 Series colours (one per country, in this order)
+
+Up to 12 countries can be on a chart. Slot 1 goes to the first country picked, and
+so on; a country keeps its slot while it stays.
+
+| # | Light | Dark | | # | Light | Dark |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `#2D6A4F` green | `#52B788` | | 7 | `#C25A2C` | `#E2794B` |
+| 2 | `#B8741F` ochre | `#E0A14A` | | 8 | `#6B6B6B` | `#9AA09A` |
+| 3 | `#3C5E95` blue | `#7FA3E0` | | 9 | `#8B6038` | `#C99A6C` |
+| 4 | `#B04A4A` red | `#EE7F7A` | | 10 | `#A3477F` | `#E07FC0` |
+| 5 | `#6E4E96` purple | `#B497E0` | | 11 | `#6B7F1A` | `#B2C552` |
+| 6 | `#3E8C8A` teal | `#5FB8B5` | | 12 | `#2C6E8C` | `#72B6D6` |
+
+Tokens: `--c1`…`--c5` and `--series-6`…`--series-12` (`--series-1…5` point to `--c1…5`).
+
+### 3.4 Map colours ("Gradual Decline", fertility decline map)
+
+Fixed steps, so a colour means the same size of fall whatever year is shown.
+
+| Token | Step | Light | Dark |
+| --- | --- | --- | --- |
+| `--map-1` | fall of 0–5% | `#B1A187` tan | `#B1A187` |
+| `--map-2` | 5–10% | `#AB6F61` | `#AB6F61` |
+| `--map-3` | 10–20% | `#81454E` | `#81454E` |
+| `--map-4` | 20–30% | `#491E31` | `#491E31` |
+| `--map-5` | 30% or more | `#4B2479` purple | `#7446B0` (brighter) |
+| `--map-none` | no fall / a rise | `#E0E0DE` | `#2E332E` |
+| `--map-nodata` | no data (also tiny countries) | `#CFCFCF` | `#3A403A` |
+| `--map-nodata-bg` | sea / empty area | `#EFEFED` | `#1B1D1B` |
+| `--map-above` | above replacement level | `--up` mixed 78% with `--surface` | same |
+| `--map-below` | below replacement level | `var(--map-none)` | same |
+
+## 4. Typography
+
+Three Google Fonts, loaded once:
+
+```html
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&family=Roboto+Slab:wght@400;500;600&display=swap" />
+```
+
+| Token | Font | Used for |
+| --- | --- | --- |
+| `--font-heading` | **Roboto Mono** | Page titles, card titles, small capital labels, tables, chart axis labels (`--font-axis`) |
+| `--font-number` | **Roboto Slab** | Large headline numbers (KPI tiles) |
+| `--font-body` | **Inter** | Menus, buttons, tabs, running text, numbers inside chips, chart tooltips and line-end names, the downloaded PNG |
+
+Fallbacks: Inter → `system-ui, -apple-system, 'Segoe UI', sans-serif`;
+Roboto Mono → `ui-monospace, 'SF Mono', Menlo, Consolas, monospace`;
+Roboto Slab → `Georgia, serif`.
+
+### Type scale
+
+| Role | Font | Size | Weight | Other |
+| --- | --- | --- | --- | --- |
+| Page title (h1) | Roboto Mono | 30px (24px on phones) | 500 | line-height 1.2, letter-spacing −0.03em |
+| Card title (h2) | Roboto Mono | 18px (settings panel 16px) | 500 | line-height 1.3, letter-spacing −0.02em |
+| KPI number | Roboto Slab | 28px | 500 | letter-spacing −0.01em, tabular figures |
+| Body text | Inter | 14px | 400 | line-height 1.45 |
+| Subtitle / card description | Inter | 13px | 400 | `--muted`, line-height 1.4 |
+| Metric tab | Inter | 13px | 400, open = 700 | |
+| Country chip | Inter | 13px | 400 | |
+| Topic page tab, segmented button, footer | Inter | 12px | 400, picked = 600/700 | |
+| Small label ("COUNTRIES", "VIEW MODE") | Roboto Mono | 11px | 400 | UPPERCASE, letter-spacing 0.05em, `--muted` |
+| Chart axis ticks | Roboto Mono | 12px | 400 | `--muted` |
+| Line-end country names | Inter | 12px | 600 | `--text` |
+
+Rules: numbers that sit in columns or change use `font-variant-numeric:
+tabular-nums`. Negative numbers use a real minus sign (−), not a hyphen.
+Headings are sentence case ("GDP per person", not "GDP Per Person").
+
+## 5. Spacing and sizes
+
+There is no strict 4/8 grid; these are the values in use.
+
+| Thing | Value |
+| --- | --- |
+| Whole app max width | 1600px, centred (no max on ultrawide) |
+| Sidebar width | 260px open, 76px collapsed |
+| Settings column on chart pages | 272px |
+| Page padding (content) | 0 48px 48px 40px; 24px at ≤1100px; 16px at ≤760px |
+| Title block | 34px above the title, 18px under it before the rule |
+| Gap between page sections | 22px |
+| Card padding | 22px 26px (16px on phones) |
+| Gap between cards on chart pages | 18px |
+| Chart paper padding | 14px 16px 10px 10px |
+| KPI tiles | 4 in a row, 24px apart (2 in a row under 980px, 1 under 300px) |
+| Sidebar padding | 26px 24px 24px, 22px between blocks |
+| Button / control height | 30–34px (segmented 30px, view-mode 32px, search 34px, chips 34px) |
+| Main chart height | `clamp(320px, 52vh, 560px)`; other charts at least 320px |
+
+## 6. Lines, corners and depth
+
+- **Corners:** `--radius: 0` for everything: cards, buttons, chips, switches,
+  menus, tooltips. Only the colour dots (swatches) next to names are round.
+- **Hairlines:** 1px `--rule` between things (under the title, between sidebar
+  groups, round the chart paper, above the page footer).
+- **Frames:** 1px `--border` round cards, chips, inputs; 1px `--outline` (dark)
+  round buttons and segmented controls.
+- **Selected marks:** 2px `--fill` (green): the bar left of the open topic, the
+  underline under the open tab.
+- **Sidebar footer:** 1px **dotted** `--muted` rule.
+- **Shadows:** none, except the one popover shadow on menus and floating tips.
+
+## 7. Components
+
+**Sidebar.** A plain column of words on the page paper with a 1px rule on its
+right. Brand "STAT" in Roboto Mono 20px bold. Topic groups have a small capital label
+and are split by 1px rules. A topic is just its name (14px); the open one is
+**bold with a 2px green bar on its left**. Hover nudges the name 3px right. No
+icons while the sidebar is wide; icons only when it is collapsed. At the bottom:
+"VIEW MODE" with a two-box Light / Dark switch, then the sources line and "© 2026"
+over a dotted rule.
+
+**Page header.** Roboto Mono title, a grey one-line subtitle, then a 1px rule.
+A topic with several pages has **tabs** under the title: words in 12px grey,
+the open one bold ink with a 2px green underline, sitting on a 1px rule.
+
+**Download button.** A 36×36px square in the top right of a chart page, 1px
+`--outline`, `--raised` background, download icon. If a page has several charts
+it opens a small square menu ("Download which chart?").
+
+**Cards.** `--panel` paper, 1px `--border` frame, square, no shadow.
+
+**Chart paper.** Inside a card the chart sits on `--plot` with a 1px `--rule`
+frame.
+
+**Metric tabs** (e.g. GDP / GDP per person). Words on a 1px baseline, 13px grey;
+the open one bold ink with a 2px green underline.
+
+**Segmented control** (Smooth / Straight, Thin / Normal / Bold, chart types,
+Light / Dark). Joined boxes in a 1px dark `--outline`, divided by the same line.
+Unpicked: `--raised` background, grey 12px text. **Picked: page paper (`--bg`)
+with bold ink.** Rows of many options scroll sideways instead of wrapping.
+
+**Switch** (on/off). Square 32×18px track, square 14px knob. Off = `--tick-off`
+track; on = green `--fill` track with `--on-fill` knob.
+
+**Country chips.** Square, 1px `--border`, page paper behind, 13px name, a round
+colour dot in the country's series colour, the latest value in grey, a square ×
+to remove. Next to them an "Add a country" search box (1px `--border`).
+
+**KPI tiles** (headline numbers under the chart). No box: a 1px `--border` rule
+on top, a small grey capital label, the number in Roboto Slab 28px, and a change
+line under it: **green with an up arrow when it rose, red with a down arrow when
+it fell**, grey "since 2015"-style note after it. Percent metrics change in
+"pts", everything else in "%".
+
+**Buttons.** Square, 1px `--outline`, `--raised` fill. The "Download" text button
+in the settings panel is 11px capitals.
+
+**Tooltips and floating boxes.** `--surface` (or `--bg`) background, 1px
+`--border`, the popover shadow, square.
+
+**Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
+
+## 8. Charts
+
+All charts use Chart.js 4 and read their colours from the tokens above, so they
+switch with light/dark automatically.
+
+**Lines**
+- 2px by default (Thin 1.5px, Bold 3px), round caps and joins.
+- Smooth "monotone" curves (never overshoot the real data); Straight is an option.
+- No dots on the points (optional setting); on hover a 5px dot with a 2px
+  `--surface` ring.
+- Dashed series: `[6, 4]` dash, 75% of the line width.
+- Background (context) lines: 1px, the colour at 35% opacity, no name.
+- When one line is highlighted, the others fade to 16% opacity and it gets 1px thicker.
+- "Grey before" a year: that part of each line is `--muted` at 50%.
+
+**Axes and grid**
+- Horizontal grid lines only, in `--rule`. No vertical grid lines.
+- X axis: a 1px `--border` baseline, at most 8 year labels.
+- Y axis: no axis line, at most 6 labels, formatted short ("$410B", "2.1", "12%").
+- Tick labels: Roboto Mono 12px, `--muted`.
+- Charts should not be flatter than about 2:1 (width:height).
+
+**Names instead of a legend**
+- No legend box. Each country's name is written at the right end of its line
+  (Inter 600 12px, ink), nudged at least 15px apart, shortened with "…" if needed.
+
+**Tooltip**
+- `--surface` background, 1px `--border`, 10px padding, square.
+- Title = the year; one row per country, sorted highest first:
+  "Denmark: 1.52 (2023)".
+- A thin 1px vertical crosshair in `--muted` at 50% follows the pointer.
+
+**Extras**
+- Reference line (e.g. "Replacement level 2.1"): dashed `[4, 4]` in `--muted`
+  with a 12px grey label.
+- Drag to measure: the picked years get an 8% `--accent` shade; the box shows each
+  country's change in green/red.
+- Every change animates for 420ms ("easeOutQuart"); the chart is updated, not
+  redrawn, so lines morph into their new shape.
+
+## 9. Downloaded chart picture (PNG)
+
+The download button saves the chart exactly as set up on screen, laid out like a
+chart you would post online. Everything is centred:
+
+```
+            Bold title                      Inter 700, 30px
+          Grey subtitle                     Inter 400, 18px, --muted
+     ● Key  ● Key  (only if needed)         Inter 500, 15px
+  ┌──────────────────────────────────┐
+  │            the chart             │      960–1800px wide
+  └──────────────────────────────────┘
+      Chart by @Statisticus_eng             Inter 400, 15px, ink
+      Source: World Bank (NY.GDP.PCAP.CD)
+      Note: anything worth knowing
+```
+
+- Background = the page paper of the current mode (light or dark).
+- 56px margin round the edge; saved at 2× pixels for sharpness.
+- Text sizes grow up to 1.35× on very wide charts.
+- The creator line is **always** "Chart by @Statisticus_eng".
+- Sentences that only make sense on screen ("Hover…", "Click…", "Press Play…")
+  are dropped from the subtitle.
+- File name: `stat-dashboard-<title-in-lowercase-with-dashes>.png`.
+
+## 10. Motion
+
+| What | How |
+| --- | --- |
+| Data changes (lines, bars, numbers, rows) | 420ms, ease-out `cubic-bezier(0.23, 1, 0.32, 1)`; numbers count up/down; rows slide to their new place (FLIP); new rows fade in over 200ms |
+| Changing topic or tab: the **"flow"** transition | Old page slides 14% sideways, stretches 6% and blurs 18px while fading (260ms, ease-in `cubic-bezier(0.55, 0, 1, 0.45)`); new page comes in from the other side and sharpens (450ms ease-out, 40ms delay). **Forward (down the sidebar / right along the tabs) flows left; back flows right.** Clipped to the content area so it never smears over the sidebar. |
+| Light ↔ dark | Whole page cross-fades, 240ms |
+| Selected bar / underline / picked box | Slides from the old item to the new one (CSS anchor positioning, newer browsers) |
+| Hover | 150ms colour change; sidebar topic nudges 3px right |
+| Less motion (`prefers-reduced-motion`) | No sliding: topics cross-fade through a 4px blur (200ms out, 300ms in); data changes jump straight to the end |
+
+## 11. Layout and screen sizes
+
+**Desktop.** Sidebar on the left, content on the right. A chart page has:
+the country card on top, then the chart with the settings column (272px) on its
+right, and the four KPI tiles **under** the chart.
+
+**≤1100px.** Page padding drops to 24px.
+
+**≤760px (phones).** The sidebar becomes a top bar: topics in one row that scrolls
+sideways, the open one underlined in green. View mode and footer are hidden; a
+small round light/dark switch sits top right. Everything stacks in one column:
+countries, chart, settings, numbers. Cards get 16px padding, the title 24px.
+
+**Ultrawide (21:9),** when `(min-width: 2000px) and (min-aspect-ratio: 2/1)`:
+the sidebar sits on the left screen edge, the content grows but stays at most
+about twice as wide as the chart is tall. Chart pages become three columns:
+countries over KPIs (320px) | chart | settings (272px). The chart height is
+`clamp(440px, 100dvh − 410px, 1000px)`. The map and its "Biggest falls" list sit
+side by side.
+
+## 12. Do / don't
+
+Rules marked **(Erik)** are ones Erik asked for directly; the rest follow from
+the design.
+
+**Do**
+- Use only tokens in component styles; keep hex codes in one theme file. **(Erik)**
+- Rises green (`--up`), falls red (`--down`), everywhere: KPIs, tooltips, map tips,
+  measuring box. **(Erik)**
+- Offer Light and Dark only. **(Erik)**
+- Put headline numbers (KPI tiles) under the chart (beside it only on
+  ultrawide). **(Erik)**
+- Put "Chart by @Statisticus_eng" and the source on every exported chart. **(Erik)**
+- Leave out countries with fewer people than Luxembourg (except Iceland,
+  Greenland and Suriname); on maps they show as "No data". **(Erik)**
+- Keep each country on the same colour while it is on screen.
+- Keep corners square and lines thin.
+
+**Don't**
+- No data tables, chip legends or ranking boxes under charts. **(Erik)**
+- No "Auto" theme option and no palette picker. **(Erik)**
+- No raw hex colours in component CSS. **(Erik)**
+- No flat, stretched charts (keep about 2:1 or taller). **(Erik)**
+- No icons next to topic names in the wide sidebar (as in Erik's Juice mock-up).
+- No rounded corners and no drop shadows on cards.
+- No second accent colour: green is the only "selected" colour.
+
+**One exception:** the Spain slide show has its own "Cartesian" style (stone
+paper, Playfair Display headlines, taupe greys, `css/spain-cartesian.css`). It
+still follows the square-corners and green-up / red-down rules.
+
+## 13. Accessibility
+
+- Visible 2px focus ring in `--accent` on everything you can click or tab to.
+- A "Skip to content" link first on the page.
+- Hover effects only on devices that can hover.
+- All motion respects `prefers-reduced-motion`.
+- In Windows high-contrast mode, cards and segmented controls get system borders.
+- Green and red changes always come with an arrow and a sign, not colour alone.
+
+## 14. Starter kit for another project
+
+Copy this into a new site to start in the same style.
+
+```css
+/* Juice tokens (STAT Dashboard design language) */
+:root, [data-mode="light"] {
+  color-scheme: light;
+  --bg:#F7F7F6; --panel:#FBFBFA; --surface:#FBFBFA; --plot:#FCFCFB;
+  --raised:#EEEEEC; --rule:#E9E9E7; --border:#D8D8D5; --tint:#EDF3F0;
+  --text:#222222; --muted:#6F6F6F; --fill:#143628; --on-fill:#FFFFFF; --accent:#2D6A4F;
+  --up:#2D7A4F; --down:#A8333A; --tick-off:#CFCFCF;
+  --outline: color-mix(in srgb, var(--text) 85%, transparent);
+  --c1:#2D6A4F; --c2:#B8741F; --c3:#3C5E95; --c4:#B04A4A; --c5:#6E4E96;
+  --c6:#3E8C8A; --c7:#C25A2C; --c8:#6B6B6B;
+}
+[data-mode="dark"] {
+  color-scheme: dark;
+  --bg:#141514; --panel:#1B1D1B; --surface:#171917; --plot:#171917;
+  --raised:#232623; --rule:#252925; --border:#2E332E; --tint:#1F2D25;
+  --text:#ECEEEC; --muted:#9AA19A; --fill:#52B788; --on-fill:#0E1A13; --accent:#74C69D;
+  --up:#6FCF97; --down:#F2959A; --tick-off:#3A403A;
+  --outline:#8A948A;
+  --c1:#52B788; --c2:#E0A14A; --c3:#7FA3E0; --c4:#EE7F7A; --c5:#B497E0;
+  --c6:#5FB8B5; --c7:#E2794B; --c8:#9AA09A;
+}
+:root {
+  --radius:0;
+  --font-body:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading:'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;
+  --font-number:'Roboto Slab', Georgia, serif;
+  --ease-out:cubic-bezier(0.23, 1, 0.32, 1);
+}
+body { background:var(--bg); color:var(--text); font:400 14px/1.45 var(--font-body); }
+h1, h2 { font-family:var(--font-heading); font-weight:500; }
+h1 { font-size:30px; letter-spacing:-0.03em; }
+h2 { font-size:18px; letter-spacing:-0.02em; }
+.label { font:400 11px var(--font-heading); letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+.number { font:500 28px var(--font-number); font-variant-numeric:tabular-nums; }
+.card { background:var(--panel); border:1px solid var(--border); padding:22px 26px; }
+.is-up { color:var(--up); } .is-down { color:var(--down); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+```
+
+Chart.js defaults to match:
+
+```js
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+Chart.defaults.font.family = css('--font-body');
+Chart.defaults.plugins.legend.display = false;   // write names at line ends instead
+// per chart:
+// datasets: borderWidth 2, borderCapStyle/JoinStyle "round", pointRadius 0,
+//           pointHoverRadius 5, cubicInterpolationMode "monotone"
+// x: grid.display false, border.color --border, ticks Roboto Mono 12px --muted, maxTicksLimit 8
+// y: grid.color --rule, border.display false, ticks Roboto Mono 12px --muted, maxTicksLimit 6
+// tooltip: backgroundColor --surface, border 1px --border, padding 10, text --text
+// animation: { duration: 420, easing: "easeOutQuart" }
+```
+
+For a matplotlib or other static chart: page colour `#F7F7F6`, horizontal grid
+only in `#E9E9E7`, tick labels in Roboto Mono grey `#6F6F6F`, 2px lines in the
+series colours, names at the line ends, a bold centred title, grey subtitle, and
+the centred footer "Chart by @Statisticus_eng / Source: … / Note: …".
