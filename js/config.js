@@ -422,6 +422,17 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
+    id: "worktime-mood",
+    family: "worktime",
+    tab: "Public mood",
+    label: "Work time: public mood",
+    description: "What Americans feel about grocery prices, next to what prices and pay actually did",
+    icon: "basket",
+    group: "Economy",
+    view: "worktime",
+    metrics: [],
+  },
+  {
     // A world map of how much fertility fell in each country over ten years.
     // Its numbers are stored with the dashboard (js/data/), so it goes back to 1950.
     // All the fertility pages are tabs of this one (Erik, Dec 2026); the

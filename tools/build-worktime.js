@@ -24,6 +24,24 @@
  *                   "old" = previously published estimates (1929-2014),
  *                   "current" = the current series (1997-2025, updated June 2026).
  *
+ * For the "Public mood" tab:
+ *   gallup-financial-problem.tsv  Gallup, open-ended "most important financial
+ *                   problem facing your family": % answering high cost of
+ *                   living/inflation, every reading 2005-2026 (the table in
+ *                   news.gallup.com/poll/708905, 28 April 2026).
+ *   nyfed-sce-food.tsv  Federal Reserve Bank of New York, Survey of Consumer
+ *                   Expectations: median expected change in food prices over
+ *                   the next 12 months, monthly from June 2013 (sheet
+ *                   "Commodity expectations" of frbny-sce-data.xlsx).
+ *   bls-cpi-food-at-home.tsv  BLS consumer price index for food at home
+ *                   (CUUR0000SAF11, US city average, not seasonally adjusted),
+ *                   monthly from 2004 (cu.data.11.USFoodBeverage).
+ *   apnorc-eco6.tsv  AP-NORC poll, 10-14 July 2025, 1,437 adults, question
+ *                   ECO6 ("major / minor / not a source of stress"). Typed from
+ *                   the topline PDF (apnorc.org/wp-content/uploads/2025/08/
+ *                   July-W1-Topline.pdf), so it is the one extract not checked
+ *                   by SHA-256; the grocery row matches AP's own article.
+ *
  * How to run it (needs Node.js, nothing to install):
  *   node tools/build-worktime.js
  */
@@ -92,6 +110,41 @@ lines("ers-food-share.tsv").forEach(([series, year, home, away, total]) => {
   share[series].push([Number(year), Number(home), Number(away), Number(total)]);
 });
 
+// ---------- Public mood ----------
+const raw = (name) => fs.readFileSync(path.join(dir, name), "utf8").trim().split("\n").slice(1).map((l) => l.split("\t"));
+// "4/17/2019" -> 2019.29 (a year with decimals, for the chart's x axis)
+const decimalYear = (mdY) => {
+  const [m, d, y] = mdY.split("/").map(Number);
+  return Math.round((y + (m - 1) / 12 + (d - 1) / 365) * 1000) / 1000;
+};
+const gallup = raw("gallup-financial-problem.tsv")
+  .map(([date, pct]) => [decimalYear(date), Number(pct), date])
+  .sort((a, b) => a[0] - b[0]);
+const expected = raw("nyfed-sce-food.tsv").map(([ym, v]) => [Number(ym.slice(0, 4)) + (Number(ym.slice(4)) - 1) / 12, Number(v)]);
+const cpi = {};
+raw("bls-cpi-food-at-home.tsv").forEach(([ym, v]) => (cpi[ym] = Number(v)));
+// Change in grocery prices from the same month a year before, %.
+const actual = Object.keys(cpi)
+  .sort()
+  .map((ym) => {
+    const before = String(Number(ym) - 100);
+    return cpi[before] ? [Number(ym.slice(0, 4)) + (Number(ym.slice(4)) - 1) / 12, Math.round((cpi[ym] / cpi[before] - 1) * 1000) / 10] : null;
+  })
+  .filter(Boolean);
+// Yearly average of the price index (over the months published).
+const cpiYear = {};
+Object.keys(cpi).forEach((ym) => (cpiYear[ym.slice(0, 4)] = (cpiYear[ym.slice(0, 4)] || []).concat(cpi[ym])));
+const cpiAnnual = {};
+Object.keys(cpiYear).forEach((y) => (cpiAnnual[y] = Math.round((cpiYear[y].reduce((a, b) => a + b, 0) / cpiYear[y].length) * 1000) / 1000));
+const stress = raw("apnorc-eco6.tsv").map(([item, major, minor, none]) => [item, Number(major), Number(minor), Number(none)]);
+const mood = {
+  gallup,
+  expected: expected.map(([x, v]) => [Math.round(x * 1000) / 1000, v]),
+  actual: actual.map(([x, v]) => [Math.round(x * 1000) / 1000, v]),
+  cpiAnnual,
+  stress,
+};
+
 const lastWageYear = Math.max(...Object.keys(wage).map(Number));
 const out = `/*
  * worktime.js (data) — made by tools/build-worktime.js from the extracts in
@@ -105,6 +158,12 @@ const out = `/*
  * share: USDA ERS food spending as a share of disposable personal income, %;
  *        rows are [year, groceries (food at home), eating out (away from home), all food].
  *        "old" = previously published estimates, "current" = current series.
+ * mood:  the "Public mood" tab. gallup = [year with decimals, % naming the high
+ *        cost of living/inflation as their family's top financial problem, date];
+ *        expected = [month, NY Fed median expected food price change next 12 months, %];
+ *        actual = [month, change in grocery prices (CPI food at home) from a year before, %];
+ *        cpiAnnual = year -> average CPI food at home; stress = AP-NORC July 2025
+ *        [cost, % major source of stress, % minor, % not a source].
  */
 window.Dash = window.Dash || {};
 Dash.WORKTIME_DATA = ${JSON.stringify(
@@ -115,12 +174,13 @@ Dash.WORKTIME_DATA = ${JSON.stringify(
     wage,
     items,
     share,
+    mood,
   },
   null,
   0
 )
   .replace(/\],\[/g, "],\n[")
-  .replace(/,"(items|share|wage|old|current)":/g, ',\n"$1":')
+  .replace(/,"(items|share|wage|old|current|mood|gallup|expected|actual|cpiAnnual|stress)":/g, ',\n"$1":')
   .replace(/\},\{"id"/g, '},\n{"id"')};
 `;
 fs.writeFileSync(path.join(root, "js/data/worktime.js"), out);
