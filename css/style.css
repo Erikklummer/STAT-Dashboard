@@ -5654,3 +5654,429 @@ h3,
     margin-top: 0;
   }
 }
+
+/* ---------- The download editor (js/export.js) ----------
+ * A large dialog: the live preview on the left, the settings on the right
+ * (under the preview on phones), Undo / Reset / Copy / Download at the bottom. */
+.xe {
+  width: min(1480px, calc(100vw - 32px));
+  height: min(920px, calc(100dvh - 32px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.25);
+}
+
+.xe::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.xe-shell {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+
+.xe-head,
+.xe-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.xe-foot {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+.xe-head h2 {
+  overflow: hidden;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xe-pixels {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.xe-close {
+  margin-left: auto;
+}
+
+.xe .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.xe-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-height: 0;
+}
+
+.xe-stage {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  min-height: 0;
+  padding: 16px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.xe-frame {
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 1px var(--border), 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+/* A see-through background shows as a checkerboard, as in image editors. */
+.xe-frame.is-clear {
+  background: repeating-conic-gradient(#d9d9d9 0 25%, #f4f4f4 0 50%) 0 0 / 16px 16px;
+}
+
+.xe-frame canvas {
+  display: block;
+  touch-action: none;
+}
+
+.xe-hint {
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.xe-panel {
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  overscroll-behavior: contain;
+}
+
+.xe-sec {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.xe-sec[hidden] {
+  display: none;
+}
+
+.xe-sec h3 {
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.xe-selected {
+  background: var(--tint, var(--surface));
+}
+
+.xe-selected textarea,
+.xe-row input[type="text"],
+.xe-series input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.xe-selected textarea {
+  resize: vertical;
+}
+
+.xe-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.xe-row[hidden],
+.xe-check[hidden],
+.xe-label[hidden] {
+  display: none;
+}
+
+.xe-row.xe-stack {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.xe-row output {
+  min-width: 40px;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.xe-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--fill);
+}
+
+.xe-label {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.xe-seg {
+  justify-self: start;
+}
+
+.xe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.xe-danger {
+  color: var(--down, var(--revised));
+}
+
+.xe-ratios {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.xe-ratios button,
+.xe-preset {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.xe-ratios button[aria-pressed="true"] {
+  border-color: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--fill);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.xe-ratio-box {
+  display: block;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+
+.xe-presets {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.xe-preset {
+  min-height: 0;
+  font-size: 0.6875rem;
+}
+
+.xe-preset-swatch {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 24px;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.xe-colours {
+  display: grid;
+  gap: 6px;
+}
+
+.xe-colour {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.xe-colour.is-off {
+  opacity: 0.45;
+}
+
+.xe input[type="color"] {
+  width: 34px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs, 2px);
+  background: none;
+  cursor: pointer;
+}
+
+.xe-auto {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs, 2px);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.xe-auto[hidden] {
+  display: none;
+}
+
+.xe-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+
+.xe-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.xe-check input {
+  accent-color: var(--fill);
+}
+
+.xe-add {
+  justify-self: start;
+}
+
+.xe-series {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.xe-series li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.xe-series-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xe-history,
+.xe-go {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xe-history .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.xe-status {
+  flex: 1;
+  min-width: 120px;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.xe-download {
+  border-color: var(--fill) !important;
+  background: var(--fill) !important;
+  color: var(--on-fill) !important;
+  font-weight: 600;
+}
+
+.xe button[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+[data-palette="juice"] .xe,
+[data-palette="juice"] .xe-ratios button,
+[data-palette="juice"] .xe-preset,
+[data-palette="juice"] .xe-preset-swatch,
+[data-palette="juice"] .xe-selected textarea,
+[data-palette="juice"] .xe input[type="text"],
+[data-palette="juice"] .xe-auto {
+  border-radius: 0;
+}
+
+[data-palette="juice"] .xe-ratios button[aria-pressed="true"] {
+  border-color: var(--outline);
+  box-shadow: inset 0 0 0 1px var(--outline);
+  background: var(--panel);
+}
+
+/* Phones and narrow windows: the preview on top, the settings under it. */
+@media (max-width: 860px) {
+  .xe {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .xe-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(220px, 42dvh) minmax(0, 1fr);
+  }
+  .xe-stage {
+    padding: 10px;
+  }
+  .xe-hint {
+    display: none;
+  }
+  .xe-panel {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+  .xe-foot {
+    gap: 8px;
+    padding: 10px;
+  }
+  .xe-status {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .xe-go {
+    margin-left: auto;
+  }
+}
