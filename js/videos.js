@@ -134,6 +134,9 @@ window.Dash = window.Dash || {};
       panelTitle: "EUROPE'S GREAT POWERS",
       max: 150000,
       captions: captionsPowers,
+      // Erik's own caption (Dec 2026); it replaces the general first line.
+      lead:
+        "France had a chronically lower fertility rate than the rest of Europe: from the late 1700s, for more than a century, French families had fewer children than families elsewhere in Europe.",
       intro:
         "In 1600 France was the biggest of the great powers; Russia passed it in the 1760s, Germany in the 1860s, the UK around 1906 and Italy around 1930. Russia counts in full, including Siberia.",
     },
@@ -583,7 +586,7 @@ window.Dash = window.Dash || {};
     const last = LAST();
     return `
       <div class="sg-page vd-page">
-        <p class="metric-description sg-intro">A time lapse of how Europe's people are split between its countries, from ${FIRST} to ${last}.
+        <p class="metric-description sg-intro">${video.lead ? esc(video.lead) : "A time lapse of how Europe's people are split between its countries, from " + FIRST + " to " + last + "."}
           ${esc(video.intro)}
           Press play, drag the slider to any year, or save the whole time lapse as a video file.</p>
         <section class="card sg-card vd-card" aria-label="${esc(video.title)}, the video">
