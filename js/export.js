@@ -291,6 +291,23 @@ window.Dash = window.Dash || {};
       )
       .filter(Boolean);
 
+  // BLS tabs (js/bls.js): one card per tab. The lines switched on (the
+  // pressed buttons) and the chart's key make the legend.
+  PAGES.bls = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='bls'] .sg-card"))
+      .map((card) =>
+        cardItem(card, (c) => {
+          const extra = sgSource(c);
+          const picks = Array.from(c.querySelectorAll(".wt-pick[aria-pressed='true']"));
+          if (picks.length)
+            extra.legend = picks
+              .map((b) => ({ label: text(b), kind: "line", color: getComputedStyle(b).getPropertyValue("--pick").trim() }))
+              .concat(legendFrom(c.querySelector(".chart-legend")));
+          return extra;
+        }),
+      )
+      .filter(Boolean);
+
   // The Work time item rows: HTML bars, drawn on a canvas by js/worktime.js.
   function worktimeRowsItem(card) {
     const list = card.querySelector(".wt-rows");

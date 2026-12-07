@@ -1,0 +1,13 @@
+/*
+ * bls.css — the "BLS" pages (js/bls.js), the charts of the article
+ * "50 years of the Employment Cost Index". The cards, charts, line buttons,
+ * numbers and source lines reuse the Singularity and Work time classes
+ * (css/singularity.css, css/worktime.css). Uses only the palette's colour names.
+ */
+
+/* Ultrawide: every tab has one chart, so it uses the full width. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .bls-page > .sg-card {
+    grid-column: 1 / -1;
+  }
+}

@@ -137,7 +137,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls"];
   const topic = () => topicById[state.topicId];
   // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
@@ -540,6 +540,14 @@
       if (a.dataset.topic === t.id) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
+    // When the tabs are wider than the page (phones, families with many tabs),
+    // scroll the open one into the middle so it can be seen.
+    const open = nav.querySelector(".family-tab[aria-current]");
+    if (open && nav.scrollWidth > nav.clientWidth + 1) {
+      const n = nav.getBoundingClientRect();
+      const o = open.getBoundingClientRect();
+      nav.scrollLeft += o.left - n.left - (n.width - o.width) / 2;
+    }
   }
 
   // A family's pages are titled by the family ("Fertility"), with the tab's own line under it.
@@ -1521,6 +1529,7 @@
     if (t.view === "worktime") Dash.worktime.render(viewBox("worktime"), t.id);
     if (t.view === "baumol") Dash.baumol.render(viewBox("baumol"), t.id);
     if (t.view === "oil") Dash.oil.render(viewBox("oil"), t.id);
+    if (t.view === "bls") Dash.bls.render(viewBox("bls"), t.id);
   }
 
   function showView(opts) {
