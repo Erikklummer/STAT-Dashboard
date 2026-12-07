@@ -143,6 +143,12 @@
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
   const metric = () => metricById[state.metricId];
   const viewMetric = () => metricById[state.viewMetricId] || metric();
+  // A topic can have its own "Years from" buttons and first year (e.g. the
+  // UN's population numbers go back to 1950; see sinceOptions in js/config.js).
+  const sinceOptionsOf = (t) => (t && t.sinceOptions) || SINCE_OPTIONS;
+  const firstYear = () => topic().firstYear || Dash.FIRST_YEAR;
+  // Who publishes a statistic, for the loading and error messages.
+  const sourceName = (m) => (Dash.sources[m.source] ? Dash.sources[m.source].name : "the World Bank").replace(/^World Bank$/, "the World Bank");
 
   // ---------- Address bar (#topic=...&metric=...&countries=...) ----------
 
@@ -178,7 +184,8 @@
     if (countries.length) state.countries = Array.from(new Set(countries));
     const since = Number(params.get("since"));
     const preset = topic().preset;
-    if (SINCE_OPTIONS.includes(since) || (preset && since === preset.since)) state.since = since;
+    if (sinceOptionsOf(topic()).includes(since) || (preset && since === preset.since)) state.since = since;
+    else if (!sinceOptionsOf(topic()).includes(state.since) && !preset) state.since = topic().defaultSince || DEFAULT_SINCE;
     const year = Number(params.get("year"));
     state.year = year > 0 ? year : null;
     state.userYear = year > 0;
@@ -329,7 +336,18 @@
       Object.assign(state, ownPicks || defaultPicks());
       ownPicks = null;
     }
+    // A topic with its own "Years from" buttons (Dependency ratio) starts on
+    // its own year; leaving it gives back the year you had before.
+    const fromOwn = Boolean(from && from.sinceOptions);
+    if (to.sinceOptions && !to.preset) {
+      if (!fromOwn) ownSince = state.since;
+      if (!fromOwn || !to.sinceOptions.includes(state.since)) state.since = to.defaultSince || to.sinceOptions[0];
+    } else if (fromOwn && !to.preset) {
+      state.since = ownSince || DEFAULT_SINCE;
+      ownSince = null;
+    }
   }
+  let ownSince = null;
 
   // The short story above the numbers on a pre-made view.
   function renderStory() {
@@ -589,9 +607,19 @@
     });
   }
 
-  function buildSegmentedRows() {
-    const years = SINCE_OPTIONS.map((y) => ({ key: String(y), label: String(y), ariaLabel: "Since " + y }));
+  // The "Years from" buttons, rebuilt when a topic has other years than the last one.
+  function renderSinceButtons() {
+    const options = sinceOptionsOf(topic());
+    const box = $("since-buttons");
+    if (box.dataset.years === options.join()) return;
+    box.dataset.years = options.join();
+    box.innerHTML = "";
+    const years = options.map((y) => ({ key: String(y), label: String(y), ariaLabel: "Since " + y }));
     buildSegmented("since-buttons", years, (key) => (state.since = Number(key)));
+  }
+
+  function buildSegmentedRows() {
+    renderSinceButtons();
     buildSegmented("line-shape", LINE_SHAPES, (key) => (state.lineShape = key));
     buildSegmented("line-width", LINE_WIDTHS, (key) => (state.lineWidth = key));
   }
@@ -1116,7 +1144,7 @@
     const b = second === "then" ? Object.assign({}, a, { then: true }) : stat(m2 || m);
     const lastYear = [m, m2].reduce(
       (max, x) => (x ? (state.rowsById[x.id] || []).reduce((mx, r) => Math.max(mx, r.year), max) : max),
-      Dash.FIRST_YEAR
+      firstYear()
     );
     const year = state.year || lastYear;
 
@@ -1274,8 +1302,8 @@
       $("main").setAttribute("aria-busy", "true");
       showStatus(
         withRegions
-          ? "Loading " + m.label.toLowerCase() + " for every country in the regions from the World Bank…"
-          : "Loading " + m.label.toLowerCase() + " from the World Bank…",
+          ? "Loading " + m.label.toLowerCase() + " for every country in the regions from " + sourceName(m) + "…"
+          : "Loading " + m.label.toLowerCase() + " from " + sourceName(m) + "…",
       );
     }, 150);
 
@@ -1313,7 +1341,9 @@
         error
           ? "Couldn't load " +
               failed.label.toLowerCase() +
-              " from the World Bank. Check your internet connection and reload the page. (" +
+              " from " +
+              sourceName(failed) +
+              ". Check your internet connection and reload the page. (" +
               error.message +
               ")"
           : "",
@@ -1375,7 +1405,8 @@
     $("map-view").hidden = !isMap;
     $("metric-controls").hidden = isMap;
     $("fade-group").hidden = isMap;
-    $("panel-foot").innerHTML = isMap ? MAP_FOOT : chartFoot;
+    $("panel-foot").innerHTML = isMap ? MAP_FOOT : t.foot || chartFoot;
+    renderSinceButtons();
     markSegmented("since-buttons", state.since);
     markSegmented("line-shape", state.lineShape);
     markSegmented("line-width", state.lineWidth);
@@ -1511,15 +1542,16 @@
 
   /*
    * Draws one line chart: one line per selected country.
-   * Every series has one point per year from FIRST_YEAR, with null where there's no number,
+   * Every series has one point per year from the first year (Dash.FIRST_YEAR, or
+   * the topic's own firstYear), with null where there's no number,
    * so the same point always means the same year and can glide to its new value.
    * Returns whether a log scale is possible (no zero or negative numbers).
    */
   function drawLines(canvasId, m, allRows, yearRange, opts, onHover) {
     const selected = allRows.filter((r) => state.countries.includes(r.country));
-    const lastYear = allRows.reduce((max, r) => Math.max(max, r.year), Dash.FIRST_YEAR);
+    const lastYear = allRows.reduce((max, r) => Math.max(max, r.year), firstYear());
     const allYears = [];
-    for (let y = Dash.FIRST_YEAR; y <= Math.max(lastYear, yearRange ? yearRange.max : 0); y++) allYears.push(y);
+    for (let y = firstYear(); y <= Math.max(lastYear, yearRange ? yearRange.max : 0); y++) allYears.push(y);
     const byKey = new Map(selected.map((r) => [r.country + r.year, r.value]));
     const series = state.countries.map((code) => ({
       code,
@@ -1674,7 +1706,7 @@
         if (change && (!best || Math.abs(change.amount) > Math.abs(best.change.amount))) best = { code: r.code, start, change };
       });
       if (best) {
-        const unit = format === "percent" ? " pts" : "%";
+        const unit = format === "percent" ? " pts" : format === "per100" ? " per 100" : "%";
         tiles.push({
           label: "Biggest change since " + best.start.year,
           num: best.change.amount,
@@ -1803,14 +1835,29 @@
     const metrics = [m];
     if (m2 && m2 !== m) metrics.push(m2);
     if (type === "bubbles" && state.chart.size && !metrics.includes(metricById.population)) metrics.push(metricById.population);
+    const fromBank = metrics.filter((x) => x.source === "worldbank");
+    const fromUN = metrics.filter((x) => x.source === "unwpp");
     const source =
-      "World Bank, World Development Indicators (" + metrics.map((x) => x.label + ": " + x.sourceId).join("; ") + ")" +
+      [
+        fromBank.length ? "World Bank, World Development Indicators (" + fromBank.map((x) => x.label + ": " + x.sourceId).join("; ") + ")" : "",
+        fromUN.length ? "UN World Population Prospects 2024 (population by single year of age)" : "",
+      ]
+        .filter(Boolean)
+        .join("; ") +
       (metrics.some((x) => x.latest) ? "; fertility from 2024 on from each country's statistics office, collected by @BirthGauge" : "");
 
     const notes = [];
     if (metrics.some((x) => x.latest)) notes.push("2026 counts only the first months of the year.");
+    if (fromUN.length) notes.push("Working age is 18 to 64.");
     if (state.group === "regions")
-      notes.push("Regions are UN sub-regions" + (metrics.some((x) => x.regionTotal) ? "; totals add up their countries, other numbers are population-weighted averages." : ": population-weighted averages of their countries."));
+      notes.push(
+        "Regions are UN sub-regions" +
+          (metrics.every((x) => x.source === "unwpp")
+            ? ": all the people in their countries added up."
+            : metrics.some((x) => x.regionTotal)
+              ? "; totals add up their countries, other numbers are population-weighted averages."
+              : ": population-weighted averages of their countries."),
+      );
     const logRow = $("chart-options").querySelector('[data-key="log"]');
     if (logRow && !logRow.hidden && logRow.querySelector("input").checked) notes.push("Log scale.");
     if (["bubbles", "trails", "dumbbell", "ranks"].includes(type) && state.chart.others) notes.push("Grey: other countries.");
@@ -1836,6 +1883,9 @@
     ownPicks = defaultPicks();
     if (!params.has("countries")) state.countries = presetCountries(topic());
     if (!params.has("since")) state.since = topic().preset.since || state.since;
+  } else if (topic().sinceOptions && !new URLSearchParams(location.hash.slice(1)).has("since")) {
+    // Opened straight on a topic with its own years (Dependency ratio): start on its year.
+    state.since = topic().defaultSince || topic().sinceOptions[0];
   }
   buildSidebar();
   buildSegmentedRows();

@@ -19,6 +19,8 @@ window.Dash = window.Dash || {};
     percent: { short: (v) => fixed(1)(v) + "%", long: (v) => fixed(1)(v) + "%" },
     decimal1: { short: fixed(1), long: fixed(1) },
     decimal2: { short: fixed(2), long: fixed(2) },
+    // People per 100 people of working age: "34.3" (long: "34.3 per 100").
+    per100: { short: fixed(1), long: (v) => fixed(1)(v) + " per 100" },
     count: { short: (v) => compact.format(v), long: (v) => full.format(v) },
     // A change in percent, with its sign: "+12%", "−30%" (long: "−30.4%").
     change: { short: (v) => (v > 0 ? "+" : "") + fixed(0)(v) + "%", long: (v) => (v > 0 ? "+" : "") + fixed(1)(v) + "%" },
@@ -35,8 +37,9 @@ window.Dash = window.Dash || {};
   /*
    * How much a number changed from `before` to `after`.
    * Percent metrics (like inflation) change in percentage points, because
-   * "inflation rose 50%" from 2% to 3% would be confusing. Everything else
-   * changes in percent.
+   * "inflation rose 50%" from 2% to 3% would be confusing. People per 100
+   * (dependency ratios) change in points too ("+8.1 per 100"). Everything
+   * else changes in percent.
    * Returns { direction: "up" | "down" | "flat", text: "4.2%" } or null.
    */
   Dash.formatChange = function (before, after, format) {
@@ -46,6 +49,9 @@ window.Dash = window.Dash || {};
     if (format === "percent" || format === "change") {
       amount = after - before;
       text = fixed(1)(Math.abs(amount)) + " pts";
+    } else if (format === "per100") {
+      amount = after - before;
+      text = fixed(1)(Math.abs(amount)) + " per 100";
     } else {
       if (before === 0) return null;
       amount = ((after - before) / Math.abs(before)) * 100;

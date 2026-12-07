@@ -74,6 +74,11 @@ window.Dash = window.Dash || {};
   }
 
   Dash.loadRegions = function (metric) {
+    const own = Dash.sources[metric.source];
+    if (own && own.regions && !regionCache[metric.id]) {
+      // This source has its own numbers for every region (see js/sources/unwpp.js).
+      regionCache[metric.id] = own.fetch(metric, Dash.REGIONS.map((r) => r.code));
+    }
     if (!regionCache[metric.id]) {
       const population = Dash.METRICS.find((m) => m.id === "population");
       regionCache[metric.id] = Promise.all([loadMembers(metric), loadMembers(population)])
