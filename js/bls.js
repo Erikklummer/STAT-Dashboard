@@ -353,6 +353,10 @@ window.Dash = window.Dash || {};
   let chart = null;
   // The lines switched off on each tab, by tab id.
   const hidden = {};
+  // The average line: 0 = off (only the quarters), else the years it averages
+  // over (Erik's ask: 1, 3 or 5). The same choice on every tab.
+  const AVERAGES = [0, 1, 3, 5];
+  let avgYears = 3;
   const $ = (id) => root.querySelector("#bls-" + id);
 
   function pageHtml(tabId) {
@@ -366,14 +370,52 @@ window.Dash = window.Dash || {};
         <section class="card sg-card" aria-labelledby="bls-title">
           <div class="card-head"><div class="card-title">
             <h2 id="bls-title">${esc(tab.title)}</h2>
-            <p class="card-sub">${esc(tab.sub)}${picks ? " Click a name to show or hide its line." : ""}</p>
+            <p class="card-sub">${esc(tab.sub)}<span id="bls-avg-note"></span>${picks ? " Click a name to show or hide its line." : ""}</p>
           </div></div>
+          <div class="bm-toolbar bls-toolbar">
+            <div class="wt-control"><span class="wt-control-label" id="bls-avg-label">Average line</span>
+              <div class="segmented" role="group" aria-labelledby="bls-avg-label" id="bls-avg"></div></div>
+          </div>
           ${picks ? '<div class="wt-picks" id="bls-picks" role="group" aria-label="Lines on the chart"></div>' : ""}
           <p class="chart-legend wt-legend" id="bls-legend"></p>
           <div class="sg-chart" style="--sg-h:460px"><canvas id="bls-canvas" role="img" aria-label="${esc(tab.title)}"></canvas></div>
           ${sourceHtml(c, "Grey bands are US recessions (NBER), as shaded in the article.")}
         </section>
       </div>`;
+  }
+
+  // The longest average a chart can show: at most half its years, so the
+  // line covers at least half the chart (the 5-year chart only gets 1 year).
+  const allowed = (tabId, n) => {
+    const c = chartOf(TABS[tabId].chart);
+    return n === 0 || n * 2 <= c.x[c.x.length - 1] - c.x[0] + 0.25;
+  };
+  // The average this tab shows: the choice, or the longest it allows.
+  const avgFor = (tabId) => (allowed(tabId, avgYears) ? avgYears : Math.max(...AVERAGES.filter((n) => allowed(tabId, n))));
+  const avgName = (n) => (n === 1 ? "1-year" : n + "-year") + " average";
+
+  // The average of the past n years (4n quarters) at each quarter; none until
+  // there are 4n numbers in a row.
+  function rolling(values, n) {
+    const w = n * 4;
+    return values.map((v, i) => {
+      if (i < w - 1) return null;
+      const win = values.slice(i - w + 1, i + 1);
+      return win.some((x) => x == null) ? null : win.reduce((a, b) => a + b, 0) / w;
+    });
+  }
+
+  function drawAvgButtons(tabId) {
+    const cur = avgFor(tabId);
+    $("avg").innerHTML = AVERAGES.map((n) => {
+      const ok = allowed(tabId, n);
+      return (
+        '<button type="button" data-value="' + n + '" aria-pressed="' + (n === cur) + '"' +
+        (ok ? "" : ' disabled title="This chart covers too few years for a ' + n + '-year average"') + ">" +
+        (n === 0 ? "Off" : n === 1 ? "1 year" : n + " years") + "</button>"
+      );
+    }).join("");
+    $("avg-note").textContent = cur ? " Thick lines: average of the past " + (cur === 1 ? "year" : cur + " years") + " (" + cur * 4 + " quarters); thin lines: each quarter." : "";
   }
 
   function drawPicks(tabId) {
@@ -398,6 +440,12 @@ window.Dash = window.Dash || {};
       keys.push(lineKey(tab.series[0].name, p.series[tab.series[0].c - 1]));
       keys.push(boxKey("After inflation: rose", p.up), boxKey("After inflation: fell", p.down));
     }
+    const n = avgFor(tabId);
+    if (n && tab.mixed) keys.push(lineKey("After inflation, " + avgName(n), p.text));
+    if (n && !tab.mixed) {
+      const col = tab.series.length === 1 ? p.series[tab.series[0].c - 1] : p.text;
+      keys.push(lineKey("Thick: " + avgName(n), col), '<span class="bls-thin-key">' + lineKey("Thin: each quarter", Dash.withAlpha(col, 0.4)).slice(6));
+    }
     if (tab.average) keys.push(lineKey("50-year average", p.textSecondary, "2 4"));
     keys.push(boxKey("Recession", band));
     $("legend").innerHTML = keys.join("");
@@ -408,15 +456,18 @@ window.Dash = window.Dash || {};
     const c = chartOf(tab.chart);
     const p = palette();
     const off = hidden[tabId] || new Set();
-    return tab.series.map((s, i) => {
+    const n = avgFor(tabId);
+    const fade = (col) => (n ? Dash.withAlpha(col, tab.mixed ? 0.3 : 0.35) : col);
+    const raw = tab.series.map((s, i) => {
       const values = c.series[s.k].values;
       const data = c.x.map((x, j) => ({ x, y: values[j] }));
       if (s.bars) {
         return {
           type: "bar",
           label: s.name,
+          blsK: s.k,
           data,
-          backgroundColor: values.map((v) => (v < 0 ? p.down : p.up)),
+          backgroundColor: values.map((v) => fade(v < 0 ? p.down : p.up)),
           borderWidth: 0,
           barPercentage: 0.8,
           categoryPercentage: 1,
@@ -428,20 +479,48 @@ window.Dash = window.Dash || {};
       return {
         type: "line",
         label: s.name,
+        blsK: s.k,
         data,
+        hidden: off.has(s.k),
+        borderColor: fade(col),
+        backgroundColor: fade(col),
+        borderWidth: n ? 1.25 : s.width || (s.dash ? 2 : 2.25),
+        borderDash: n ? undefined : s.dash,
+        pointRadius: 0,
+        pointHoverRadius: n ? 0 : 4,
+        pointHitRadius: 6,
+        tension: 0,
+        spanGaps: false,
+        bmNoEnd: !!n || s.bars,
+        blsRaw: !!n,
+        order: 1.5 + i / 10,
+      };
+    });
+    if (!n) return raw;
+    // The average lines, drawn on top of the faded quarters.
+    const avg = tab.series.map((s, i) => {
+      const values = rolling(c.series[s.k].values, n);
+      const col = s.bars ? p.text : p.series[s.c - 1];
+      return {
+        type: "line",
+        label: (s.bars ? "After inflation" : s.name) + ", " + avgName(n),
+        blsK: s.k,
+        data: c.x.map((x, j) => ({ x, y: values[j] })),
         hidden: off.has(s.k),
         borderColor: col,
         backgroundColor: col,
-        borderWidth: s.width || (s.dash ? 2 : 2.25),
+        borderWidth: s.width ? s.width + 0.5 : 2.75,
         borderDash: s.dash,
         pointRadius: 0,
         pointHoverRadius: 4,
         pointHitRadius: 6,
-        tension: 0,
+        tension: 0.3,
+        cubicInterpolationMode: "monotone",
         spanGaps: false,
-        order: 1 + i / 10,
+        order: i / 10,
       };
     });
+    return avg.concat(raw);
   }
 
   function options(tabId, animate) {
@@ -461,7 +540,7 @@ window.Dash = window.Dash || {};
       responsive: true,
       maintainAspectRatio: false,
       animation: animate ? { duration: 700, easing: "easeOutQuart" } : false,
-      layout: { padding: { right: tab.mixed ? 8 : 44, top: 6 } },
+      layout: { padding: { right: tab.mixed && !avgFor(tabId) ? 8 : 44, top: 6 } },
       interaction: { mode: "index", intersect: false, axis: "x" },
       scales: {
         x: {
@@ -494,7 +573,7 @@ window.Dash = window.Dash || {};
         legend: { display: false },
         tooltip: {
           ...Dash.chartTooltipStyle(p),
-          filter: (item) => item.raw && item.raw.y != null,
+          filter: (item) => item.raw && item.raw.y != null && !item.dataset.blsRaw,
           itemSort: (a, b) => b.raw.y - a.raw.y,
           callbacks: {
             title: (items) => (items.length ? quarter(items[0].raw.x) + (RECESSIONS.some(([f, t]) => items[0].raw.x >= f && items[0].raw.x <= t) ? " (recession)" : "") : ""),
@@ -502,7 +581,7 @@ window.Dash = window.Dash || {};
           },
         },
         blsBands: { color: Dash.withAlpha(p.textSecondary, 0.12) },
-        bmEnd: tab.mixed ? null : { format: (pt) => pct(pt.y) },
+        bmEnd: tab.mixed && !avgFor(tabId) ? null : { format: (pt) => pct(pt.y) },
         bmRefs: { items: refs },
       },
     };
@@ -514,6 +593,14 @@ window.Dash = window.Dash || {};
   }
 
   function wire(tabId) {
+    $("avg").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-value]");
+      if (!b || b.disabled) return;
+      avgYears = Number(b.dataset.value);
+      drawAvgButtons(tabId);
+      drawLegend(tabId);
+      draw(tabId, false);
+    });
     const box = $("picks");
     if (!box) return;
     box.addEventListener("click", (e) => {
@@ -527,7 +614,7 @@ window.Dash = window.Dash || {};
         off.add(k);
       }
       drawPicks(tabId);
-      chart.data.datasets.forEach((ds, i) => (ds.hidden = off.has(TABS[tabId].series[i].k)));
+      chart.data.datasets.forEach((ds) => (ds.hidden = off.has(ds.blsK)));
       chart.update();
     });
   }
@@ -559,6 +646,7 @@ window.Dash = window.Dash || {};
 
     root.innerHTML = pageHtml(tabId);
     $("kpis").innerHTML = TABS[tabId].kpis(chartOf(TABS[tabId].chart)).map(kpiHtml).join("");
+    drawAvgButtons(tabId);
     drawPicks(tabId);
     drawLegend(tabId);
     wire(tabId);
