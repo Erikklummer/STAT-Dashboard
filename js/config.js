@@ -315,7 +315,8 @@ Dash.FIRST_YEAR = 1990;
  *                "worktime" groceries in minutes of work (js/worktime.js),
  *                "baumol" Baumol's cost disease: goods vs services (js/baumol.js),
  *                "oil" oil prices and African GDP (js/oil.js),
- *                "bls" the BLS article "50 years of the Employment Cost Index" (js/bls.js)
+ *                "bls" the BLS article "50 years of the Employment Cost Index" (js/bls.js),
+ *                "videos" one of Erik's time-lapse videos (js/videos.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
  *                numbers go further back than Dash.FIRST_YEAR (1990)
  *   sinceOptions, defaultSince: (optional) the topic's own "Years from"
@@ -757,6 +758,19 @@ Dash.TOPICS = [
     icon: "curve",
     group: "Technology",
     view: "singularity",
+    metrics: [],
+  },
+  {
+    // The "Videos" section (Erik, Dec 2026): his time-lapse videos, played in
+    // the dashboard and saved as video files (js/videos.js). Each video is its
+    // own entry under the "Videos" heading in the sidebar.
+    id: "europe-population",
+    label: "European Population Distribution",
+    description: "Each country's share of Europe's population, 1600 to today: a time lapse",
+    sidebarDescription: "Europe's population by country, 1600 to today",
+    icon: "film",
+    group: "Videos",
+    view: "videos",
     metrics: [],
   },
   // Add the next topic here (above the pre-made views), for example:
