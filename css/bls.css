@@ -11,3 +11,24 @@
     grid-column: 1 / -1;
   }
 }
+
+/* The key of the thin lines (each quarter) under the average lines. */
+.bls-thin-key line {
+  stroke-width: 1.25;
+}
+
+/* The "Average line" switch sits between the subtitle and the line buttons. */
+.bls-toolbar {
+  margin-bottom: 2px;
+}
+
+.bls-toolbar .segmented button {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .bls-toolbar .wt-control {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+}
