@@ -775,11 +775,11 @@ Dash.TOPICS = [
   },
   {
     // A second version (Erik, Dec 2026): the same circle with Europe's great
-    // powers in colour: the UK, France, Germany and Italy.
+    // powers in colour: the UK, France, Germany, Italy, Spain and Russia.
     id: "europe-great-powers",
     label: "Europe's Great Powers",
-    description: "The UK, France, Germany and Italy's share of Europe's population, 1600 to today: a time lapse",
-    sidebarDescription: "UK, France, Germany and Italy, 1600 to today",
+    description: "The UK, France, Germany, Italy, Spain and Russia's share of Europe's population, 1600 to today: a time lapse",
+    sidebarDescription: "UK, France, Germany, Italy, Spain, Russia",
     icon: "film",
     group: "Videos",
     view: "videos",
