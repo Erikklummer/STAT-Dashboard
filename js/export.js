@@ -319,7 +319,7 @@ window.Dash = window.Dash || {};
         build: () => {
           const year = Math.floor(Dash.videos.year());
           return {
-            title: "European Population Distribution, " + year,
+            title: Dash.videos.title() + ", " + year,
             subtitle: "Each country's share of Europe's population in " + year + ", in today's borders",
             legend: [],
             parts: [{ picture: (box, scale) => Dash.videos.picture(box, scale) }],

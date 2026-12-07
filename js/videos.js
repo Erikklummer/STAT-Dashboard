@@ -15,6 +15,9 @@
  * records. The numbers are in js/data/europe-population.js
  * (made by tools/build-europe-population.js).
  *
+ * The second, "Europe's Great Powers" (Erik's ask, Dec 2026), is the same
+ * circle with the UK, France, Germany and Italy in colour and a panel for all four.
+ *
  * To add a video: add a topic with view: "videos" in js/config.js (group
  * "Videos") and a VIDEOS entry below.
  */
@@ -77,26 +80,65 @@ window.Dash = window.Dash || {};
   const share = (v, total, d = 1) => ((100 * v) / total).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) + "%";
   const times = (r) => r.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "×";
 
-  /* ---------- The video: European Population Distribution ---------- */
+  /* ---------- The videos ---------- */
 
-  // The slices, clockwise from the top: France first, the UK last, so the
-  // two meet at 12 o'clock. hi: one of the two story countries.
-  const SLICES = [
-    { code: "FRA", name: "France", hi: "--series-3" },
-    { code: "ESP", name: "Spain" },
-    { code: "PRT", name: "Portugal" },
-    { code: "ITA", name: "Italy" },
-    { code: "AUT", name: "Austria" },
-    { code: "CZE", name: "Czechia" },
-    { code: "DEU", name: "Germany" },
-    { code: "NLD", name: "Netherlands" },
-    { code: "POL", name: "Poland" },
-    { code: "UKR", name: "Ukraine" },
-    { code: "RUS", name: "Russia" },
-    { code: "ROU", name: "Romania" },
-    { code: "OTHER", name: "Other" },
-    { code: "GBR", name: "United Kingdom", short: "UK", hi: "--series-4" },
-  ];
+  // The other countries' slices, in a fixed order so the circle doesn't jump.
+  const C = {
+    FRA: { code: "FRA", name: "France" },
+    GBR: { code: "GBR", name: "United Kingdom", short: "UK" },
+    DEU: { code: "DEU", name: "Germany" },
+    ITA: { code: "ITA", name: "Italy" },
+    ESP: { code: "ESP", name: "Spain" },
+    PRT: { code: "PRT", name: "Portugal" },
+    AUT: { code: "AUT", name: "Austria" },
+    CZE: { code: "CZE", name: "Czechia" },
+    NLD: { code: "NLD", name: "Netherlands" },
+    POL: { code: "POL", name: "Poland" },
+    UKR: { code: "UKR", name: "Ukraine" },
+    RUS: { code: "RUS", name: "Russia" },
+    ROU: { code: "ROU", name: "Romania" },
+    OTHER: { code: "OTHER", name: "Other" },
+  };
+  const order = (codes) => codes.split(" ").map((c) => C[c]);
+
+  /*
+   * One entry per video (its topic id in js/config.js).
+   *   slices: clockwise from 12 o'clock; colors: the countries in colour
+   *   (palette colour names), the rest are grey; panel: "pair" (France vs
+   *   UK) or "group" (every country in colour); captions: the story lines.
+   */
+  const VIDEOS = {
+    // France first and the UK last, so the two meet at 12 o'clock.
+    "europe-population": {
+      title: "European Population Distribution",
+      sub: "Each country's share of Europe's population, 1600 to 2023, in today's borders",
+      file: "european-population-distribution",
+      slices: order("FRA ESP PRT ITA AUT CZE DEU NLD POL UKR RUS ROU OTHER GBR"),
+      colors: { FRA: "--series-3", GBR: "--series-4" },
+      panel: "pair",
+      panelTitle: "FRANCE VS UNITED KINGDOM",
+      max: 70000,
+      captions: captionsPair,
+      intro:
+        "In the 1700s France had about three times as many people as Britain; today the UK and France are almost the same size.",
+    },
+    // The four great powers side by side around the top: UK, France, Germany, Italy.
+    "europe-great-powers": {
+      title: "Europe's Great Powers: Population Distribution",
+      sub: "The UK, France, Germany and Italy's share of Europe's population, 1600 to 2023, in today's borders",
+      file: "europe-great-powers-population",
+      slices: order("FRA DEU ITA AUT CZE POL UKR RUS ROU NLD ESP PRT OTHER GBR"),
+      colors: { GBR: "--series-4", FRA: "--series-3", DEU: "--series-2", ITA: "--series-1" },
+      panel: "group",
+      panelTitle: "EUROPE'S GREAT POWERS",
+      max: 90000,
+      captions: captionsPowers,
+      intro:
+        "In 1600 France was the biggest of the four great powers; Germany passed it in the 1860s, the UK around 1906 and Italy around 1930. Together they hold about a third of Europe's people today.",
+    },
+  };
+  let video = VIDEOS["europe-population"];
+  const isHi = (V, code) => Boolean(V.colors[code]);
 
   // Seconds of video per stretch of years (at normal speed): the 1600s pass
   // quickly (there are only two numbers), the 1900s slowly.
@@ -130,7 +172,7 @@ window.Dash = window.Dash || {};
 
   // The story under the year: the text for each stretch of years, made from
   // the numbers where it quotes them.
-  function captions() {
+  function captionsPair() {
     const v = (code, y) => at(y).by[code];
     const pct = (a, b) => Math.round((100 * (b - a)) / a);
     const cross = crossings("FRA", "GBR");
@@ -153,10 +195,48 @@ window.Dash = window.Dash || {};
     ];
     return list;
   }
-  let captionList = null;
-  const captionAt = (year) => {
-    captionList = captionList || captions();
-    return (captionList.find((c) => year >= c.from && year < c.to) || captionList[captionList.length - 1]).text;
+  // The great powers video: UK, France, Germany and Italy.
+  function captionsPowers() {
+    const v = (code, y) => at(y).by[code];
+    const pct = (a, b) => Math.round((100 * (b - a)) / a);
+    const NAMES = { GBR: "the UK", FRA: "France", DEU: "Germany", ITA: "Italy" };
+    const FOUR = Object.keys(NAMES);
+    const when = (a, b, after) => crossings(a, b).find((c) => c.leader === a && c.year > (after || 0));
+    const deu = when("DEU", "FRA");
+    const gbr = when("GBR", "FRA");
+    const ita = when("ITA", "FRA", 1900);
+    const fraBack = when("FRA", "ITA", 1950);
+    const last = LAST();
+    const ranked = (y) => FOUR.slice().sort((a, b) => v(b, y) - v(a, y));
+    const growth = (y0, y1) =>
+      FOUR.slice()
+        .sort((a, b) => v(b, y1) / v(b, y0) - v(a, y1) / v(a, y0))
+        .map((c) => NAMES[c] + " +" + pct(v(c, y0), v(c, y1)) + "%")
+        .join(", ");
+    const first = ranked(1600);
+    const share4 = (y) => share(FOUR.reduce((s, c) => s + v(c, y), 0), at(y).total, 0);
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    return [
+      { from: 1600, to: 1700, text: "In 1600 France is the biggest of the four: " + millions(v("FRA", 1600)) + " people. Then come " + first.slice(1).map((c) => NAMES[c] + " (" + mShort(v(c, 1600)) + ")").join(", ") + "." },
+      { from: 1700, to: 1800, text: "France stays the biggest through the 1700s. Growth 1700 to 1790: " + growth(1700, 1790) + "." },
+      { from: 1800, to: Math.floor(deu.year), text: "The Industrial Revolution. Growth 1800 to 1850: " + growth(1800, 1850) + "." },
+      { from: Math.floor(deu.year), to: Math.floor(gbr.year), text: "Around " + Math.round(deu.year) + " Germany passes France and becomes the biggest of the four." },
+      { from: Math.floor(gbr.year), to: 1914, text: "Around " + Math.round(gbr.year) + " the UK passes France too. Order now: " + ranked(1910).map((c) => NAMES[c]).join(", ") + "." },
+      { from: 1914, to: 1919, text: "1914 to 1918, World War I: France and Germany lose people." },
+      { from: 1919, to: 1939, text: "Between the wars France barely grows, and around " + Math.round(ita.year) + " Italy passes it: France is now the smallest of the four." },
+      { from: 1939, to: 1946, text: "1939 to 1945, World War II." },
+      { from: 1946, to: Math.floor(fraBack.year), text: "After the war France grows fastest of the four. Growth 1950 to " + last + ": " + growth(1950, last) + "." },
+      { from: Math.floor(fraBack.year), to: 2014, text: "Around " + Math.round(fraBack.year) + " France passes Italy again." },
+      { from: 2014, to: last + 1, text: cap(ranked(last).map((c) => NAMES[c] + " " + mShort(v(c, last))).join(", ")) + " (" + last + "): together " + share4(last) + " of Europe, down from " + share4(1900) + " in 1900." },
+    ];
+  }
+
+  const captionCache = new Map();
+  const captionAt = (year, V) => {
+    V = V || video;
+    if (!captionCache.has(V)) captionCache.set(V, V.captions());
+    const list = captionCache.get(V);
+    return (list.find((c) => year >= c.from && year < c.to) || list[list.length - 1]).text;
   };
 
   /* ---------- Colours and fonts (from the page, so light and dark work) ---------- */
@@ -175,7 +255,7 @@ window.Dash = window.Dash || {};
     return "rgb(" + A.map((x, i) => Math.round(x + (B[i] - x) * f)).join(",") + ")";
   };
 
-  function look() {
+  function look(V) {
     const css = (n) => Dash.cssColor(n);
     const s = getComputedStyle(document.documentElement);
     const font = (n, fallback) => s.getPropertyValue(n).trim() || fallback;
@@ -189,7 +269,7 @@ window.Dash = window.Dash || {};
       // Two greys taking turns, so neighbouring slices can be told apart.
       greys: [mixColor(muted, paper, 0.42), mixColor(muted, paper, 0.62)],
       other: mixColor(muted, paper, 0.8),
-      hi: { FRA: css("--series-3") || "#3C5E95", GBR: css("--series-4") || "#B04A4A" },
+      hi: Object.fromEntries(Object.entries(V.colors).map(([code, name]) => [code, css(name) || "#888"])),
       heading: font("--font-heading", "monospace"),
       number: font("--font-number", "serif"),
       body: font("--font-body", "sans-serif"),
@@ -198,19 +278,20 @@ window.Dash = window.Dash || {};
 
   /* ---------- Drawing one frame ---------- */
 
-  const CX = 560;
+  const CX = 540;
   const CY = 585;
   const R_OUT = 330;
   const R_IN = 190;
 
   // The slices of a year: value, share, start and end angle.
-  function slicesAt(year) {
+  function slicesAt(year, V) {
+    V = V || video;
     const a = at(year);
     let angle = -Math.PI / 2;
-    return SLICES.map((s) => {
+    return V.slices.map((s) => {
       const value = s.code === "OTHER" ? a.other : a.by[s.code];
       const sweep = (value / a.total) * Math.PI * 2;
-      const out = { ...s, value, share: value / a.total, a0: angle, a1: angle + sweep, total: a.total };
+      const out = { ...s, hi: isHi(V, s.code), value, share: value / a.total, a0: angle, a1: angle + sweep, total: a.total };
       angle += sweep;
       return out;
     });
@@ -313,57 +394,39 @@ window.Dash = window.Dash || {};
     ctx.textBaseline = "alphabetic";
   }
 
-  // The right panel: the story line, France vs UK, and their lines so far.
-  function drawPanel(ctx, L, year, slices, top) {
-    const X = 1110;
-    const PW = 746;
-    const fr = slices.find((s) => s.code === "FRA");
-    const uk = slices.find((s) => s.code === "GBR");
+  const PX = 1130; // where the right panel starts
+  const PW = 726; // and how wide it is
 
+  // The right panel: the story line, then the countries in colour.
+  function drawPanel(ctx, L, year, slices, top, V) {
     // The story line for this year (up to three lines).
-    ctx.font = "500 30px " + L.body;
-    const lines = wrap(ctx, captionAt(year), PW).slice(0, 3);
-    lines.forEach((l, i) => text(ctx, l, X, top + 30 + i * 40, "500 30px " + L.body, L.text));
+    // (smaller text when it would need more than three lines)
+    let size = 30;
+    ctx.font = "500 " + size + "px " + L.body;
+    let lines = wrap(ctx, captionAt(year, V), PW);
+    if (lines.length > 3) {
+      size = 25;
+      ctx.font = "500 " + size + "px " + L.body;
+      lines = wrap(ctx, captionAt(year, V), PW);
+    }
+    lines.slice(0, 4).forEach((l, i) => text(ctx, l, PX, top + 30 + i * (size + 9), "500 " + size + "px " + L.body, L.text));
+    if (V.panel === "group") drawGroup(ctx, L, year, slices, top, V);
+    else drawPair(ctx, L, year, slices, top, V);
+  }
 
-    // France vs UK.
-    let y = top + 178;
-    text(ctx, "FRANCE VS UNITED KINGDOM", X, y, "500 20px " + L.heading, L.muted);
-    const MAX = 70000; // 70 million: both bars on one scale, the same in every year
-    [fr, uk].forEach((s, i) => {
-      const ry = y + 34 + i * 92;
-      ctx.fillStyle = L.hi[s.code];
-      ctx.fillRect(X, ry, 16, 16);
-      text(ctx, s.name, X + 28, ry + 15, "600 24px " + L.body, L.text);
-      text(ctx, millions(s.value), X + PW, ry + 16, "600 30px " + L.number, L.hi[s.code], "right");
-      ctx.fillStyle = L.rule;
-      ctx.fillRect(X, ry + 34, PW, 12);
-      ctx.fillStyle = L.hi[s.code];
-      ctx.fillRect(X, ry + 34, Math.max(2, (PW * s.value) / MAX), 12);
-      text(ctx, share(s.value, s.total) + " of Europe", X, ry + 74, "400 20px " + L.body, L.muted);
-    });
-    const r = fr.value / uk.value;
-    const gap = Math.abs(fr.value - uk.value);
-    const ratio =
-      gap < 50
-        ? "France and the UK are the same size"
-        : Math.max(r, 1 / r) < 1.15
-          ? (r > 1 ? "France has " : "The UK has ") + millions(gap) + " more people than " + (r > 1 ? "the UK" : "France")
-          : r > 1
-            ? "France has " + times(r) + " as many people as the UK"
-            : "The UK has " + times(1 / r) + " as many people as France";
-    text(ctx, ratio, X, y + 246, "600 24px " + L.body, L.text);
-
-    // Their populations so far, 1600 to now.
+  // Their populations so far, 1600 to now, one line each (MAX at the top).
+  function drawLines(ctx, L, year, codes, box, MAX) {
+    const X = PX;
     const gx = X + 52;
     const gw = PW - 52;
-    const gy = y + 290;
-    const gh = 172;
+    const { gy, gh } = box;
     const d = D();
     const px = (yr) => gx + ((yr - FIRST) / (LAST() - FIRST)) * gw;
     const py = (k) => gy + gh - (k / MAX) * gh;
     ctx.lineWidth = 1;
     ctx.strokeStyle = L.rule;
-    [0, 20000, 40000, 60000].forEach((k) => {
+    const step = MAX > 80000 ? 30000 : 20000;
+    for (let k = 0; k <= MAX; k += step) {
       ctx.beginPath();
       ctx.moveTo(gx, Math.round(py(k)) + 0.5);
       ctx.lineTo(gx + gw, Math.round(py(k)) + 0.5);
@@ -371,9 +434,9 @@ window.Dash = window.Dash || {};
       ctx.textBaseline = "middle";
       text(ctx, k / 1000 + "m", gx - 10, py(k), "400 16px " + L.heading, L.muted, "right");
       ctx.textBaseline = "alphabetic";
-    });
+    }
     [1600, 1700, 1800, 1900, 2000].forEach((yr) => text(ctx, String(yr), px(yr), gy + gh + 26, "400 16px " + L.heading, L.muted, "center"));
-    ["FRA", "GBR"].forEach((code) => {
+    codes.forEach((code) => {
       const vals = d.countries.find((c) => c.code === code).values;
       ctx.strokeStyle = L.hi[code];
       ctx.lineWidth = 3;
@@ -398,6 +461,67 @@ window.Dash = window.Dash || {};
     });
   }
 
+  // Every country in colour: one row each (biggest first), then their lines.
+  function drawGroup(ctx, L, year, slices, top, V) {
+    const X = PX;
+    const MAX = V.max;
+    const rows = slices.filter((s) => s.hi).sort((a, b) => b.value - a.value);
+    let y = top + 166;
+    text(ctx, V.panelTitle, X, y, "500 20px " + L.heading, L.muted);
+    rows.forEach((s, i) => {
+      const ry = y + 22 + i * 62;
+      ctx.fillStyle = L.hi[s.code];
+      ctx.fillRect(X, ry + 2, 16, 16);
+      text(ctx, s.name, X + 28, ry + 17, "600 24px " + L.body, L.text);
+      ctx.font = "600 24px " + L.body;
+      const nameW = ctx.measureText(s.name).width;
+      text(ctx, share(s.value, s.total) + " of Europe", X + 40 + nameW, ry + 17, "400 20px " + L.body, L.muted);
+      text(ctx, millions(s.value), X + PW, ry + 18, "600 28px " + L.number, L.hi[s.code], "right");
+      ctx.fillStyle = L.rule;
+      ctx.fillRect(X, ry + 32, PW, 10);
+      ctx.fillStyle = L.hi[s.code];
+      ctx.fillRect(X, ry + 32, Math.max(2, (PW * s.value) / MAX), 10);
+    });
+    const together = rows.reduce((sum, s) => sum + s.value, 0);
+    text(ctx, "Together: " + millions(together) + ", " + share(together, rows[0].total) + " of Europe", X, y + 22 + rows.length * 62 + 26, "600 24px " + L.body, L.text);
+    drawLines(ctx, L, year, rows.map((s) => s.code), { gy: y + 22 + rows.length * 62 + 66, gh: 150 }, MAX);
+  }
+
+  // France vs the UK: two rows, how many times bigger, their lines.
+  function drawPair(ctx, L, year, slices, top, V) {
+    const X = PX;
+    const fr = slices.find((s) => s.code === "FRA");
+    const uk = slices.find((s) => s.code === "GBR");
+    let y = top + 178;
+    text(ctx, V.panelTitle, X, y, "500 20px " + L.heading, L.muted);
+    const MAX = V.max; // both bars on one scale, the same in every year
+    [fr, uk].forEach((s, i) => {
+      const ry = y + 34 + i * 92;
+      ctx.fillStyle = L.hi[s.code];
+      ctx.fillRect(X, ry, 16, 16);
+      text(ctx, s.name, X + 28, ry + 15, "600 24px " + L.body, L.text);
+      text(ctx, millions(s.value), X + PW, ry + 16, "600 30px " + L.number, L.hi[s.code], "right");
+      ctx.fillStyle = L.rule;
+      ctx.fillRect(X, ry + 34, PW, 12);
+      ctx.fillStyle = L.hi[s.code];
+      ctx.fillRect(X, ry + 34, Math.max(2, (PW * s.value) / MAX), 12);
+      text(ctx, share(s.value, s.total) + " of Europe", X, ry + 74, "400 20px " + L.body, L.muted);
+    });
+    const r = fr.value / uk.value;
+    const gap = Math.abs(fr.value - uk.value);
+    const ratio =
+      gap < 50
+        ? "France and the UK are the same size"
+        : Math.max(r, 1 / r) < 1.15
+          ? (r > 1 ? "France has " : "The UK has ") + millions(gap) + " more people than " + (r > 1 ? "the UK" : "France")
+          : r > 1
+            ? "France has " + times(r) + " as many people as the UK"
+            : "The UK has " + times(1 / r) + " as many people as France";
+    text(ctx, ratio, X, y + 246, "600 24px " + L.body, L.text);
+
+    drawLines(ctx, L, year, ["FRA", "GBR"], { gy: y + 290, gh: 172 }, MAX);
+  }
+
   function sourceLine(last) {
     return "Source: Our World in Data (HYDE 3.3, Gapminder v7, UN World Population Prospects 2024). Today's borders; UK adjusted to today's borders for 1800–1925. 1600 to " + last + ".";
   }
@@ -408,14 +532,15 @@ window.Dash = window.Dash || {};
    * picture, which adds its own).
    */
   function drawFrame(ctx, year, o) {
-    const L = look();
-    const slices = slicesAt(year);
+    const V = o.video || video;
+    const L = look(V);
+    const slices = slicesAt(year, V);
     // The paper colour behind the frame (the download picture has its own).
     if (o.chrome !== false) {
       ctx.fillStyle = L.paper;
       ctx.fillRect(0, 0, W, H);
-      text(ctx, "European Population Distribution", 64, 92, "600 44px " + L.heading, L.text);
-      text(ctx, "Each country's share of Europe's population, " + FIRST + " to " + LAST() + ", in today's borders", 64, 136, "400 24px " + L.body, L.muted);
+      text(ctx, V.title, 64, 92, "600 44px " + L.heading, L.text);
+      text(ctx, V.sub, 64, 136, "400 24px " + L.body, L.muted);
       ctx.fillStyle = L.rule;
       ctx.fillRect(64, 1010, W - 128, 1);
       text(ctx, sourceLine(LAST()), 64, 1046, "400 18px " + L.body, L.muted);
@@ -424,7 +549,7 @@ window.Dash = window.Dash || {};
     drawDonut(ctx, L, slices);
     drawLabels(ctx, L, slices);
     drawCentre(ctx, L, year, slices[0].total);
-    drawPanel(ctx, L, year, slices, 200);
+    drawPanel(ctx, L, year, slices, 200, V);
   }
 
   /* ---------- The page ---------- */
@@ -447,11 +572,11 @@ window.Dash = window.Dash || {};
     return `
       <div class="sg-page vd-page">
         <p class="metric-description sg-intro">A time lapse of how Europe's people are split between its countries, from ${FIRST} to ${last}.
-          In the 1700s France had about three times as many people as Britain; today the UK and France are almost the same size.
+          ${esc(video.intro)}
           Press play, drag the slider to any year, or save the whole time lapse as a video file.</p>
-        <section class="card sg-card vd-card" aria-label="European Population Distribution, the video">
+        <section class="card sg-card vd-card" aria-label="${esc(video.title)}, the video">
           <div class="vd-stage" id="vd-stage">
-            <canvas id="vd-canvas" role="img" aria-label="European population distribution in ${FIRST}"></canvas>
+            <canvas id="vd-canvas" role="img" aria-label="${esc(video.title)}, ${FIRST}"></canvas>
             <button type="button" class="vd-big-play" id="vd-big-play" aria-label="Play the time lapse">${Dash.icon("play")}</button>
             <div class="vd-tip" id="vd-tip" hidden></div>
           </div>
@@ -502,19 +627,17 @@ window.Dash = window.Dash || {};
     if (state.recording) {
       const rc = state.recording.ctx;
       rc.setTransform(1, 0, 0, 1, 0, 0);
-      drawFrame(rc, state.year, {});
+      drawFrame(rc, state.year, { video: state.recording.video });
     }
   }
 
   function describe() {
     const c = $("canvas");
     if (!c) return;
-    const s = slicesAt(state.year);
-    const fr = s.find((x) => x.code === "FRA");
-    const uk = s.find((x) => x.code === "GBR");
+    const s = slicesAt(state.year).filter((x) => x.hi);
     c.setAttribute(
       "aria-label",
-      "European population distribution in " + Math.floor(state.year) + ": France " + share(fr.value, fr.total) + " (" + millions(fr.value) + "), United Kingdom " + share(uk.value, uk.total) + " (" + millions(uk.value) + ")."
+      video.title + ", " + Math.floor(state.year) + ": " + s.map((x) => x.name + " " + share(x.value, x.total) + " (" + millions(x.value) + ")").join(", ") + "."
     );
   }
 
@@ -605,13 +728,13 @@ window.Dash = window.Dash || {};
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
-    drawFrame(ctx, FIRST, {});
+    drawFrame(ctx, FIRST, { video });
     const stream = canvas.captureStream(30);
     const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12000000 });
     const chunks = [];
     rec.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
     state.playing = false;
-    state.recording = { canvas, ctx, rec, chunks, type, start: performance.now(), shown: 0, speed: state.speed, stream };
+    state.recording = { canvas, ctx, rec, chunks, type, start: performance.now(), shown: 0, speed: state.speed, stream, video };
     rec.onstop = () => finishRecording(chunks, type);
     rec.start(1000);
     state.year = FIRST;
@@ -647,17 +770,18 @@ window.Dash = window.Dash || {};
   function finishRecording(chunks, type) {
     const r = state.lastRecording;
     if (!r || !r.keep) return;
+    const name = r.video.file;
     const blob = new Blob(chunks, { type: type.split(";")[0] });
     const ext = type.startsWith("video/mp4") ? "mp4" : "webm";
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "european-population-distribution." + ext;
+    a.download = name + "." + ext;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    status("Saved european-population-distribution." + ext + " (" + (blob.size / 1e6).toFixed(1) + " MB, " + ext.toUpperCase() + ", 1920 × 1080).");
+    status("Saved " + name + "." + ext + " (" + (blob.size / 1e6).toFixed(1) + " MB, " + ext.toUpperCase() + ", 1920 × 1080).");
   }
 
   /* ---------- Pointing at a slice ---------- */
@@ -736,6 +860,14 @@ window.Dash = window.Dash || {};
     }
     lastKey = key;
     root = container;
+    // Another video: start it from the beginning (unless one is recording).
+    const next = VIDEOS[topicId] || VIDEOS["europe-population"];
+    if (next !== video && !state.recording) {
+      video = next;
+      state.year = FIRST;
+      state.playing = false;
+      state.started = false;
+    }
     if (state.raf) cancelAnimationFrame(state.raf);
     state.raf = 0;
     root.innerHTML = pageHtml();
@@ -790,6 +922,7 @@ window.Dash = window.Dash || {};
     },
     sourceLine: () => sourceLine(LAST()),
     captionAt,
+    title: () => video.title,
     crossings,
     timeOf,
     yearOf,
