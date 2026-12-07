@@ -54,3 +54,22 @@
     height: var(--sg-h, 600px);
   }
 }
+
+/* The chart over time (Erik's reference picture): tall enough for a name per
+   line at the right end; a little shorter on phones. */
+@media (max-width: 760px) {
+  .sg-chart.bm-tall.bm-trend {
+    height: 460px;
+  }
+}
+
+/* Its buttons: every one keeps the same width whether it is on or off (a
+   grey dash when off), so pressing one never shifts the others. */
+.bm-named .wt-pick {
+  font-weight: 600;
+}
+
+.bm-named .wt-pick[aria-pressed="false"]::before {
+  display: block;
+  background: var(--border);
+}
