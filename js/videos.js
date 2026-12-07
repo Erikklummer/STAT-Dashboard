@@ -16,7 +16,8 @@
  * (made by tools/build-europe-population.js).
  *
  * The second, "Europe's Great Powers" (Erik's ask, Dec 2026), is the same
- * circle with the UK, France, Germany and Italy in colour and a panel for all four.
+ * circle with the UK, France, Germany, Italy, Spain and Russia in colour and a
+ * panel for all six.
  *
  * To add a video: add a topic with view: "videos" in js/config.js (group
  * "Videos") and a VIDEOS entry below.
@@ -122,19 +123,19 @@ window.Dash = window.Dash || {};
       intro:
         "In the 1700s France had about three times as many people as Britain; today the UK and France are almost the same size.",
     },
-    // The four great powers side by side around the top: UK, France, Germany, Italy.
+    // The great powers side by side: UK, France, Germany, Italy, Spain, and Russia (Erik, Dec 2026).
     "europe-great-powers": {
       title: "Europe's Great Powers: Population Distribution",
-      sub: "The UK, France, Germany and Italy's share of Europe's population, 1600 to 2023, in today's borders",
+      sub: "The UK, France, Germany, Italy, Spain and Russia's share of Europe's population, 1600 to 2023, in today's borders",
       file: "europe-great-powers-population",
-      slices: order("FRA DEU ITA AUT CZE POL UKR RUS ROU NLD ESP PRT OTHER GBR"),
-      colors: { GBR: "--series-4", FRA: "--series-3", DEU: "--series-2", ITA: "--series-1" },
+      slices: order("FRA DEU ITA ESP PRT AUT CZE NLD POL UKR RUS ROU OTHER GBR"),
+      colors: { GBR: "--series-4", FRA: "--series-3", DEU: "--series-2", ITA: "--series-1", ESP: "--series-10", RUS: "--series-5" },
       panel: "group",
       panelTitle: "EUROPE'S GREAT POWERS",
-      max: 90000,
+      max: 150000,
       captions: captionsPowers,
       intro:
-        "In 1600 France was the biggest of the four great powers; Germany passed it in the 1860s, the UK around 1906 and Italy around 1930. Together they hold about a third of Europe's people today.",
+        "In 1600 France was the biggest of the great powers; Russia passed it in the 1760s, Germany in the 1860s, the UK around 1906 and Italy around 1930. Russia counts in full, including Siberia.",
     },
   };
   let video = VIDEOS["europe-population"];
@@ -195,39 +196,48 @@ window.Dash = window.Dash || {};
     ];
     return list;
   }
-  // The great powers video: UK, France, Germany and Italy.
+  // The great powers video: the UK, France, Germany, Italy, Spain and Russia.
   function captionsPowers() {
     const v = (code, y) => at(y).by[code];
     const pct = (a, b) => Math.round((100 * (b - a)) / a);
-    const NAMES = { GBR: "the UK", FRA: "France", DEU: "Germany", ITA: "Italy" };
-    const FOUR = Object.keys(NAMES);
+    const NAMES = { GBR: "the UK", FRA: "France", DEU: "Germany", ITA: "Italy", ESP: "Spain", RUS: "Russia" };
+    const ALL = Object.keys(NAMES);
     const when = (a, b, after) => crossings(a, b).find((c) => c.leader === a && c.year > (after || 0));
+    const rus = when("RUS", "FRA");
     const deu = when("DEU", "FRA");
     const gbr = when("GBR", "FRA");
     const ita = when("ITA", "FRA", 1900);
     const fraBack = when("FRA", "ITA", 1950);
     const last = LAST();
-    const ranked = (y) => FOUR.slice().sort((a, b) => v(b, y) - v(a, y));
+    const ranked = (y) => ALL.slice().sort((a, b) => v(b, y) - v(a, y));
+    const byGrowth = (y0, y1) => ALL.slice().sort((a, b) => v(b, y1) / v(b, y0) - v(a, y1) / v(a, y0));
     const growth = (y0, y1) =>
-      FOUR.slice()
-        .sort((a, b) => v(b, y1) / v(b, y0) - v(a, y1) / v(a, y0))
+      byGrowth(y0, y1)
         .map((c) => NAMES[c] + " +" + pct(v(c, y0), v(c, y1)) + "%")
         .join(", ");
     const first = ranked(1600);
-    const share4 = (y) => share(FOUR.reduce((s, c) => s + v(c, y), 0), at(y).total, 0);
+    const shareAll = (y) => share(ALL.reduce((s, c) => s + v(c, y), 0), at(y).total, 0);
     const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const fast = byGrowth(1950, last);
+    // Russia's highest year after 1950, when it starts to shrink.
+    const d = D();
+    const rv = d.countries.find((c) => c.code === "RUS").values;
+    let peak = d.years.indexOf(1950);
+    d.years.forEach((y, i) => y >= 1950 && rv[i] > rv[peak] && (peak = i));
+    const rusPeak = d.years[peak];
     return [
-      { from: 1600, to: 1700, text: "In 1600 France is the biggest of the four: " + millions(v("FRA", 1600)) + " people. Then come " + first.slice(1).map((c) => NAMES[c] + " (" + mShort(v(c, 1600)) + ")").join(", ") + "." },
-      { from: 1700, to: 1800, text: "France stays the biggest through the 1700s. Growth 1700 to 1790: " + growth(1700, 1790) + "." },
+      { from: 1600, to: 1700, text: "In 1600 France is the biggest of the six: " + millions(v("FRA", 1600)) + " people. Then come " + first.slice(1).map((c) => NAMES[c] + " (" + mShort(v(c, 1600)) + ")").join(", ") + "." },
+      { from: 1700, to: Math.floor(rus.year), text: "Russia, which reaches across Siberia, grows fastest. Growth 1700 to 1790: " + growth(1700, 1790) + "." },
+      { from: Math.floor(rus.year), to: 1800, text: "Around " + Math.round(rus.year) + " Russia passes France and becomes the biggest of the six, as it still is today." },
       { from: 1800, to: Math.floor(deu.year), text: "The Industrial Revolution. Growth 1800 to 1850: " + growth(1800, 1850) + "." },
-      { from: Math.floor(deu.year), to: Math.floor(gbr.year), text: "Around " + Math.round(deu.year) + " Germany passes France and becomes the biggest of the four." },
+      { from: Math.floor(deu.year), to: Math.floor(gbr.year), text: "Around " + Math.round(deu.year) + " Germany passes France and becomes the biggest after Russia." },
       { from: Math.floor(gbr.year), to: 1914, text: "Around " + Math.round(gbr.year) + " the UK passes France too. Order now: " + ranked(1910).map((c) => NAMES[c]).join(", ") + "." },
       { from: 1914, to: 1919, text: "1914 to 1918, World War I: France and Germany lose people." },
-      { from: 1919, to: 1939, text: "Between the wars France barely grows, and around " + Math.round(ita.year) + " Italy passes it: France is now the smallest of the four." },
+      { from: 1919, to: 1939, text: "Between the wars France barely grows, and around " + Math.round(ita.year) + " Italy passes it." },
       { from: 1939, to: 1946, text: "1939 to 1945, World War II." },
-      { from: 1946, to: Math.floor(fraBack.year), text: "After the war France grows fastest of the four. Growth 1950 to " + last + ": " + growth(1950, last) + "." },
-      { from: Math.floor(fraBack.year), to: 2014, text: "Around " + Math.round(fraBack.year) + " France passes Italy again." },
-      { from: 2014, to: last + 1, text: cap(ranked(last).map((c) => NAMES[c] + " " + mShort(v(c, last))).join(", ")) + " (" + last + "): together " + share4(last) + " of Europe, down from " + share4(1900) + " in 1900." },
+      { from: 1946, to: Math.floor(fraBack.year), text: "After the war " + NAMES[fast[0]] + " and " + NAMES[fast[1]] + " grow fastest. Growth 1950 to " + last + ": " + growth(1950, last) + "." },
+      { from: Math.floor(fraBack.year), to: 2014, text: "Around " + Math.round(fraBack.year) + " France passes Italy again. Russia's population peaks in " + rusPeak + " and then falls." },
+      { from: 2014, to: last + 1, text: cap(ranked(last).map((c) => NAMES[c] + " " + mShort(v(c, last))).join(", ")) + " (" + last + "): together " + shareAll(last) + " of Europe." },
     ];
   }
 
@@ -425,7 +435,7 @@ window.Dash = window.Dash || {};
     const py = (k) => gy + gh - (k / MAX) * gh;
     ctx.lineWidth = 1;
     ctx.strokeStyle = L.rule;
-    const step = MAX > 80000 ? 30000 : 20000;
+    const step = MAX > 120000 ? 50000 : MAX > 80000 ? 30000 : 20000;
     for (let k = 0; k <= MAX; k += step) {
       ctx.beginPath();
       ctx.moveTo(gx, Math.round(py(k)) + 0.5);
@@ -466,25 +476,27 @@ window.Dash = window.Dash || {};
     const X = PX;
     const MAX = V.max;
     const rows = slices.filter((s) => s.hi).sort((a, b) => b.value - a.value);
+    const ROW = rows.length > 4 ? 50 : 62; // tighter rows when there are many
     let y = top + 166;
     text(ctx, V.panelTitle, X, y, "500 20px " + L.heading, L.muted);
     rows.forEach((s, i) => {
-      const ry = y + 22 + i * 62;
+      const ry = y + 20 + i * ROW;
       ctx.fillStyle = L.hi[s.code];
-      ctx.fillRect(X, ry + 2, 16, 16);
-      text(ctx, s.name, X + 28, ry + 17, "600 24px " + L.body, L.text);
-      ctx.font = "600 24px " + L.body;
+      ctx.fillRect(X, ry + 3, 14, 14);
+      text(ctx, s.name, X + 24, ry + 17, "600 22px " + L.body, L.text);
+      ctx.font = "600 22px " + L.body;
       const nameW = ctx.measureText(s.name).width;
-      text(ctx, share(s.value, s.total) + " of Europe", X + 40 + nameW, ry + 17, "400 20px " + L.body, L.muted);
-      text(ctx, millions(s.value), X + PW, ry + 18, "600 28px " + L.number, L.hi[s.code], "right");
+      text(ctx, share(s.value, s.total) + " of Europe", X + 36 + nameW, ry + 17, "400 19px " + L.body, L.muted);
+      text(ctx, millions(s.value), X + PW, ry + 18, "600 25px " + L.number, L.hi[s.code], "right");
       ctx.fillStyle = L.rule;
-      ctx.fillRect(X, ry + 32, PW, 10);
+      ctx.fillRect(X, ry + 28, PW, 8);
       ctx.fillStyle = L.hi[s.code];
-      ctx.fillRect(X, ry + 32, Math.max(2, (PW * s.value) / MAX), 10);
+      ctx.fillRect(X, ry + 28, Math.max(2, (PW * s.value) / MAX), 8);
     });
+    const end = y + 20 + rows.length * ROW;
     const together = rows.reduce((sum, s) => sum + s.value, 0);
-    text(ctx, "Together: " + millions(together) + ", " + share(together, rows[0].total) + " of Europe", X, y + 22 + rows.length * 62 + 26, "600 24px " + L.body, L.text);
-    drawLines(ctx, L, year, rows.map((s) => s.code), { gy: y + 22 + rows.length * 62 + 66, gh: 150 }, MAX);
+    text(ctx, "Together: " + millions(together) + ", " + share(together, rows[0].total) + " of Europe", X, end + 24, "600 22px " + L.body, L.text);
+    drawLines(ctx, L, year, rows.map((s) => s.code), { gy: end + 54, gh: Math.min(150, 880 - (end + 54)) }, MAX);
   }
 
   // France vs the UK: two rows, how many times bigger, their lines.
