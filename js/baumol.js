@@ -1093,5 +1093,7 @@ window.Dash = window.Dash || {};
   Dash.baumol = {
     // Draws the page for `topicId` (one of the Baumol tabs) into `container`.
     render,
+    // The chart add-ons, also used by the Oil and Africa pages (js/oil.js).
+    plugins: [refLines, endLabels, barValues, dotNames],
   };
 })();

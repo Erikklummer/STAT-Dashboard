@@ -273,6 +273,24 @@ window.Dash = window.Dash || {};
       )
       .filter(Boolean);
 
+  // Oil and Africa tabs (js/oil.js): the same cards. On the chart over time
+  // the picked countries and groups (the pressed buttons) and the oil price
+  // area make the legend.
+  PAGES.oil = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='oil'] .sg-card"))
+      .map((card) =>
+        cardItem(card, (c) => {
+          const extra = sgSource(c);
+          const picks = Array.from(c.querySelectorAll(".wt-pick[aria-pressed='true']"));
+          if (picks.length)
+            extra.legend = picks
+              .map((b) => ({ label: text(b), kind: "line", color: getComputedStyle(b).getPropertyValue("--pick").trim() }))
+              .concat(legendFrom(c.querySelector(".chart-legend")));
+          return extra;
+        }),
+      )
+      .filter(Boolean);
+
   // The Work time item rows: HTML bars, drawn on a canvas by js/worktime.js.
   function worktimeRowsItem(card) {
     const list = card.querySelector(".wt-rows");

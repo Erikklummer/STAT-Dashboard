@@ -313,7 +313,8 @@ Dash.FIRST_YEAR = 1990;
  *                where immigrants and asylum seekers came from (js/immigration.js),
  *                "singularity" the AI singularity charts (js/singularity.js),
  *                "worktime" groceries in minutes of work (js/worktime.js),
- *                "baumol" Baumol's cost disease: goods vs services (js/baumol.js)
+ *                "baumol" Baumol's cost disease: goods vs services (js/baumol.js),
+ *                "oil" oil prices and African GDP (js/oil.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
  *                numbers go further back than Dash.FIRST_YEAR (1990)
  *   sinceOptions, defaultSince: (optional) the topic's own "Years from"
@@ -475,6 +476,44 @@ Dash.TOPICS = [
     icon: "tag",
     group: "Economy",
     view: "baumol",
+    metrics: [],
+  },
+  {
+    // Its own pages (js/oil.js): how much harder the oil price hits the GDP
+    // of Africa's oil exporters than other countries (Erik, Dec 2026). The
+    // oil price is in js/data/oil.js; the countries' numbers come live from
+    // the World Bank.
+    id: "oil-africa",
+    label: "Oil and Africa",
+    description: "GDP per person in Africa's oil exporters, other African countries and oil producers elsewhere, next to the oil price",
+    sidebarDescription: "How oil prices swing African GDP",
+    icon: "drop",
+    group: "Economy",
+    family: "oil-africa",
+    tab: "GDP and oil price",
+    view: "oil",
+    metrics: [],
+  },
+  {
+    id: "oil-africa-crash",
+    family: "oil-africa",
+    tab: "Oil price crashes",
+    label: "Oil and Africa: oil price crashes",
+    description: "How much GDP per person rose or fell in each country while the oil price crashed",
+    icon: "drop",
+    group: "Economy",
+    view: "oil",
+    metrics: [],
+  },
+  {
+    id: "oil-africa-share",
+    family: "oil-africa",
+    tab: "How much oil",
+    label: "Oil and Africa: how much oil",
+    description: "How much of each economy, and of what it sells abroad, is oil",
+    icon: "drop",
+    group: "Economy",
+    view: "oil",
     metrics: [],
   },
   {

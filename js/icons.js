@@ -43,6 +43,8 @@ window.Dash = window.Dash || {};
     scale: '<path d="M12 4.5v15M8 19.5h8"/><path d="M5 7.5h14"/><path d="M5 7.5 2.8 13a2.3 2.3 0 0 0 4.4 0L5 7.5Z"/><path d="m19 7.5-2.2 5.5a2.3 2.3 0 0 0 4.4 0L19 7.5Z"/>',
     // Baumol's cost disease: a price tag
     tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0L3.5 12.2Z"/><circle cx="8" cy="8" r="1.4"/>',
+    // Oil and Africa: an oil drop
+    drop: '<path d="M12 3.5c3 4 6 7.4 6 10.8a6 6 0 0 1-12 0c0-3.4 3-6.8 6-10.8Z"/><path d="M9.2 14.5a2.9 2.9 0 0 0 2.6 2.8"/>',
     // Pre-made: a line going down
     trendDown: '<path d="M3.5 7 9.5 13l4-4 7 7"/><path d="M20.5 11v5h-5"/>',
     globe:
