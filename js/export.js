@@ -258,13 +258,16 @@ window.Dash = window.Dash || {};
   // Baumol's cost disease tabs (js/baumol.js): the same cards again. On the
   // chart over time the picked goods and services (the pressed buttons) and
   // the dashed "All prices" / "Hourly pay" lines make the legend.
+  // The "Price changes" chart (.bm-named) writes each line's name at its end,
+  // so its key is only the colour groups and dashed lines under its title.
   PAGES.baumol = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='baumol'] .sg-card"))
       .map((card) =>
         cardItem(card, (c) => {
           const extra = sgSource(c);
           const picks = Array.from(c.querySelectorAll(".wt-pick[aria-pressed='true']"));
-          if (picks.length)
+          if (c.classList.contains("bm-named")) extra.legend = legendFrom(c.querySelector(".chart-legend"));
+          else if (picks.length)
             extra.legend = picks
               .map((b) => ({ label: text(b), kind: "line", color: getComputedStyle(b).getPropertyValue("--pick").trim() }))
               .concat(legendFrom(c.querySelector(".chart-legend")));

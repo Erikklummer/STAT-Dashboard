@@ -24,7 +24,6 @@ window.Dash = window.Dash || {};
 (function () {
   const D = () => Dash.BAUMOL_DATA;
   const W = () => Dash.WORKTIME_DATA;
-  const MAX_PICKS = 8;
   const FROM_YEARS = [2000, 2010, 2019];
 
   /* ---------- Small helpers ---------- */
@@ -431,15 +430,15 @@ window.Dash = window.Dash || {};
             "Price indexes allow for better quality (a 2026 TV does more than a 2000 one). Hourly pay is for production and nonsupervisory workers (about 4 in 5 private-sector employees), before tax."
           )}
         </section>
-        <section class="card sg-card" aria-labelledby="bm-trend-title">
+        <section class="card sg-card bm-named" aria-labelledby="bm-trend-title">
           <div class="card-head"><div class="card-title">
             <h2 id="bm-trend-title"></h2>
             <p class="card-sub" id="bm-trend-sub"></p>
           </div></div>
           <div class="wt-picks" id="bm-picks" role="group" aria-label="Goods and services on the chart"></div>
           <p class="chart-legend wt-legend" id="bm-trend-legend"></p>
-          <div class="sg-chart" style="--sg-h:420px"><canvas id="bm-trend-canvas" role="img" aria-label="Prices of the picked goods and services, by year"></canvas></div>
-          ${sourceHtml([BLS_CPI, BLS_WAGE], "yearly averages, 2000 to " + yearName(lastYear()), "The scale is logarithmic: each step up doubles or more, so falls and rises of the same size look the same.")}
+          <div class="sg-chart bm-tall bm-trend" style="--sg-h:540px"><canvas id="bm-trend-canvas" role="img" aria-label="Change in the prices of the picked goods and services, by year"></canvas></div>
+          ${sourceHtml([BLS_CPI, BLS_WAGE], "yearly averages, 2000 to " + yearName(lastYear()), "Every line starts at 0% in the first year. The colours sort them by how much they changed (see the key above the chart).")}
         </section>
       </div>`;
   }
@@ -511,75 +510,366 @@ window.Dash = window.Dash || {};
     charts.set("bars", newChart($("bars-canvas"), { type: "bar", data, options: opts }));
   }
 
+  /*
+   * The chart over time, in the style of Erik's reference picture
+   * (howmuch.net, "20 Years of Price Changes in the United States"): the
+   * change in % since the first year, a strong zero line, red lines for what
+   * rose faster than pay, orange for what rose more slowly, teal for about
+   * the same and green for what got cheaper, each named at its right end.
+   *
+   * Every good and service has its own line from the start, in a fixed order;
+   * a click only shows or hides it (it fades in or out), and the scale covers
+   * all of them, so adding or removing one never moves the others. A line
+   * that was just added is lit up for a moment while the rest dim.
+   */
+
+  // A CSS colour as [r, g, b], and two colours mixed (t = share of the second).
+  const rgbOf = (() => {
+    let ctx = null;
+    return (c) => {
+      ctx = ctx || document.createElement("canvas").getContext("2d");
+      ctx.fillStyle = "#000";
+      ctx.fillStyle = c;
+      const s = ctx.fillStyle;
+      if (s[0] === "#") return [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+      return (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+    };
+  })();
+  const mix = (a, b, t) => {
+    const x = rgbOf(a);
+    const y = rgbOf(b);
+    return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  };
+
+  // The four colour groups. `work`: in hours of work pay is the yardstick, so
+  // "rose faster than pay" is simply "takes more work".
+  const FLAT = 10; // within ±10% counts as about the same
+  const TREND_GROUPS = [
+    { id: "faster", base: "--down", price: "Rose faster than pay", work: "More work to buy" },
+    { id: "slower", base: "--series-2", price: "Rose, but slower than pay", work: null },
+    { id: "flat", base: "--series-12", price: "About the same (±" + FLAT + "%)", work: "About the same (±" + FLAT + "%)" },
+    { id: "cheaper", base: "--up", price: "Cheaper", work: "Less work to buy" },
+  ];
+
+  // The change of an item from the first year to `y`, in %.
+  function trendPct(code, y) {
+    const from = state.from;
+    const work = state.measure === "work";
+    const v = cpiAt(code, y);
+    const v0 = cpiAt(code, from);
+    if (v == null || v0 == null) return null;
+    const r = v / v0;
+    return ((work ? r / (wageAt(y) / wageAt(from)) : r) - 1) * 100;
+  }
+  const payPct = (y) => (wageAt(y) / wageAt(state.from) - 1) * 100;
+
+  // Each item's colour group and shade: the biggest change in a group gets
+  // the deepest shade. Depends only on the first year and the measure, never
+  // on what is picked, so a line keeps its colour.
+  function trendColours() {
+    const work = state.measure === "work";
+    const pay = work ? 0 : payPct(lastYear());
+    const surface = color("--surface");
+    const ink = color("--text");
+    const groupOf = (c) => (c > (work ? FLAT : Math.max(pay, FLAT)) ? "faster" : c > FLAT ? "slower" : c >= -FLAT ? "flat" : "cheaper");
+    const out = {};
+    const members = {};
+    ITEM_CODES().forEach((code) => {
+      const c = trendPct(code, lastYear());
+      const g = groupOf(c);
+      (members[g] = members[g] || []).push({ code, c });
+    });
+    TREND_GROUPS.forEach((g) => {
+      const list = (members[g.id] || []).sort((a, b) => Math.abs(b.c) - Math.abs(a.c));
+      // Teal where the palette has it (Juice), else its blue.
+      const base = g.id === "flat" ? Dash.cssColor("--series-12") || color("--series-3") : color(g.base);
+      g.color = base;
+      list.forEach((m, k) => {
+        // From a little deeper than the token to a lot paler.
+        const s = list.length > 1 ? -0.22 + (0.72 * k) / (list.length - 1) : 0;
+        out[m.code] = { group: g.id, color: s < 0 ? mix(base, ink, -s) : mix(base, surface, s) };
+      });
+    });
+    return { items: out, used: new Set(Object.values(out).map((o) => o.group)) };
+  }
+
+  // Draws the zones, the zero line, the light-up of a new line and the names
+  // at the line ends. Its id is "endLabels" so the download editor's
+  // "Names at the line ends" switch can turn the names off.
+  const namedLines = {
+    id: "endLabels",
+    beforeDatasetsDraw(chart, args, o) {
+      if (!o || !o.zones) return;
+      const { ctx, chartArea: a, scales } = chart;
+      const y0 = scales.y.getPixelForValue(0);
+      ctx.save();
+      // A faint wash above zero (dearer) and below (cheaper).
+      ctx.globalAlpha = 0.05;
+      ctx.fillStyle = o.zones.up.color;
+      ctx.fillRect(a.left, a.top, a.right - a.left, Math.max(0, y0 - a.top));
+      ctx.fillStyle = o.zones.down.color;
+      ctx.fillRect(a.left, y0, a.right - a.left, Math.max(0, a.bottom - y0));
+      ctx.globalAlpha = 1;
+      ctx.font = "700 11px " + Dash.chartFont().family;
+      ctx.textAlign = "left";
+      ctx.fillStyle = o.zones.up.color;
+      ctx.textBaseline = "top";
+      ctx.fillText("▲ " + o.zones.up.text, a.left + 8, a.top + 6);
+      ctx.fillStyle = o.zones.down.color;
+      ctx.textBaseline = "bottom";
+      ctx.fillText("▼ " + o.zones.down.text, a.left + 8, a.bottom - 6);
+      // The strong zero line.
+      ctx.strokeStyle = o.zeroColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(a.left, Math.round(y0) + 0.5);
+      ctx.lineTo(a.right, Math.round(y0) + 0.5);
+      ctx.stroke();
+      ctx.restore();
+    },
+    afterDatasetsDraw(chart, args, o) {
+      if (!o || !o.format) return;
+      const { ctx, chartArea: a } = chart;
+      const focus = chart.$bmFocus;
+      const dim = focus ? focusStrength(focus) : 0;
+      ctx.save();
+      if (dim > 0 && chart.isDatasetVisible(focus.index)) {
+        // Dim everything, then draw the lit line again on top, thicker.
+        ctx.globalAlpha = 0.62 * dim;
+        ctx.fillStyle = o.surface;
+        ctx.fillRect(a.left - 2, a.top - 4, chart.width - a.left + 2, a.bottom - a.top + 8);
+        ctx.globalAlpha = 1;
+        const ds = chart.data.datasets[focus.index];
+        const pts = chart.getDatasetMeta(focus.index).data.filter((pt) => !pt.skip && Number.isFinite(pt.y));
+        ctx.strokeStyle = ds.borderColor;
+        ctx.lineWidth = ds.borderWidth + 1.75 * dim;
+        ctx.lineJoin = "round";
+        ctx.setLineDash(ds.borderDash || []);
+        ctx.beginPath();
+        pts.forEach((pt, k) => (k ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (o.enabled === false) return ctx.restore();
+      // One name per shown line, pushed apart so none overlap, kept inside
+      // the chart's height, and joined to its line when it had to move.
+      ctx.font = "600 12px " + Dash.chartFont().family;
+      ctx.textBaseline = "middle";
+      const gap = 15;
+      const labels = [];
+      chart.data.datasets.forEach((ds, i) => {
+        if (!chart.isDatasetVisible(i)) return;
+        const pts = chart.getDatasetMeta(i).data;
+        let k = pts.length - 1;
+        while (k >= 0 && (pts[k].skip || !Number.isFinite(pts[k].y))) k--;
+        if (k < 0) return;
+        labels.push({ i, ds, value: ds.data[k].y, x: pts[k].x, at: pts[k].y, y: pts[k].y });
+      });
+      labels.sort((l1, l2) => l1.at - l2.at);
+      const top = a.top + 6;
+      const bottom = Math.max(top, a.bottom - 4);
+      labels.forEach((l, k) => (l.y = Math.max(k ? labels[k - 1].y + gap : top, l.y)));
+      for (let k = labels.length - 1; k >= 0; k--) labels[k].y = Math.min(k === labels.length - 1 ? bottom : labels[k + 1].y - gap, labels[k].y);
+      for (let k = 0; k < labels.length; k++) labels[k].y = Math.max(top, labels[k].y);
+      const x = a.right + 16;
+      labels.forEach((lb) => {
+        const faded = dim > 0 && lb.i !== focus.index;
+        ctx.globalAlpha = faded ? 1 - 0.65 * dim : 1;
+        ctx.strokeStyle = lb.ds.borderColor;
+        ctx.fillStyle = lb.ds.borderColor;
+        // A short leader from the line's end to its name.
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(lb.x + 3, lb.at);
+        ctx.lineTo(x - 4, lb.y);
+        ctx.stroke();
+        const value = " " + o.format(lb.value);
+        ctx.font = "600 12px " + Dash.chartNumberFont().family;
+        const vw = ctx.measureText(value).width;
+        ctx.font = "600 12px " + Dash.chartFont().family;
+        const name = fitText(ctx, lb.ds.label, Math.max(12, chart.width - x - 2 - vw));
+        const nw = ctx.measureText(name).width;
+        ctx.textAlign = "left";
+        ctx.fillText(name, x, lb.y);
+        ctx.font = "600 12px " + Dash.chartNumberFont().family;
+        ctx.fillText(value, x + nw, lb.y);
+      });
+      ctx.restore();
+    },
+  };
+
+  function fitText(ctx, text, width) {
+    if (ctx.measureText(text).width <= width) return text;
+    let cut = text;
+    while (cut.length > 1 && ctx.measureText(cut + "…").width > width) cut = cut.slice(0, -1);
+    return cut.trimEnd() + "…";
+  }
+
+  // How lit up a line still is: fully for a moment after it was added (or
+  // while its button is pointed at), then fading back.
+  const FOCUS_HOLD = 1300;
+  const FOCUS_FADE = 500;
+  function focusStrength(f) {
+    if (f.hold) return 1;
+    const t = performance.now() - f.start;
+    return t < FOCUS_HOLD ? 1 : Math.max(0, 1 - (t - FOCUS_HOLD) / FOCUS_FADE);
+  }
+  function lightUp(chart, index, hold) {
+    if (!chart) return;
+    if (index == null) {
+      if (chart.$bmFocus && chart.$bmFocus.hold) chart.$bmFocus = null;
+      chart.draw();
+      return;
+    }
+    const f = (chart.$bmFocus = { index, hold: !!hold, start: performance.now() });
+    if (hold || Dash.motion.reduced()) {
+      if (!hold) setTimeout(() => chart.$bmFocus === f && ((chart.$bmFocus = null), chart.draw()), FOCUS_HOLD + FOCUS_FADE);
+      chart.draw();
+      return;
+    }
+    const tick = () => {
+      if (chart.$bmFocus !== f || !chart.canvas) return;
+      chart.draw();
+      if (focusStrength(f) > 0) requestAnimationFrame(tick);
+      else chart.$bmFocus = null;
+    };
+    requestAnimationFrame(tick);
+  }
+
+  // The datasets' order never changes: every item (in the data's order), then
+  // all prices, then hourly pay.
+  const TREND_ALL = "SA0";
+  const TREND_PAY = "pay";
+  const trendOrder = () => ITEM_CODES().concat([TREND_ALL, TREND_PAY]);
+
   function drawPicks() {
-    const p = palette();
+    const colours = trendColours().items;
     const codes = ITEM_CODES().slice().sort((a, b) => D().cpi[a].name.localeCompare(D().cpi[b].name));
     $("picks").innerHTML = codes
       .map((code) => {
-        const k = state.picks.indexOf(code);
-        const swatch = k >= 0 ? ' style="--pick:' + p.series[k % p.series.length] + '"' : "";
-        return '<button type="button" class="wt-pick" data-id="' + code + '" aria-pressed="' + (k >= 0) + '"' + swatch + ">" + esc(D().cpi[code].name) + "</button>";
+        const on = state.picks.includes(code);
+        return '<button type="button" class="wt-pick" data-id="' + code + '" aria-pressed="' + on + '" style="--pick:' + colours[code].color + '">' + esc(D().cpi[code].name) + "</button>";
       })
       .join("");
+  }
+
+  function trendLegend() {
+    const p = palette();
+    const work = state.measure === "work";
+    const { used } = trendColours();
+    return (
+      TREND_GROUPS.filter((g) => used.has(g.id) && g[work ? "work" : "price"])
+        .map((g) => lineKey(g[work ? "work" : "price"], g.color))
+        .join("") +
+      lineKey("All prices", p.textSecondary, "4 3") +
+      (work ? "" : lineKey("Hourly pay", p.text, "1.5 3"))
+    );
+  }
+
+  // Room right of the chart for the names: the longest name and change fit
+  // on a wide screen; on a phone long names are shortened with "…".
+  function trendNameRoom() {
+    const width = $("trend-canvas").parentElement.clientWidth || root.clientWidth;
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = "600 12px " + Dash.chartFont().family;
+    const longest = Math.max(...trendOrder().map((c) => ctx.measureText((c === TREND_PAY ? "Hourly pay" : D().cpi[c].name) + " +000%").width));
+    return Math.round(Math.min(longest + 22, width < 560 ? Math.max(124, width * 0.38) : width < 900 ? 190 : 260));
+  }
+
+  function trendData() {
+    const work = state.measure === "work";
+    const p = palette();
+    const colours = trendColours().items;
+    const years = [];
+    for (let y = state.from; y <= lastYear(); y++) years.push(y);
+    return trendOrder().map((code) => {
+      const isPay = code === TREND_PAY;
+      const isAll = code === TREND_ALL;
+      const c = isPay ? p.text : isAll ? p.textSecondary : colours[code].color;
+      return {
+        bmCode: code,
+        label: isPay ? "Hourly pay" : D().cpi[code].name,
+        data: years.map((y) => ({ x: y, y: isPay ? payPct(y) : trendPct(code, y) })),
+        borderColor: c,
+        backgroundColor: c,
+        borderWidth: isPay || isAll ? 2 : 2.25,
+        borderDash: isPay ? PAY_DASH : isAll ? PRICE_DASH : undefined,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointHitRadius: 6,
+        tension: 0,
+        hidden: isPay ? work : isAll ? false : !state.picks.includes(code),
+      };
+    });
+  }
+
+  // The y scale covers every item, shown or not, so it never moves.
+  function trendRange(datasets) {
+    const ys = datasets.filter((ds) => !(ds.bmCode === TREND_PAY && ds.hidden)).flatMap((ds) => ds.data.map((d) => d.y)).filter((v) => v != null);
+    const lo = Math.min(0, ...ys);
+    const hi = Math.max(0, ...ys);
+    const step = hi - lo > 200 ? 50 : hi - lo > 80 ? 25 : 10;
+    return { min: Math.max(-100, Math.floor(lo / step) * step), max: Math.ceil(hi / step) * step };
   }
 
   function drawTrend(animate) {
     const p = palette();
     const work = state.measure === "work";
     const from = state.from;
-    $("trend-title").textContent = work ? "Prices in hours of work over time" : "Prices over time";
-    $("trend-sub").textContent =
-      (work ? "Each price divided by the hourly wage, " : "Each price as an index, ") + from + " = 100. Click up to " + MAX_PICKS + " goods and services.";
-    $("trend-legend").innerHTML = lineKey("All prices", p.textSecondary, "4 3") + (work ? "" : lineKey("Hourly pay", p.text, "1.5 3"));
-    const index = (code, y) => {
-      const v = cpiAt(code, y);
-      if (v == null || cpiAt(code, from) == null) return null;
-      const r = v / cpiAt(code, from);
-      return (work ? r / (wageAt(y) / wageAt(from)) : r) * 100;
-    };
-    const years = [];
-    for (let y = from; y <= lastYear(); y++) years.push(y);
-    const line = (label, values, c, extra) => ({
-      label,
-      data: years.map((y, i) => ({ x: y, y: values[i] })),
-      borderColor: c,
-      backgroundColor: c,
-      borderWidth: 2.25,
-      pointRadius: 0,
-      pointHoverRadius: 4,
-      pointHitRadius: 6,
-      tension: 0,
-      ...extra,
-    });
-    const datasets = state.picks.map((code, k) => line(D().cpi[code].name, years.map((y) => index(code, y)), p.series[k % p.series.length]));
-    datasets.push(line("All prices", years.map((y) => index("SA0", y)), p.textSecondary, { borderDash: PRICE_DASH, borderWidth: 1.75 }));
-    if (!work) datasets.push(line("Hourly pay", years.map((y) => (wageAt(y) / wageAt(from)) * 100), p.text, { borderDash: PAY_DASH, borderWidth: 1.75 }));
-    const values = datasets.flatMap((ds) => ds.data.map((d) => d.y)).filter((v) => v != null);
-    const lo = Math.min(...values);
-    const hi = Math.max(...values);
+    $("trend-title").textContent = work ? "Hours of work to buy them over time" : "Price changes over time";
+    $("trend-sub").textContent = work
+      ? "Change since " + from + " in how many hours of work at the average hourly wage each one takes. Click goods and services to add or remove them."
+      : "Change in price since " + from + ", in %. Click goods and services to add or remove them.";
+    $("trend-legend").innerHTML = trendLegend();
+    const datasets = trendData();
+    const range = trendRange(datasets);
+    const zones = work
+      ? { up: { text: "MORE WORK TO BUY", color: p.down }, down: { text: "LESS WORK TO BUY", color: p.up } }
+      : { up: { text: "MORE EXPENSIVE", color: p.down }, down: { text: "CHEAPER", color: p.up } };
     const opts = yearOptions({
       animate,
-      log: true,
+      padRight: trendNameRoom(),
       xMin: from,
       xMax: lastYear(),
       xStep: from >= 2019 ? 1 : 5,
-      yMin: Math.max(0.5, lo * 0.85),
-      yMax: hi * 1.12,
-      yTicks: [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000],
-      yFormat: (v) => num(v),
-      label: (item) => " " + item.dataset.label + ": " + num(item.raw.y, item.raw.y < 10 ? 1 : 0) + " (" + change(item.raw.y - 100) + ")",
-      endFormat: (pt) => num(pt.y, pt.y < 10 ? 1 : 0),
+      yMin: range.min,
+      yMax: range.max,
+      yFormat: (v) => change(v),
+      label: (item) => " " + item.dataset.label + ": " + change(item.raw.y) + " since " + from,
     });
+    // One line at a time in the tooltip: the one nearest the pointer.
+    if (window.Chart && Chart.Interaction.modes.line) opts.interaction = { mode: "line", intersect: false };
+    else opts.interaction = { mode: "nearest", intersect: false };
+    opts.scales.y.ticks.maxTicksLimit = 9;
+    // Showing or hiding a line fades it; nothing else moves.
+    opts.animation = { duration: animate ? 700 : 0, easing: "easeOutQuart" };
+    opts.transitions = {
+      show: { animation: { duration: Dash.motion.reduced() ? 0 : 450 } },
+      hide: { animation: { duration: Dash.motion.reduced() ? 0 : 350 } },
+    };
+    opts.plugins.endLabels = { enabled: true, format: (v) => change(v), zones, zeroColor: p.text, surface: color("--surface") };
     const old = charts.get("trend");
     if (old) {
-      old.data.datasets = datasets;
-      old.options.scales = opts.scales;
+      // Same datasets in the same order: only their numbers and colours change.
+      old.data.datasets.forEach((ds, i) => {
+        const next = datasets[i];
+        ["data", "borderColor", "backgroundColor", "label"].forEach((k) => (ds[k] = next[k]));
+      });
+      old.data.datasets.forEach((ds, i) => old.setDatasetVisibility(i, !datasets[i].hidden));
+      old.options.scales.x.min = opts.scales.x.min;
+      old.options.scales.x.max = opts.scales.x.max;
+      old.options.scales.x.afterBuildTicks = opts.scales.x.afterBuildTicks;
+      old.options.scales.y.min = opts.scales.y.min;
+      old.options.scales.y.max = opts.scales.y.max;
       old.options.plugins.tooltip.callbacks = opts.plugins.tooltip.callbacks;
-      old.update();
+      old.options.plugins.endLabels = opts.plugins.endLabels;
+      old.update("none");
       return;
     }
-    charts.set("trend", newChart($("trend-canvas"), { type: "line", data: { datasets }, options: opts }));
+    charts.set("trend", newChart($("trend-canvas"), { type: "line", data: { datasets }, options: opts, plugins: [namedLines] }));
   }
+
+  const trendIndex = (code) => trendOrder().indexOf(code);
 
   function wirePricesPage() {
     const pick = (id, key, cast) =>
@@ -590,25 +880,43 @@ window.Dash = window.Dash || {};
         $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
         $("kpis").innerHTML = pricesKpis().map(kpiHtml).join("");
         drawBars(false);
+        drawPicks();
         drawTrend(false);
       });
     pick("from", "from", Number);
     pick("measure", "measure", String);
-    $("picks").addEventListener("click", (e) => {
+    const picks = $("picks");
+    picks.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-id]");
       if (!b) return;
       const id = b.dataset.id;
       const k = state.picks.indexOf(id);
+      const chart = charts.get("trend");
+      const i = trendIndex(id);
       if (k >= 0) {
-        if (state.picks.length === 1) return; // keep at least one line
         state.picks.splice(k, 1);
+        b.setAttribute("aria-pressed", "false");
+        if (chart && chart.$bmFocus && chart.$bmFocus.index === i) chart.$bmFocus = null;
+        if (chart) chart.hide(i);
       } else {
         state.picks.push(id);
-        if (state.picks.length > MAX_PICKS) state.picks.shift();
+        b.setAttribute("aria-pressed", "true");
+        if (chart) {
+          chart.show(i);
+          lightUp(chart, i, false);
+        }
       }
-      drawPicks();
-      drawTrend(false);
     });
+    // Pointing at a picked item's button lights up its line.
+    const hover = (e) => {
+      const b = e.target.closest && e.target.closest("button[data-id]");
+      const chart = charts.get("trend");
+      if (!chart) return;
+      if (b && b.getAttribute("aria-pressed") === "true") lightUp(chart, trendIndex(b.dataset.id), true);
+      else lightUp(chart, null);
+    };
+    picks.addEventListener("pointerover", (e) => e.pointerType === "mouse" && hover(e));
+    picks.addEventListener("pointerleave", () => charts.get("trend") && lightUp(charts.get("trend"), null));
   }
 
   /* ---------- Page 2: why it happens ---------- */
@@ -1050,7 +1358,12 @@ window.Dash = window.Dash || {};
   let root = null;
   let lastKey = "";
   const charts = new Map();
-  const state = { from: 2000, measure: "price", picks: ["SEMD01", "SEEB01", "SEEB03", "SERE01", "SEEE02", "SERA01"] };
+  const state = {
+    from: 2000,
+    measure: "price",
+    // Like Erik's reference picture: the biggest rises, the middle and the falls.
+    picks: ["SEMD01", "SEEB01", "SEEA", "SEEB03", "SAH1", "SAF", "SETA01", "SEHJ", "SAA", "SEED03", "SEEE02", "SERE01", "SERA01"],
+  };
   const $ = (id) => root.querySelector("#bm-" + id);
 
   function destroyAll() {
