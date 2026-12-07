@@ -1,0 +1,207 @@
+/*
+ * videos.css — the Videos pages (js/videos.js): a 16:9 "screen" with the
+ * time lapse, and the player buttons under it. The card, intro and source
+ * line reuse the Singularity classes (css/singularity.css).
+ * Uses only the palette's colour names, so it follows light/dark and every design.
+ */
+
+.vd-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  /* As big as fits on screen together with the buttons under it. */
+  max-width: max(320px, calc((100svh - 300px) * 16 / 9));
+  margin: 12px auto 0;
+  border: 1px solid var(--rule, var(--border));
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.vd-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* Full screen: the frame as big as fits, centred on the paper colour. */
+.vd-stage:fullscreen {
+  display: grid;
+  place-items: center;
+  border: 0;
+  aspect-ratio: auto;
+}
+
+.vd-stage:fullscreen canvas {
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+/* The big round Play button in the middle, before the video starts. */
+.vd-big-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 9vw, 96px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--on-fill);
+  cursor: pointer;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--text) 18%, transparent);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms ease;
+}
+
+.vd-big-play .icon {
+  width: 46%;
+  height: 46%;
+  margin-left: 6%;
+}
+
+.vd-big-play:hover {
+  transform: scale(1.05);
+}
+
+.vd-big-play:active {
+  transform: scale(0.97);
+}
+
+.vd-big-play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.vd-big-play[hidden] {
+  display: none;
+}
+
+/* The box next to the pointer over a slice. */
+.vd-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.vd-tip span {
+  color: var(--text-secondary);
+}
+
+/* ---------- Player buttons ---------- */
+
+.vd-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+
+.vd-button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--text);
+  border-radius: var(--radius, 0);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 120ms ease;
+}
+
+.vd-button:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+.vd-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.vd-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.vd-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.vd-play {
+  width: 40px;
+  padding: 0;
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.vd-play:hover:not(:disabled) {
+  background: var(--fill);
+  filter: brightness(1.12);
+}
+
+.vd-play .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.vd-year {
+  min-width: 3.2em;
+  font-family: var(--font-number, inherit);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vd-scrub {
+  flex: 1 1 220px;
+  min-width: 160px;
+  accent-color: var(--fill);
+}
+
+.vd-save {
+  font-weight: 600;
+}
+
+.vd-status {
+  min-height: 1.3em;
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+/* Phones: the slider gets a row of its own. */
+@media (max-width: 640px) {
+  .vd-scrub {
+    order: 5;
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vd-big-play,
+  .vd-button {
+    transition: none;
+  }
+}
+
+/* Ultrawide: the video uses the full width. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .vd-page > .sg-card {
+    grid-column: 1 / -1;
+  }
+}

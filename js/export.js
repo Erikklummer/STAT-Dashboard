@@ -308,6 +308,30 @@ window.Dash = window.Dash || {};
       )
       .filter(Boolean);
 
+  // Videos (js/videos.js): the frame on screen (the year the video is at),
+  // without the video's own title and footer.
+  PAGES.videos = () => {
+    const card = document.querySelector("#custom-view [data-view='videos'] .vd-card");
+    if (!card || !visible(card)) return [];
+    return [
+      {
+        label: "This frame",
+        build: () => {
+          const year = Math.floor(Dash.videos.year());
+          return {
+            title: "European Population Distribution, " + year,
+            subtitle: "Each country's share of Europe's population in " + year + ", in today's borders",
+            legend: [],
+            parts: [{ picture: (box, scale) => Dash.videos.picture(box, scale) }],
+            source: "Our World in Data (HYDE 3.3, Gapminder v7, UN World Population Prospects 2024)",
+            notes: ["Today's borders; Europe includes all of Russia, not Turkey. UK adjusted to today's borders for 1800–1925 with Irish census counts."],
+            background: getComputedStyle(card).backgroundColor,
+          };
+        },
+      },
+    ];
+  };
+
   // The Work time item rows: HTML bars, drawn on a canvas by js/worktime.js.
   function worktimeRowsItem(card) {
     const list = card.querySelector(".wt-rows");
