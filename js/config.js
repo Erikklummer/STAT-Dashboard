@@ -773,6 +773,18 @@ Dash.TOPICS = [
     view: "videos",
     metrics: [],
   },
+  {
+    // A second version (Erik, Dec 2026): the same circle with Europe's great
+    // powers in colour: the UK, France, Germany and Italy.
+    id: "europe-great-powers",
+    label: "Europe's Great Powers",
+    description: "The UK, France, Germany and Italy's share of Europe's population, 1600 to today: a time lapse",
+    sidebarDescription: "UK, France, Germany and Italy, 1600 to today",
+    icon: "film",
+    group: "Videos",
+    view: "videos",
+    metrics: [],
+  },
   // Add the next topic here (above the pre-made views), for example:
   // {
   //   id: "electricity",
