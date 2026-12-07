@@ -746,6 +746,17 @@ window.Dash = window.Dash || {};
     return out.filter((b) => b.id === "legend" ? (spec.legend || []).length : b.text);
   }
 
+  // Text sizes and line heights in layout units (short side = 720), as
+  // [font size, line height]. Erik's blueprint (2026-12-07): the subtitle is as
+  // small as the source line and "Chart by" a little bigger than it, so the
+  // text takes less room and the chart more.
+  const TEXT = {
+    subtitle: [13.4, 18.2],
+    creator: [15.1, 21.3],
+    source: [13.5, 19],
+    note: [13.5, 19],
+  };
+
   /*
    * Draws the picture. `scale` is pixels per layout unit (small for the
    * preview, edit.size / 720 for the download). Returns the canvas and where
@@ -803,17 +814,15 @@ window.Dash = window.Dash || {};
         lines[id] = wrap(ctx, b.text, inner);
       };
       measure("title", "700", 30);
-      measure("subtitle", "400", 17);
+      measure("subtitle", "400", TEXT.subtitle[0]);
       parts.forEach((p, i) => measure("part" + i, "600", 14));
-      measure("creator", "400", 13.5);
-      measure("source", "400", 13.5);
-      measure("note", "400", 13.5);
+      ["creator", "source", "note"].forEach((id) => measure(id, "400", TEXT[id][0]));
       legend = shown("legend") ? legendRows(ctx, legendItems, inner, F("legend", "500", 14)) : [];
       const head =
         (lines.title ? lines.title.length * LH("title", 38) : 0) +
-        (lines.subtitle ? 4 * k + lines.subtitle.length * LH("subtitle", 23) : 0) +
+        (lines.subtitle ? 4 * k + lines.subtitle.length * LH("subtitle", TEXT.subtitle[1]) : 0) +
         (legend.length ? 10 * k + legend.length * LH("legend", 22) : 0);
-      const foot = ["creator", "source", "note"].reduce((s, id) => s + (lines[id] ? lines[id].length * LH(id, 19) : 0), 0);
+      const foot = ["creator", "source", "note"].reduce((s, id) => s + (lines[id] ? lines[id].length * LH(id, TEXT[id][1]) : 0), 0);
       const partLabels = parts.reduce((s, p, i) => s + (lines["part" + i] ? lines["part" + i].length * LH("part" + i, 22) : 0) + 8 * k, 0);
       chartH = H - PAD * 0.8 - head - 16 * k - partLabels - 18 * k - foot - PAD * 0.6;
       if (chartH >= minChart || k <= edit.fontScale * 0.7) break;
@@ -861,7 +870,7 @@ window.Dash = window.Dash || {};
 
     let y = PAD * 0.8;
     y += drawLines("title", "700", 30, 38, color.text, y);
-    if (lines.subtitle) y += 4 * k + drawLines("subtitle", "400", 17, 23, color.muted, y + 4 * k);
+    if (lines.subtitle) y += 4 * k + drawLines("subtitle", "400", TEXT.subtitle[0], TEXT.subtitle[1], color.muted, y + 4 * k);
     if (legend.length) {
       y += 10 * k;
       const b = shown("legend");
@@ -903,9 +912,9 @@ window.Dash = window.Dash || {};
     });
 
     // The footer sits at the bottom of the picture.
-    const footH = ["creator", "source", "note"].reduce((s, id) => s + (lines[id] ? lines[id].length * LH(id, 19) : 0), 0);
+    const footH = ["creator", "source", "note"].reduce((s, id) => s + (lines[id] ? lines[id].length * LH(id, TEXT[id][1]) : 0), 0);
     y = H - PAD * 0.6 - footH;
-    ["creator", "source", "note"].forEach((id) => (y += drawLines(id, "400", 13.5, 19, color.text, y)));
+    ["creator", "source", "note"].forEach((id) => (y += drawLines(id, "400", TEXT[id][0], TEXT[id][1], color.text, y)));
 
     // Your own text boxes, on top of everything.
     edit.custom.forEach((c) => {
