@@ -306,18 +306,21 @@ you would post online:
 
 ```
             Bold title                      Inter 700, 30
-          Grey subtitle                     Inter 400, 17, --muted
+          Grey subtitle                     Inter 400, 13.4, --muted
      ● Key  ● Key  (only if needed)         Inter 500, 14
   ┌──────────────────────────────────┐
   │            the chart             │      fills the space left over
   └──────────────────────────────────┘
-      Chart by @Statisticus_eng             Inter 400, 13.5, ink
-      Source: World Bank (NY.GDP.PCAP.CD)
-      Note: anything worth knowing
+      Chart by @Statisticus_eng             Inter 400, 15.1, ink
+      Source: World Bank (NY.GDP.PCAP.CD)   Inter 400, 13.5, ink
+      Note: anything worth knowing          Inter 400, 13.5, ink
 ```
 
 Sizes are layout units on a page whose short side is 720 units; the file is
 scaled up from that, so text keeps the same share of the picture at any size.
+At 1920 × 1080 that is a 45px title, 20px subtitle, 21px key, 23px "Chart by"
+and 20px source and note lines (line pitch about 29px). **(Erik's blueprint,
+2026-12-07: the "Minutes of work to buy each item" picture.)**
 
 - **Default:** 16:9, Full HD (1920 × 1080), PNG, centred, page colours.
 - **Shapes:** 16:9, 4:3, 1:1, 4:5, 3:4, 9:16 and 1.91:1. The layout is rebuilt
