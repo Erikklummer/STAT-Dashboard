@@ -84,6 +84,7 @@ window.Dash = window.Dash || {};
   // Shared with js/compare.js, so every chart type looks the same.
   Dash.chartTheme = theme;
   Dash.chartFont = baseFont;
+  Dash.withAlpha = withAlpha;
   Dash.chartNumberFont = numberFont;
   Dash.chartTooltipStyle = tooltipStyle;
 

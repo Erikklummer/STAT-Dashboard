@@ -1,0 +1,75 @@
+/*
+ * oil.css — the "Oil and Africa" pages (js/oil.js).
+ * The cards, charts, pickers, switches and source lines reuse the Singularity,
+ * Work time and Baumol classes (css/singularity.css, css/worktime.css,
+ * css/baumol.css); this file adds the grouped country picker, the key of the
+ * oil price area and the loading line. Uses only the palette's colour names.
+ */
+
+/* The country picker: one row per group, its name on the left. */
+.oil-pick-groups {
+  display: grid;
+  gap: 8px;
+}
+
+.oil-pick-group {
+  display: grid;
+  grid-template-columns: 13rem 1fr;
+  align-items: start;
+  gap: 4px 12px;
+}
+
+.oil-pick-group > .wt-control-label {
+  padding-top: 6px;
+}
+
+@media (max-width: 760px) {
+  .oil-pick-group {
+    grid-template-columns: 1fr;
+  }
+
+  .oil-pick-group > .wt-control-label {
+    padding-top: 0;
+  }
+}
+
+/* The key of the oil price: a pale area with a thin top line, like the chart. */
+.wt-swatch.oil-area-key {
+  background: color-mix(in srgb, var(--area) 11%, transparent);
+  border-top: 1.5px solid var(--area);
+}
+
+/* "Loading the World Bank's numbers…" and the Try again button. */
+.oil-status {
+  margin: 0;
+  padding: 28px 0;
+  color: var(--text-secondary);
+}
+
+.oil-retry {
+  margin-left: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 4px);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.oil-retry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Ultrawide: the switches span the page like the numbers do. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .oil-page > .bm-toolbar {
+    grid-column: 1 / -1;
+  }
+
+  /* The one chart of the first tab uses the full width. */
+  .oil-page.bm-page > .sg-card:has(.wt-picks) {
+    grid-column: 1 / -1;
+  }
+}
