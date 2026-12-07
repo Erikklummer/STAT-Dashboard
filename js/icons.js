@@ -39,6 +39,8 @@ window.Dash = window.Dash || {};
     flow: '<circle cx="18" cy="17" r="2.5"/><path d="M3.5 6.5c5.5 0 10 3.5 12.6 8.6"/><path d="M4 15c4-1.6 7.8-.6 11.2 1.2"/><path d="m12.7 13.9 3.4 1.2.6-3.6"/>',
     // Work time: a shopping basket
     basket: '<path d="M3.5 9.5h17l-1.8 9a1.5 1.5 0 0 1-1.5 1.2H6.8a1.5 1.5 0 0 1-1.5-1.2l-1.8-9Z"/><path d="m8 9.5 3-5.5M16 9.5l-3-5.5"/><path d="M9.5 13v3.5M14.5 13v3.5"/>',
+    // Dependency ratio: a balance with a beam and two pans
+    scale: '<path d="M12 4.5v15M8 19.5h8"/><path d="M5 7.5h14"/><path d="M5 7.5 2.8 13a2.3 2.3 0 0 0 4.4 0L5 7.5Z"/><path d="m19 7.5-2.2 5.5a2.3 2.3 0 0 0 4.4 0L19 7.5Z"/>',
     // Pre-made: a line going down
     trendDown: '<path d="M3.5 7 9.5 13l4-4 7 7"/><path d="M20.5 11v5h-5"/>',
     globe:

@@ -313,6 +313,12 @@ Dash.FIRST_YEAR = 1990;
  *                where immigrants and asylum seekers came from (js/immigration.js),
  *                "singularity" the AI singularity charts (js/singularity.js),
  *                "worktime" groceries in minutes of work (js/worktime.js)
+ *   firstYear:   (optional) the first year the charts show, when the topic's
+ *                numbers go further back than Dash.FIRST_YEAR (1990)
+ *   sinceOptions, defaultSince: (optional) the topic's own "Years from"
+ *                buttons and the one it starts on
+ *   foot:        (optional) the line under the page saying where the numbers
+ *                come from, when it isn't the World Bank
  */
 /*
  * The newest fertility rate from each country's OWN statistics office.
@@ -462,6 +468,30 @@ Dash.TOPICS = [
     group: "Population",
     view: "milestones",
     metrics: [],
+  },
+  {
+    // Children and older people for every 100 people of working age
+    // (Erik, Dec 2026). Working age is 18 to 64, as Erik asked; most
+    // statistics (World Bank, OECD) use 15 to 64 instead. The numbers come
+    // with the dashboard (js/data/dependency.js, from the UN's population by
+    // single year of age), so they go back to 1950 and load at once.
+    id: "dependency",
+    label: "Dependency ratio",
+    description: "Children under 18 and people 65 and over, for every 100 people of working age (18 to 64)",
+    sidebarDescription: "Young and old per 100 people of working age",
+    icon: "scale",
+    group: "Population",
+    metrics: ["dependency_total", "dependency_young", "dependency_old"],
+    regions: true,
+    // The UN's numbers start in 1950, so the "Years from" buttons do too.
+    firstYear: 1950,
+    sinceOptions: [1950, 1970, 1990, 2010],
+    defaultSince: 1950,
+    // The line under the page (instead of the World Bank's).
+    foot:
+      'Data from the <a href="https://population.un.org/wpp/" target="_blank" rel="noopener">UN World Population Prospects 2024</a> ' +
+      "(population on 1 July by single year of age, 1950 to 2023), stored with the dashboard. " +
+      "Regions add up the people in their countries.",
   },
   {
     // Its own page (js/immigration.js): a map of Europe and North America.
@@ -678,6 +708,41 @@ Dash.METRICS = [
     latest: "FERTILITY_LATEST",
     // Draws a dashed line across the chart at this value.
     referenceLine: { value: 2.1, label: "Replacement level 2.1" },
+  },
+  {
+    // The three Dependency ratio tabs (js/sources/unwpp.js, numbers in js/data/dependency.js).
+    id: "dependency_total",
+    label: "Dependents per 100 people of working age",
+    shortLabel: "All dependents",
+    description:
+      "Children under 18 and people 65 and over, added up, for every 100 people aged 18 to 64. 60 means every 100 people of working age have 60 others to support; the higher it is, the fewer workers there are for each dependent. (Most statistics use 15 to 64 as working age; this page uses 18 to 64.)",
+    unit: "Per 100 people aged 18–64",
+    format: "per100",
+    source: "unwpp",
+    sourceId: "total",
+    compareGroup: "dependency",
+  },
+  {
+    id: "dependency_young",
+    label: "Children per 100 people of working age",
+    shortLabel: "Under 18",
+    description: "People under 18 for every 100 people aged 18 to 64. It falls when fewer children are born.",
+    unit: "Per 100 people aged 18–64",
+    format: "per100",
+    source: "unwpp",
+    sourceId: "young",
+    compareGroup: "dependency",
+  },
+  {
+    id: "dependency_old",
+    label: "People 65+ per 100 people of working age",
+    shortLabel: "65 and over",
+    description: "People aged 65 and over for every 100 people aged 18 to 64. It rises as people live longer and big generations retire.",
+    unit: "Per 100 people aged 18–64",
+    format: "per100",
+    source: "unwpp",
+    sourceId: "old",
+    compareGroup: "dependency",
   },
   {
     // Not in a topic: used for bubble sizes, and can be picked as a second statistic.
