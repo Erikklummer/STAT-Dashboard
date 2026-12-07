@@ -39,6 +39,8 @@ window.Dash = window.Dash || {};
     flow: '<circle cx="18" cy="17" r="2.5"/><path d="M3.5 6.5c5.5 0 10 3.5 12.6 8.6"/><path d="M4 15c4-1.6 7.8-.6 11.2 1.2"/><path d="m12.7 13.9 3.4 1.2.6-3.6"/>',
     // Work time: a shopping basket
     basket: '<path d="M3.5 9.5h17l-1.8 9a1.5 1.5 0 0 1-1.5 1.2H6.8a1.5 1.5 0 0 1-1.5-1.2l-1.8-9Z"/><path d="m8 9.5 3-5.5M16 9.5l-3-5.5"/><path d="M9.5 13v3.5M14.5 13v3.5"/>',
+    // Baumol's cost disease: a price tag
+    tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0L3.5 12.2Z"/><circle cx="8" cy="8" r="1.4"/>',
     // Pre-made: a line going down
     trendDown: '<path d="M3.5 7 9.5 13l4-4 7 7"/><path d="M20.5 11v5h-5"/>',
     globe:

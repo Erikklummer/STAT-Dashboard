@@ -1,0 +1,56 @@
+/*
+ * baumol.css — the "Baumol's cost disease" pages (js/baumol.js).
+ * The cards, charts, pickers and source lines reuse the Singularity and Work
+ * time classes (css/singularity.css, css/worktime.css); this file adds the
+ * row of switches above the numbers. Uses only the palette's colour names.
+ */
+
+.bm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+}
+
+@media (max-width: 760px) {
+  .bm-toolbar .wt-control {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Ultrawide: the switches span the page like the numbers do (css/worktime.css). */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .bm-page > .bm-toolbar {
+    grid-column: 1 / -1;
+  }
+
+  /* The price bars and the chart over time side by side. */
+  .bm-page > .sg-card:has(.wt-picks) {
+    grid-column: auto;
+  }
+}
+
+/* The round keys of the industry dots. */
+.sg-key.bm-dot-key {
+  width: 12px;
+  height: 12px;
+}
+
+/* The sideways bar charts get one row per item, so they keep their full
+   height everywhere (other charts are capped on phones and ultrawide). */
+.sg-chart.bm-tall {
+  height: var(--sg-h, 600px);
+}
+
+@media (max-width: 760px) {
+  .sg-chart.bm-tall {
+    height: var(--sg-h, 600px);
+  }
+}
+
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .sg-chart.bm-tall {
+    height: var(--sg-h, 600px);
+  }
+}

@@ -255,6 +255,24 @@ window.Dash = window.Dash || {};
         .filter(Boolean),
   };
 
+  // Baumol's cost disease tabs (js/baumol.js): the same cards again. On the
+  // chart over time the picked goods and services (the pressed buttons) and
+  // the dashed "All prices" / "Hourly pay" lines make the legend.
+  PAGES.baumol = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='baumol'] .sg-card"))
+      .map((card) =>
+        cardItem(card, (c) => {
+          const extra = sgSource(c);
+          const picks = Array.from(c.querySelectorAll(".wt-pick[aria-pressed='true']"));
+          if (picks.length)
+            extra.legend = picks
+              .map((b) => ({ label: text(b), kind: "line", color: getComputedStyle(b).getPropertyValue("--pick").trim() }))
+              .concat(legendFrom(c.querySelector(".chart-legend")));
+          return extra;
+        }),
+      )
+      .filter(Boolean);
+
   // The Work time item rows: HTML bars, drawn on a canvas by js/worktime.js.
   function worktimeRowsItem(card) {
     const list = card.querySelector(".wt-rows");

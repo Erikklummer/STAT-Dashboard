@@ -137,7 +137,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol"];
   const topic = () => topicById[state.topicId];
   // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
@@ -1488,6 +1488,7 @@
     if (t.view === "immigration") Dash.immigration.render(viewBox("immigration"));
     if (t.view === "singularity") Dash.singularity.render(viewBox("singularity"), t.id);
     if (t.view === "worktime") Dash.worktime.render(viewBox("worktime"), t.id);
+    if (t.view === "baumol") Dash.baumol.render(viewBox("baumol"), t.id);
   }
 
   function showView(opts) {
