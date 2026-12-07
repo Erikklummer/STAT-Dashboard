@@ -312,7 +312,8 @@ Dash.FIRST_YEAR = 1990;
  *                (js/milestones.js, metrics: []), "immigration" the flow map of
  *                where immigrants and asylum seekers came from (js/immigration.js),
  *                "singularity" the AI singularity charts (js/singularity.js),
- *                "worktime" groceries in minutes of work (js/worktime.js)
+ *                "worktime" groceries in minutes of work (js/worktime.js),
+ *                "baumol" Baumol's cost disease: goods vs services (js/baumol.js)
  */
 /*
  * The newest fertility rate from each country's OWN statistics office.
@@ -430,6 +431,44 @@ Dash.TOPICS = [
     icon: "basket",
     group: "Economy",
     view: "worktime",
+    metrics: [],
+  },
+  {
+    // Its own pages (js/baumol.js): why services keep getting more expensive
+    // while goods get cheaper (Erik, Dec 2026). United States only: the BLS is
+    // the only office with prices of single services and productivity of single
+    // industries this far back. Numbers and sources: js/data/baumol.js.
+    id: "baumol",
+    label: "Baumol's cost disease",
+    description: "Why services like hospitals, college and childcare keep getting pricier while TVs, toys and computers get cheaper",
+    sidebarDescription: "Why services get pricier and goods cheaper",
+    icon: "tag",
+    group: "Economy",
+    family: "baumol",
+    tab: "Goods vs services",
+    view: "baumol",
+    metrics: [],
+  },
+  {
+    id: "baumol-why",
+    family: "baumol",
+    tab: "Why it happens",
+    label: "Baumol's cost disease: why it happens",
+    description: "Output per hour, prices and pay in 33 US industries, 2000 to 2023",
+    icon: "tag",
+    group: "Economy",
+    view: "baumol",
+    metrics: [],
+  },
+  {
+    id: "baumol-feel",
+    family: "baumol",
+    tab: "Feels vs facts",
+    label: "Baumol's cost disease: feels vs facts",
+    description: "How Americans feel about prices, next to what an hour of pay actually buys",
+    icon: "tag",
+    group: "Economy",
+    view: "baumol",
     metrics: [],
   },
   {
