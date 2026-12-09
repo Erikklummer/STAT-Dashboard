@@ -4,9 +4,8 @@
  * Erik's own design, made in Juice in December 2026 (a copy of the mock-up
  * is in the project files: dashboard/juice-design/design.html).
  *
- * Loaded after style.css and quiet-desk.css, and only does something when
- * <html> has data-palette="juice" (its colours are in css/themes.css).
- * Open the page with ?design=v2 for Quiet Desk, or ?design=v1 for Mono Ledger.
+ * Loaded after style.css, and only does something when <html> has
+ * data-palette="juice" (its colours are in css/themes.css).
  *
  * The ideas:
  *   - white paper, thin grey rules, square corners, no shadows

@@ -121,7 +121,7 @@ window.Dash = window.Dash || {};
   }
 
   const PAGES = {
-    // GDP, Fertility over time, Since 2020: the chart on the page (js/app.js).
+    // GDP and other chart topics: the chart on the page (js/app.js).
     charts: () => [{ label: "Chart", build: () => Dash.chartExportSpec() }],
 
     // The fertility decline map.

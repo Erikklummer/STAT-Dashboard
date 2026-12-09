@@ -391,9 +391,14 @@ Dash.LATEST_NATIONAL_FERTILITY = {
 
 /*
  * Old topic ids that now open another page, so saved and shared links keep
- * working: "fertility" was the Fertility "Over time" tab (removed Dec 2026).
+ * working: "fertility" was the Fertility "Over time" tab and
+ * "fertility-since-2020" its "Since 2020" tab (both removed Dec 2026).
  */
-Dash.TOPIC_ALIASES = { fertility: "fertility-map", "europe-population": "europe-great-powers" };
+Dash.TOPIC_ALIASES = {
+  fertility: "fertility-map",
+  "fertility-since-2020": "fertility-map",
+  "europe-population": "europe-great-powers",
+};
 
 Dash.TOPICS = [
   {
@@ -795,26 +800,8 @@ Dash.TOPICS = [
    *            Each example is { country, title, text }. Its country is added
    *            to the chart by itself (up to 12 lines in total).
    */
-  {
-    id: "fertility-since-2020",
-    family: "fertility-map",
-    tab: "Since 2020",
-    label: "Fertility change in the world since 2020",
-    description: "Births per woman, the world and income groups",
-    icon: "trendDown",
-    group: "Pre-made",
-    metrics: ["fertility_rate"],
-    preset: { countries: ["WLD", "LIC", "LMC", "UMC", "HIC"], since: 2020 },
-    story: {
-      intro:
-        "How many children an average woman has, and how that has changed since 2020: for the world as a whole and for poorer and richer groups of countries.",
-      examples: [
-        // Add country examples here, for example:
-        // { country: "IND", title: "A short headline", text: "One or two sentences on what happened and why." },
-      ],
-      emptyNote: "Examples of countries where fertility has fallen sharply since 2020 are coming here.",
-    },
-  },
+  //
+  // (The fertility one, "Since 2020", was removed in Dec 2026; none are listed now.)
 ];
 
 /*

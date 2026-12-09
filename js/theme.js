@@ -9,7 +9,7 @@
  *
  * It remembers the choice in the browser and sets data-theme="light" or
  * data-theme="dark" on <html>. This file copies that to data-mode, which is
- * what the Mono Ledger colours in css/themes.css look for.
+ * what the Juice colours in css/themes.css look for.
  *
  * This file adds what the dashboard needs around the switch:
  *   - Light and Dark only: a click on Dark goes straight back to Light,
@@ -24,13 +24,6 @@
 window.Dash = window.Dash || {};
 
 (function () {
-  // The older designs are kept. The page now uses v3 "Juice" (Erik's design,
-  // Dec 2026); open it with ?design=v2 for "Quiet Desk", or ?design=v1 for
-  // the first one, "Mono Ledger".
-  const design = (location.search.match(/[?&]design=(v[12])\b/) || [])[1];
-  if (design === "v2") document.documentElement.setAttribute("data-palette", "quiet");
-  if (design === "v1") document.documentElement.setAttribute("data-palette", "ledger");
-
   const KEY = "theme"; // the name lib/theme-switch.min.js saves the choice under
   const root = document.documentElement;
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -185,7 +178,7 @@ window.Dash = window.Dash || {};
     if (event.key === KEY) switches().forEach(describe);
   });
 
-  // When the Mono Ledger fonts arrive, redraw the charts so their labels use them too.
+  // When the web fonts arrive, redraw the charts so their labels use them too.
   if (document.fonts && document.fonts.addEventListener) {
     let pending = 0;
     document.fonts.addEventListener("loadingdone", () => {
