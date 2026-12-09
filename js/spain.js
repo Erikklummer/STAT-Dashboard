@@ -17,7 +17,7 @@
  *   deck      the slide show itself: clicks, keys, transitions, progress
  *
  * To change a number: edit DATA. To add a slide: add an entry to SLIDES.
- * Colours come from the Mono Ledger palette (css/themes.css): Spain is
+ * Colours come from the palette (css/themes.css): Spain is
  * always amber (--c2), rises are green (--up) and falls red (--down).
  * All motion is skipped when the computer asks for reduced motion.
  */

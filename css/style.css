@@ -2,8 +2,8 @@
  * style.css — the look of the dashboard.
  *
  * The colours, fonts and corner roundness come from css/themes.css (the
- * Mono Ledger palette), in a light and a dark version. <html> carries
- * data-palette="ledger", and js/theme.js sets data-mode="light" or "dark".
+ * Juice palette), in a light and a dark version. <html> carries
+ * data-palette="juice", and js/theme.js sets data-mode="light" or "dark".
  * This file only uses those variables (plus a few names of its own made from
  * them, just below), never raw colours.
  */
@@ -51,32 +51,12 @@
   --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 24px rgb(0 0 0 / 0.5);
 }
 
-[data-palette="ledger"][data-mode="light"] { --series-6: #1D8C2E; --series-7: #BD4612; --series-8: #707581; }
-[data-palette="ledger"][data-mode="dark"] { --series-6: #4BA953; --series-7: #D8683F; --series-8: #8C919E; }
-/* Colours 9-12, for up to 12 countries at once (Erik, Dec 2026). */
-[data-palette="ledger"][data-mode="light"] { --series-9: #8B5E34; --series-10: #B0369B; --series-11: #6B7F12; --series-12: #2F6F8F; }
-[data-palette="ledger"][data-mode="dark"] { --series-9: #C08A5B; --series-10: #E06BCB; --series-11: #A9BE3E; --series-12: #6FAECF; }
-
-/* The fertility decline map: from light red (a small fall) to dark red, and
-   the biggest falls (30% or more) in a deep purple (Erik's pick). A quiet grey
-   for no fall or a rise. In dark mode the reds turn around, so a big fall is
-   the brightest red, and the biggest falls are a vivid purple that stands out. */
-[data-palette="ledger"][data-mode="light"] {
-  --map-none: #DCE0E5;
-  --map-1: #FBD9D3; --map-2: #F3A99E; --map-3: #E2736A; --map-4: #A3262E; --map-5: #4E1766;
-  --map-nodata: #C9CFD6; --map-nodata-bg: #F1F3F5;
-}
-/* "Above replacement level" on the map: the palette's green (as for rises),
-   a touch softer so big areas of it aren't heavy; below it is the quiet grey. */
+/* "Above replacement level" on the fertility map: the palette's green (as for
+   rises), a touch softer so big areas of it aren't heavy; below it is grey.
+   The palette's other map colours are in css/themes.css. */
 [data-palette] {
   --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
   --map-below: var(--map-none);
-}
-/* (Only for the old Mono Ledger look: newer palettes set their own map colours in css/themes.css.) */
-[data-palette="ledger"][data-mode="dark"] {
-  --map-none: #343B46;
-  --map-1: #4F2427; --map-2: #7F2F31; --map-3: #B5423E; --map-4: #E56A5C; --map-5: #B57BF2;
-  --map-nodata: #3A414C; --map-nodata-bg: #1A1F26;
 }
 
 /* ---------- Basics ---------- */
@@ -443,7 +423,7 @@ input {
 }
 
 /* A topic's pages as tabs under its title (family: in js/config.js), e.g.
- * Decline map · Standardised reference point · Since 2020. */
+ * Decline map · Standardised reference point. */
 .topbar-title {
   min-width: 0;
 }

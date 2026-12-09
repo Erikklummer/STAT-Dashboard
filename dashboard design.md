@@ -14,8 +14,8 @@ Python, or a prompt for an AI tool. Every value here is read from the live code
 | `js/export.js` | The download editor and the picture layout with the "Chart by @Statisticus_eng" line |
 | `js/motion.js` | Animation timing |
 
-Older designs are still in the code: `?design=v2` (Quiet Desk) and `?design=v1`
-(Mono Ledger). This document covers only Juice, the live one.
+Juice is the only design in the code. The older designs (Mono Ledger and Quiet
+Desk) were removed in December 2026; zips of them are in the project files.
 
 ---
 
