@@ -80,17 +80,22 @@ window.Dash = window.Dash || {};
 
   /* ---------- The household (kept in this browser) ---------- */
 
-  const DEFAULTS = { mode: "split", lon1: 40000, lon2: 40000, lonT: 80000, kids: 0, friv: 500000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford" };
+  const DEFAULTS = { mode: "split", lon1: 40000, lon2: 40000, lonT: 80000, kids: 0, friv: 1000000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford" };
   const state = Object.assign({}, DEFAULTS);
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || "null");
-    if (saved && typeof saved === "object") Object.keys(DEFAULTS).forEach((k) => saved[k] != null && typeof saved[k] === typeof DEFAULTS[k] && (state[k] = saved[k]));
+    if (saved && typeof saved === "object") {
+      // The equity used to start at 500,000 kr: anyone still on that old
+      // starting value moves to the new one.
+      if (!saved.v && saved.friv === 500000) delete saved.friv;
+      Object.keys(DEFAULTS).forEach((k) => saved[k] != null && typeof saved[k] === typeof DEFAULTS[k] && (state[k] = saved[k]));
+    }
   } catch (e) {
     /* nothing saved */
   }
   const save = () => {
     try {
-      localStorage.setItem(STORE, JSON.stringify(state));
+      localStorage.setItem(STORE, JSON.stringify(Object.assign({ v: 2 }, state)));
     } catch (e) {
       /* private mode */
     }
@@ -161,7 +166,7 @@ window.Dash = window.Dash || {};
   }
 
   const SRC = {
-    listings: { text: "the estate agents' own listings (home, EDC, danbolig, nybolig, estate), 9 December 2026" },
+    listings: { text: "the estate agents' listings, from their own sites and Boligsiden (all agents), 9 December 2026", url: "https://www.boligsiden.dk/postnummer/2820/tilsalg/villa,raekkehus" },
     model: { text: "Erik's mortgage model with 2026 tax rates, Totalkredit prices and the Danish lending rules (God skik § 21)" },
     dst: { text: "Danmarks Statistik INDKF122 (families' income, 2025)", url: "https://www.statistikbanken.dk/INDKF122" },
     young: { text: "Danmarks Statistik INDKP221 (personal income by age, 2025)", url: "https://www.statistikbanken.dk/INDKP221" },
@@ -326,13 +331,6 @@ window.Dash = window.Dash || {};
     const n = LIST().length;
     return `
       <div class="sg-page hs-page">
-        ${introHtml(
-          `Every villa and terraced house for sale in postcode 2820 (Gentofte and Vangede) on ${esc(longDate(D().listings.meta.hentet))}.
-          Type your household's income and savings on the right: each house turns <b class="hs-up">green</b> if a bank would likely lend you
-          enough to buy it and <b class="hs-down">red</b> if not. Click a house to see the whole calculation. See
-          <a href="#topic=housing-income" data-tab="housing-income">Who can buy</a> for what each house needs and
-          <a href="#topic=housing-market" data-tab="housing-market">Prices and market</a> for how the area compares.`
-        )}
         <div class="kpis wt-kpis" data-kpis="map" aria-live="polite"></div>
         <div class="hs-layout">
           <section class="card sg-card hs-map-card" aria-labelledby="hs-map-title">
@@ -359,7 +357,6 @@ window.Dash = window.Dash || {};
                 <div class="hs-drawer-body" id="hs-drawer-body"></div>
               </aside>
             </div>
-            <ol class="hs-list" id="hs-list" aria-label="The houses, cheapest first"></ol>
             ${sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in 2820 (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true)}
           </section>
           ${settingsHtml("map")}
@@ -397,23 +394,18 @@ window.Dash = window.Dash || {};
 
   function legendHtml() {
     const dot = (label, c) => '<span><svg class="sg-key bm-dot-key" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" style="fill:' + c + '"/></svg>' + esc(label) + "</span>";
-    const size = '<span class="hs-size-key"><svg viewBox="0 0 34 14" aria-hidden="true"><circle cx="5" cy="7" r="3"/><circle cx="16" cy="7" r="4.5"/><circle cx="29" cy="7" r="6"/></svg>Bigger dot = higher asking price</span>';
     if (state.colorBy === "price") {
       const cuts = priceSteps();
       const k = (x) => nf.format(x / 1000) + "k";
       const labels = cuts.map((c, i) => (i === 0 ? "Under " + k(c) : k(cuts[i - 1]) + "–" + k(c)));
       labels.push(k(cuts[cuts.length - 1]) + "+ kr/m²");
-      return labels.map((t, i) => dot(t, color(STEP_COLOURS[i]))).join("") + size;
+      return labels.map((t, i) => dot(t, color(STEP_COLOURS[i]))).join("");
     }
-    return dot("You could buy it", color("--up")) + dot("You couldn't", color("--down")) + size;
+    return dot("You could buy it", color("--up")) + dot("You couldn't", color("--down"));
   }
 
-  function radiusOf(price) {
-    const prices = LIST().map((l) => l.udbudspris).filter(Boolean);
-    const lo = Math.sqrt(Math.min(...prices)),
-      hi = Math.sqrt(Math.max(...prices));
-    return 5.5 + ((Math.sqrt(price) - lo) / (hi - lo || 1)) * 6.5;
-  }
+  // Every house is the same size of dot (Erik, 9 December 2026).
+  const DOT_R = 7;
 
   function housesGeojson() {
     const r = compute();
@@ -424,11 +416,9 @@ window.Dash = window.Dash || {};
         .map((l) => ({
           type: "Feature",
           id: Number(String(l.id).replace(/\D/g, "")) || undefined,
-          properties: { id: l.id, color: houseColour(l, r.get(l.id)), r: radiusOf(l.udbudspris || 0), sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0 },
+          properties: { id: l.id, color: houseColour(l, r.get(l.id)), r: DOT_R, sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0 },
           geometry: { type: "Point", coordinates: [l.lon, l.lat] },
-        }))
-        // Small dots on top of big ones, so none hides.
-        .sort((a, b) => b.properties.price - a.properties.price),
+        })),
     };
   }
 
@@ -725,27 +715,6 @@ window.Dash = window.Dash || {};
     );
   }
 
-  // The list under the map: every house, for keyboards, screen readers and phones.
-  function listHtml() {
-    const r = compute();
-    return LIST()
-      .slice()
-      .sort((a, b) => (a.udbudspris || 0) - (b.udbudspris || 0))
-      .map((l) => {
-        const x = r.get(l.id);
-        const ok = x && x.res && x.res.ok;
-        return (
-          '<li><button type="button" data-house="' + esc(l.id) + '" aria-pressed="' + (l.id === selectedId) + '">' +
-          '<i class="hs-list-dot" style="background:' + houseColour(l, x) + '"></i>' +
-          '<span class="hs-list-name">' + esc(l.adresse) + "</span>" +
-          '<span class="hs-list-price">' + mio(l.udbudspris) + "</span>" +
-          '<span class="hs-list-state ' + (ok ? "hs-up" : "hs-down") + '">' + (x && x.res ? (ok ? "Can buy" : "Can't") : "") + "</span>" +
-          "</button></li>"
-        );
-      })
-      .join("");
-  }
-
   function mapKpis() {
     const r = compute();
     const all = LIST().map((l) => r.get(l.id)).filter((x) => x && x.res);
@@ -775,7 +744,6 @@ window.Dash = window.Dash || {};
       (state.colorBy === "price" ? "Coloured by asking price per m². " : "Coloured by whether your household passes the bank's tests. ") +
       "Click a house for the whole calculation.";
     $("map-legend").innerHTML = legendHtml();
-    $("list").innerHTML = listHtml();
     refreshMap();
     if (selectedId) renderHouse(selectedId);
     void r;
@@ -795,7 +763,6 @@ window.Dash = window.Dash || {};
     drawer.hidden = false;
     requestAnimationFrame(() => drawer.classList.add("is-open"));
     $("drawer-body").scrollTop = 0;
-    $("list").querySelectorAll("button[data-house]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.house === id)));
     const l = byId(id);
     $("drawer-label").textContent = l ? l.adresse : "House";
     const phone = sheet;
@@ -823,14 +790,12 @@ window.Dash = window.Dash || {};
       drawer.hidden = true;
       if (drawer.parentElement !== $("map-wrap")) $("map-wrap").append(drawer);
     }, Dash.motion && Dash.motion.reduced() ? 0 : 220);
-    $("list").querySelectorAll("button[data-house]").forEach((b) => b.setAttribute("aria-pressed", "false"));
     if (map && map.getSource("houses")) {
       map.getSource("houses").setData(housesGeojson());
       map.easeTo({ padding: { right: 0, left: 0, top: 0, bottom: 0 }, duration: 0 });
     }
-    // Back to the house's row in the list, for keyboards.
-    const btn = $("list").querySelector('[data-house="' + back + '"]');
-    if (btn && document.activeElement && document.activeElement.closest && document.activeElement.closest("#hs-drawer")) btn.focus({ preventScroll: true });
+    // Back to the map, for keyboards.
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#hs-drawer") && map) map.getCanvas().focus({ preventScroll: true });
   }
 
   const row = (label, value, cls, note) =>
@@ -1024,10 +989,6 @@ window.Dash = window.Dash || {};
       if (b.dataset.zoom === "in") map.zoomIn();
       else if (b.dataset.zoom === "out") map.zoomOut();
       else fitArea();
-    });
-    $("list").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-house]");
-      if (b) openHouse(b.dataset.house, { fly: true, focus: e.detail === 0 });
     });
     $("drawer-close").addEventListener("click", closeHouse);
     // Leaving the page (another tab or topic hides it): close a house that
@@ -1626,7 +1587,7 @@ window.Dash = window.Dash || {};
           build: () => ({
             title: $("map-title").textContent,
             subtitle: $("map-sub").textContent.replace(/ Click a house.*$/, ""),
-            legend: Array.from($("map-legend").querySelectorAll("span:not(.hs-size-key)")).map((s) => ({
+            legend: Array.from($("map-legend").querySelectorAll("span")).map((s) => ({
               kind: "box",
               color: s.querySelector("circle") ? s.querySelector("circle").style.fill : "",
               label: s.textContent.trim(),
