@@ -73,7 +73,7 @@ Download the repository (green **Code** button, then **Download ZIP**), unzip it
 | `js/compare.js` | Draws the charts of two statistics: bubbles, trails, dumbbell and ranks. |
 | `js/fertility-map.js` | Draws the fertility decline map: the year buttons, the colours, the box with a country's numbers, the colour key and the list of biggest falls. |
 | `js/data/fertility-un.js`, `js/data/world-shapes.js` | The map's numbers (births per woman, every country, every year since 1950) and country outlines (Natural Earth). Made by `tools/build-fertility-map.js`. |
-| `js/housing.js`, `js/housing-model.js`, `js/data/housing.js` | The Housing pages: houses for sale in 2820 Gentofte on a street map, the mortgage sums (Erik's model) and their numbers. The street map loads `lib/maplibre-gl.js` the first time it opens and draws OpenFreeMap's free tiles in the palette's greys. |
+| `js/housing.js`, `js/housing-model.js`, `js/data/housing.js`, `js/data/housing-2670.js` | The Housing pages: houses for sale in 2820 Gentofte or 2670 Greve (a switch at the top) on a street map, the mortgage sums (Erik's model) and their numbers. The street map loads `lib/maplibre-gl.js` the first time it opens and draws OpenFreeMap's free tiles in the palette's greys. |
 | `js/app.js` | Connects the sidebar, the tabs, the chart settings panel, the data, the tiles and the chart. The chart switches are listed in `CHART_OPTIONS` and the chart types in `CHART_TYPES` at the top. |
 | `lib/chart.umd.min.js` | [Chart.js](https://www.chartjs.org/) 4.4.1, the chart library (MIT licence). |
 | `lib/maplibre-gl.js`, `lib/maplibre-gl.css` | [MapLibre GL JS](https://maplibre.org/) 5.24.1, the street map on the Housing page (BSD 3-clause licence, in `lib/maplibre-gl-LICENSE.txt`). |
