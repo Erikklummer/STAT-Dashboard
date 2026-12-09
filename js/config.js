@@ -294,7 +294,11 @@ Dash.FIRST_YEAR = 1990;
  *   label:       the name shown in the sidebar and as the page title
  *   description: one short line shown under the name
  *   icon:        one of the glyph names in js/icons.js
- *   group:       a heading the topic is listed under (topics with the same group sit together)
+ *   group:       the category the topic is listed under in the sidebar (Economy,
+ *                Population, Technology). Topics with the same group sit together.
+ *                A category's first topic is its start page (view: "overview"):
+ *                clicking the category opens it, and the small arrow beside the
+ *                category shows its pages without opening the start page.
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
@@ -316,7 +320,9 @@ Dash.FIRST_YEAR = 1990;
  *                "baumol" Baumol's cost disease: goods vs services (js/baumol.js),
  *                "oil" oil prices and African GDP (js/oil.js),
  *                "bls" the BLS article "50 years of the Employment Cost Index" (js/bls.js),
- *                "videos" one of Erik's time-lapse videos (js/videos.js)
+ *                "videos" one of Erik's time-lapse videos (js/videos.js),
+ *                "overview" a category's start page: small charts of every page
+ *                in the category (js/overview.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
  *                numbers go further back than Dash.FIRST_YEAR (1990)
  *   sinceOptions, defaultSince: (optional) the topic's own "Years from"
@@ -401,6 +407,18 @@ Dash.TOPIC_ALIASES = {
 };
 
 Dash.TOPICS = [
+  {
+    // The Economy category's start page (js/overview.js): a small chart of
+    // every page under Economy. Each category starts with one of these.
+    id: "economy",
+    label: "Economy",
+    description: "What things cost, what people earn and how economies grow: a quick look at every page",
+    sidebarDescription: "GDP, prices, wages, oil and Spain",
+    icon: "coins",
+    group: "Economy",
+    view: "overview",
+    metrics: [],
+  },
   {
     id: "gdp",
     label: "GDP metrics",
@@ -616,6 +634,29 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
+    // Its own page (js/spain.js): a click-through slide show about Spain's
+    // economy now and ahead, made from Erik's outline. The slides are in Danish.
+    // Listed under Economy (it was under "Countries" until Dec 2026).
+    id: "spain",
+    label: "Spain",
+    description: "Spain's economy now and ahead: a slide show",
+    icon: "slides",
+    group: "Economy",
+    view: "spain",
+    metrics: [],
+  },
+  {
+    // The Population category's start page (js/overview.js).
+    id: "population",
+    label: "Population",
+    description: "Births, ageing, migration and height: a quick look at every page",
+    sidebarDescription: "Fertility, ageing, migration and more",
+    icon: "users",
+    group: "Population",
+    view: "overview",
+    metrics: [],
+  },
+  {
     // A world map of how much fertility fell in each country over ten years.
     // Its numbers are stored with the dashboard (js/data/), so it goes back to 1950.
     // All the fertility pages are tabs of this one (Erik, Dec 2026); the
@@ -684,25 +725,43 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
+    // The "Videos" section (Erik, Dec 2026): his time-lapse videos, played in
+    // the dashboard and saved as video files (js/videos.js). Each video is its
+    // own entry. This one: Europe's population with the great powers in colour
+    // (the UK, France, Germany, Italy, Spain, Russia). It is about population,
+    // so it is listed under Population (under a "Videos" heading until Dec 2026).
+    // The first video, "European Population Distribution", was removed at
+    // Erik's ask (Dec 2026); its old link opens this one (TOPIC_ALIASES).
+    id: "europe-great-powers",
+    label: "Europe's Great Powers",
+    description: "The UK, France, Germany, Italy, Spain and Russia's share of Europe's population, 1600 to today: a time lapse",
+    sidebarDescription: "UK, France, Germany, Italy, Spain, Russia",
+    icon: "film",
+    group: "Population",
+    view: "videos",
+    metrics: [],
+  },
+  {
     // Its own page (js/normal.js) instead of the World Bank charts: type in a
     // height and see it on the bell curves of four countries.
     id: "normal",
     label: "Normal distribution",
     description: "Height and grip strength on bell curves",
     icon: "bell",
-    group: "Statistics",
+    group: "Population",
     view: "normal",
     metrics: [],
   },
   {
-    // Its own page (js/spain.js): a click-through slide show about Spain's
-    // economy now and ahead, made from Erik's outline. The slides are in Danish.
-    id: "spain",
-    label: "Spain",
-    description: "Spain's economy now and ahead: a slide show",
-    icon: "slides",
-    group: "Countries",
-    view: "spain",
+    // The Technology category's start page (js/overview.js). It has only one
+    // page (Singularity), so the start page shows a small chart of each of its tabs.
+    id: "technology",
+    label: "Technology",
+    description: "AI speeding things up: the web, games, math and security, at a glance",
+    sidebarDescription: "AI and the singularity",
+    icon: "chip",
+    group: "Technology",
+    view: "overview",
     metrics: [],
   },
   {
@@ -763,22 +822,6 @@ Dash.TOPICS = [
     icon: "curve",
     group: "Technology",
     view: "singularity",
-    metrics: [],
-  },
-  {
-    // The "Videos" section (Erik, Dec 2026): his time-lapse videos, played in
-    // the dashboard and saved as video files (js/videos.js). Each video is its
-    // own entry under the "Videos" heading. This one: Europe's population with
-    // the great powers in colour (the UK, France, Germany, Italy, Spain, Russia).
-    // The first video, "European Population Distribution", was removed at
-    // Erik's ask (Dec 2026); its old link opens this one (TOPIC_ALIASES).
-    id: "europe-great-powers",
-    label: "Europe's Great Powers",
-    description: "The UK, France, Germany, Italy, Spain and Russia's share of Europe's population, 1600 to today: a time lapse",
-    sidebarDescription: "UK, France, Germany, Italy, Spain, Russia",
-    icon: "film",
-    group: "Videos",
-    view: "videos",
     metrics: [],
   },
   // Add the next topic here (above the pre-made views), for example:

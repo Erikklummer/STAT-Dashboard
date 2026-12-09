@@ -1740,7 +1740,9 @@ theme-switch:not(:defined) {
   }
 
   /* No highlight when nothing in the group is picked (or the picked topic is filtered out). */
-  .topic-nav:not(:has(li:not([hidden]) > .topic-link[aria-current="page"]))::before,
+  /* (In the sidebar's categories: the open start page, or an open page in a
+     category whose pages are showing.) */
+  .topic-nav:not(:has(.cat-link[aria-current="page"], .nav-cat.is-open li:not([hidden]) > .topic-link[aria-current="page"]))::before,
   .metric-tabs:not(:has(.tab[aria-pressed="true"]))::before,
   .segmented:not(:has(button[aria-pressed="true"]))::before {
     display: none;
