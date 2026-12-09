@@ -334,7 +334,9 @@
 }
 
 /* MapLibre's own pieces, in the palette's look. */
-.hs-map .maplibregl-ctrl-attrib {
+.hs-map .maplibregl-ctrl-attrib,
+.hs-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.hs-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
   background: color-mix(in srgb, var(--surface) 85%, transparent);
   color: var(--text-secondary);
   font-family: var(--font-body, inherit);
