@@ -297,7 +297,8 @@ in the settings panel is 11px capitals.
 `--border`, the popover shadow, square.
 
 **Map with a drawer** (Housing). The map sits in a card with square zoom
-buttons (32px, top left). Hovering a house shows the popover box; clicking it
+buttons (32px, top left). Every house is the same size of dot (radius 7px):
+colour carries the meaning, size carries none. Hovering a house shows the popover box; clicking it
 slides a 420px drawer in over the right of the map: a bar with the address in
 small grey capitals and a square close button, then the photo, a badge, Roboto
 Mono address, the price in Roboto Slab, a grid of facts split by hairlines, and

@@ -457,16 +457,10 @@ window.Dash = window.Dash || {};
     const plot = el("div", "ov-plot ov-dots");
     const svg = svgEl("svg", { viewBox: "-3 -3 " + (W + 6) + " " + (H + 6), "aria-hidden": "true", focusable: "false" });
     svg.append(svgEl("path", { d: spec.ring.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(2) + " " + Y(p[1]).toFixed(2)).join("") + "Z", class: "ov-area-shape" }));
-    const prices = spec.houses.map((d) => d.price).filter(Boolean);
-    const lo = Math.sqrt(Math.min(...prices)),
-      hi = Math.sqrt(Math.max(...prices));
-    spec.houses
-      .slice()
-      .sort((a, b) => b.price - a.price)
-      .forEach((d) => {
-        const r = 1.4 + ((Math.sqrt(d.price || 0) - lo) / (hi - lo || 1)) * 1.6;
-        svg.append(svgEl("circle", { cx: X(d.x).toFixed(2), cy: Y(d.y).toFixed(2), r: r.toFixed(2), class: "ov-house", style: "fill:" + (d.ok ? "var(--up)" : "var(--down)") }));
-      });
+    // Every house is the same size of dot, as on the Housing map.
+    spec.houses.forEach((d) => {
+      svg.append(svgEl("circle", { cx: X(d.x).toFixed(2), cy: Y(d.y).toFixed(2), r: "2", class: "ov-house", style: "fill:" + (d.ok ? "var(--up)" : "var(--down)") }));
+    });
     plot.append(svg);
     const legend = el("ul", "ov-legend");
     spec.legend.forEach((x) => {
