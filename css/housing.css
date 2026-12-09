@@ -22,6 +22,14 @@
   font-weight: 600;
 }
 
+/* The postcode switch (2820 Gentofte / 2670 Greve) at the top of each page. */
+.hs-area-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
 /* The map (or the cards) on the left, the household panel on the right. */
 .hs-layout {
   display: grid;
@@ -213,7 +221,7 @@
   outline-offset: -2px;
 }
 
-/* Zoom in, zoom out and "show all of 2820": square buttons, top left. */
+/* Zoom in, zoom out and "show the whole postcode": square buttons, top left. */
 .hs-map-buttons {
   position: absolute;
   top: 12px;

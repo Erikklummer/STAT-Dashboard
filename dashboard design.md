@@ -306,6 +306,9 @@ money rows (name left, kroner right, 1px `--rule` between, totals bold). On
 phones the drawer is a sheet from the bottom of the screen. A household panel
 (the settings card) runs down the right with square inputs (34px, 1px
 `--border`) and a − n + stepper.
+A page that covers more than one place (Housing: 2820 Gentofte and 2670 Greve)
+has an "Area" segmented switch at the very top, above the intro and the
+numbers; it switches every tab at once and is remembered in the browser.
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 
