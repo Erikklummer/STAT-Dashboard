@@ -31,6 +31,10 @@ window.Dash = window.Dash || {};
   if (design === "v2") document.documentElement.setAttribute("data-palette", "quiet");
   if (design === "v1") document.documentElement.setAttribute("data-palette", "ledger");
 
+  // A preview only: ?palette=slate shows the light mode in Erik's "Slate"
+  // greys (Dec 2026). Without it the page looks exactly as before.
+  if (/[?&]palette=slate\b/.test(location.search)) document.documentElement.setAttribute("data-tone", "slate");
+
   const KEY = "theme"; // the name lib/theme-switch.min.js saves the choice under
   const root = document.documentElement;
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");

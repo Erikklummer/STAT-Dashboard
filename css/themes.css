@@ -123,6 +123,19 @@
   --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#491E31; --map-5:#7446B0;
   --map-nodata:#3A403A; --map-nodata-bg:#1B1D1B;
 }
+/* Preview: the "Slate" grey palette in light mode (Erik, Dec 2026).
+   Only shown with ?palette=slate (js/theme.js sets data-tone="slate").
+   Slate steps: 50 #F3F7FE, 100 #E7EBF3, 200 #D3D8E0, 300 #B9BEC6,
+   400 #9DA2A9, 500 #82868E, 600 #6B6F76 (main), 700 #4F5359, 800 #373B41,
+   900 #21242A. The page, lines, text and the accent use these greys; the
+   chart lines keep their colours, and rises stay green and falls red. */
+[data-palette="juice"][data-mode="light"][data-tone="slate"] {
+  --bg:#F3F7FE; --panel:#F9FBFF; --surface:#F9FBFF; --raised:#E7EBF3; --border:#D3D8E0;
+  --plot:#FFFFFF; --rule:#E7EBF3; --tint:#E7EBF3;
+  --text:#21242A; --muted:#6B6F76; --fill:#373B41; --on-fill:#FFFFFF; --accent:#4F5359;
+  --tick-off:#B9BEC6;
+  --map-none:#D3D8E0; --map-nodata:#B9BEC6; --map-nodata-bg:#E7EBF3;
+}
 [data-palette="juice"] {
   --radius:0px;
   --font-body:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
