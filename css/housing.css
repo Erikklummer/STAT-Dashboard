@@ -30,6 +30,30 @@
   gap: 10px 18px;
 }
 
+/* "Compare with" over the Who can buy chart, and the note about that family under it. */
+.hs-ref-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 10px;
+}
+
+.hs-ref-note {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.hs-ref-note[hidden] {
+  display: none;
+}
+
+.hs-ref-note .hs-p,
+.hs-ref-note .setting-hint {
+  margin: 0;
+}
+
 /* The map (or the cards) on the left, the household panel on the right. */
 .hs-layout {
   display: grid;
