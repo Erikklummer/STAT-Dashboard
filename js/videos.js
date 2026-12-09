@@ -2,22 +2,18 @@
  * videos.js — the "Videos" section: Erik's time-lapse videos, played right in
  * the dashboard and saved as video files.
  *
- * Erik asked for this in December 2026. The first (and so far only) video is
- * "European Population Distribution": a circle (donut) chart of each
- * country's share of Europe's people, from 1600 to today, because in the
- * 1700s France had about three times as many people as Britain and today the
- * two are about the same size. France and the UK have their own colours and a
- * panel on the right; the other big countries are grey slices with names, and
- * the rest of Europe is one "Other" slice.
+ * Erik asked for this in December 2026. The video is "Europe's Great
+ * Powers": a circle (donut) chart of each country's share of Europe's
+ * people, from 1600 to today, with the UK, France, Germany, Italy, Spain and
+ * Russia in colour and a panel for all six; the other big countries are grey
+ * slices with names, and the rest of Europe is one "Other" slice. (The first
+ * video, "European Population Distribution" with only France and the UK in
+ * colour, was removed at Erik's ask in December 2026; its old link opens this one.)
  *
  * The whole frame (title, chart, numbers, source, "Chart by") is drawn on one
  * canvas, 1920 × 1080 units, so what you see is exactly what "Save as video"
  * records. The numbers are in js/data/europe-population.js
  * (made by tools/build-europe-population.js).
- *
- * The second, "Europe's Great Powers" (Erik's ask, Dec 2026), is the same
- * circle with the UK, France, Germany, Italy, Spain and Russia in colour and a
- * panel for all six.
  *
  * To add a video: add a topic with view: "videos" in js/config.js (group
  * "Videos") and a VIDEOS entry below.
@@ -105,24 +101,9 @@ window.Dash = window.Dash || {};
   /*
    * One entry per video (its topic id in js/config.js).
    *   slices: clockwise from 12 o'clock; colors: the countries in colour
-   *   (palette colour names), the rest are grey; panel: "pair" (France vs
-   *   UK) or "group" (every country in colour); captions: the story lines.
+   *   (palette colour names), the rest are grey; captions: the story lines.
    */
   const VIDEOS = {
-    // France first and the UK last, so the two meet at 12 o'clock.
-    "europe-population": {
-      title: "European Population Distribution",
-      sub: "Each country's share of Europe's population, 1600 to 2023, in today's borders",
-      file: "european-population-distribution",
-      slices: order("FRA ESP PRT ITA AUT CZE DEU NLD POL UKR RUS ROU OTHER GBR"),
-      colors: { FRA: "--series-3", GBR: "--series-4" },
-      panel: "pair",
-      panelTitle: "FRANCE VS UNITED KINGDOM",
-      max: 70000,
-      captions: captionsPair,
-      intro:
-        "In the 1700s France had about three times as many people as Britain; today the UK and France are almost the same size.",
-    },
     // The great powers side by side: UK, France, Germany, Italy, Spain, and Russia (Erik, Dec 2026).
     "europe-great-powers": {
       title: "Europe's Great Powers: Population Distribution",
@@ -130,7 +111,6 @@ window.Dash = window.Dash || {};
       file: "europe-great-powers-population",
       slices: order("FRA DEU ITA ESP PRT AUT CZE NLD POL UKR RUS ROU OTHER GBR"),
       colors: { GBR: "--series-4", FRA: "--series-3", DEU: "--series-2", ITA: "--series-1", ESP: "--series-10", RUS: "--series-5" },
-      panel: "group",
       panelTitle: "EUROPE'S GREAT POWERS",
       max: 150000,
       captions: captionsPowers,
@@ -141,7 +121,7 @@ window.Dash = window.Dash || {};
         "In 1600 France was the biggest of the great powers; Russia passed it in the 1760s, Germany in the 1860s, the UK around 1906 and Italy around 1930. Russia counts in full, including Siberia.",
     },
   };
-  let video = VIDEOS["europe-population"];
+  let video = VIDEOS["europe-great-powers"];
   const isHi = (V, code) => Boolean(V.colors[code]);
 
   // Seconds of video per stretch of years (at normal speed): the 1600s pass
@@ -174,31 +154,6 @@ window.Dash = window.Dash || {};
   }
   const DURATION = () => timeOf(LAST());
 
-  // The story under the year: the text for each stretch of years, made from
-  // the numbers where it quotes them.
-  function captionsPair() {
-    const v = (code, y) => at(y).by[code];
-    const pct = (a, b) => Math.round((100 * (b - a)) / a);
-    const cross = crossings("FRA", "GBR");
-    const ukPasses = cross.find((c) => c.leader === "GBR");
-    const frBack = cross.find((c) => c.leader === "FRA" && c.year > 1950);
-    const ukAgain = cross.filter((c) => c.leader === "GBR").pop();
-    const last = LAST();
-    const list = [
-      { from: 1600, to: 1700, text: "In 1600 France is the biggest country in Europe: " + millions(v("FRA", 1600)) + " people, " + times(v("FRA", 1600) / v("GBR", 1600)) + " as many as the land that is now the UK." },
-      { from: 1700, to: 1789, text: "Through the 1700s France has about three times as many people as Britain." },
-      { from: 1789, to: 1800, text: "1789, the French Revolution: France has " + millions(v("FRA", 1789)) + " people, the UK " + millions(v("GBR", 1789)) + "." },
-      { from: 1800, to: 1850, text: "The Industrial Revolution: from 1800 to 1850 the UK grows by " + pct(v("GBR", 1800), v("GBR", 1850)) + "%, France by " + pct(v("FRA", 1800), v("FRA", 1850)) + "%." },
-      { from: 1850, to: Math.floor(ukPasses.year), text: "French families have fewer children much earlier than the rest of Europe, so France grows slowly and the UK catches up." },
-      { from: Math.floor(ukPasses.year), to: 1914, text: "Around " + Math.round(ukPasses.year) + " the UK passes France." },
-      { from: 1914, to: 1919, text: "1914 to 1918, World War I: France's population falls." },
-      { from: 1919, to: 1945, text: "Between the wars France barely grows: " + millions(v("FRA", 1939)) + " people in 1939, about as many as in 1910." },
-      { from: 1945, to: Math.floor(frBack.year), text: "After 1945 France's baby boom is bigger and lasts longer, and the gap to the UK closes." },
-      { from: Math.floor(frBack.year), to: Math.floor(ukAgain.year), text: "From " + Math.round(frBack.year) + " to " + (Math.round(ukAgain.year) - 1) + " the two are neck and neck, France slightly ahead." },
-      { from: Math.floor(ukAgain.year), to: last + 1, text: "Today the two are almost the same size: the UK " + millions(v("GBR", last)) + ", France " + millions(v("FRA", last)) + " (" + last + ")." },
-    ];
-    return list;
-  }
   // The great powers video: the UK, France, Germany, Italy, Spain and Russia.
   function captionsPowers() {
     const v = (code, y) => at(y).by[code];
@@ -423,8 +378,7 @@ window.Dash = window.Dash || {};
       lines = wrap(ctx, captionAt(year, V), PW);
     }
     lines.slice(0, 4).forEach((l, i) => text(ctx, l, PX, top + 30 + i * (size + 9), "500 " + size + "px " + L.body, L.text));
-    if (V.panel === "group") drawGroup(ctx, L, year, slices, top, V);
-    else drawPair(ctx, L, year, slices, top, V);
+    drawGroup(ctx, L, year, slices, top, V);
   }
 
   // Their populations so far, 1600 to now, one line each (MAX at the top).
@@ -500,41 +454,6 @@ window.Dash = window.Dash || {};
     const together = rows.reduce((sum, s) => sum + s.value, 0);
     text(ctx, "Together: " + millions(together) + ", " + share(together, rows[0].total) + " of Europe", X, end + 24, "600 22px " + L.body, L.text);
     drawLines(ctx, L, year, rows.map((s) => s.code), { gy: end + 54, gh: Math.min(150, 880 - (end + 54)) }, MAX);
-  }
-
-  // France vs the UK: two rows, how many times bigger, their lines.
-  function drawPair(ctx, L, year, slices, top, V) {
-    const X = PX;
-    const fr = slices.find((s) => s.code === "FRA");
-    const uk = slices.find((s) => s.code === "GBR");
-    let y = top + 178;
-    text(ctx, V.panelTitle, X, y, "500 20px " + L.heading, L.muted);
-    const MAX = V.max; // both bars on one scale, the same in every year
-    [fr, uk].forEach((s, i) => {
-      const ry = y + 34 + i * 92;
-      ctx.fillStyle = L.hi[s.code];
-      ctx.fillRect(X, ry, 16, 16);
-      text(ctx, s.name, X + 28, ry + 15, "600 24px " + L.body, L.text);
-      text(ctx, millions(s.value), X + PW, ry + 16, "600 30px " + L.number, L.hi[s.code], "right");
-      ctx.fillStyle = L.rule;
-      ctx.fillRect(X, ry + 34, PW, 12);
-      ctx.fillStyle = L.hi[s.code];
-      ctx.fillRect(X, ry + 34, Math.max(2, (PW * s.value) / MAX), 12);
-      text(ctx, share(s.value, s.total) + " of Europe", X, ry + 74, "400 20px " + L.body, L.muted);
-    });
-    const r = fr.value / uk.value;
-    const gap = Math.abs(fr.value - uk.value);
-    const ratio =
-      gap < 50
-        ? "France and the UK are the same size"
-        : Math.max(r, 1 / r) < 1.15
-          ? (r > 1 ? "France has " : "The UK has ") + millions(gap) + " more people than " + (r > 1 ? "the UK" : "France")
-          : r > 1
-            ? "France has " + times(r) + " as many people as the UK"
-            : "The UK has " + times(1 / r) + " as many people as France";
-    text(ctx, ratio, X, y + 246, "600 24px " + L.body, L.text);
-
-    drawLines(ctx, L, year, ["FRA", "GBR"], { gy: y + 290, gh: 172 }, MAX);
   }
 
   function sourceLine(last) {
@@ -876,7 +795,7 @@ window.Dash = window.Dash || {};
     lastKey = key;
     root = container;
     // Another video: start it from the beginning (unless one is recording).
-    const next = VIDEOS[topicId] || VIDEOS["europe-population"];
+    const next = VIDEOS[topicId] || VIDEOS["europe-great-powers"];
     if (next !== video && !state.recording) {
       video = next;
       state.year = FIRST;

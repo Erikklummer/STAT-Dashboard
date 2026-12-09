@@ -393,7 +393,7 @@ Dash.LATEST_NATIONAL_FERTILITY = {
  * Old topic ids that now open another page, so saved and shared links keep
  * working: "fertility" was the Fertility "Over time" tab (removed Dec 2026).
  */
-Dash.TOPIC_ALIASES = { fertility: "fertility-map" };
+Dash.TOPIC_ALIASES = { fertility: "fertility-map", "europe-population": "europe-great-powers" };
 
 Dash.TOPICS = [
   {
@@ -763,19 +763,10 @@ Dash.TOPICS = [
   {
     // The "Videos" section (Erik, Dec 2026): his time-lapse videos, played in
     // the dashboard and saved as video files (js/videos.js). Each video is its
-    // own entry under the "Videos" heading in the sidebar.
-    id: "europe-population",
-    label: "European Population Distribution",
-    description: "Each country's share of Europe's population, 1600 to today: a time lapse",
-    sidebarDescription: "Europe's population by country, 1600 to today",
-    icon: "film",
-    group: "Videos",
-    view: "videos",
-    metrics: [],
-  },
-  {
-    // A second version (Erik, Dec 2026): the same circle with Europe's great
-    // powers in colour: the UK, France, Germany, Italy, Spain and Russia.
+    // own entry under the "Videos" heading. This one: Europe's population with
+    // the great powers in colour (the UK, France, Germany, Italy, Spain, Russia).
+    // The first video, "European Population Distribution", was removed at
+    // Erik's ask (Dec 2026); its old link opens this one (TOPIC_ALIASES).
     id: "europe-great-powers",
     label: "Europe's Great Powers",
     description: "The UK, France, Germany, Italy, Spain and Russia's share of Europe's population, 1600 to today: a time lapse",
