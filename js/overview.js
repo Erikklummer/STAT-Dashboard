@@ -59,6 +59,7 @@ window.Dash = window.Dash || {};
  *     (format: the numbers in the legend; tickFormat, optional: the axis numbers;
  *     zero: the axis starts at 0; area: shaded under the lines; hideY: no axis numbers)
    *   { kind: "bars", bars: [{ name, value }], format, caption }
+   *   { kind: "dots", ring, bounds, houses: [{ x, y, ok, price }], legend, caption }
    * or a Promise of one (numbers that load live). caption says what the
    * chart shows and where the numbers come from.
    */
@@ -119,6 +120,21 @@ window.Dash = window.Dash || {};
         format: F.plain,
         zero: true,
         caption: "US prices of services and of goods, 1947 = 100, to " + lastX(series) + ". BLS.",
+      };
+    },
+
+    // Housing: the houses for sale as dots inside the outline of 2820,
+    // green where the household on the Housing page could buy, red where not.
+    housing() {
+      const m = Dash.housing.mini();
+      return {
+        kind: "dots",
+        ...m,
+        legend: [
+          { name: "You could buy", value: m.can + " houses", colour: "var(--up)" },
+          { name: "You couldn't", value: m.total - m.can + " houses", colour: "var(--down)" },
+        ],
+        caption: m.total + " houses for sale in 2820 Gentofte, 9 Dec 2026, for the household typed on the page. Estate agents' listings.",
       };
     },
 
@@ -429,6 +445,40 @@ window.Dash = window.Dash || {};
     box.append(list);
   }
 
+  // A small map: the outline of an area and a dot per house, sized by price.
+  function drawDots(box, spec) {
+    const { x0, y0, x1, y1, k } = spec.bounds;
+    const w = (x1 - x0) * k,
+      h = y1 - y0;
+    const W = 100,
+      H = (h / w) * 100;
+    const X = (x) => ((x - x0) * k / w) * W;
+    const Y = (y) => H - ((y - y0) / h) * H;
+    const plot = el("div", "ov-plot ov-dots");
+    const svg = svgEl("svg", { viewBox: "-3 -3 " + (W + 6) + " " + (H + 6), "aria-hidden": "true", focusable: "false" });
+    svg.append(svgEl("path", { d: spec.ring.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(2) + " " + Y(p[1]).toFixed(2)).join("") + "Z", class: "ov-area-shape" }));
+    const prices = spec.houses.map((d) => d.price).filter(Boolean);
+    const lo = Math.sqrt(Math.min(...prices)),
+      hi = Math.sqrt(Math.max(...prices));
+    spec.houses
+      .slice()
+      .sort((a, b) => b.price - a.price)
+      .forEach((d) => {
+        const r = 1.4 + ((Math.sqrt(d.price || 0) - lo) / (hi - lo || 1)) * 1.6;
+        svg.append(svgEl("circle", { cx: X(d.x).toFixed(2), cy: Y(d.y).toFixed(2), r: r.toFixed(2), class: "ov-house", style: "fill:" + (d.ok ? "var(--up)" : "var(--down)") }));
+      });
+    plot.append(svg);
+    const legend = el("ul", "ov-legend");
+    spec.legend.forEach((x) => {
+      const li = el("li");
+      const key = el("i");
+      key.style.background = x.colour;
+      li.append(key, el("span", "", x.name), el("b", "", x.value));
+      legend.append(li);
+    });
+    box.append(plot, legend);
+  }
+
   function fillChart(box, caption, spec) {
     box.innerHTML = "";
     box.classList.remove("is-loading");
@@ -437,6 +487,7 @@ window.Dash = window.Dash || {};
       return;
     }
     if (spec.kind === "bars") drawBars(box, spec);
+    else if (spec.kind === "dots") drawDots(box, spec);
     else drawLines(box, spec);
     caption.textContent = spec.caption || "";
   }

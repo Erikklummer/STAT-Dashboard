@@ -1,0 +1,1672 @@
+/*
+ * housing.js — the "Housing" pages: houses for sale in 2820 Gentofte, and
+ * which of them a household could borrow for.
+ *
+ * Made from Erik's own house-price map ("Kan vi låne til huset?", December
+ * 2026), redesigned in the dashboard's look. The pages are tabs of the
+ * "Housing" sidebar entry (see Dash.TOPICS in js/config.js):
+ *
+ *   Map                every house for sale on a quiet street map, coloured by
+ *                      whether the household passes the bank's tests (or by
+ *                      price per m²). Click a house for the full calculation.
+ *   Who can buy        the income each house needs, how few Danish families
+ *                      earn that, and the same sum for the year 2000
+ *   Prices and market  price per m² in 2820 against nearby areas and
+ *                      Denmark, the discount off the asking price, how fast
+ *                      houses sell, and what the houses on the map are like
+ *
+ * The household (incomes, children, equity, loan) is typed in the panel on
+ * the right and kept in this browser only (localStorage "stat-housing").
+ * The sums are Erik's mortgage model (js/housing-model.js); the numbers are
+ * in js/data/housing.js. The street map is MapLibre (lib/maplibre-gl.js,
+ * loaded the first time the map opens) with OpenFreeMap's free tiles, drawn
+ * in the palette's own greys (the --basemap-* colours in css/themes.css).
+ */
+window.Dash = window.Dash || {};
+
+(function () {
+  const D = () => Dash.HOUSING_DATA;
+  const M = () => Dash.housingModel;
+  const A = () => D().assumptions;
+  const LIST = () => D().listings.listings;
+  const AREA = () => D().area;
+  const v = (x) => (x && typeof x === "object" && "value" in x ? x.value : x);
+
+  const STORE = "stat-housing";
+  const LIB_JS = "lib/maplibre-gl.js?v=1";
+  const LIB_CSS = "lib/maplibre-gl.css?v=1";
+  const TILES = "https://tiles.openfreemap.org/planet";
+  const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
+  const ATTRIBUTION =
+    '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · ' +
+    '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · ' +
+    '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
+  const TABS = { map: "housing", income: "housing-income", market: "housing-market" };
+
+  /* ---------- Small helpers ---------- */
+
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const nf = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+  const nf1 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const nf2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const num = (x) => nf.format(Math.round(x));
+  const kr = (x) => (x == null || !isFinite(x) ? "unknown" : num(x) + " kr");
+  const mio = (x) => (x == null || !isFinite(x) ? "unknown" : nf2.format(x / 1e6) + "m kr");
+  const minus = (s) => String(s).replace(/^-/, "−");
+  const signed = (p) => (p > 0 ? "+" : p < 0 ? "−" : "±") + num(Math.abs(p)) + "%";
+  const parse = (s) => {
+    const n = parseInt(String(s).replace(/[^\d]/g, ""), 10);
+    return isNaN(n) ? 0 : n;
+  };
+  const median = (a) => {
+    const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y);
+    const n = s.length;
+    return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
+  };
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const color = (name) => Dash.cssColor(name) || "#888";
+  const ordinal = (n) => {
+    const r = n % 100;
+    if (r >= 11 && r <= 13) return n + "th";
+    return n + (["th", "st", "nd", "rd"][n % 10] || "th");
+  };
+  // Where an income sits among families: "87th percentile", or "top 0.4%" at the very top.
+  const pctTxt = (p) => (p >= 99 ? "top " + nf1.format(Math.max(0.1, 100 - p)) + "%" : ordinal(Math.round(p)) + " percentile");
+  const people = (x) => (x < 100 ? "under 100" : "about " + nf.format(Math.round(x / 100) * 100));
+  const pctS = (p) => (p < 0.1 ? "under 0.1%" : (p < 10 ? nf1 : nf).format(p) + "%");
+  const children = (n) => n + (n === 1 ? " child" : " children");
+  const typeName = (t) => (/række/i.test(t || "") ? "Terraced house" : /villa/i.test(t || "") ? "Detached house" : t || "House");
+  const loanName = (L) => (L.type === "fkort" ? "F-kort (variable rate)" : "Fixed rate " + nf1.format(L.rente) + "%");
+
+  /* ---------- The household (kept in this browser) ---------- */
+
+  const DEFAULTS = { mode: "split", lon1: 40000, lon2: 40000, lonT: 80000, kids: 0, friv: 500000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford" };
+  const state = Object.assign({}, DEFAULTS);
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    if (saved && typeof saved === "object") Object.keys(DEFAULTS).forEach((k) => saved[k] != null && typeof saved[k] === typeof DEFAULTS[k] && (state[k] = saved[k]));
+  } catch (e) {
+    /* nothing saved */
+  }
+  const save = () => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(state));
+    } catch (e) {
+      /* private mode */
+    }
+  };
+
+  const household = () => ({
+    lons: state.mode === "split" ? [state.lon1 * 12, state.lon2 * 12] : [state.lonT * 6, state.lonT * 6],
+    boern: state.kids,
+    friv: state.friv,
+    anden: state.anden,
+  });
+  const loanOpts = () => ({ laanetype: state.laanetype, loebetid: state.loebetid });
+  const incomeYear = () => household().lons.reduce((a, b) => a + b, 0);
+
+  /* ---------- The sums for every house ---------- */
+
+  // results: id -> { res, req, decisive } for the current household. Worked
+  // out again only when the household changes.
+  let results = new Map();
+  let resultsKey = "";
+  function compute() {
+    const key = JSON.stringify([household(), loanOpts()]);
+    if (key === resultsKey) return results;
+    resultsKey = key;
+    results = new Map();
+    const hh = household(),
+      o = loanOpts();
+    LIST().forEach((l) => {
+      const res = M().evaluate(l, hh, o, A());
+      if (!res) return results.set(l.id, null);
+      const K = M().indkomstKrav(l, hh, o, A());
+      results.set(l.id, { res, K, req: K.samlet, decisive: K.afgoerende });
+    });
+    return results;
+  }
+  const byId = (id) => LIST().find((l) => l.id === id);
+  // Houses with a known income need, cheapest need first.
+  function ranked() {
+    const r = compute();
+    return LIST()
+      .map((l) => ({ l, ...(r.get(l.id) || {}) }))
+      .filter((x) => x.res && x.req != null)
+      .sort((a, b) => a.req - b.req);
+  }
+
+  /* ---------- Shared page pieces ---------- */
+
+  function introHtml(text) {
+    return '<p class="metric-description sg-intro">' + text + "</p>";
+  }
+
+  function kpiHtml(k) {
+    return (
+      '<div class="kpi"><span class="kpi-label">' + esc(k.label) + '</span><span class="kpi-value ' + (k.tone || "") + '">' + esc(k.value) +
+      '</span><p class="kpi-meta">' + esc(k.meta) + "</p></div>"
+    );
+  }
+
+  function sourceHtml(parts, note, estimate) {
+    const badge = estimate
+      ? '<span class="sg-badge is-read" title="Worked out with a model; the bank decides">Estimate</span>'
+      : '<span class="sg-badge is-exact" title="Copied from the source\'s own numbers">Exact numbers</span>';
+    return (
+      '<p class="sg-source">' + badge + "<span><b>Source:</b> " +
+      parts.map((s) => (s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.text) + "</a>" : esc(s.text))).join(" · ") +
+      "." + (note ? " " + note : "") + "</span></p>"
+    );
+  }
+
+  const SRC = {
+    listings: { text: "the estate agents' own listings (home, EDC, danbolig, nybolig, estate), 9 December 2026" },
+    model: { text: "Erik's mortgage model with 2026 tax rates, Totalkredit prices and the Danish lending rules (God skik § 21)" },
+    dst: { text: "Danmarks Statistik INDKF122 (families' income, 2025)", url: "https://www.statistikbanken.dk/INDKF122" },
+    young: { text: "Danmarks Statistik INDKP221 (personal income by age, 2025)", url: "https://www.statistikbanken.dk/INDKP221" },
+    fd: { text: "Finans Danmark BM010/BM011 (house prices per m²)", url: "https://rkr.statistikbank.dk/statbank5a/SelectTable/Omrade0.asp?SubjectCode=201&PLanguage=0" },
+    fdMarket: { text: "Finans Danmark BM021/BM031 (sales and selling times, 2820)", url: "https://rkr.statistikbank.dk/statbank5a/SelectTable/Omrade0.asp?SubjectCode=201&PLanguage=0" },
+  };
+
+  function segmentedHtml(id, label, options, current) {
+    return (
+      '<div class="wt-control"><span class="wt-control-label" id="hs-' + id + '-label">' + esc(label) + "</span>" +
+      '<div class="segmented" role="group" aria-labelledby="hs-' + id + '-label" data-seg="' + id + '">' +
+      options.map((o) => '<button type="button" data-value="' + o.value + '" aria-pressed="' + (String(o.value) === String(current)) + '">' + esc(o.label) + "</button>").join("") +
+      "</div></div>"
+    );
+  }
+
+  /* ---------- The household panel (Map and Who can buy) ---------- */
+
+  function moneyField(id, label, unit, hint) {
+    return (
+      '<div class="hs-field"><label class="hs-field-label" for="' + id + '">' + esc(label) + "</label>" +
+      '<div class="hs-input"><input id="' + id + '" data-key="' + id.replace(/^hs-[a-z]+-/, "") + '" inputmode="numeric" autocomplete="off"><span class="hs-unit">' + unit + "</span></div>" +
+      (hint ? '<p class="setting-hint hs-hint" data-hint="' + id + '"></p>' : "") +
+      "</div>"
+    );
+  }
+
+  function settingsHtml(p) {
+    const seg = (key, options) =>
+      '<div class="segmented hs-seg" role="group" data-key="' + key + '">' +
+      options.map((o) => '<button type="button" data-value="' + o[0] + '" aria-pressed="false">' + esc(o[1]) + "</button>").join("") +
+      "</div>";
+    return `
+      <aside class="card settings hs-settings" aria-labelledby="hs-${p}-settings-title">
+        <h2 id="hs-${p}-settings-title">Your household</h2>
+        <div class="setting-group">
+          <span class="setting-label">Income before tax</span>
+          ${seg("mode", [["split", "Each person"], ["total", "Together"]])}
+          <div class="hs-split">
+            ${moneyField("hs-" + p + "-lon1", "Person 1", "kr/month", true)}
+            ${moneyField("hs-" + p + "-lon2", "Person 2", "kr/month", true)}
+          </div>
+          <div class="hs-total" hidden>
+            ${moneyField("hs-" + p + "-lonT", "Household", "kr/month", true)}
+            <p class="setting-hint">Split 50/50 between two adults for the tax.</p>
+          </div>
+        </div>
+        <div class="setting-group">
+          <span class="setting-label">Children at home</span>
+          <div class="hs-stepper">
+            <button type="button" data-step="-1" aria-label="Fewer children">−</button>
+            <output class="hs-kids" aria-live="polite">0</output>
+            <button type="button" data-step="1" aria-label="More children">+</button>
+          </div>
+        </div>
+        <div class="setting-group">
+          <span class="setting-label">Money for the purchase</span>
+          ${moneyField("hs-" + p + "-friv", "Equity from your home, or savings", "kr")}
+          ${moneyField("hs-" + p + "-anden", "Other debt (car, student loan)", "kr")}
+        </div>
+        <div class="setting-group">
+          <span class="setting-label">Mortgage</span>
+          <div class="hs-loan">
+            ${seg("laanetype", [["fast", "Fixed"], ["fkort", "F-kort"]])}
+            ${seg("loebetid", [["10", "10"], ["20", "20"], ["30", "30 yrs"]])}
+          </div>
+          <p class="setting-hint hs-loan-hint"></p>
+        </div>
+        <p class="setting-hint hs-saved">Kept in this browser only. Nothing is sent anywhere.</p>
+      </aside>`;
+  }
+
+  // Fills in a panel's fields from `state`.
+  function syncSettings(panel) {
+    if (!panel) return;
+    const p = panel.querySelector("input").id.split("-")[1];
+    const field = (k) => panel.querySelector("#hs-" + p + "-" + k);
+    ["lon1", "lon2", "lonT", "friv", "anden"].forEach((k) => {
+      const el = field(k);
+      if (document.activeElement !== el) el.value = state[k] ? nf.format(state[k]) : "";
+    });
+    ["lon1", "lon2", "lonT"].forEach((k) => {
+      const h = panel.querySelector('[data-hint="hs-' + p + "-" + k + '"]');
+      if (h) h.textContent = "= " + kr(state[k] * 12) + " a year";
+    });
+    panel.querySelector(".hs-split").hidden = state.mode !== "split";
+    panel.querySelector(".hs-total").hidden = state.mode !== "total";
+    panel.querySelector(".hs-kids").textContent = state.kids;
+    panel.querySelector('[data-step="-1"]').disabled = state.kids <= 0;
+    panel.querySelector('[data-step="1"]').disabled = state.kids >= 6;
+    panel.querySelectorAll(".hs-seg").forEach((seg) =>
+      seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === String(state[seg.dataset.key]))))
+    );
+    const L = M().loanParams(state.laanetype, state.loebetid, A());
+    panel.querySelector(".hs-loan-hint").textContent =
+      state.laanetype === "fast"
+        ? "Bond " + A().realkredit.fast_rente.loebetider[state.loebetid].serie + ", price " + nf2.format(L.kurs) + "."
+        : "F-kort " + nf2.format(L.rente) + "%, price " + nf2.format(L.kurs) + ". The bank tests the budget as if it were a 30-year fixed loan.";
+    const fk = panel.querySelector('[data-key="loebetid"]');
+    fk.classList.toggle("is-off", state.laanetype === "fkort");
+  }
+
+  let typing = null;
+  function wireSettings(panel, onChange) {
+    const changed = (now) => {
+      save();
+      clearTimeout(typing);
+      if (now) onChange();
+      else typing = setTimeout(onChange, 140);
+    };
+    panel.querySelectorAll("input[data-key]").forEach((el) => {
+      el.addEventListener("input", () => {
+        state[el.dataset.key] = parse(el.value);
+        const h = panel.querySelector('[data-hint="' + el.id + '"]');
+        if (h) h.textContent = "= " + kr(state[el.dataset.key] * 12) + " a year";
+        changed(false);
+      });
+      el.addEventListener("blur", () => syncSettings(panel));
+      el.addEventListener("keydown", (e) => e.key === "Enter" && el.blur());
+    });
+    panel.querySelectorAll(".hs-seg").forEach((seg) =>
+      seg.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-value]");
+        if (!b) return;
+        const key = seg.dataset.key;
+        let val = b.dataset.value;
+        if (key === "loebetid") val = Number(val);
+        if (key === "mode" && val !== state.mode) {
+          if (val === "total") state.lonT = state.lon1 + state.lon2;
+          else {
+            state.lon1 = Math.round(state.lonT / 2);
+            state.lon2 = state.lonT - state.lon1;
+          }
+        }
+        if (key === "loebetid" && state.laanetype === "fkort") state.laanetype = "fast";
+        state[key] = val;
+        syncSettings(panel);
+        changed(true);
+      })
+    );
+    panel.querySelectorAll("[data-step]").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.kids = Math.max(0, Math.min(6, state.kids + Number(b.dataset.step)));
+        syncSettings(panel);
+        changed(true);
+      })
+    );
+    syncSettings(panel);
+  }
+
+  /* ---------- Page 1: the map ---------- */
+
+  let root = null;
+  let currentTopic = null;
+  const pages = {}; // tab -> element, built once and kept
+  let map = null;
+  let mapState = "idle"; // idle | loading | ready | failed
+  let mapMode = "";
+  let selectedId = null;
+
+  function mapPageHtml() {
+    const n = LIST().length;
+    return `
+      <div class="sg-page hs-page">
+        ${introHtml(
+          `Every villa and terraced house for sale in postcode 2820 (Gentofte and Vangede) on ${esc(longDate(D().listings.meta.hentet))}.
+          Type your household's income and savings on the right: each house turns <b class="hs-up">green</b> if a bank would likely lend you
+          enough to buy it and <b class="hs-down">red</b> if not. Click a house to see the whole calculation. See
+          <a href="#topic=housing-income" data-tab="housing-income">Who can buy</a> for what each house needs and
+          <a href="#topic=housing-market" data-tab="housing-market">Prices and market</a> for how the area compares.`
+        )}
+        <div class="kpis wt-kpis" data-kpis="map" aria-live="polite"></div>
+        <div class="hs-layout">
+          <section class="card sg-card hs-map-card" aria-labelledby="hs-map-title">
+            <div class="card-head">
+              <div class="card-title">
+                <h2 id="hs-map-title">Houses for sale in 2820 Gentofte</h2>
+                <p class="card-sub" id="hs-map-sub"></p>
+              </div>
+              ${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Can you buy it" }, { value: "price", label: "Price per m²" }], state.colorBy)}
+            </div>
+            <p class="chart-legend wt-legend hs-legend" id="hs-map-legend"></p>
+            <div class="hs-map-wrap" id="hs-map-wrap">
+              <div class="hs-map" id="hs-map" role="application" aria-label="Map of the ${n} houses for sale in 2820 Gentofte"></div>
+              <div class="hs-map-buttons" role="group" aria-label="Map zoom">
+                <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+                <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+                <button type="button" data-zoom="fit" aria-label="Show all of 2820" title="Show all of 2820"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+              </div>
+              <div class="hs-tip" id="hs-tip" hidden></div>
+              <p class="hs-map-note" id="hs-map-note" hidden></p>
+              <aside class="hs-drawer" id="hs-drawer" aria-labelledby="hs-house-title" hidden>
+                <div class="hs-drawer-bar"><span class="hs-drawer-label" id="hs-drawer-label">House</span>
+                  <button type="button" class="hs-drawer-close" id="hs-drawer-close" aria-label="Close the house">${Dash.icon ? Dash.icon("close") : "×"}</button></div>
+                <div class="hs-drawer-body" id="hs-drawer-body"></div>
+              </aside>
+            </div>
+            <ol class="hs-list" id="hs-list" aria-label="The houses, cheapest first"></ol>
+            ${sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in 2820 (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true)}
+          </section>
+          ${settingsHtml("map")}
+        </div>
+      </div>`;
+  }
+
+  function longDate(iso) {
+    const d = new Date(iso + "T12:00:00");
+    return isNaN(d) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  }
+
+  // Price per m² steps for "Colour by: price per m²" (asking prices).
+  function priceSteps() {
+    const kvm = LIST().filter((l) => l.m2).map((l) => l.udbudspris / l.m2).sort((a, b) => a - b);
+    const q = (p) => kvm[Math.min(kvm.length - 1, Math.floor(p * kvm.length))];
+    const round = (x) => Math.round(x / 5000) * 5000;
+    const cuts = [q(0.2), q(0.4), q(0.6), q(0.8)].map(round);
+    return cuts.filter((c, i) => i === 0 || c > cuts[i - 1]);
+  }
+  const STEP_COLOURS = ["--price-1", "--price-2", "--price-3", "--price-4", "--price-5"];
+
+  function houseColour(l, r) {
+    if (state.colorBy === "price") {
+      if (!l.m2) return color("--map-nodata");
+      const kvm = l.udbudspris / l.m2;
+      const cuts = priceSteps();
+      let i = 0;
+      while (i < cuts.length && kvm >= cuts[i]) i++;
+      return color(STEP_COLOURS[i]);
+    }
+    if (!r || !r.res) return color("--map-nodata");
+    return color(r.res.ok ? "--up" : "--down");
+  }
+
+  function legendHtml() {
+    const dot = (label, c) => '<span><svg class="sg-key bm-dot-key" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" style="fill:' + c + '"/></svg>' + esc(label) + "</span>";
+    const size = '<span class="hs-size-key"><svg viewBox="0 0 34 14" aria-hidden="true"><circle cx="5" cy="7" r="3"/><circle cx="16" cy="7" r="4.5"/><circle cx="29" cy="7" r="6"/></svg>Bigger dot = higher asking price</span>';
+    if (state.colorBy === "price") {
+      const cuts = priceSteps();
+      const k = (x) => nf.format(x / 1000) + "k";
+      const labels = cuts.map((c, i) => (i === 0 ? "Under " + k(c) : k(cuts[i - 1]) + "–" + k(c)));
+      labels.push(k(cuts[cuts.length - 1]) + "+ kr/m²");
+      return labels.map((t, i) => dot(t, color(STEP_COLOURS[i]))).join("") + size;
+    }
+    return dot("You could buy it", color("--up")) + dot("You couldn't", color("--down")) + size;
+  }
+
+  function radiusOf(price) {
+    const prices = LIST().map((l) => l.udbudspris).filter(Boolean);
+    const lo = Math.sqrt(Math.min(...prices)),
+      hi = Math.sqrt(Math.max(...prices));
+    return 5.5 + ((Math.sqrt(price) - lo) / (hi - lo || 1)) * 6.5;
+  }
+
+  function housesGeojson() {
+    const r = compute();
+    return {
+      type: "FeatureCollection",
+      features: LIST()
+        .filter((l) => l.lat != null && l.lon != null)
+        .map((l) => ({
+          type: "Feature",
+          id: Number(String(l.id).replace(/\D/g, "")) || undefined,
+          properties: { id: l.id, color: houseColour(l, r.get(l.id)), r: radiusOf(l.udbudspris || 0), sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0 },
+          geometry: { type: "Point", coordinates: [l.lon, l.lat] },
+        }))
+        // Small dots on top of big ones, so none hides.
+        .sort((a, b) => b.properties.price - a.properties.price),
+    };
+  }
+
+  function areaRings() {
+    const f = D().boundary.features[0];
+    return f.geometry.type === "Polygon" ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map((p) => p[0]);
+  }
+  function areaBounds() {
+    const pts = areaRings().flat();
+    const xs = pts.map((p) => p[0]),
+      ys = pts.map((p) => p[1]);
+    return [
+      [Math.min(...xs), Math.min(...ys)],
+      [Math.max(...xs), Math.max(...ys)],
+    ];
+  }
+
+  /* The street map's style: OpenFreeMap's streets drawn in the palette's greys. */
+  function mapStyle() {
+    const c = (n) => color("--basemap-" + n);
+    const line = ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false];
+    const poly = ["match", ["geometry-type"], ["MultiPolygon", "Polygon"], true, false];
+    const roads = (classes) => ["all", line, ["match", ["get", "class"], classes, true, false]];
+    const name = ["coalesce", ["get", "name:latin"], ["get", "name"]];
+    const world = [
+      [-180, -85],
+      [180, -85],
+      [180, 85],
+      [-180, 85],
+      [-180, -85],
+    ];
+    return {
+      version: 8,
+      glyphs: GLYPHS,
+      sources: {
+        omt: { type: "vector", url: TILES, attribution: ATTRIBUTION },
+        outside: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world].concat(areaRings().map((r) => r.slice().reverse())) } } },
+        area: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: areaRings() } } },
+        houses: { type: "geojson", data: housesGeojson() },
+      },
+      layers: [
+        { id: "land", type: "background", paint: { "background-color": c("land") } },
+        { id: "park", type: "fill", source: "omt", "source-layer": "park", filter: poly, paint: { "fill-color": c("park") } },
+        { id: "wood", type: "fill", source: "omt", "source-layer": "landcover", filter: ["all", poly, ["match", ["get", "class"], ["wood", "grass"], true, false]], paint: { "fill-color": c("park") } },
+        { id: "water", type: "fill", source: "omt", "source-layer": "water", filter: ["all", poly, ["!=", ["get", "brunnel"], "tunnel"]], paint: { "fill-color": c("water") } },
+        { id: "waterway", type: "line", source: "omt", "source-layer": "waterway", filter: line, paint: { "line-color": c("water"), "line-width": 1.2 } },
+        {
+          id: "building",
+          type: "fill",
+          source: "omt",
+          "source-layer": "building",
+          minzoom: 13,
+          paint: { "fill-color": c("building"), "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14.5, 1] },
+        },
+        {
+          id: "rail",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          minzoom: 12,
+          filter: ["all", line, ["==", ["get", "class"], "rail"], ["!", ["has", "service"]]],
+          paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 18, 3], "line-dasharray": [3, 2] },
+        },
+        {
+          id: "path",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          minzoom: 15,
+          filter: roads(["path"]),
+          paint: { "line-color": c("road-edge"), "line-width": 0.8, "line-dasharray": [2, 2] },
+        },
+        {
+          id: "road-minor",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          minzoom: 11,
+          filter: roads(["minor", "service", "track"]),
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.55], ["zoom"], 12, 0.6, 15, 3, 18, 12] },
+        },
+        {
+          id: "road-major-edge",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          minzoom: 10,
+          filter: roads(["primary", "secondary", "tertiary", "trunk", "motorway"]),
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 1.5, 15, 7, 18, 22] },
+        },
+        {
+          id: "road-major",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          minzoom: 10,
+          filter: roads(["primary", "secondary", "tertiary", "trunk", "motorway"]),
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 0.8, 15, 5, 18, 18] },
+        },
+        // Everything outside 2820 is washed out, and 2820 gets a thin ink outline.
+        { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": 0.62 } },
+        { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--text"), "line-width": 1.25, "line-opacity": 0.75 } },
+        {
+          id: "road-names",
+          type: "symbol",
+          source: "omt",
+          "source-layer": "transportation_name",
+          minzoom: 14.5,
+          filter: ["all", line, ["match", ["get", "class"], ["primary", "secondary", "tertiary", "trunk", "minor"], true, false]],
+          layout: { "symbol-placement": "line", "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-letter-spacing": 0.02 },
+          paint: { "text-color": c("label"), "text-halo-color": c("land"), "text-halo-width": 1.4 },
+        },
+        {
+          id: "places",
+          type: "symbol",
+          source: "omt",
+          "source-layer": "place",
+          minzoom: 11,
+          filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town", "hamlet"], true, false],
+          layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.14, "text-max-width": 8 },
+          paint: { "text-color": c("place"), "text-halo-color": c("land"), "text-halo-width": 1.6, "text-opacity": 0.8 },
+        },
+        // The picked house: a ring in ink.
+        {
+          id: "house-ring",
+          type: "circle",
+          source: "houses",
+          filter: ["==", ["get", "sel"], 1],
+          paint: { "circle-radius": ["+", ["get", "r"], 5], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": color("--text"), "circle-stroke-width": 2 },
+        },
+        {
+          id: "houses",
+          type: "circle",
+          source: "houses",
+          paint: {
+            "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], ["+", ["get", "r"], 1.5], ["get", "r"]],
+            "circle-color": ["get", "color"],
+            "circle-stroke-color": color("--plot"),
+            "circle-stroke-width": 1.5,
+          },
+        },
+      ],
+    };
+  }
+
+  function loadLib() {
+    if (window.maplibregl) return Promise.resolve();
+    if (loadLib.p) return loadLib.p;
+    loadLib.p = new Promise((resolve, reject) => {
+      const css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = LIB_CSS;
+      document.head.append(css);
+      const s = document.createElement("script");
+      s.src = LIB_JS;
+      s.onload = () => (window.maplibregl ? resolve() : reject(new Error("no map library")));
+      s.onerror = () => reject(new Error("the map library didn't load"));
+      document.head.append(s);
+    });
+    loadLib.p.catch(() => (loadLib.p = null));
+    return loadLib.p;
+  }
+
+  function hasWebGL() {
+    try {
+      const c = document.createElement("canvas");
+      return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function mapNote(text) {
+    const n = $("map-note");
+    if (!n) return;
+    n.hidden = !text;
+    n.textContent = text || "";
+  }
+
+  function startMap() {
+    if (mapState === "loading" || mapState === "ready") return;
+    if (!hasWebGL()) {
+      mapState = "failed";
+      mapNote("This browser can't draw the map (it needs WebGL). The houses are listed under the map.");
+      return;
+    }
+    mapState = "loading";
+    loadLib()
+      .then(() => {
+        const box = $("map");
+        if (!box) return;
+        map = new maplibregl.Map({
+          container: box,
+          style: mapStyle(),
+          bounds: areaBounds(),
+          fitBoundsOptions: { padding: 28 },
+          attributionControl: false,
+          dragRotate: false,
+          pitchWithRotate: false,
+          touchPitch: false,
+          maxZoom: 18,
+          minZoom: 10,
+          cooperativeGestures: matchMedia("(pointer: coarse)").matches,
+          // Lets the download button copy the map.
+          canvasContextAttributes: { preserveDrawingBuffer: true },
+          preserveDrawingBuffer: true,
+        });
+        map.touchZoomRotate.disableRotation();
+        map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+        mapMode = document.documentElement.dataset.mode || "";
+        wireMap();
+        // Until someone moves the map, keep all of 2820 in view when the box changes size.
+        let touched = false;
+        map.on("dragstart", () => (touched = true));
+        map.on("wheel", () => (touched = true));
+        new ResizeObserver(() => {
+          if (!map) return;
+          map.resize();
+          if (!touched && !selectedId) map.fitBounds(areaBounds(), { padding: 28, duration: 0 });
+        }).observe(box);
+        mapState = "ready";
+      })
+      .catch((err) => {
+        mapState = "failed";
+        mapNote("The map couldn't load (" + err.message + "). The houses are listed under the map.");
+      });
+  }
+
+  let hoverId = null;
+  function wireMap() {
+    const tip = $("tip");
+    const setHover = (fid) => {
+      if (hoverId != null) map.setFeatureState({ source: "houses", id: hoverId }, { hover: false });
+      hoverId = fid;
+      if (fid != null) map.setFeatureState({ source: "houses", id: fid }, { hover: true });
+    };
+    map.on("mousemove", "houses", (e) => {
+      const f = e.features && e.features[0];
+      if (!f) return;
+      map.getCanvas().style.cursor = "pointer";
+      setHover(f.id);
+      const l = byId(f.properties.id);
+      tip.innerHTML = tipHtml(l);
+      tip.hidden = false;
+      const w = map.getContainer().clientWidth;
+      const x = e.point.x,
+        y = e.point.y;
+      tip.style.left = Math.min(Math.max(8, x - tip.offsetWidth / 2), w - tip.offsetWidth - 8) + "px";
+      tip.style.top = (y - tip.offsetHeight - 16 < 4 ? y + 18 : y - tip.offsetHeight - 16) + "px";
+    });
+    map.on("mouseleave", "houses", () => {
+      map.getCanvas().style.cursor = "";
+      setHover(null);
+      tip.hidden = true;
+    });
+    map.on("click", "houses", (e) => {
+      const f = e.features && e.features[0];
+      if (f) openHouse(f.properties.id, { fly: false });
+    });
+    map.on("error", (e) => {
+      // Tiles that can't load (offline): the houses still show on plain paper.
+      if (e && e.sourceId === "omt") mapNote("The street map couldn't load right now; the houses are still shown.");
+    });
+  }
+
+  function refreshMap() {
+    if (!map || mapState !== "ready") return;
+    const mode = document.documentElement.dataset.mode || "";
+    if (mode !== mapMode) {
+      mapMode = mode;
+      map.setStyle(mapStyle(), { diff: true });
+      return;
+    }
+    const src = map.getSource("houses");
+    if (src) src.setData(housesGeojson());
+  }
+
+  function fitArea() {
+    if (map) map.fitBounds(areaBounds(), { padding: 28, duration: Dash.motion && Dash.motion.reduced() ? 0 : 600 });
+  }
+
+  function tipHtml(l) {
+    const r = compute().get(l.id);
+    const res = r && r.res;
+    const status = res ? (res.ok ? '<span class="hs-up">You could buy it</span>' : '<span class="hs-down">You couldn\'t buy it</span>') : "";
+    return (
+      "<b>" + esc(l.adresse) + "</b>" +
+      "<span>" + (res ? mio(res.price) + " expected" : "Price unknown") + (l.m2 ? " · " + l.m2 + " m²" : "") + "</span>" +
+      (res && r.req ? "<span>Needs " + kr(r.req / 12) + " a month</span>" : "") +
+      status
+    );
+  }
+
+  // The list under the map: every house, for keyboards, screen readers and phones.
+  function listHtml() {
+    const r = compute();
+    return LIST()
+      .slice()
+      .sort((a, b) => (a.udbudspris || 0) - (b.udbudspris || 0))
+      .map((l) => {
+        const x = r.get(l.id);
+        const ok = x && x.res && x.res.ok;
+        return (
+          '<li><button type="button" data-house="' + esc(l.id) + '" aria-pressed="' + (l.id === selectedId) + '">' +
+          '<i class="hs-list-dot" style="background:' + houseColour(l, x) + '"></i>' +
+          '<span class="hs-list-name">' + esc(l.adresse) + "</span>" +
+          '<span class="hs-list-price">' + mio(l.udbudspris) + "</span>" +
+          '<span class="hs-list-state ' + (ok ? "hs-up" : "hs-down") + '">' + (x && x.res ? (ok ? "Can buy" : "Can't") : "") + "</span>" +
+          "</button></li>"
+        );
+      })
+      .join("");
+  }
+
+  function mapKpis() {
+    const r = compute();
+    const all = LIST().map((l) => r.get(l.id)).filter((x) => x && x.res);
+    const ok = all.filter((x) => x.res.ok).length;
+    const rows = ranked();
+    const med = median(rows.map((x) => x.req));
+    const inc = incomeYear();
+    const P = AREA().pris_2820_kr_m2.realiseret_handelspris;
+    return [
+      { label: "You could buy", value: ok + " of " + all.length, tone: ok ? "is-up" : "is-down", meta: ok === all.length ? "every house for sale passes the bank's three tests" : "houses pass the bank's three tests" },
+      { label: "Typical house needs", value: med ? kr(med / 12) : "–", meta: "a month before tax (the median house); you earn " + kr(inc / 12) },
+      { label: "Your income", value: pctTxt(M().percentil(inc, A())).replace(" percentile", ""), meta: "percentile among Danish families (" + A().indkomstfordeling.aar + ")" },
+      { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in 2820, " + quarterName(AREA().kvartaler.slice(-1)[0]) },
+    ];
+  }
+  const quarterName = (q) => String(q).replace(/(\d{4})K(\d)/, "Q$2 $1");
+
+  function updateMapPage() {
+    const page = pages.map;
+    if (!page) return;
+    const r = compute();
+    page.querySelector('[data-kpis="map"]').innerHTML = mapKpis().map(kpiHtml).join("");
+    const n = LIST().length;
+    const villas = LIST().filter((l) => /villa/i.test(l.type || "")).length;
+    $("map-sub").textContent =
+      n + " houses for sale (" + villas + " detached, " + (n - villas) + " terraced). " +
+      (state.colorBy === "price" ? "Coloured by asking price per m². " : "Coloured by whether your household passes the bank's tests. ") +
+      "Click a house for the whole calculation.";
+    $("map-legend").innerHTML = legendHtml();
+    $("list").innerHTML = listHtml();
+    refreshMap();
+    if (selectedId) renderHouse(selectedId);
+    void r;
+  }
+
+  /* ---------- The house drawer ---------- */
+
+  function openHouse(id, opts) {
+    selectedId = id;
+    const drawer = $("drawer");
+    // On phones the house is a sheet over the whole screen: it moves to the
+    // page's body so no part of the page can sit on top of it.
+    const sheet = matchMedia("(max-width: 760px)").matches;
+    const home = sheet ? document.body : $("map-wrap");
+    if (drawer.parentElement !== home) home.append(drawer);
+    renderHouse(id);
+    drawer.hidden = false;
+    requestAnimationFrame(() => drawer.classList.add("is-open"));
+    $("drawer-body").scrollTop = 0;
+    $("list").querySelectorAll("button[data-house]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.house === id)));
+    const l = byId(id);
+    $("drawer-label").textContent = l ? l.adresse : "House";
+    const phone = sheet;
+    if (map) {
+      const src = map.getSource("houses");
+      if (src) src.setData(housesGeojson());
+      // Centre the house in the part of the map the drawer doesn't cover.
+      const right = phone ? 0 : drawer.offsetWidth;
+      if (opts && opts.fly && l)
+        map.easeTo({ center: [l.lon, l.lat], zoom: Math.max(map.getZoom(), 14.5), padding: { right, left: 0, top: 0, bottom: 0 }, duration: Dash.motion && Dash.motion.reduced() ? 0 : 700 });
+    }
+    if (phone) document.body.classList.add("hs-sheet-open");
+    if (opts && opts.focus) $("drawer-close").focus({ preventScroll: true });
+  }
+
+  function closeHouse() {
+    if (!selectedId) return;
+    const back = selectedId;
+    selectedId = null;
+    const drawer = $("drawer");
+    drawer.classList.remove("is-open");
+    document.body.classList.remove("hs-sheet-open");
+    setTimeout(() => {
+      if (selectedId) return;
+      drawer.hidden = true;
+      if (drawer.parentElement !== $("map-wrap")) $("map-wrap").append(drawer);
+    }, Dash.motion && Dash.motion.reduced() ? 0 : 220);
+    $("list").querySelectorAll("button[data-house]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    if (map && map.getSource("houses")) {
+      map.getSource("houses").setData(housesGeojson());
+      map.easeTo({ padding: { right: 0, left: 0, top: 0, bottom: 0 }, duration: 0 });
+    }
+    // Back to the house's row in the list, for keyboards.
+    const btn = $("list").querySelector('[data-house="' + back + '"]');
+    if (btn && document.activeElement && document.activeElement.closest && document.activeElement.closest("#hs-drawer")) btn.focus({ preventScroll: true });
+  }
+
+  const row = (label, value, cls, note) =>
+    '<div class="hs-row' + (cls ? " " + cls : "") + '"><dt>' + label + (note ? '<small>' + note + "</small>" : "") + "</dt><dd>" + value + "</dd></div>";
+
+  function renderHouse(id) {
+    const l = byId(id);
+    const body = $("drawer-body");
+    if (!l || !body) return;
+    const x = compute().get(id);
+    const hh = household(),
+      o = loanOpts();
+    const photo = l.billede
+      ? '<img src="' + esc(l.billede) + '" alt="' + esc(l.adresse) + '" referrerpolicy="no-referrer" loading="lazy">'
+      : "";
+    const head =
+      '<div class="hs-photo">' + photo + '<span class="hs-photo-none">No photo</span></div>' +
+      '<div class="hs-house-head">' +
+      (x && x.res ? '<span class="hs-badge ' + (x.res.ok ? "is-ok" : "is-no") + '">' + (x.res.ok ? "You could buy it" : "You couldn't buy it") + "</span>" : "") +
+      '<h3 id="hs-house-title">' + esc(l.adresse) + "</h3>" +
+      '<p class="hs-house-loc">' + esc(l.postnr || "") + " " + esc(l.by || "") + " · " + typeName(l.type) + "</p></div>";
+    if (!x || !x.res) {
+      body.innerHTML = head + '<p class="hs-p">The asking price is unknown, so the house can\'t be worked out.</p>' + listingLink(l);
+      wirePhoto(body);
+      return;
+    }
+    const res = x.res,
+      C = res.checks,
+      fin = res.fin,
+      md = res.md,
+      cp = fin.costParts;
+    const kvm = l.m2 ? res.udbudspris / l.m2 : null;
+    const unknown = (val, s) => (val == null || val === "" ? "unknown" : val + (s || ""));
+    const fact = (label, value) => "<div><span>" + label + "</span><b>" + value + "</b></div>";
+    const check = (ok, label, value) =>
+      '<li class="' + (ok ? "is-ok" : "is-no") + '"><span class="hs-check-mark" aria-hidden="true">' + (ok ? "✓" : "✕") + "</span><span>" + label +
+      '</span><span class="hs-check-value">' + value + '</span><span class="visually-hidden">' + (ok ? "passes" : "fails") + "</span></li>";
+    const stress = res.stress;
+    const budgetMd = (stress || res).md;
+    let html =
+      head +
+      '<div class="hs-price"><span class="hs-big">' + mio(res.price) + '</span><span class="hs-price-note">Expected price: asking price ' + mio(l.udbudspris) +
+      " minus " + nf1.format(A().afslag.median_pct) + "%, the typical discount in 2820</span></div>" +
+      '<div class="hs-facts">' +
+      fact("Floor area", unknown(l.m2, " m²")) +
+      fact("Per m²", kvm ? num(kvm) + " kr" : "unknown") +
+      fact("Plot", l.grund_m2 ? num(l.grund_m2) + " m²" : "unknown") +
+      fact("Built", unknown(l.byggeaar)) +
+      fact("Rooms", unknown(l.vaerelser)) +
+      fact("Energy label", unknown(l.energimaerke)) +
+      fact("For sale", l.liggetid_dage != null ? num(l.liggetid_dage) + " days" : "unknown") +
+      fact("Owner costs", l.ejerudgift_md != null ? kr(l.ejerudgift_md) + "/mo" : "unknown") +
+      fact("Listed by", esc(l.kilde || "")) +
+      "</div>" +
+      '<h4 class="hs-h">The bank\'s three tests</h4><ul class="hs-checks">' +
+      check(C.udbetaling.ok, "Down payment, at least " + v(A().udbetaling.min_pct) + "%", kr(C.udbetaling.har) + " of " + kr(C.udbetaling.krav)) +
+      check(C.gaeldsfaktor.ok, "Debt is at most " + nf1.format(C.gaeldsfaktor.max) + "× income", nf2.format(C.gaeldsfaktor.vaerdi) + "×") +
+      check(C.raadighed.ok, "Money left each month", minus(kr(C.raadighed.vaerdi))) +
+      "</ul>" +
+      incomeBlock(l, x, hh, o);
+    if (!res.ok) html += gapBlock(l, res, hh, o);
+    html +=
+      '<h4 class="hs-h">Cash needed on the day</h4><dl class="hs-rows">' +
+      row("Down payment (" + v(A().udbetaling.min_pct) + "%)", kr(res.kontantbehov.udbetaling)) +
+      row("Land registry, deed", kr(cp.skoede)) +
+      row("Land registry, mortgage", kr(cp.pantRK)) +
+      (cp.pantBank ? row("Land registry, bank loan", kr(cp.pantBank)) : "") +
+      row("Mortgage fees", kr(cp.laanesagsgebyr + cp.afregningsprovision)) +
+      row("Total", kr(res.kontantbehov.ialt), "is-total") +
+      "</dl>" +
+      '<p class="hs-fine">The bond price loss (' + kr(fin.kurstab) + ") is added to the loans. Costs your equity doesn't cover are borrowed from the bank in the model.</p>" +
+      '<h4 class="hs-h">Loans</h4><dl class="hs-rows">' +
+      row("Mortgage, " + loanName(fin.loanSpec) + ", " + fin.loanSpec.years + " years", kr(fin.H), "", nf1.format((fin.H / res.price) * 100) + "% of the price · bond price " + nf2.format(fin.loanSpec.kurs)) +
+      row("Bank loan, " + nf2.format(v(A().bank.rente_pct)) + "%, " + v(A().bank.loebetid_aar) + " years", kr(fin.B)) +
+      (hh.anden ? row("Other debt", kr(hh.anden)) : "") +
+      row("All debt", kr(C.gaeldsfaktor.gaeld), "is-total", nf2.format(C.gaeldsfaktor.vaerdi) + "× your income") +
+      "</dl>" +
+      '<h4 class="hs-h">Cost of living there, a month</h4><dl class="hs-rows">' +
+      row("Mortgage, interest and repayment", kr(md.rkYdelse)) +
+      row("Mortgage fee (bidrag)", kr(md.bidragMd)) +
+      (fin.B ? row("Bank loan, interest and repayment", kr(md.bankYdelse)) : "") +
+      row(
+        md.ejerudgiftKilde === "annonce" ? "Owner costs from the listing" : "Property taxes and insurance (worked out)",
+        kr(md.ejerudgift),
+        "",
+        md.ejerudgiftKilde === "annonce" ? "property taxes, insurance and more" : "property value tax " + kr(md.skatter.ejendomsvaerdiskat / 12) + ", land tax " + kr(md.skatter.grundskyld / 12)
+      ) +
+      row("Upkeep (estimate)", l.m2 ? kr(md.vedligehold) : "unknown") +
+      row("Before tax", kr(md.boligFoerSkat), "is-total") +
+      row("Interest tax deduction", "−" + kr(md.rentefradragMd)) +
+      row("After tax", kr(md.boligEfterSkat), "is-total") +
+      "</dl>" +
+      (stress ? '<p class="hs-fine">Stress test (God skik § 21): the budget is tested as if the loan were a 30-year fixed loan, which costs ' + kr(stress.md.boligFoerSkat) + " a month before tax.</p>" : "") +
+      '<h4 class="hs-h">Money left each month</h4><dl class="hs-rows">' +
+      row("Take-home pay after tax and deduction", kr(budgetMd.nettoMd)) +
+      row("− Housing before tax" + (stress ? " (stress test)" : ""), kr(budgetMd.boligFoerSkat)) +
+      (hh.anden ? row("− Payment on other debt (estimate)", kr(budgetMd.andenYdelse)) : "") +
+      row("− Standard budget (" + v(A().raadighed.antal_voksne) + " adults, " + children(hh.boern) + ")", kr(C.raadighed.budget)) +
+      row("Left over", minus(kr(C.raadighed.vaerdi)), "is-total " + (C.raadighed.ok ? "is-ok" : "is-no")) +
+      "</dl>" +
+      listingLink(l) +
+      '<p class="hs-fine">A guide, not financial advice. Ask your bank.</p>';
+    body.innerHTML = html;
+    wirePhoto(body);
+  }
+
+  function wirePhoto(body) {
+    const img = body.querySelector(".hs-photo img");
+    if (!img) return body.querySelector(".hs-photo").classList.add("is-empty");
+    img.addEventListener("error", () => body.querySelector(".hs-photo").classList.add("is-empty"), { once: true });
+  }
+
+  const listingLink = (l) => (l.url ? '<a class="hs-listing" href="' + esc(l.url) + '" target="_blank" rel="noopener">See the listing ↗</a>' : "");
+
+  // What income the house needs, test by test, and where that sits among Danish families.
+  function incomeBlock(l, x, hh, o) {
+    const res = x.res,
+      C = res.checks,
+      K = x.K;
+    const cur = res.indkomstAar;
+    if (K.samlet == null) return '<p class="hs-p">Debt and budget can\'t be met with income alone.</p>';
+    const req = K.samlet,
+      md = (y) => y / 12;
+    const incomeOk = C.gaeldsfaktor.ok && C.raadighed.ok;
+    const diff = Math.abs(Math.round(md(cur - req) / 100) * 100);
+    const top = (Math.max(cur, K.gaeldsfaktor, K.raadighed) / 12) * 1.12;
+    const step = top > 200000 ? 50000 : top > 80000 ? 20000 : 10000;
+    const maxV = Math.ceil(top / step) * step;
+    const pc = (y) => Math.min(100, (md(y) / maxV) * 100).toFixed(2) + "%";
+    const bar = (key, label, ok) =>
+      '<div class="hs-need ' + (ok ? "is-ok" : "is-no") + '"><span class="hs-need-label">' + label + (K.afgoerende === key ? " <em>decides</em>" : "") + "</span>" +
+      '<span class="hs-need-track"><span class="hs-need-bar" style="width:' + pc(K[key]) + '"></span><span class="hs-need-you" style="left:' + pc(cur) + '"></span></span>' +
+      '<span class="hs-need-value">' + num(md(K[key])) + "</span></div>";
+    const pCur = M().percentil(cur, A()),
+      pReq = M().percentil(req, A());
+    const share = 100 - pReq;
+    const anchor = (pp) => (pp < 15 ? "is-start" : pp > 85 ? "is-end" : "");
+    const cells = Array.from({ length: 100 }, (_, i) => '<i class="' + (i + 1 > pReq ? "is-enough" : "") + '"></i>').join("");
+    return (
+      '<h4 class="hs-h">Income it needs</h4>' +
+      '<div class="hs-needs-head"><div><span class="hs-big hs-mid">' + kr(md(req)) + '</span><span class="hs-price-note">a month before tax, for the household (' + mio(req) + " a year). You earn " + kr(md(cur)) + ".</span></div>" +
+      '<span class="hs-pill ' + (incomeOk ? "is-ok" : "is-no") + '">' + (incomeOk ? (diff ? kr(diff) + " over" : "Just enough") : kr(diff) + " short") + "</span></div>" +
+      '<div class="hs-needs" role="img" aria-label="The debt test needs ' + kr(md(K.gaeldsfaktor)) + " a month, the budget test " + kr(md(K.raadighed)) + ". You earn " + kr(md(cur)) + '.">' +
+      bar("gaeldsfaktor", "Debt test", C.gaeldsfaktor.ok) +
+      bar("raadighed", "Budget test" + (res.stress ? ", stress-tested" : ""), C.raadighed.ok) +
+      '<div class="hs-need-axis"><span></span><span class="hs-need-scale"><span' + (md(cur) / maxV < 0.15 ? ' class="is-hidden"' : "") + ">0</span>" +
+      '<span class="hs-need-me" style="left:' + pc(cur) + '">▲ You</span><span' + (md(cur) / maxV > 0.7 ? ' class="is-hidden"' : "") + ">" + num(maxV) + "</span></span><span>kr/mo</span></div>" +
+      "</div>" +
+      '<p class="hs-fine">The down payment (' + kr(C.udbetaling.krav) + ") doesn't depend on income, only on equity or savings.</p>" +
+      '<div class="hs-strip" role="img" aria-label="The house needs an income at the ' + pctTxt(pReq) + ". You are at the " + pctTxt(pCur) + '.">' +
+      '<span class="hs-strip-mark is-you ' + anchor(pCur) + '" style="left:' + pCur.toFixed(2) + '%">You · ' + pctTxt(pCur) + "</span>" +
+      '<span class="hs-strip-cells">' + cells + "</span>" +
+      '<span class="hs-strip-mark is-need ' + anchor(pReq) + '" style="left:' + pReq.toFixed(2) + '%">Needed · ' + pctTxt(pReq) + "</span></div>" +
+      '<p class="hs-p">Each box is 1% of Danish families, poorest on the left. The green ones earn enough for this house: <b>' +
+      (share < 1 ? "under 1" : "about " + num(share)) + " in 100</b>.</p>"
+    );
+  }
+
+  function gapBlock(l, res, hh, o) {
+    const C = res.checks,
+      fails = [];
+    if (!C.udbetaling.ok) fails.push("down payment");
+    if (!C.gaeldsfaktor.ok) fails.push("debt");
+    if (!C.raadighed.ok) fails.push("budget");
+    const cur = res.indkomstAar;
+    const incomeFails = !C.gaeldsfaktor.ok || !C.raadighed.ok;
+    const req = incomeFails ? M().kraevetIndkomst(l, hh, o, A()) : cur;
+    const extra = M().kraevetFrivaerdi(l, hh, o, A());
+    let s = '<div class="hs-gap"><p>Fails on: <b>' + fails.join(", ") + "</b></p>";
+    if (incomeFails && req != null) s += "<p>You'd need <b>" + kr((req - cur) / 12) + " more a month</b> before tax (" + kr(req - cur) + " a year), " + kr(req / 12) + " a month in all.</p>";
+    else if (incomeFails) s += "<p>Debt and budget can't be met with income alone.</p>";
+    if (!C.udbetaling.ok) s += "<p>The down payment is <b>" + kr(C.udbetaling.mangler) + "</b> short. Income can't fix that, only equity or savings.</p>";
+    if (extra != null) s += "<p>" + (incomeFails ? "Or" : "Fix:") + " <b>" + kr(extra) + " more equity</b> with the same income.</p>";
+    else s += "<p>More equity alone can't fix it at your income.</p>";
+    return s + "</div>";
+  }
+
+  function wireMapPage(page) {
+    wireSettings(page.querySelector(".hs-settings"), onHouseholdChange);
+    page.querySelector('[data-seg="colorBy"]').addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-value]");
+      if (!b || b.dataset.value === state.colorBy) return;
+      state.colorBy = b.dataset.value;
+      save();
+      b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      updateMapPage();
+    });
+    page.querySelector(".hs-map-buttons").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-zoom]");
+      if (!b || !map) return;
+      if (b.dataset.zoom === "in") map.zoomIn();
+      else if (b.dataset.zoom === "out") map.zoomOut();
+      else fitArea();
+    });
+    $("list").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-house]");
+      if (b) openHouse(b.dataset.house, { fly: true, focus: e.detail === 0 });
+    });
+    $("drawer-close").addEventListener("click", closeHouse);
+    // Leaving the page (another tab or topic hides it): close a house that
+    // is open as a sheet on a phone, since that sheet sits outside the page.
+    new ResizeObserver(() => {
+      if (!$("map-wrap").getClientRects().length && $("drawer").parentElement === document.body) closeHouse();
+    }).observe($("map-wrap"));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && selectedId && currentTopic === TABS.map) closeHouse();
+    });
+  }
+
+  /* ---------- Page 2: who can buy ---------- */
+
+  const charts = new Map();
+  function destroyCharts() {
+    charts.forEach((c) => c.destroy());
+    charts.clear();
+  }
+
+  function incomePageHtml() {
+    return `
+      <div class="sg-page hs-page">
+        ${introHtml(
+          `How much a household must earn before tax to buy each house in 2820, worked out with your equity, children and loan from the
+          panel on the right. A Danish bank lends at most about four times a household's income and wants money left over each month, so
+          the price sets the income. Few families earn that much.`
+        )}
+        <div class="kpis wt-kpis" data-kpis="income" aria-live="polite"></div>
+        <div class="hs-layout">
+          <div class="hs-col">
+            <section class="card sg-card" aria-labelledby="hs-need-title">
+              <div class="card-head"><div class="card-title">
+                <h2 id="hs-need-title">Income each house needs</h2>
+                <p class="card-sub" id="hs-need-sub"></p>
+              </div></div>
+              <p class="chart-legend wt-legend" id="hs-need-legend"></p>
+              <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each house for sale needs, from the cheapest need to the highest, with your income as a line"></canvas></div>
+              ${sourceHtml([SRC.listings, SRC.model, SRC.dst], "Click a bar to open the house on the map.", true)}
+            </section>
+            <section class="card sg-card" aria-labelledby="hs-young-title">
+              <div class="card-head"><div class="card-title">
+                <h2 id="hs-young-title">25 to 39-year-olds who could buy</h2>
+                <p class="card-sub">Share of Danes aged 25–39 who earn at least half of what each house needs, so they could buy it with a partner who earns the same.</p>
+              </div></div>
+              <div class="hs-bars" id="hs-young"></div>
+              ${sourceHtml([SRC.young], "There are no family incomes by age, so each person counts if they earn half of the household's need. Above 750,000 kr a year the spread is an estimate.", true)}
+            </section>
+            <section class="card sg-card" aria-labelledby="hs-then-title">
+              <div class="card-head"><div class="card-title">
+                <h2 id="hs-then-title">2000 against now</h2>
+                <p class="card-sub" id="hs-then-sub"></p>
+              </div></div>
+              <div class="hs-pairs" id="hs-then"></div>
+              ${sourceHtml([{ text: "Finans Danmark BM011" }, { text: "Danmarks Statistik INDKF122 and INDKP221 (2000 and 2025)" }], "Kroner of each year (not adjusted for inflation). A typical house = the median floor area of the houses on the map × the average sale price per m². Loan = 95% of the price, income needed = loan ÷ 4. The debt limit of 4 is a newer rule, used here only as the same yardstick both years; interest, tax and budgets are left out.", true)}
+            </section>
+          </div>
+          ${settingsHtml("income")}
+        </div>
+      </div>`;
+  }
+
+  function incomeKpis() {
+    const rows = ranked();
+    const med = median(rows.map((x) => x.req));
+    const pMed = M().percentil(med, A());
+    const share = 100 - pMed;
+    const can = rows.filter((x) => x.res.ok).length;
+    const young = AREA().personer_25_39["2025"];
+    const y = M().antalOver(med / 2, young);
+    const gf = rows.filter((x) => x.decisive === "gaeldsfaktor").length;
+    return [
+      { label: "Median house needs", value: kr(med / 12), meta: "a month before tax (" + mio(med) + " a year)" },
+      { label: "Families who earn that", value: (share < 1 ? "<1" : num(share)) + " in 100", tone: "is-down", meta: "the " + pctTxt(pMed) + " of Danish families" },
+      { label: "25–39s who could buy it", value: pctS(y.pct), meta: people(y.antal) + " people, with a partner on the same pay" },
+      {
+        label: "Held back by the debt limit",
+        value: gf + " of " + rows.length,
+        meta: gf === rows.length ? "houses: the 4× income limit, not the monthly budget, sets the income" : "houses; for the rest the monthly budget sets the income",
+      },
+    ];
+  }
+
+  function drawNeed(animate) {
+    const p = Dash.chartTheme();
+    const rows = ranked();
+    const cur = incomeYear() / 12;
+    const up = color("--up"),
+      down = color("--down");
+    const can = rows.filter((x) => x.res.ok).length;
+    $("need-sub").textContent =
+      rows.length + " houses, sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.";
+    $("need-legend").innerHTML =
+      '<span><i class="wt-swatch" style="background:' + up + '"></i>You could buy it</span>' +
+      '<span><i class="wt-swatch" style="background:' + down + '"></i>You couldn\'t</span>' +
+      '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + p.text + '" stroke-width="2"/></svg>Your income</span>';
+    const canvas = $("need-canvas");
+    const labels = rows.map((x) => x.l.adresse);
+    const data = rows.map((x) => Math.round(x.req / 12));
+    const fmtK = (val) => nf.format(val / 1000) + "k";
+    const youLine = {
+      id: "hsYou",
+      afterDatasetsDraw(chart) {
+        const y = chart.scales.y.getPixelForValue(cur);
+        const { left, right, top } = chart.chartArea;
+        if (y < top) return;
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.strokeStyle = p.text;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+        ctx.stroke();
+        ctx.font = "600 12px " + Dash.chartFont().family;
+        ctx.fillStyle = p.text;
+        ctx.textAlign = "left";
+        const label = "You: " + kr(cur) + " a month";
+        const w = ctx.measureText(label).width;
+        ctx.fillStyle = Dash.cssColor("--plot") || p.surface;
+        ctx.fillRect(left + 6, y - 20, w + 8, 16);
+        ctx.fillStyle = p.text;
+        ctx.fillText(label, left + 10, y - 7);
+        ctx.restore();
+      },
+    };
+    const ticks = { color: p.textSecondary, font: Dash.chartNumberFont() };
+    const chart = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Income needed",
+            data,
+            backgroundColor: rows.map((x) => (x.res.ok ? up : down)),
+            hoverBackgroundColor: rows.map((x) => Dash.withAlpha(x.res.ok ? up : down, 0.75)),
+            borderWidth: 0,
+            categoryPercentage: 0.86,
+            barPercentage: 0.92,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: animate ? { duration: 600, easing: "easeOutQuart" } : false,
+        layout: { padding: { top: 8, right: 4 } },
+        onHover: (e, els) => (e.native.target.style.cursor = els.length ? "pointer" : ""),
+        onClick: (e, els) => {
+          if (!els.length) return;
+          const id = rows[els[0].index].l.id;
+          showHouseOnMap(id);
+        },
+        scales: {
+          x: { grid: { display: false }, border: { display: false }, ticks: { display: false } },
+          y: {
+            beginAtZero: true,
+            suggestedMax: cur * 1.08,
+            grid: { color: p.grid, drawTicks: false },
+            border: { display: false },
+            title: { display: true, text: "kr a month before tax", color: p.textSecondary, font: Dash.chartFont() },
+            ticks: { ...ticks, padding: 8, maxTicksLimit: 7, callback: (val) => fmtK(val) },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...Dash.chartTooltipStyle(p),
+            callbacks: {
+              title: (items) => (items.length ? rows[items[0].dataIndex].l.adresse : ""),
+              label: (item) => {
+                const r = rows[item.dataIndex];
+                return [" Needs " + kr(r.req / 12) + " a month (" + pctTxt(M().percentil(r.req, A())) + ")", " Expected price " + mio(r.res.price), " " + (r.res.ok ? "You could buy it" : "You couldn't")];
+              },
+            },
+          },
+        },
+      },
+      plugins: [youLine],
+    });
+    charts.set("need", chart);
+  }
+
+  function youngHtml() {
+    const rows = ranked();
+    if (!rows.length) return "";
+    const P = AREA().personer_25_39["2025"];
+    const mid = rows[Math.floor((rows.length - 1) / 2)];
+    const items = [
+      ["Cheapest house", rows[0]],
+      ["Median house", mid],
+      ["Most expensive", rows[rows.length - 1]],
+    ].map(([label, r]) => ({ label, r, ...M().antalOver(r.req / 2, P) }));
+    const max = Math.max(...items.map((x) => x.pct), 1);
+    return (
+      items
+        .map(
+          (x) =>
+            '<div class="hs-bar-row"><span class="hs-bar-name">' + x.label + "<small>" + mio(x.r.res.price) + " · needs " + kr(x.r.req / 12) + "/mo</small></span>" +
+            '<span class="hs-bar-track"><span style="width:' + ((x.pct / max) * 100).toFixed(1) + '%"></span></span>' +
+            '<span class="hs-bar-value">' + pctS(x.pct) + "<small>" + people(x.antal) + "</small></span></div>"
+        )
+        .join("") +
+      '<p class="hs-p">Of ' + nf.format(P.i_alt) + " Danes aged 25–39, " + people(items[1].antal) + " (" + pctS(items[1].pct) + ") could buy the median house with a partner who earns the same.</p>"
+    );
+  }
+
+  function thenHtml() {
+    const Y = AREA().aar2000,
+      P = AREA().personer_25_39;
+    const m2v = LIST().map((l) => l.m2).filter(Boolean).sort((a, b) => a - b);
+    const m2 = m2v.length ? m2v[Math.floor((m2v.length - 1) / 2)] : 150;
+    const gf = v(A().gaeldsfaktor.max),
+      loan = 1 - v(A().udbetaling.min_pct) / 100;
+    const medianOf = (Dd) => {
+      let lo = 0,
+        hi = 2e7;
+      for (let i = 0; i < 60; i++) {
+        const m = (lo + hi) / 2;
+        if (M().antalUnder(m, Dd) < Dd.i_alt / 2) lo = m;
+        else hi = m;
+      }
+      return lo;
+    };
+    const calc = (kvm, F, Pp) => {
+      const pris = kvm * m2,
+        req = (pris * loan) / gf,
+        pct = M().percentil(req, A(), F),
+        med = medianOf(F);
+      return { kvm, pris, req, pct, share: 100 - pct, med, years: pris / med, young: M().antalOver(req / 2, Pp) };
+    };
+    const o = calc(avg(Y.pris_2820_kr_m2.vaerdier), Y.familieindkomst, P["2000"]);
+    const n = calc(avg(AREA().pris_2820_kr_m2.realiseret_handelspris.slice(-4)), A().indkomstfordeling, P["2025"]);
+    const x = (a, b) => nf1.format(b / a) + "×";
+    $("then-sub").textContent =
+      "A typical " + m2 + " m² house in 2820 cost about " + mio(o.pris) + " in 2000 and " + mio(n.pris) + " now. Prices rose " + x(o.pris, n.pris) +
+      ", family incomes " + x(o.med, n.med) + ".";
+    const pair = (label, delta, a, b, fmt) => {
+      const mx = Math.max(a, b) || 1;
+      return (
+        '<div class="hs-pair"><div class="hs-pair-head"><span>' + label + "</span><b>" + delta + "</b></div>" +
+        '<div class="hs-pair-bar is-then"><span class="hs-pair-year">2000</span><span class="hs-bar-track"><span style="width:' + ((a / mx) * 100).toFixed(1) + '%"></span></span><span class="hs-pair-value">' + fmt(a) + "</span></div>" +
+        '<div class="hs-pair-bar is-now"><span class="hs-pair-year">Now</span><span class="hs-bar-track"><span style="width:' + ((b / mx) * 100).toFixed(1) + '%"></span></span><span class="hs-pair-value">' + fmt(b) + "</span></div></div>"
+      );
+    };
+    return (
+      pair("Price of a typical house", x(o.pris, n.pris), o.pris, n.pris, mio) +
+      pair("Income it needs", x(o.req, n.req), o.req / 12, n.req / 12, (val) => kr(val) + "/mo") +
+      pair("Median family income", x(o.med, n.med), o.med, n.med, (val) => kr(val) + "/yr") +
+      pair("House price in years of median income", nf1.format(o.years) + " → " + nf1.format(n.years) + " years", o.years, n.years, (val) => nf1.format(val) + " yrs") +
+      pair("Families who could buy it", num(o.share) + " → " + nf1.format(n.share) + " in 100", o.share, n.share, pctS) +
+      pair("25–39s who could buy it", people(o.young.antal) + " → " + people(n.young.antal), o.young.pct, n.young.pct, pctS)
+    );
+  }
+
+  function updateIncomePage(animate) {
+    const page = pages.income;
+    if (!page) return;
+    page.querySelector('[data-kpis="income"]').innerHTML = incomeKpis().map(kpiHtml).join("");
+    destroyCharts();
+    drawNeed(animate);
+    $("young").innerHTML = youngHtml();
+    $("then").innerHTML = thenHtml();
+  }
+
+  function showHouseOnMap(id) {
+    selectedId = id;
+    if (Dash.goToTopic) Dash.goToTopic(TABS.map);
+  }
+
+  /* ---------- Page 3: prices and market ---------- */
+
+  function marketPageHtml() {
+    return `
+      <div class="sg-page hs-page">
+        ${introHtml(
+          `What houses actually sell for in 2820 Gentofte, against nearby areas and the whole of Denmark, and how the market is moving.
+          Prices are for detached and terraced houses, in kroner per square metre of floor area.`
+        )}
+        <div class="kpis wt-kpis" data-kpis="market" aria-live="polite"></div>
+        <div class="sg-charts hs-charts">
+          <section class="card sg-card" aria-labelledby="hs-areas-title">
+            <div class="card-head"><div class="card-title">
+              <h2 id="hs-areas-title">Sale price per m²</h2>
+              <p class="card-sub">Average price per m² in house sales each quarter, 2820 against its neighbours, the Capital Region and Denmark.</p>
+            </div></div>
+            <div class="sg-chart" style="--sg-h:360px"><canvas id="hs-areas-canvas" role="img" aria-label="Sale price per m² by quarter in 2820 Gentofte, Gentofte municipality, Lyngby-Taarbæk, Gladsaxe, the Capital Region and Denmark"></canvas></div>
+            ${sourceHtml([SRC.fd], "Period: " + quarterName(AREA().kvartaler[0]) + " to " + quarterName(AREA().kvartaler.slice(-1)[0]) + ". Quarterly numbers jump around, so the headline numbers use averages of four quarters.")}
+          </section>
+          <section class="card sg-card" aria-labelledby="hs-discount-title">
+            <div class="card-head"><div class="card-title">
+              <h2 id="hs-discount-title">Asking price and sale price in 2820</h2>
+              <p class="card-sub">First asking price, last asking price and the price houses sold at, per m². The gap is the discount buyers get.</p>
+            </div></div>
+            <p class="chart-legend wt-legend" id="hs-discount-legend"></p>
+            <div class="sg-chart" style="--sg-h:320px"><canvas id="hs-discount-canvas" role="img" aria-label="First asking price, last asking price and sale price per m² in 2820 by quarter"></canvas></div>
+            ${sourceHtml([{ text: "Finans Danmark BM011 (2820 Gentofte, houses)", url: SRC.fd.url }], "Period: " + quarterName(AREA().kvartaler[0]) + " to " + quarterName(AREA().kvartaler.slice(-1)[0]) + ".")}
+          </section>
+          <section class="card sg-card" aria-labelledby="hs-speed-title">
+            <div class="card-head"><div class="card-title">
+              <h2 id="hs-speed-title">How fast houses sell</h2>
+              <p class="card-sub">Average days from first listing to sale in 2820, each quarter.</p>
+            </div></div>
+            <div class="sg-chart" style="--sg-h:320px"><canvas id="hs-speed-canvas" role="img" aria-label="Average selling time in days in 2820 by quarter"></canvas></div>
+            ${sourceHtml([SRC.fdMarket], "Period: " + quarterName(AREA().kvartaler[0]) + " to " + quarterName(AREA().kvartaler.slice(-1)[0]) + ".")}
+          </section>
+          <section class="card sg-card" aria-labelledby="hs-stock-title">
+            <div class="card-head"><div class="card-title">
+              <h2 id="hs-stock-title">The houses on the map</h2>
+              <p class="card-sub" id="hs-stock-sub"></p>
+            </div></div>
+            <div class="hs-facts hs-facts-wide" id="hs-stock"></div>
+            <div class="hs-energy" id="hs-energy" role="img"></div>
+            <p class="chart-legend wt-legend hs-energy-key" id="hs-energy-key"></p>
+            <p class="hs-p" id="hs-stock-note"></p>
+            ${sourceHtml([SRC.listings, { text: "Finans Danmark BM011", url: SRC.fd.url }])}
+          </section>
+        </div>
+      </div>`;
+  }
+
+  function marketKpis() {
+    const P = AREA().pris_2820_kr_m2.realiseret_handelspris,
+      S = AREA().sammenligning_realiseret_kr_m2;
+    const lvl = (a) => avg(a.slice(-4)),
+      gr = (a) => (avg(a.slice(-4)) / avg(a.slice(0, 4)) - 1) * 100;
+    const B = AREA().bevaegelser_2820;
+    const sold = B.solgte.reduce((a, b) => a + b, 0),
+      forSale = B.til_salg_ultimo[B.til_salg_ultimo.length - 1];
+    const T = AREA().salgstid_2820_dage.vaerdier;
+    return [
+      { label: "Sale price, last year", value: num(lvl(P)) + " kr/m²", meta: nf1.format(lvl(P) / lvl(S["Hele landet"])) + "× the average for Denmark" },
+      { label: "Up in two years", value: signed(gr(P)), tone: gr(P) >= 0 ? "is-up" : "is-down", meta: "Denmark " + signed(gr(S["Hele landet"])) + ", the Capital Region " + signed(gr(S["Region Hovedstaden"])) },
+      { label: "Selling time", value: num(avg(T.slice(-4))) + " days", meta: "down from " + num(avg(T.slice(0, 4))) + " days two years before" },
+      { label: "Months of supply", value: nf1.format(forSale / (sold / 12)), meta: forSale + " houses for sale, " + sold + " sold in the last year" },
+    ];
+  }
+
+  // Writes each line's name and newest value at its end.
+  const endNames = {
+    id: "hsEnd",
+    afterDatasetsDraw(chart, args, o) {
+      if (!o || !o.format) return;
+      const ctx = chart.ctx,
+        a = chart.chartArea;
+      const labels = [];
+      chart.data.datasets.forEach((ds, i) => {
+        const meta = chart.getDatasetMeta(i);
+        const pt = meta.data[meta.data.length - 1];
+        if (!pt) return;
+        labels.push({ text: (ds.short || ds.label) + " " + o.format(ds.data[ds.data.length - 1]), color: ds.borderColor, bold: ds.borderWidth > 2, x: pt.x + 8, y: pt.y + 4 });
+      });
+      labels.sort((l1, l2) => l1.y - l2.y);
+      for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 14) labels[i].y = labels[i - 1].y + 14;
+      const over = labels.length ? labels[labels.length - 1].y - (a.bottom + 4) : 0;
+      if (over > 0) labels.forEach((l) => (l.y -= over));
+      ctx.save();
+      labels.forEach((l) => {
+        ctx.font = (l.bold ? "700 " : "600 ") + "12px " + Dash.chartFont().family;
+        ctx.fillStyle = l.color;
+        ctx.textAlign = "left";
+        ctx.fillText(l.text, l.x, Math.max(a.top + 6, l.y));
+      });
+      ctx.restore();
+    },
+  };
+
+  function lineChart(id, datasets, o) {
+    const p = Dash.chartTheme();
+    const Q = AREA().kvartaler;
+    const ticks = { color: p.textSecondary, font: Dash.chartNumberFont() };
+    const chart = new Chart($(id), {
+      type: "line",
+      data: { labels: Q.map(quarterName), datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: o.animate ? { duration: 700, easing: "easeOutQuart" } : false,
+        layout: { padding: { right: o.endRoom || 8, top: 6 } },
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: {
+            grid: { display: false },
+            border: { display: false },
+            ticks: { ...ticks, maxRotation: 0, autoSkip: false, callback: (val, i) => (i % 4 === 0 || i === Q.length - 1 ? quarterName(Q[i]) : "") },
+          },
+          y: {
+            beginAtZero: !!o.zero,
+            grid: { color: p.grid, drawTicks: false },
+            border: { display: false },
+            title: o.yTitle ? { display: true, text: o.yTitle, color: p.textSecondary, font: Dash.chartFont() } : undefined,
+            ticks: { ...ticks, padding: 8, maxTicksLimit: 6, callback: o.tick },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { ...Dash.chartTooltipStyle(p), itemSort: (a, b) => b.raw - a.raw, callbacks: { label: (item) => " " + item.dataset.label + ": " + o.format(item.raw) } },
+          hsEnd: o.endRoom ? { format: o.endFormat || o.format } : null,
+        },
+      },
+      plugins: [endNames],
+    });
+    charts.set(id, chart);
+  }
+
+  const lineSet = (label, data, c, width, short, dash) => ({
+    label,
+    short,
+    data,
+    borderColor: c,
+    backgroundColor: c,
+    borderWidth: width || 2,
+    borderDash: dash,
+    pointRadius: 0,
+    pointHoverRadius: 4,
+    tension: 0,
+  });
+
+  function updateMarketPage(animate) {
+    const page = pages.market;
+    if (!page) return;
+    page.querySelector('[data-kpis="market"]').innerHTML = marketKpis().map(kpiHtml).join("");
+    destroyCharts();
+    const P = AREA().pris_2820_kr_m2,
+      S = AREA().sammenligning_realiseret_kr_m2;
+    const k = (val) => nf.format(Math.round(val / 1000)) + "k";
+    lineChart(
+      "areas-canvas",
+      [
+        lineSet("2820 Gentofte", P.realiseret_handelspris, color("--c1"), 3, "2820"),
+        lineSet("Gentofte municipality", S["Gentofte Kommune"], color("--c2"), 1.75, "Gentofte"),
+        lineSet("Lyngby-Taarbæk", S["Lyngby-Taarbæk"], color("--c3"), 1.75, "Lyngby"),
+        lineSet("Gladsaxe", S["Gladsaxe"], color("--c5"), 1.75, "Gladsaxe"),
+        lineSet("Capital Region", S["Region Hovedstaden"], color("--series-6"), 1.75, "Capital Region"),
+        lineSet("Denmark", S["Hele landet"], color("--series-8"), 1.75, "Denmark"),
+      ],
+      { animate, zero: true, format: (val) => num(val) + " kr/m²", endFormat: k, tick: (val) => k(val), endRoom: 132, yTitle: "kr per m²" }
+    );
+    $("discount-legend").innerHTML = [
+      ["First asking price", color("--series-8"), "4 3"],
+      ["Last asking price", color("--c2"), ""],
+      ["Sale price", color("--c1"), ""],
+    ]
+      .map(([t, c, d]) => '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + c + '" stroke-width="2.5"' + (d ? ' stroke-dasharray="' + d + '"' : "") + "/></svg>" + t + "</span>")
+      .join("");
+    lineChart(
+      "discount-canvas",
+      [
+        lineSet("First asking price", P.foerste_udbudspris, color("--series-8"), 2, "First ask", [4, 3]),
+        lineSet("Last asking price", P.nedtagningspris, color("--c2"), 2, "Last ask"),
+        lineSet("Sale price", P.realiseret_handelspris, color("--c1"), 2.5, "Sold"),
+      ],
+      { animate, format: (val) => num(val) + " kr/m²", tick: (val) => k(val), yTitle: "kr per m²" }
+    );
+    lineChart("speed-canvas", [lineSet("Selling time", AREA().salgstid_2820_dage.vaerdier, color("--c1"), 2.5, "")], {
+      animate,
+      zero: true,
+      format: (val) => num(val) + " days",
+      tick: (val) => String(val),
+      yTitle: "days",
+    });
+    stockHtml();
+  }
+
+  function stockHtml() {
+    const L = LIST(),
+      N = L.length;
+    const kvm = median(L.filter((l) => l.m2).map((l) => l.udbudspris / l.m2));
+    const yrs = L.map((l) => l.byggeaar).filter(Boolean),
+      old = yrs.filter((y) => y < 1950).length;
+    const villa = L.filter((l) => /villa/i.test(l.type || "")).length;
+    const ligg = median(L.map((l) => l.liggetid_dage));
+    const fact = (label, value, note) => "<div><span>" + label + "</span><b>" + value + "</b><small>" + note + "</small></div>";
+    $("stock-sub").textContent = N + " houses for sale on " + longDate(D().listings.meta.hentet) + ": " + villa + " detached and " + (N - villa) + " terraced. Medians unless noted.";
+    $("stock").innerHTML =
+      fact("Asking price", mio(median(L.map((l) => l.udbudspris))), "median") +
+      fact("Floor area", num(median(L.map((l) => l.m2))) + " m²", "median") +
+      fact("Asking per m²", num(kvm) + " kr", "median") +
+      fact("Built", Math.round(median(yrs)), old + " of " + yrs.length + " before 1950") +
+      fact("Owner costs", kr(median(L.map((l) => l.ejerudgift_md))), "a month") +
+      fact("For sale for", num(ligg) + " days", "so far");
+    const labels = ["A", "B", "C", "D", "E", "F", "G"];
+    const cnt = labels.map((x) => L.filter((l) => (l.energimaerke || "")[0] === x).length);
+    const known = cnt.reduce((a, b) => a + b, 0),
+      bad = cnt.slice(3).reduce((a, b) => a + b, 0);
+    const energy = $("energy");
+    energy.setAttribute("aria-label", "Energy labels: " + labels.map((x, i) => x + " " + cnt[i]).join(", "));
+    energy.innerHTML = labels
+      .map((x, i) => (cnt[i] ? '<span style="flex:' + cnt[i] + ";background:var(--energy-" + x.toLowerCase() + ')" title="' + x + ": " + cnt[i] + ' houses">' + x + (cnt[i] >= 3 ? " " + cnt[i] : "") + "</span>" : ""))
+      .join("");
+    $("energy-key").textContent = "Energy labels, A best: " + labels.map((x, i) => x + " " + cnt[i]).join(" · ");
+    const last = AREA().pris_2820_kr_m2.realiseret_handelspris.slice(-1)[0];
+    $("stock-note").textContent =
+      bad + " of " + known + " houses have energy label D or worse, and " + old + " of " + yrs.length + " were built before 1950, so expect costs for insulation and heating on top of the price. " +
+      "The houses for sale now ask a median " + num(kvm) + " kr/m², while sales in " + quarterName(AREA().kvartaler.slice(-1)[0]) + " averaged " + num(last) +
+      " kr/m². That gap is bigger than the usual discount, which suggests the priciest houses stay on the market longest.";
+  }
+
+  /* ---------- Drawing the pages ---------- */
+
+  // $("x") finds #hs-x inside this module's pages.
+  function $(id) {
+    return document.getElementById("hs-" + id);
+  }
+
+  function onHouseholdChange() {
+    compute();
+    // Keep both household panels in step.
+    Object.values(pages).forEach((pg) => syncSettings(pg.querySelector(".hs-settings")));
+    if (currentTopic === TABS.map) updateMapPage();
+    else if (currentTopic === TABS.income) updateIncomePage(false);
+    if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === currentTopic));
+  }
+
+  function wireTabLinks(page) {
+    page.querySelectorAll("a[data-tab]").forEach((a) =>
+      a.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !Dash.goToTopic) return;
+        e.preventDefault();
+        Dash.goToTopic(a.dataset.tab);
+      })
+    );
+  }
+
+  function page(tab) {
+    if (pages[tab]) return pages[tab];
+    const el = document.createElement("div");
+    el.className = "hs-tab";
+    el.dataset.tab = tab;
+    el.innerHTML = tab === "map" ? mapPageHtml() : tab === "income" ? incomePageHtml() : marketPageHtml();
+    root.append(el);
+    pages[tab] = el;
+    wireTabLinks(el);
+    if (tab === "map") wireMapPage(el);
+    if (tab === "income") wireSettings(el.querySelector(".hs-settings"), onHouseholdChange);
+    return el;
+  }
+
+  let lastKey = "";
+  function render(container, topicId) {
+    if (root !== container) {
+      root = container;
+      Object.keys(pages).forEach((k) => delete pages[k]);
+      container.innerHTML = "";
+      if (map) map.remove();
+      map = null;
+      mapState = "idle";
+    }
+    currentTopic = topicId;
+    const tab = topicId === TABS.income ? "income" : topicId === TABS.market ? "market" : "map";
+    const mode = document.documentElement.dataset.mode || "";
+    const key = topicId + "|" + mode;
+    const animate = !(Dash.motion && Dash.motion.reduced()) && key.split("|")[0] !== lastKey.split("|")[0];
+    lastKey = key;
+    const el = page(tab);
+    Object.values(pages).forEach((p) => (p.hidden = p !== el));
+    if (tab !== "map") document.body.classList.remove("hs-sheet-open");
+    syncSettings(el.querySelector(".hs-settings"));
+    if (tab === "map") {
+      updateMapPage();
+      startMap();
+      if (selectedId) openHouse(selectedId, { fly: true });
+    } else if (tab === "income") updateIncomePage(animate);
+    else updateMarketPage(animate);
+    if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
+  }
+
+  /* ---------- For the download button and the start page ---------- */
+
+  // The map as it is on screen, cropped to fill `box` (layout units) at `scale` pixels a unit.
+  function mapPicture(box, scale) {
+    const src = map && map.getCanvas();
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(box.w * scale));
+    canvas.height = Math.max(1, Math.round(box.h * scale));
+    const ctx = canvas.getContext("2d");
+    if (!src) return { image: canvas, w: box.w, h: box.h };
+    map.triggerRepaint && map.redraw && map.redraw();
+    const want = box.w / box.h,
+      have = src.width / src.height;
+    let sw = src.width,
+      sh = src.height;
+    if (have > want) sw = sh * want;
+    else sh = sw / want;
+    ctx.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
+    return { image: canvas, w: box.w, h: box.h };
+  }
+
+  function exportItems() {
+    if (currentTopic === TABS.map) {
+      if (!map || mapState !== "ready" || !pages.map || pages.map.hidden) return [];
+      return [
+        {
+          label: "Map",
+          build: () => ({
+            title: $("map-title").textContent,
+            subtitle: $("map-sub").textContent.replace(/ Click a house.*$/, ""),
+            legend: Array.from($("map-legend").querySelectorAll("span:not(.hs-size-key)")).map((s) => ({
+              kind: "box",
+              color: s.querySelector("circle") ? s.querySelector("circle").style.fill : "",
+              label: s.textContent.trim(),
+            })),
+            parts: [{ picture: mapPicture }],
+            source: "Estate agents' listings (9 Dec 2026); Erik's mortgage model; map © OpenFreeMap, OpenMapTiles, OpenStreetMap",
+            notes: state.colorBy === "afford" ? ["For a household earning " + kr(incomeYear() / 12) + " a month before tax, with " + kr(state.friv) + " of equity and " + children(state.kids) + "."] : [],
+            background: getComputedStyle($("map-wrap").closest(".card")).backgroundColor,
+          }),
+        },
+      ];
+    }
+    return null; // the cards: the usual card pictures (js/export.js)
+  }
+
+  // For the Economy start page: the houses as dots inside the outline of 2820.
+  function mini() {
+    const r = compute();
+    const [[x0, y0], [x1, y1]] = areaBounds();
+    const k = Math.cos((((y0 + y1) / 2) * Math.PI) / 180);
+    return {
+      ring: areaRings()[0],
+      bounds: { x0, y0, x1, y1, k },
+      houses: LIST().map((l) => ({ x: l.lon, y: l.lat, ok: !!(r.get(l.id) && r.get(l.id).res && r.get(l.id).res.ok), price: l.udbudspris })),
+      can: LIST().filter((l) => r.get(l.id) && r.get(l.id).res && r.get(l.id).res.ok).length,
+      total: LIST().length,
+      median: median(ranked().map((x) => x.req)),
+    };
+  }
+
+  Dash.housing = {
+    // Draws the page for `topicId` (one of the Housing tabs) into `container`.
+    render,
+    exportItems,
+    mapPicture,
+    mini,
+    // For tests: the household and the sums.
+    state,
+    results: compute,
+    openHouse: (id) => openHouse(id, { fly: true }),
+    map: () => map,
+  };
+})();
