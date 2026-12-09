@@ -311,6 +311,17 @@ window.Dash = window.Dash || {};
       )
       .filter(Boolean);
 
+  // Housing tabs (js/housing.js): on the Map tab the street map as it is on
+  // screen (js/housing.js crops it to the picture's shape); on the other tabs
+  // the cards with a chart, like Singularity's.
+  PAGES.housing = () => {
+    const items = Dash.housing && Dash.housing.exportItems();
+    if (items) return items;
+    return Array.from(document.querySelectorAll("#custom-view [data-view='housing'] .hs-tab:not([hidden]) .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+  };
+
   // Videos (js/videos.js): the frame on screen (the year the video is at),
   // without the video's own title and footer.
   PAGES.videos = () => {

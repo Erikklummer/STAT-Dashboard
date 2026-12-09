@@ -318,3 +318,23 @@
     grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
   }
 }
+
+/* ---------- The small map (Housing) ---------- */
+
+.ov-plot.ov-dots {
+  height: 168px;
+  margin: 6px 0 4px;
+}
+
+.ov-area-shape {
+  fill: var(--raised);
+  stroke: var(--text);
+  stroke-width: 0.5;
+  stroke-opacity: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.ov-house {
+  stroke: var(--panel);
+  stroke-width: 0.35;
+}

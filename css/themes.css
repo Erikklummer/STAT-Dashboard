@@ -30,6 +30,17 @@
      small fall, darker for a bigger one, purple for 30% or more. */
   --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#491E31; --map-5:#4B2479;
   --map-nodata:#CFCFCF; --map-nodata-bg:#EFEFED;
+  /* Street map under the Housing page (js/housing.js): quiet greys so the
+     coloured houses stand out. --basemap-outside washes out what is outside
+     the postcode. */
+  --basemap-land:#F3F3F1; --basemap-water:#D5DDE0; --basemap-park:#E4EAE3;
+  --basemap-building:#E7E7E4; --basemap-road:#FFFFFF; --basemap-road-edge:#DDDDDA;
+  --basemap-label:#8A8A86; --basemap-place:#4A4A47; --basemap-outside:#F7F7F6;
+  /* Energy labels A (best) to G, the EU label's own colours. */
+  --energy-a:#2E9E4F; --energy-b:#69B84A; --energy-c:#B5D34A; --energy-d:#E9D94A;
+  --energy-e:#F2AE3D; --energy-f:#EC7A35; --energy-g:#DC402E; --energy-ink:#1A1A1A;
+  /* Price per m² on the Housing map, cheap to dear (5 steps). */
+  --price-1:#E2BE6A; --price-2:#D68A4A; --price-3:#B9574B; --price-4:#86365E; --price-5:#4B2479;
 }
 [data-palette="juice"][data-mode="dark"] {
   color-scheme: dark;
@@ -47,6 +58,12 @@
      the biggest falls still stand out against the dark page. */
   --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#491E31; --map-5:#7446B0;
   --map-nodata:#3A403A; --map-nodata-bg:#1B1D1B;
+  --basemap-land:#1C1F1C; --basemap-water:#111517; --basemap-park:#1F2620;
+  --basemap-building:#232723; --basemap-road:#2B302B; --basemap-road-edge:#202420;
+  --basemap-label:#7E867E; --basemap-place:#B9C0B9; --basemap-outside:#141514;
+  --energy-a:#3FAE5F; --energy-b:#78C25A; --energy-c:#BBD65A; --energy-d:#E3D35A;
+  --energy-e:#EDAA4A; --energy-f:#E57F45; --energy-g:#D9513F; --energy-ink:#1A1A1A;
+  --price-1:#F0D27A; --price-2:#E89A5A; --price-3:#D8685C; --price-4:#B9579A; --price-5:#9670E0;
 }
 [data-palette="juice"] {
   --radius:0px;

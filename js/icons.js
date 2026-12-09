@@ -18,6 +18,8 @@ window.Dash = window.Dash || {};
     family:
       '<circle cx="9" cy="6.5" r="2.5"/><path d="M4.5 20v-3.5a4.5 4.5 0 0 1 9 0V20"/>' +
       '<circle cx="17" cy="11" r="2"/><path d="M14 20v-2a3 3 0 0 1 6 0v2"/>',
+    // Housing: a house with a door
+    house: '<path d="M4 10.5 12 4l8 6.5"/><path d="M6 9v11h12V9"/><path d="M10 20v-5.5h4V20"/>',
     bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/>',
     users:
       '<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/>' +

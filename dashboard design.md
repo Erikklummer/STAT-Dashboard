@@ -131,6 +131,29 @@ Fixed steps, so a colour means the same size of fall whatever year is shown.
 | `--map-above` | above replacement level | `--up` mixed 78% with `--surface` | same |
 | `--map-below` | below replacement level | `var(--map-none)` | same |
 
+### 3.5 Street map colours (Housing map)
+
+The street map under the Housing page is drawn from OpenFreeMap's tiles in
+quiet greys, so the coloured houses carry all the colour. Outside the area the
+map is washed with `--basemap-outside` at 62%, and the area gets a 1.25px ink
+outline.
+
+| Token | Used for | Light | Dark |
+| --- | --- | --- | --- |
+| `--basemap-land` | land | `#F3F3F1` | `#1C1F1C` |
+| `--basemap-water` | sea, lakes, streams | `#D5DDE0` | `#111517` |
+| `--basemap-park` | parks, woods, grass | `#E4EAE3` | `#1F2620` |
+| `--basemap-building` | buildings (from zoom 13) | `#E7E7E4` | `#232723` |
+| `--basemap-road` / `--basemap-road-edge` | roads / their edge, railways | `#FFFFFF` / `#DDDDDA` | `#2B302B` / `#202420` |
+| `--basemap-label` / `--basemap-place` | street names / area names | `#8A8A86` / `#4A4A47` | `#7E867E` / `#B9C0B9` |
+| `--basemap-outside` | wash outside the area | `#F7F7F6` | `#141514` |
+
+Houses are dots (radius 5.5–12px by asking price, 1.5px `--plot` edge):
+`--up` if the household could buy, `--down` if not; or by price per m² in five
+steps `--price-1` (ochre) to `--price-5` (purple). The picked house gets a 2px
+`--text` ring. Energy labels use `--energy-a` … `--energy-g` (the EU label's
+colours) with `--energy-ink` text.
+
 ## 4. Typography
 
 Three Google Fonts, loaded once:
@@ -272,6 +295,16 @@ in the settings panel is 11px capitals.
 
 **Tooltips and floating boxes.** `--surface` (or `--bg`) background, 1px
 `--border`, the popover shadow, square.
+
+**Map with a drawer** (Housing). The map sits in a card with square zoom
+buttons (32px, top left). Hovering a house shows the popover box; clicking it
+slides a 420px drawer in over the right of the map: a bar with the address in
+small grey capitals and a square close button, then the photo, a badge, Roboto
+Mono address, the price in Roboto Slab, a grid of facts split by hairlines, and
+money rows (name left, kroner right, 1px `--rule` between, totals bold). On
+phones the drawer is a sheet from the bottom of the screen. A household panel
+(the settings card) runs down the right with square inputs (34px, 1px
+`--border`) and a − n + stepper.
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 
