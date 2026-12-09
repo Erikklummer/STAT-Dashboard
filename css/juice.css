@@ -230,6 +230,132 @@
   border-top-color: var(--rule);
 }
 
+/* ---------- Sidebar categories (Dec 2026, Erik's ask) ----------
+ * The sidebar's top level is a few categories (Economy, Population,
+ * Technology), each with its glyph. Clicking a category opens its start page
+ * (js/overview.js) and shows its pages under it, on a thin line. The small
+ * arrow on the right shows or hides the pages without opening the start page. */
+
+[data-palette="juice"] .nav-cat + .nav-cat {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+[data-palette="juice"] .cat-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-palette="juice"] .cat-row .nav-group-label {
+  flex: 1;
+  padding: 0;
+}
+
+[data-palette="juice"] .cat-link {
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 6px 10px;
+}
+
+[data-palette="juice"] .topic-link.cat-link[aria-current="page"] {
+  padding: 6px 0 6px 10px;
+}
+
+[data-palette="juice"] .cat-link .topic-icon {
+  display: grid;
+  height: 18px;
+  color: var(--muted);
+  transition: color 150ms ease;
+}
+
+[data-palette="juice"] .cat-link .topic-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
+[data-palette="juice"] .cat-link .topic-label {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* The category you're in: its glyph darkens; on its start page it's bold too. */
+[data-palette="juice"] .nav-cat.has-current .cat-link .topic-icon {
+  color: var(--text);
+}
+
+[data-palette="juice"] .cat-toggle {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+
+[data-palette="juice"] .cat-toggle .icon {
+  width: 16px;
+  height: 16px;
+  transform: rotate(-90deg);
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+[data-palette="juice"] .nav-cat.is-open .cat-toggle .icon {
+  transform: none;
+}
+
+@media (hover: hover) {
+  [data-palette="juice"] .cat-toggle:hover {
+    color: var(--text);
+  }
+}
+
+/* The pages, folding open under the category. */
+[data-palette="juice"] .cat-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-left: 8px; /* the line runs under the middle of the glyph */
+  visibility: hidden;
+  transition: grid-template-rows 240ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear 240ms;
+}
+
+[data-palette="juice"] .nav-cat.is-open .cat-body {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+[data-palette="juice"] .cat-list {
+  min-height: 0;
+  overflow: hidden;
+  /* A thin line on the left that the green bar of the open page sits on. */
+  background: linear-gradient(var(--rule), var(--rule)) 0 0 / 1px 100% no-repeat;
+}
+
+[data-palette="juice"] .cat-list li:first-child {
+  padding-top: 2px;
+}
+
+[data-palette="juice"] .cat-list li:last-child {
+  padding-bottom: 4px;
+}
+
+[data-palette="juice"] .cat-list .topic-link,
+[data-palette="juice"] .cat-list .topic-link[aria-current="page"] {
+  margin-left: 0;
+  padding: 4px 0 4px 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-palette="juice"] .cat-body,
+  [data-palette="juice"] .nav-cat.is-open .cat-body,
+  [data-palette="juice"] .cat-toggle .icon {
+    transition: none;
+  }
+}
+
 /* Light / Dark as a two-box switch in the sidebar (js/theme.js), and the
    sources under a dotted rule at the bottom. */
 [data-palette="juice"] .view-mode {
@@ -302,6 +428,28 @@
   }
   [data-palette="juice"] .is-collapsed .nav-group + .nav-group {
     border-top-color: var(--rule);
+  }
+  /* Categories: only their glyphs, and the open one's pages as smaller glyphs. */
+  [data-palette="juice"] .is-collapsed .cat-toggle {
+    display: none;
+  }
+  [data-palette="juice"] .is-collapsed .cat-link,
+  [data-palette="juice"] .is-collapsed .topic-link.cat-link[aria-current="page"] {
+    padding: 8px 0;
+  }
+  [data-palette="juice"] .is-collapsed .cat-body {
+    margin-left: 0;
+  }
+  [data-palette="juice"] .is-collapsed .cat-list {
+    background: none;
+  }
+  [data-palette="juice"] .is-collapsed .cat-list .topic-link,
+  [data-palette="juice"] .is-collapsed .cat-list .topic-link[aria-current="page"] {
+    padding: 6px 0;
+  }
+  [data-palette="juice"] .is-collapsed .cat-list .topic-icon .icon {
+    width: 16px;
+    height: 16px;
   }
 }
 
@@ -701,6 +849,85 @@
   }
   [data-palette="juice"] .topic-link[aria-current="page"] {
     border-bottom-color: var(--fill);
+  }
+  /* Categories in one row; the open category's pages in a row under it
+     (scrolling sideways when they don't fit). */
+  [data-palette="juice"] .topic-nav {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 0 2px;
+    padding: 0 10px;
+  }
+  [data-palette="juice"] .nav-cat {
+    display: contents;
+  }
+  [data-palette="juice"] .cat-row {
+    flex: none;
+    gap: 0;
+  }
+  [data-palette="juice"] .cat-link,
+  [data-palette="juice"] .topic-link.cat-link[aria-current="page"] {
+    grid-template-columns: 14px auto;
+    gap: 5px;
+    padding: 6px 0 8px 6px;
+  }
+  [data-palette="juice"] .cat-link .topic-icon,
+  [data-palette="juice"] .cat-link .topic-icon .icon {
+    width: 14px;
+    height: 14px;
+  }
+  [data-palette="juice"] .cat-link .topic-label {
+    font-size: 0.8125rem;
+  }
+  [data-palette="juice"] .cat-toggle {
+    width: 22px;
+    height: 24px;
+    margin-right: 4px;
+  }
+  [data-palette="juice"] .cat-toggle .icon {
+    width: 14px;
+    height: 14px;
+  }
+  [data-palette="juice"] .cat-body,
+  [data-palette="juice"] .nav-cat.is-open .cat-body {
+    order: 1;
+    flex: 0 0 calc(100% + 20px);
+    display: block;
+    margin: 0 -10px;
+    border-top: 1px solid var(--rule);
+    transition: none;
+  }
+  [data-palette="juice"] .nav-cat:not(.is-open) .cat-body {
+    display: none;
+  }
+  [data-palette="juice"] .cat-list {
+    flex-direction: row;
+    gap: 2px;
+    overflow-x: auto;
+    padding: 2px 12px 0;
+    background: none;
+    scrollbar-width: none;
+  }
+  /* Very narrow phones: the categories without their glyphs, so they fit on one line. */
+  @media (max-width: 380px) {
+    [data-palette="juice"] .cat-link,
+    [data-palette="juice"] .topic-link.cat-link[aria-current="page"] {
+      grid-template-columns: auto;
+    }
+    [data-palette="juice"] .cat-link .topic-icon {
+      display: none;
+    }
+  }
+  [data-palette="juice"] .cat-list li,
+  [data-palette="juice"] .cat-list li:first-child,
+  [data-palette="juice"] .cat-list li:last-child {
+    flex: none;
+    padding: 0;
+  }
+  [data-palette="juice"] .cat-list .topic-link,
+  [data-palette="juice"] .cat-list .topic-link[aria-current="page"] {
+    padding: 6px 8px 8px;
+    font-size: 0.8125rem;
   }
   [data-palette="juice"] .content {
     padding: 0 16px 24px;

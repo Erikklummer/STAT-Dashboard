@@ -1913,5 +1913,7 @@ window.Dash = window.Dash || {};
     },
     slides: SLIDES.length,
     go: (i) => go(i),
+    // The numbers, for the small chart on the Economy start page (js/overview.js).
+    data: DATA,
   };
 })();

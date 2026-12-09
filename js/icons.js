@@ -6,7 +6,7 @@
  * light in dark mode automatically.
  *
  * To give a new topic an icon, pick one of the names below in js/config.js.
- * Spare icons for future topics: bolt, users, heart, leaf, cap.
+ * Spare icons for future topics: bolt, heart, leaf, cap.
  */
 window.Dash = window.Dash || {};
 
@@ -47,6 +47,16 @@ window.Dash = window.Dash || {};
     drop: '<path d="M12 3.5c3 4 6 7.4 6 10.8a6 6 0 0 1-12 0c0-3.4 3-6.8 6-10.8Z"/><path d="M9.2 14.5a2.9 2.9 0 0 0 2.6 2.8"/>',
     // Videos: a film frame with a play mark
     film: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7 5v14M17 5v14M3.5 9.5H7M3.5 14.5H7M17 9.5h3.5M17 14.5h3.5"/><path d="m10.5 9.5 4 2.5-4 2.5v-5Z"/>',
+    // Categories (the sidebar's top level, Dec 2026). Population uses "users".
+    // Economy: a stack of coins
+    coins:
+      '<ellipse cx="9.5" cy="6.5" rx="5.5" ry="2.5"/><path d="M4 6.5v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4"/>' +
+      '<path d="M4 10.5v4c0 1.4 2.5 2.5 5.5 2.5 1 0 2-.1 2.8-.4"/><ellipse cx="16" cy="15" rx="4.5" ry="2"/>' +
+      '<path d="M11.5 15v3c0 1.1 2 2 4.5 2s4.5-.9 4.5-2v-3"/>',
+    // Technology: a computer chip
+    chip:
+      '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5" rx=".5"/>' +
+      '<path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
     // Pre-made: a line going down
     trendDown: '<path d="M3.5 7 9.5 13l4-4 7 7"/><path d="M20.5 11v5h-5"/>',
     globe:
@@ -64,6 +74,7 @@ window.Dash = window.Dash || {};
     arrowDown: '<path d="M12 5v14"/><path d="m18 13-6 6-6-6"/>',
     flat: '<path d="M5 12h14"/>',
     chevron: '<path d="m7 10 5 5 5-5"/>',
+    arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
     sort: '<path d="m8 9 4-4 4 4"/><path d="m16 15-4 4-4-4"/>',
     play: '<path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor"/>',
     pause: '<path d="M9 6v12M15 6v12" stroke-width="2.5"/>',

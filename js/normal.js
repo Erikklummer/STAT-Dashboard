@@ -1264,6 +1264,8 @@ window.Dash = window.Dash || {};
   }
 
   Dash.normal = {
+    // The heights, for the small chart on the Population start page (js/overview.js).
+    heights: HEIGHT_DATA,
     // Draws the topic into `container` (builds it the first time).
     render(container) {
       if (!root) build(container);

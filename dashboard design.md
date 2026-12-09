@@ -207,12 +207,30 @@ There is no strict 4/8 grid; these are the values in use.
 ## 7. Components
 
 **Sidebar.** A plain column of words on the page paper with a 1px rule on its
-right. Brand "STAT" in Roboto Mono 20px bold. Topic groups have a small capital label
-and are split by 1px rules. A topic is just its name (14px); the open one is
-**bold with a 2px green bar on its left**. Hover nudges the name 3px right. No
-icons while the sidebar is wide; icons only when it is collapsed. At the bottom:
-"VIEW MODE" with a two-box Light / Dark switch, then the sources line and "© 2026"
-over a dotted rule.
+right. Brand "STAT" in Roboto Mono 20px bold. The top level is a few
+**categories** (Economy, Population, Technology; Erik, Dec 2026), split by 1px
+rules. A category row is its **glyph (18px, `--muted`, darkens to `--text` in the
+category you're in)**, its name (15px, 500) and a small **chevron button** on the
+right (16px, points right when closed, turns down when open, 200ms). Clicking the
+name opens the category's **start page**; the chevron only folds its pages open
+or shut. The open category's pages fold out under it (240ms) on a 1px `--rule`
+line that starts under the middle of the glyph; a page is just its name (14px).
+The open page is **bold with a 2px green bar** (on the line for a page, left of
+the glyph for a start page). Going to another category opens it and folds the
+others. Hover nudges a name 3px right. At the bottom: "VIEW MODE" with a two-box
+Light / Dark switch, then the sources line and "© 2026" over a dotted rule.
+
+**Category start page** (`js/overview.js`, `css/overview.css`). An intro line,
+then a grid of cards (`auto-fill, minmax(320px, 1fr)`, 18px gap; 360px on
+ultrawide), one per page in the category (or one per tab when the category has
+only one page). A card: 1px `--border` frame on `--panel`, square corners; glyph
++ page name (Roboto Mono 16px) + an arrow that nudges 3px right on hover, while
+the frame turns `--text`; the page's line in `--muted` 13px; a small SVG chart
+(112px tall, thin 1.75px lines in the series colours, grey rules with Roboto
+Mono 10px numbers on the left, first and last year under it, a dot on each
+line's newest number); a legend with each line's newest number in bold; the
+caption (what it shows + source, 11px `--muted`) and, for pages with tabs, the
+tabs as underlined links over a 1px rule. The whole card is the link.
 
 **Page header.** Roboto Mono title, a grey one-line subtitle, then a 1px rule.
 A topic with several pages has **tabs** under the title: words in 12px grey,
@@ -372,8 +390,9 @@ right, and the four KPI tiles **under** the chart.
 
 **≤1100px.** Page padding drops to 24px.
 
-**≤760px (phones).** The sidebar becomes a top bar: topics in one row that scrolls
-sideways, the open one underlined in green. View mode and footer are hidden; a
+**≤760px (phones).** The sidebar becomes a top bar: the categories in one row
+(glyph 14px, hidden under 380px) and the open category's pages in a row under it
+that scrolls sideways, the open one underlined in green; one category open at a time. View mode and footer are hidden; a
 small round light/dark switch sits top right. Everything stacks in one column:
 countries, chart, settings, numbers. Cards get 16px padding, the title 24px.
 
@@ -407,7 +426,7 @@ the design.
 - No "Auto" theme option and no palette picker. **(Erik)**
 - No raw hex colours in component CSS. **(Erik)**
 - No flat, stretched charts (keep about 2:1 or taller). **(Erik)**
-- No icons next to topic names in the wide sidebar (as in Erik's Juice mock-up).
+- No icons next to page names in the wide sidebar; only the categories have glyphs. **(Erik, Dec 2026)**
 - No rounded corners and no drop shadows on cards.
 - No second accent colour: green is the only "selected" colour.
 

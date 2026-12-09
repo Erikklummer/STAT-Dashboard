@@ -2,7 +2,7 @@
 
 A clean dashboard for comparing countries on statistics like GDP, purchasing power, prices and fertility.
 
-- **Pick a topic** in the left sidebar. Today there are four:
+- **Pick a category** in the left sidebar: **Economy**, **Population** or **Technology**, each with its glyph. Clicking a category opens its start page: a small chart of every page in it (click one to open that page). Its pages fold out under it in the sidebar; the small arrow beside a category shows them without opening the start page. Categories are the `group:` of each topic in `js/config.js`, and a category's start page is its topic with `view: "overview"` (charts in `js/overview.js`). Some of the pages:
   - **Fertility** has all its pages in one sidebar entry, as tabs under the title: **Decline map** (the first page you see) and **Standardised reference point**. A topic becomes a tab of another with `family:` and `tab:` in `js/config.js`.
   - **GDP metrics**: GDP, GDP per person, purchasing power (PPP), price level and inflation.
   - **Fertility**: fertility rate (births per woman). 2024 to 2026 come from each country's own statistics office, from the table collected by @BirthGauge (`js/data/fertility-latest.js`, about 100 countries; 2026 is only part of the year); earlier years come from the World Bank. The same table gives the map's "Latest" figures and the 2024 to 2026 years on Standardised reference point.
@@ -88,10 +88,10 @@ Because of that shared shape, the charts don't care where a number came from.
 ### Add a topic to the sidebar
 
 1. In `js/config.js`, add an entry to `Dash.TOPICS` with a name, a one-line description, an icon and the metrics it shows. There is a commented-out example (electricity prices) to copy.
-2. Pick an icon name from `js/icons.js`. Spare ones are ready: `bolt`, `users`, `heart`, `leaf`, `wallet`, `briefcase`, `cap`, `globe`.
+2. Pick an icon name from `js/icons.js`. Spare ones are ready: `bolt`, `heart`, `leaf`, `wallet`, `briefcase`, `cap`, `globe`.
 3. Add the topic's metrics to `Dash.METRICS` (see below).
 
-Topics with the same `group` are listed together under one heading. Once there are 7 or more topics, a search box appears above the list by itself.
+Topics with the same `group` are listed together under one category. A category starts with a topic with `view: "overview"` (its start page); give the new page a small chart there by adding an entry to `MINI` in `js/overview.js`. Once there are 7 or more topics, a search box appears above the list by itself.
 
 ### Add a pre-made view, or country examples to one
 
