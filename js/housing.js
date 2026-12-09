@@ -54,9 +54,15 @@ window.Dash = window.Dash || {};
   const mio = (x) => (x == null || !isFinite(x) ? "unknown" : nf2.format(x / 1e6) + "m kr");
   const minus = (s) => String(s).replace(/^-/, "−");
   const signed = (p) => (p > 0 ? "+" : p < 0 ? "−" : "±") + num(Math.abs(p)) + "%";
-  const parse = (s) => {
-    const n = parseInt(String(s).replace(/[^\d]/g, ""), 10);
-    return isNaN(n) ? 0 : n;
+  // The money fields take thousands of kroner ("40" = 40,000 kr). "42.5"
+  // and "42,5" are both 42,500 kr; a comma before three digits ("1,500")
+  // is a thousands separator.
+  const nfK = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+  const parseK = (s) => {
+    let t = String(s).replace(/\s/g, "").replace(/,(?=\d{3}(\D|$))/g, "").replace(",", ".");
+    t = t.replace(/[^\d.]/g, "");
+    const n = parseFloat(t);
+    return isNaN(n) ? 0 : Math.round(n * 1000);
   };
   const median = (a) => {
     const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y);
@@ -206,11 +212,11 @@ window.Dash = window.Dash || {};
           <span class="setting-label">Income before tax</span>
           ${seg("mode", [["split", "Each person"], ["total", "Together"]])}
           <div class="hs-split">
-            ${moneyField("hs-" + p + "-lon1", "Person 1", "kr/month", true)}
-            ${moneyField("hs-" + p + "-lon2", "Person 2", "kr/month", true)}
+            ${moneyField("hs-" + p + "-lon1", "Person 1", "1,000 kr/month", true)}
+            ${moneyField("hs-" + p + "-lon2", "Person 2", "1,000 kr/month", true)}
           </div>
           <div class="hs-total" hidden>
-            ${moneyField("hs-" + p + "-lonT", "Household", "kr/month", true)}
+            ${moneyField("hs-" + p + "-lonT", "Household", "1,000 kr/month", true)}
             <p class="setting-hint">Split 50/50 between two adults for the tax.</p>
           </div>
         </div>
@@ -224,8 +230,8 @@ window.Dash = window.Dash || {};
         </div>
         <div class="setting-group">
           <span class="setting-label">Money for the purchase</span>
-          ${moneyField("hs-" + p + "-friv", "Equity from your home, or savings", "kr")}
-          ${moneyField("hs-" + p + "-anden", "Other debt (car, student loan)", "kr")}
+          ${moneyField("hs-" + p + "-friv", "Equity from your home, or savings", "1,000 kr", true)}
+          ${moneyField("hs-" + p + "-anden", "Other debt (car, student loan)", "1,000 kr", true)}
         </div>
         <div class="setting-group">
           <span class="setting-label">Mortgage</span>
@@ -246,11 +252,8 @@ window.Dash = window.Dash || {};
     const field = (k) => panel.querySelector("#hs-" + p + "-" + k);
     ["lon1", "lon2", "lonT", "friv", "anden"].forEach((k) => {
       const el = field(k);
-      if (document.activeElement !== el) el.value = state[k] ? nf.format(state[k]) : "";
-    });
-    ["lon1", "lon2", "lonT"].forEach((k) => {
-      const h = panel.querySelector('[data-hint="hs-' + p + "-" + k + '"]');
-      if (h) h.textContent = "= " + kr(state[k] * 12) + " a year";
+      if (document.activeElement !== el) el.value = state[k] ? nfK.format(state[k] / 1000) : "";
+      hint(panel, el);
     });
     panel.querySelector(".hs-split").hidden = state.mode !== "split";
     panel.querySelector(".hs-total").hidden = state.mode !== "total";
@@ -269,6 +272,16 @@ window.Dash = window.Dash || {};
     fk.classList.toggle("is-off", state.laanetype === "fkort");
   }
 
+  // The line under a money field spells out the whole amount in kroner.
+  function hint(panel, el) {
+    const h = panel.querySelector('[data-hint="' + el.id + '"]');
+    if (!h) return;
+    const k = el.dataset.key;
+    const v = state[k];
+    if (/^lon/.test(k)) h.textContent = "= " + kr(v) + " a month, " + kr(v * 12) + " a year";
+    else h.textContent = v ? "= " + kr(v) : "";
+  }
+
   let typing = null;
   function wireSettings(panel, onChange) {
     const changed = (now) => {
@@ -279,9 +292,8 @@ window.Dash = window.Dash || {};
     };
     panel.querySelectorAll("input[data-key]").forEach((el) => {
       el.addEventListener("input", () => {
-        state[el.dataset.key] = parse(el.value);
-        const h = panel.querySelector('[data-hint="' + el.id + '"]');
-        if (h) h.textContent = "= " + kr(state[el.dataset.key] * 12) + " a year";
+        state[el.dataset.key] = parseK(el.value);
+        hint(panel, el);
         changed(false);
       });
       el.addEventListener("blur", () => syncSettings(panel));
@@ -521,9 +533,6 @@ window.Dash = window.Dash || {};
           layout: { "line-cap": "round", "line-join": "round" },
           paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 0.8, 15, 5, 18, 18] },
         },
-        // Everything outside 2820 is washed out, and 2820 gets a thin ink outline.
-        { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": 0.62 } },
-        { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--text"), "line-width": 1.25, "line-opacity": 0.75 } },
         {
           id: "road-names",
           type: "symbol",
@@ -544,6 +553,10 @@ window.Dash = window.Dash || {};
           layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.14, "text-max-width": 8 },
           paint: { "text-color": c("place"), "text-halo-color": c("land"), "text-halo-width": 1.6, "text-opacity": 0.8 },
         },
+        // Everything outside 2820 is shaded dark, names too, so the postcode
+        // stands out as the only area in play; 2820 gets a thin ink outline.
+        { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": parseFloat(color("--basemap-outside-alpha")) || 0.4 } },
+        { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--text"), "line-width": 1.5, "line-opacity": 0.85 } },
         // The picked house: a ring in ink.
         {
           id: "house-ring",
