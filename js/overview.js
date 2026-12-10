@@ -123,7 +123,7 @@ window.Dash = window.Dash || {};
       };
     },
 
-    // Housing: the houses for sale as dots inside the outline of the postcode on show (2820 or 2670),
+    // Housing: the houses for sale as dots inside the outline of the postcode on show (2820, 2730 or 2670),
     // green where the household on the Housing page could buy, red where not.
     housing() {
       const m = Dash.housing.mini();
@@ -134,7 +134,7 @@ window.Dash = window.Dash || {};
           { name: "You could buy", value: m.can + " houses", colour: "var(--up)" },
           { name: "You couldn't", value: m.total - m.can + " houses", colour: "var(--down)" },
         ],
-        caption: m.total + " houses for sale in " + m.full + ", 9 Dec 2026, for the household typed on the page. Estate agents' listings.",
+        caption: m.total + " houses for sale in " + m.full + ", " + (m.date ? new Date(m.date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "9 Dec 2026") + ", for the household typed on the page. Estate agents' listings.",
       };
     },
 

@@ -1,6 +1,6 @@
 /*
- * housing.js — the "Housing" pages: houses for sale in 2820 Gentofte or
- * 2670 Greve (a switch at the top of each page), and which of them a
+ * housing.js — the "Housing" pages: houses for sale in 2820 Gentofte,
+ * 2730 Herlev or 2670 Greve (a switch at the top of each page), and which of them a
  * household could borrow for.
  *
  * Made from Erik's own house-price map ("Kan vi låne til huset?", December
@@ -20,7 +20,7 @@
  * the right and kept in this browser only (localStorage "stat-housing").
  * The sums are Erik's mortgage model (js/housing-model.js); the numbers are
  * in js/data/housing.js (2820 and everything the areas share) and
- * js/data/housing-2670.js (Greve). The street map is MapLibre (lib/maplibre-gl.js,
+ * js/data/housing-2670.js (Greve) and js/data/housing-2730.js (Herlev). The street map is MapLibre (lib/maplibre-gl.js,
  * loaded the first time the map opens) with OpenFreeMap's free tiles, drawn
  * in the palette's own greys (the --basemap-* colours in css/themes.css).
  */
@@ -47,6 +47,8 @@ window.Dash = window.Dash || {};
       town: "Gentofte",
       full: "2820 Gentofte",
       where: "North of Copenhagen, with Vangede",
+      near: "north of Copenhagen",
+      bearing: -14,
       regionKey: "Region Hovedstaden",
       region: "the Capital Region",
       regionShort: "Capital Region",
@@ -61,6 +63,8 @@ window.Dash = window.Dash || {};
       town: "Greve",
       full: "2670 Greve",
       where: "South-west of Copenhagen, on Køge Bay",
+      near: "on Køge Bay",
+      bearing: 14,
       regionKey: "Region Sjælland",
       region: "Region Zealand",
       regionShort: "Region Zealand",
@@ -70,13 +74,33 @@ window.Dash = window.Dash || {};
         ["Ishøj", "Ishøj", "Ishøj"],
       ],
     },
+    2730: {
+      code: "2730",
+      town: "Herlev",
+      full: "2730 Herlev",
+      where: "North-west of Copenhagen, by Herlev Hospital",
+      near: "north-west of Copenhagen",
+      bearing: 12,
+      regionKey: "Region Hovedstaden",
+      region: "the Capital Region",
+      regionShort: "Capital Region",
+      compare: [
+        ["Herlev Kommune", "Herlev municipality", "Herlev"],
+        ["Ballerup", "Ballerup", "Ballerup"],
+        ["Gladsaxe", "Gladsaxe", "Gladsaxe"],
+      ],
+    },
   };
-  const AREA_CODES = ["2820", "2670"];
+  // The data files for the areas other than 2820 (which is in housing.js).
+  const AREA_FILES = { 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730" };
+  // North to south. An area whose data file is missing is left out.
+  const AREA_CODES = ["2820", "2730", "2670"].filter((c) => c === "2820" || Dash[AREA_FILES[c]]);
+  const areaCode = (c) => (AREA_CODES.includes(c) ? c : "2820");
 
   // The area on show, in one shape whichever file its numbers come from.
   const areaCache = {};
   function AR(want) {
-    const code = (want || state.area) === "2670" && Dash.HOUSING_DATA_2670 ? "2670" : "2820";
+    const code = areaCode(want || state.area);
     if (areaCache[code]) return areaCache[code];
     const base = D();
     let x;
@@ -95,7 +119,7 @@ window.Dash = window.Dash || {};
         pris2000: a.aar2000.pris_2820_kr_m2.vaerdier,
       };
     } else {
-      const d = Dash.HOUSING_DATA_2670,
+      const d = Dash[AREA_FILES[code]],
         a = d.area;
       x = {
         listings: d.listings,
@@ -193,6 +217,7 @@ window.Dash = window.Dash || {};
   } catch (e) {
     /* nothing saved */
   }
+  state.area = areaCode(state.area);
   const save = () => {
     try {
       localStorage.setItem(STORE, JSON.stringify(Object.assign({ v: 3 }, state)));
@@ -268,7 +293,8 @@ window.Dash = window.Dash || {};
   const SRC = {
     listings: {
       get text() {
-        return AR().code === "2820" ? "the estate agents' listings, from their own sites and Boligsiden (all agents), 9 December 2026" : "Boligsiden (every estate agent's listings), 9 December 2026";
+        const R = AR();
+    return R.code === "2820" ? "the estate agents' listings, from their own sites and Boligsiden (all agents), 9 December 2026" : "Boligsiden (every estate agent's listings), " + longDate(R.listings.meta.hentet);
       },
       get url() {
         return "https://www.boligsiden.dk/postnummer/" + AR().code + "/tilsalg/villa,raekkehus";
@@ -290,10 +316,10 @@ window.Dash = window.Dash || {};
   };
 
   // The area switch at the top of each page.
-  // The map page also has "Both areas", its start screen.
+  // The map page also has "All areas", its start screen.
   function areaSwitchHtml(tab) {
     const opts = AREA_CODES.map((c) => ({ value: c, label: AREA_INFO[c].full }));
-    if (tab === "map") opts.unshift({ value: "both", label: "Both areas" });
+    if (tab === "map") opts.unshift({ value: "both", label: "All areas" });
     return '<div class="hs-area-row">' + segmentedHtml("area-" + tab, "Area", opts, tab === "map" && view === "start" ? "both" : AR().code) + "</div>";
   }
 
@@ -503,7 +529,7 @@ window.Dash = window.Dash || {};
           <div class="hs-side">
             <aside class="card settings hs-pick" aria-labelledby="hs-pick-title">
               <h2 id="hs-pick-title">Pick an area</h2>
-              <p class="hs-pick-sub">Click a postcode, here or on the map, and the map flies in. "Both areas" at the top brings you back.</p>
+              <p class="hs-pick-sub">Click a postcode, here or on the map, to fly in. Sold at = the average sale price, ${quarterName(AR().kvartaler[AR().kvartaler.length - 1])}.</p>
               <div class="hs-pick-list" id="hs-pick-list"></div>
             </aside>
             ${settingsHtml("map")}
@@ -553,11 +579,11 @@ window.Dash = window.Dash || {};
       return (
         '<button type="button" class="hs-pick-area" data-code="' + c + '">' +
         '<span class="hs-pick-top"><span><span class="hs-pick-code">' + c + '</span><span class="hs-pick-name">' + esc(R.town) + "</span></span>" + outlineSvg(c) + "</span>" +
-        '<span class="hs-pick-where">' + esc(R.where) + "</span>" +
+        '<span class="hs-pick-where">' + esc(R.near.charAt(0).toUpperCase() + R.near.slice(1)) + "</span>" +
         '<span class="hs-pick-facts">' +
         fact("For sale", L.length + " houses") +
         fact("Median asking", mio(median(L.map((l) => l.udbudspris)))) +
-        fact("Sold at, " + quarterName(R.kvartaler[R.kvartaler.length - 1]), num(P[P.length - 1]) + " kr/m²") +
+        fact("Sold at", num(P[P.length - 1]) + " kr/m²") +
         fact("You could buy", can + " of " + L.length, can ? "hs-up" : "hs-down") +
         "</span>" +
         '<span class="hs-pick-go">Fly to ' + esc(R.town) + ' <span aria-hidden="true">→</span></span>' +
@@ -566,18 +592,27 @@ window.Dash = window.Dash || {};
     }).join("");
   }
 
+  // "a, b and c"
+  const andList = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
+
   function startKpis() {
-    const [a, b] = AREA_CODES.map((c) => AR(c));
+    const areas = AREA_CODES.map((c) => AR(c));
     const n = (R) => R.listings.listings.length;
     const last = (R) => R.pris.realiseret_handelspris[R.pris.realiseret_handelspris.length - 1];
     const q = (R) => quarterName(R.kvartaler[R.kvartaler.length - 1]);
-    const ca = canBuyIn(a.code),
-      cb = canBuyIn(b.code);
+    const byPrice = areas.slice().sort((x, y) => last(y) - last(x));
+    const hi = byPrice[0],
+      lo = byPrice[byPrice.length - 1];
+    const all = areas.reduce((t, R) => t + n(R), 0);
+    const can = areas.map((R) => canBuyIn(R.code));
+    const canAll = can.reduce((t, x) => t + x, 0);
+    const dates = [...new Set(areas.map((R) => R.listings.meta.hentet))].sort();
+    const when = dates.length > 1 ? new Date(dates[0] + "T12:00:00").getDate() + "–" + longDate(dates[dates.length - 1]) : longDate(dates[0]);
     return [
-      { label: "Houses for sale", value: num(n(a) + n(b)), meta: n(a) + " in " + a.code + " and " + n(b) + " in " + b.code + ", " + longDate(a.listings.meta.hentet) },
-      { label: a.town + " sold at", value: num(last(a)) + " kr/m²", meta: nf1.format(last(a) / last(b)) + "× " + b.town + ", " + q(a) },
-      { label: b.town + " sold at", value: num(last(b)) + " kr/m²", meta: "average sale price in " + b.code + ", " + q(b) },
-      { label: "You could buy", value: ca + cb + " of " + (n(a) + n(b)), tone: ca + cb ? "is-up" : "is-down", meta: ca + " in " + a.town + " and " + cb + " in " + b.town + ", for your household" },
+      { label: "Houses for sale", value: num(all), meta: andList(areas.map((R) => n(R) + " in " + R.code)) + ", " + when },
+      { label: "Dearest: " + hi.town, value: num(last(hi)) + " kr/m²", meta: nf1.format(last(hi) / last(lo)) + "× " + lo.town + ", average sale price " + q(hi) },
+      { label: "Cheapest: " + lo.town, value: num(last(lo)) + " kr/m²", meta: "average sale price in " + lo.code + ", " + q(lo) },
+      { label: "You could buy", value: canAll + " of " + all, tone: canAll ? "is-up" : "is-down", meta: andList(areas.map((R, i) => can[i] + " in " + R.town)) + ", for your household" },
     ];
   }
 
@@ -1039,18 +1074,19 @@ window.Dash = window.Dash || {};
     page.querySelectorAll(".hs-area-row button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === (start ? "both" : R.code))));
     page.querySelector('[data-kpis="map"]').innerHTML = (start ? startKpis() : mapKpis()).map(kpiHtml).join("");
     const fit = $("map-fit"),
-      fitLabel = start ? "Show both areas" : "Show all of " + R.code;
+      fitLabel = start ? "Show all areas" : "Show all of " + R.code;
     fit.setAttribute("aria-label", fitLabel);
     fit.title = fitLabel;
     const dot = (label, c, ring) => '<span><svg class="sg-key bm-dot-key" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="' + (ring ? 4 : 5) + '" style="fill:' + c + (ring ? ";fill-opacity:0.25;stroke:" + c + ';stroke-width:2"' : '"') + "/></svg>" + esc(label) + "</span>";
     if (start) {
       const n = AREA_CODES.reduce((t, c) => t + AR(c).listings.listings.length, 0);
-      $("map-title").textContent = "Two places to look";
-      $("map-sub").textContent = "2820 Gentofte north of Copenhagen and 2670 Greve on Køge Bay, about 25 km apart. Pick one to fly in.";
+      const areas = AREA_CODES.map((c) => AR(c));
+      $("map-title").textContent = (["", "One", "Two", "Three", "Four", "Five"][areas.length] || areas.length) + " places to look";
+      $("map-sub").textContent = andList(areas.map((R) => R.full + " " + R.near)) + ". Pick one to fly in.";
       $("map-legend").innerHTML = dot("A house for sale", color("--text")) + dot("The postcode", color("--accent"), true);
-      $("map").setAttribute("aria-label", "Map of 2820 Gentofte and 2670 Greve with the " + n + " houses for sale");
+      $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " houses for sale");
       $("pick-list").innerHTML = pickListHtml();
-      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, 9 December 2026" }, { text: "Finans Danmark BM011", url: SRC.fd.url }, SRC.model], "", true);
+      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, 9–10 December 2026" }, { text: "Finans Danmark BM011", url: SRC.fd.url }, SRC.model], "", true);
     } else {
       const n = LIST().length;
       const villas = LIST().filter((l) => /villa/i.test(l.type || "")).length;
@@ -1213,7 +1249,7 @@ window.Dash = window.Dash || {};
     setBloom(0);
     map.getSource("houses").setData(housesGeojson());
     stamp(R);
-    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, pitch: 52, bearing: R.code === "2670" ? 14 : -14, duration: 2000, curve: 1.42, essential: true });
+    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, pitch: 52, bearing: R.bearing || -14, duration: 2000, curve: 1.42, essential: true });
     map.once("moveend", () => {
       if (token !== flight) return;
       map.easeTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1100, easing: easeInOut, essential: true });
@@ -1249,7 +1285,7 @@ window.Dash = window.Dash || {};
   const startBounds = () => boundsOf(startRings());
 
   function goToArea(code) {
-    code = code === "2670" ? "2670" : "2820";
+    code = areaCode(code);
     if (view === "area" && code === state.area && mapArea === code) return;
     closeHouseNow();
     view = "area";
@@ -2308,6 +2344,7 @@ window.Dash = window.Dash || {};
     return {
       code: AR().code,
       full: AR().full,
+      date: AR().listings.meta.hentet,
       ring: areaRings()[0],
       bounds: { x0, y0, x1, y1, k },
       houses: LIST().map((l) => ({ x: l.lon, y: l.lat, ok: !!(r.get(l.id) && r.get(l.id).res && r.get(l.id).res.ok), price: l.udbudspris })),

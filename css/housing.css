@@ -130,14 +130,14 @@
 
 .hs-pick-list {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 .hs-pick-area {
   display: grid;
   gap: 4px;
   width: 100%;
-  padding: 14px 14px 12px;
+  padding: 12px 14px 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: inherit;
@@ -175,14 +175,14 @@
 
 .hs-pick-code {
   font-family: var(--font-number);
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .hs-pick-name {
-  margin-top: 4px;
+  margin-top: 3px;
   font-family: var(--font-heading);
   font-size: 0.9375rem;
   font-weight: 500;
@@ -190,8 +190,8 @@
 
 .hs-pick-shape {
   flex: none;
-  width: 76px;
-  height: 46px;
+  width: 64px;
+  height: 40px;
   color: var(--accent);
 }
 
@@ -204,6 +204,7 @@
 }
 
 .hs-pick-where {
+  margin-top: -2px;
   color: var(--muted);
   font-size: 0.75rem;
 }
@@ -211,9 +212,9 @@
 .hs-pick-facts {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
-  margin-top: 8px;
-  padding-top: 10px;
+  gap: 6px 12px;
+  margin-top: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--rule, var(--border));
 }
 
@@ -240,7 +241,7 @@
 .hs-pick-go {
   display: inline-flex;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 4px;
   color: var(--accent);
   font-size: 0.8125rem;
   font-weight: 600;
