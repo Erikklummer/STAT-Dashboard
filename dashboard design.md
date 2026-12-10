@@ -309,6 +309,13 @@ phones the drawer is a sheet from the bottom of the screen. A household panel
 A page that covers more than one place (Housing: 2820 Gentofte and 2670 Greve)
 has an "Area" segmented switch at the very top, above the intro and the
 numbers; it switches every tab at once and is remembered in the browser.
+On the Map tab the switch starts with "Both areas", the start screen shown each
+time Housing is opened: one map with both postcodes tinted in `--accent` and
+labelled with square name tags on a stem, every house as a small grey dot, and
+"Pick an area" cards in place of the household panel. Picking one flies the
+map in (a tilted swoop that straightens up), shows the postcode's number big
+for a moment, darkens everything else and lets the houses grow from the middle
+out. Reduced motion jumps straight there.
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 
