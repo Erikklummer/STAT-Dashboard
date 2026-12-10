@@ -46,6 +46,7 @@ window.Dash = window.Dash || {};
       code: "2820",
       town: "Gentofte",
       full: "2820 Gentofte",
+      where: "North of Copenhagen, with Vangede",
       regionKey: "Region Hovedstaden",
       region: "the Capital Region",
       regionShort: "Capital Region",
@@ -59,6 +60,7 @@ window.Dash = window.Dash || {};
       code: "2670",
       town: "Greve",
       full: "2670 Greve",
+      where: "South-west of Copenhagen, on Køge Bay",
       regionKey: "Region Sjælland",
       region: "Region Zealand",
       regionShort: "Region Zealand",
@@ -73,8 +75,8 @@ window.Dash = window.Dash || {};
 
   // The area on show, in one shape whichever file its numbers come from.
   const areaCache = {};
-  function AR() {
-    const code = state.area === "2670" && Dash.HOUSING_DATA_2670 ? "2670" : "2820";
+  function AR(want) {
+    const code = (want || state.area) === "2670" && Dash.HOUSING_DATA_2670 ? "2670" : "2820";
     if (areaCache[code]) return areaCache[code];
     const base = D();
     let x;
@@ -288,12 +290,11 @@ window.Dash = window.Dash || {};
   };
 
   // The area switch at the top of each page.
+  // The map page also has "Both areas", its start screen.
   function areaSwitchHtml(tab) {
-    return (
-      '<div class="hs-area-row">' +
-      segmentedHtml("area-" + tab, "Area", AREA_CODES.map((c) => ({ value: c, label: AREA_INFO[c].full })), AR().code) +
-      "</div>"
-    );
+    const opts = AREA_CODES.map((c) => ({ value: c, label: AREA_INFO[c].full }));
+    if (tab === "map") opts.unshift({ value: "both", label: "Both areas" });
+    return '<div class="hs-area-row">' + segmentedHtml("area-" + tab, "Area", opts, tab === "map" && view === "start" ? "both" : AR().code) + "</div>";
   }
 
   function segmentedHtml(id, label, options, current) {
@@ -456,30 +457,39 @@ window.Dash = window.Dash || {};
   let mapGen = 0; // goes up when the map is thrown away, so a late load is dropped
   let selectedId = null;
   let escWired = false;
+  // "start": both postcodes on one map (the first thing you see when you
+  // open Housing); "area": one postcode with its houses.
+  let view = "area";
+  let leftHousing = true; // set when Housing is hidden, so the next visit starts over
+  let mapArea = null; // the postcode the street map is showing
+  let mapTouched = false; // someone moved the map: stop fitting it to its box
+  let flight = 0; // goes up with each camera move, so an older one stops
+  let markers = [];
+  let areaHover = null;
 
   function mapPageHtml() {
-    const n = LIST().length;
     return `
-      <div class="sg-page hs-page">
+      <div class="sg-page hs-page hs-map-page">
         ${areaSwitchHtml("map")}
         <div class="kpis wt-kpis" data-kpis="map" aria-live="polite"></div>
         <div class="hs-layout">
           <section class="card sg-card hs-map-card" aria-labelledby="hs-map-title">
             <div class="card-head">
               <div class="card-title">
-                <h2 id="hs-map-title">Houses for sale in ${esc(AR().full)}</h2>
+                <h2 id="hs-map-title"></h2>
                 <p class="card-sub" id="hs-map-sub"></p>
               </div>
-              ${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Can you buy it" }, { value: "price", label: "Price per m²" }], state.colorBy)}
+              <div class="hs-colorby">${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Can you buy it" }, { value: "price", label: "Price per m²" }], state.colorBy)}</div>
             </div>
             <p class="chart-legend wt-legend hs-legend" id="hs-map-legend"></p>
             <div class="hs-map-wrap" id="hs-map-wrap">
-              <div class="hs-map" id="hs-map" role="application" aria-label="Map of the ${n} houses for sale in ${esc(AR().full)}"></div>
+              <div class="hs-map" id="hs-map" role="application"></div>
               <div class="hs-map-buttons" role="group" aria-label="Map zoom">
                 <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
                 <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-                <button type="button" data-zoom="fit" aria-label="Show all of ${AR().code}" title="Show all of ${AR().code}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+                <button type="button" data-zoom="fit" id="hs-map-fit"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
               </div>
+              <div class="hs-stamp" id="hs-stamp" aria-hidden="true"></div>
               <div class="hs-tip" id="hs-tip" hidden></div>
               <p class="hs-map-note" id="hs-map-note" hidden></p>
               <aside class="hs-drawer" id="hs-drawer" aria-labelledby="hs-house-title" hidden>
@@ -488,11 +498,87 @@ window.Dash = window.Dash || {};
                 <div class="hs-drawer-body" id="hs-drawer-body"></div>
               </aside>
             </div>
-            ${sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in " + AR().code + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true)}
+            <div id="hs-map-source"></div>
           </section>
-          ${settingsHtml("map")}
+          <div class="hs-side">
+            <aside class="card settings hs-pick" aria-labelledby="hs-pick-title">
+              <h2 id="hs-pick-title">Pick an area</h2>
+              <p class="hs-pick-sub">Click a postcode, here or on the map, and the map flies in. "Both areas" at the top brings you back.</p>
+              <div class="hs-pick-list" id="hs-pick-list"></div>
+            </aside>
+            ${settingsHtml("map")}
+          </div>
         </div>
       </div>`;
+  }
+
+  /* ---------- The start screen: both postcodes ---------- */
+
+  // How many houses in postcode `code` the household could buy.
+  function canBuyIn(code) {
+    if (code === AR().code) return LIST().filter((l) => (compute().get(l.id) || {}).res && compute().get(l.id).res.ok).length;
+    const R = AR(code),
+      hh = household(),
+      o = loanOpts();
+    return R.listings.listings.filter((l) => {
+      const r = M().evaluate(l, hh, o, R.assumptions);
+      return r && r.ok;
+    }).length;
+  }
+
+  // A small drawing of the postcode's outline for its card.
+  function outlineSvg(code) {
+    const rings = ringsOf(code);
+    const [[x0, y0], [x1, y1]] = boundsOf(rings);
+    const k = Math.cos((((y0 + y1) / 2) * Math.PI) / 180);
+    const W = 76,
+      H = 46,
+      pad = 3;
+    const s = Math.min((W - 2 * pad) / ((x1 - x0) * k), (H - 2 * pad) / (y1 - y0));
+    const ox = (W - (x1 - x0) * k * s) / 2,
+      oy = (H - (y1 - y0) * s) / 2;
+    const d = rings
+      .map((r) => "M" + r.map(([x, y]) => ((x - x0) * k * s + ox).toFixed(1) + " " + ((y1 - y) * s + oy).toFixed(1)).join("L") + "Z")
+      .join("");
+    return '<svg class="hs-pick-shape" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><path d="' + d + '"/></svg>';
+  }
+
+  function pickListHtml() {
+    return AREA_CODES.map((c) => {
+      const R = AR(c),
+        L = R.listings.listings,
+        P = R.pris.realiseret_handelspris,
+        can = canBuyIn(c);
+      const fact = (label, value, cls) => '<span class="hs-pick-fact"><small>' + label + "</small><b" + (cls ? ' class="' + cls + '"' : "") + ">" + value + "</b></span>";
+      return (
+        '<button type="button" class="hs-pick-area" data-code="' + c + '">' +
+        '<span class="hs-pick-top"><span><span class="hs-pick-code">' + c + '</span><span class="hs-pick-name">' + esc(R.town) + "</span></span>" + outlineSvg(c) + "</span>" +
+        '<span class="hs-pick-where">' + esc(R.where) + "</span>" +
+        '<span class="hs-pick-facts">' +
+        fact("For sale", L.length + " houses") +
+        fact("Median asking", mio(median(L.map((l) => l.udbudspris)))) +
+        fact("Sold at, " + quarterName(R.kvartaler[R.kvartaler.length - 1]), num(P[P.length - 1]) + " kr/m²") +
+        fact("You could buy", can + " of " + L.length, can ? "hs-up" : "hs-down") +
+        "</span>" +
+        '<span class="hs-pick-go">Fly to ' + esc(R.town) + ' <span aria-hidden="true">→</span></span>' +
+        "</button>"
+      );
+    }).join("");
+  }
+
+  function startKpis() {
+    const [a, b] = AREA_CODES.map((c) => AR(c));
+    const n = (R) => R.listings.listings.length;
+    const last = (R) => R.pris.realiseret_handelspris[R.pris.realiseret_handelspris.length - 1];
+    const q = (R) => quarterName(R.kvartaler[R.kvartaler.length - 1]);
+    const ca = canBuyIn(a.code),
+      cb = canBuyIn(b.code);
+    return [
+      { label: "Houses for sale", value: num(n(a) + n(b)), meta: n(a) + " in " + a.code + " and " + n(b) + " in " + b.code + ", " + longDate(a.listings.meta.hentet) },
+      { label: a.town + " sold at", value: num(last(a)) + " kr/m²", meta: nf1.format(last(a) / last(b)) + "× " + b.town + ", " + q(a) },
+      { label: b.town + " sold at", value: num(last(b)) + " kr/m²", meta: "average sale price in " + b.code + ", " + q(b) },
+      { label: "You could buy", value: ca + cb + " of " + (n(a) + n(b)), tone: ca + cb ? "is-up" : "is-down", meta: ca + " in " + a.town + " and " + cb + " in " + b.town + ", for your household" },
+    ];
   }
 
   function longDate(iso) {
@@ -540,25 +626,31 @@ window.Dash = window.Dash || {};
 
   function housesGeojson() {
     const r = compute();
+    const L = LIST().filter((l) => l.lat != null && l.lon != null);
+    // delay: 0 in the middle of the houses to 0.7 at the edge, so they
+    // appear as a ripple when the map flies in.
+    const cx = avg(L.map((l) => l.lon)),
+      cy = avg(L.map((l) => l.lat)),
+      k = Math.cos((cy * Math.PI) / 180);
+    const dist = (l) => Math.hypot((l.lon - cx) * k, l.lat - cy);
+    const far = Math.max(...L.map(dist)) || 1;
     return {
       type: "FeatureCollection",
-      features: LIST()
-        .filter((l) => l.lat != null && l.lon != null)
-        .map((l, i) => ({
+      features: L.map((l, i) => ({
           type: "Feature",
           id: i + 1,
-          properties: { id: l.id, color: houseColour(l, r.get(l.id)), r: DOT_R, sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0 },
+          properties: { id: l.id, color: houseColour(l, r.get(l.id)), r: DOT_R, sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0, delay: +((0.7 * dist(l)) / far).toFixed(3) },
           geometry: { type: "Point", coordinates: [l.lon, l.lat] },
         })),
     };
   }
 
-  function areaRings() {
-    const f = AR().boundary.features[0];
+  function ringsOf(code) {
+    const f = AR(code).boundary.features[0];
     return f.geometry.type === "Polygon" ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map((p) => p[0]);
   }
-  function areaBounds() {
-    const pts = areaRings().flat();
+  function boundsOf(rings) {
+    const pts = rings.flat();
     const xs = pts.map((p) => p[0]),
       ys = pts.map((p) => p[1]);
     return [
@@ -566,6 +658,56 @@ window.Dash = window.Dash || {};
       [Math.max(...xs), Math.max(...ys)],
     ];
   }
+  const areaRings = () => ringsOf(state.area);
+  const areaBounds = () => boundsOf(areaRings());
+  const startRings = () => AREA_CODES.flatMap((c) => ringsOf(c));
+  const viewBounds = () => boundsOf(view === "start" ? startRings() : areaRings());
+  const viewPadding = () => {
+    const box = $("map");
+    const small = box && box.clientWidth < 600;
+    // Room above for the postcodes' labels on the start screen.
+    return view === "start" ? (small ? { top: 70, bottom: 24, left: 24, right: 24 } : { top: 92, bottom: 48, left: 64, right: 64 }) : 28;
+  };
+  const EMPTY = { type: "FeatureCollection", features: [] };
+  const WORLD = [
+    [-180, -85],
+    [180, -85],
+    [180, 85],
+    [-180, 85],
+    [-180, -85],
+  ];
+  // Everything but the postcode(s): the dark shade outside.
+  const outsideGeo = (rings) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [WORLD].concat(rings.map((r) => r.slice().reverse())) } });
+  const lineGeo = (rings) => ({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rings } });
+  // Both postcodes as shapes, for the start screen's tint and hover.
+  const areasGeo = () => ({
+    type: "FeatureCollection",
+    features: AREA_CODES.map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
+  });
+  // Every house in both postcodes, as small grey dots on the start screen.
+  const ghostsGeo = () => ({
+    type: "FeatureCollection",
+    features: AREA_CODES.flatMap((c) =>
+      AR(c)
+        .listings.listings.filter((l) => l.lat != null && l.lon != null)
+        .map((l) => ({ type: "Feature", properties: { code: c }, geometry: { type: "Point", coordinates: [l.lon, l.lat] } }))
+    ),
+  });
+  // Where a postcode's name sits on the start screen: on the top edge of
+  // its outline, above the middle of its houses.
+  function labelPoint(code) {
+    const L = AR(code).listings.listings.filter((l) => l.lon != null);
+    const x = avg(L.map((l) => l.lon));
+    // The outline's highest point near that longitude.
+    const pts = ringsOf(code).flat();
+    const near = pts.filter((q) => Math.abs(q[0] - x) < 0.01);
+    const y = Math.max(...(near.length ? near : pts).map((q) => q[1]));
+    return [x, y];
+  }
+  // The paint that changes between the start screen and one postcode.
+  const outsideAlpha = () => (parseFloat(color("--basemap-outside-alpha")) || 0.4) * (view === "start" ? 0.55 : 1);
+  const areasFill = () => (view === "start" ? ["case", ["boolean", ["feature-state", "hover"], false], 0.3, 0.12] : 0);
+  const houseRadius = () => ["case", ["boolean", ["feature-state", "hover"], false], ["+", ["get", "r"], 1.5], ["get", "r"]];
 
   /* The street map's style: OpenFreeMap's streets drawn in the palette's greys. */
   function mapStyle() {
@@ -574,21 +716,17 @@ window.Dash = window.Dash || {};
     const poly = ["match", ["geometry-type"], ["MultiPolygon", "Polygon"], true, false];
     const roads = (classes) => ["all", line, ["match", ["get", "class"], classes, true, false]];
     const name = ["coalesce", ["get", "name:latin"], ["get", "name"]];
-    const world = [
-      [-180, -85],
-      [180, -85],
-      [180, 85],
-      [-180, 85],
-      [-180, -85],
-    ];
+    const fade = (ms) => ({ duration: ms, delay: 0 });
     return {
       version: 8,
       glyphs: GLYPHS,
       sources: {
         omt: { type: "vector", url: TILES, attribution: ATTRIBUTION },
-        outside: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world].concat(areaRings().map((r) => r.slice().reverse())) } } },
-        area: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: areaRings() } } },
-        houses: { type: "geojson", data: housesGeojson() },
+        outside: { type: "geojson", data: outsideGeo(view === "start" ? startRings() : areaRings()) },
+        area: { type: "geojson", data: lineGeo(areaRings()) },
+        areas: { type: "geojson", data: areasGeo() },
+        ghosts: { type: "geojson", data: ghostsGeo() },
+        houses: { type: "geojson", data: view === "start" ? EMPTY : housesGeojson() },
       },
       layers: [
         { id: "land", type: "background", paint: { "background-color": c("land") } },
@@ -674,8 +812,13 @@ window.Dash = window.Dash || {};
         },
         // Everything outside the postcode is shaded dark, names too, so it
         // stands out as the only area in play; it gets a thin ink outline.
-        { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": parseFloat(color("--basemap-outside-alpha")) || 0.4 } },
-        { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--text"), "line-width": 1.5, "line-opacity": 0.85 } },
+        // On the start screen both postcodes are tinted green and outlined,
+        // with every house as a small grey dot.
+        { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": outsideAlpha(), "fill-opacity-transition": fade(1100) } },
+        { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": color("--accent"), "fill-opacity": areasFill(), "fill-opacity-transition": fade(500) } },
+        { id: "areas-line", type: "line", source: "areas", paint: { "line-color": color("--accent"), "line-width": 2, "line-opacity": view === "start" ? 1 : 0, "line-opacity-transition": fade(500) } },
+        { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--text"), "line-width": 1.5, "line-opacity": view === "start" ? 0 : 0.85, "line-opacity-transition": fade(900) } },
+        { id: "ghosts", type: "circle", source: "ghosts", paint: { "circle-radius": 3, "circle-color": color("--text"), "circle-opacity": view === "start" ? 0.55 : 0, "circle-opacity-transition": fade(600) } },
         // The picked house: a ring in ink.
         {
           id: "house-ring",
@@ -689,7 +832,7 @@ window.Dash = window.Dash || {};
           type: "circle",
           source: "houses",
           paint: {
-            "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], ["+", ["get", "r"], 1.5], ["get", "r"]],
+            "circle-radius": houseRadius(),
             "circle-color": ["get", "color"],
             "circle-stroke-color": color("--plot"),
             "circle-stroke-width": 1.5,
@@ -749,14 +892,14 @@ window.Dash = window.Dash || {};
         map = new maplibregl.Map({
           container: box,
           style: mapStyle(),
-          bounds: areaBounds(),
-          fitBoundsOptions: { padding: 28 },
+          bounds: viewBounds(),
+          fitBoundsOptions: { padding: viewPadding() },
           attributionControl: false,
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,
           maxZoom: 18,
-          minZoom: 10,
+          minZoom: 8,
           cooperativeGestures: matchMedia("(pointer: coarse)").matches,
           // Lets the download button copy the map.
           canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -765,15 +908,17 @@ window.Dash = window.Dash || {};
         map.touchZoomRotate.disableRotation();
         map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
         mapMode = document.documentElement.dataset.mode || "";
+        mapArea = state.area;
         wireMap();
-        // Until someone moves the map, keep all of the postcode in view when the box changes size.
-        let touched = false;
-        map.on("dragstart", () => (touched = true));
-        map.on("wheel", () => (touched = true));
+        // The page may have changed while the map loaded.
+        map.on("load", () => applyViewInstant());
+        // Until someone moves the map, keep the area in view when the box changes size.
+        map.on("dragstart", () => (mapTouched = true));
+        map.on("wheel", () => (mapTouched = true));
         new ResizeObserver(() => {
           if (!map || !box.isConnected) return;
           map.resize();
-          if (!touched && !selectedId) map.fitBounds(areaBounds(), { padding: 28, duration: 0 });
+          if (!mapTouched && !selectedId && !map.isMoving()) map.fitBounds(viewBounds(), { padding: viewPadding(), duration: 0 });
         }).observe(box);
         mapState = "ready";
       })
@@ -815,6 +960,22 @@ window.Dash = window.Dash || {};
       const f = e.features && e.features[0];
       if (f) openHouse(f.properties.id, { fly: false });
     });
+    // The start screen: point at a postcode to light it up, click to fly in.
+    map.on("mousemove", "areas-fill", (e) => {
+      if (view !== "start") return;
+      const f = e.features && e.features[0];
+      map.getCanvas().style.cursor = f ? "pointer" : "";
+      setAreaHover(f ? f.properties.code : null);
+    });
+    map.on("mouseleave", "areas-fill", () => {
+      if (view !== "start") return;
+      map.getCanvas().style.cursor = "";
+      setAreaHover(null);
+    });
+    map.on("click", "areas-fill", (e) => {
+      const f = e.features && e.features[0];
+      if (view === "start" && f) goToArea(f.properties.code);
+    });
     map.on("error", (e) => {
       // Tiles that can't load (offline): the houses still show on plain paper.
       if (e && e.sourceId === "omt") mapNote("The street map couldn't load right now; the houses are still shown.");
@@ -830,11 +991,11 @@ window.Dash = window.Dash || {};
       return;
     }
     const src = map.getSource("houses");
-    if (src) src.setData(housesGeojson());
+    if (src) src.setData(view === "start" ? EMPTY : housesGeojson());
   }
 
   function fitArea() {
-    if (map) map.fitBounds(areaBounds(), { padding: 28, duration: Dash.motion && Dash.motion.reduced() ? 0 : 600 });
+    if (map) map.fitBounds(viewBounds(), { padding: viewPadding(), duration: Dash.motion && Dash.motion.reduced() ? 0 : 600 });
   }
 
   function tipHtml(l) {
@@ -869,18 +1030,276 @@ window.Dash = window.Dash || {};
   function updateMapPage() {
     const page = pages.map;
     if (!page) return;
-    const r = compute();
-    page.querySelector('[data-kpis="map"]').innerHTML = mapKpis().map(kpiHtml).join("");
-    const n = LIST().length;
-    const villas = LIST().filter((l) => /villa/i.test(l.type || "")).length;
-    $("map-sub").textContent =
-      n + " houses for sale (" + villas + " detached, " + (n - villas) + " terraced). " +
-      (state.colorBy === "price" ? "Coloured by asking price per m². " : "Coloured by whether your household passes the bank's tests. ") +
-      "Click a house for the whole calculation.";
-    $("map-legend").innerHTML = legendHtml();
-    refreshMap();
-    if (selectedId) renderHouse(selectedId);
-    void r;
+    const start = view === "start";
+    const R = AR();
+    page.querySelector(".hs-map-page").classList.toggle("is-start", start);
+    page.querySelector(".hs-pick").inert = !start;
+    page.querySelector(".hs-settings").inert = start;
+    page.querySelector(".hs-colorby").inert = start;
+    page.querySelectorAll(".hs-area-row button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === (start ? "both" : R.code))));
+    page.querySelector('[data-kpis="map"]').innerHTML = (start ? startKpis() : mapKpis()).map(kpiHtml).join("");
+    const fit = $("map-fit"),
+      fitLabel = start ? "Show both areas" : "Show all of " + R.code;
+    fit.setAttribute("aria-label", fitLabel);
+    fit.title = fitLabel;
+    const dot = (label, c, ring) => '<span><svg class="sg-key bm-dot-key" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="' + (ring ? 4 : 5) + '" style="fill:' + c + (ring ? ";fill-opacity:0.25;stroke:" + c + ';stroke-width:2"' : '"') + "/></svg>" + esc(label) + "</span>";
+    if (start) {
+      const n = AREA_CODES.reduce((t, c) => t + AR(c).listings.listings.length, 0);
+      $("map-title").textContent = "Two places to look";
+      $("map-sub").textContent = "2820 Gentofte north of Copenhagen and 2670 Greve on Køge Bay, about 25 km apart. Pick one to fly in.";
+      $("map-legend").innerHTML = dot("A house for sale", color("--text")) + dot("The postcode", color("--accent"), true);
+      $("map").setAttribute("aria-label", "Map of 2820 Gentofte and 2670 Greve with the " + n + " houses for sale");
+      $("pick-list").innerHTML = pickListHtml();
+      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, 9 December 2026" }, { text: "Finans Danmark BM011", url: SRC.fd.url }, SRC.model], "", true);
+    } else {
+      const n = LIST().length;
+      const villas = LIST().filter((l) => /villa/i.test(l.type || "")).length;
+      $("map-title").textContent = "Houses for sale in " + R.full;
+      $("map-sub").textContent =
+        n + " houses for sale (" + villas + " detached, " + (n - villas) + " terraced). " +
+        (state.colorBy === "price" ? "Coloured by asking price per m². " : "Coloured by whether your household passes the bank's tests. ") +
+        "Click a house for the whole calculation.";
+      $("map-legend").innerHTML = legendHtml();
+      $("map").setAttribute("aria-label", "Map of the " + n + " houses for sale in " + R.full);
+      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in " + R.code + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
+      refreshMap();
+      if (selectedId) renderHouse(selectedId);
+    }
+  }
+
+  /* ---------- Flying between the start screen and a postcode ---------- */
+
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const reduced = () => !!(Dash.motion && Dash.motion.reduced());
+
+  function setAreaHover(code) {
+    if (areaHover === code) return;
+    if (map && map.getSource("areas")) {
+      if (areaHover) map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(areaHover) + 1 }, { hover: false });
+      if (code) map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(code) + 1 }, { hover: true });
+    }
+    areaHover = code;
+    document.querySelectorAll(".hs-pick-area, .hs-pin").forEach((el) => el.classList.toggle("is-hover", el.dataset.code === code));
+  }
+
+  // The postcodes' names on the start screen's map, as buttons.
+  function addMarkers() {
+    removeMarkers(true);
+    if (!map || view !== "start" || !window.maplibregl) return;
+    markers = AREA_CODES.map((c, i) => {
+      const R = AR(c);
+      const el = document.createElement("div");
+      el.className = "hs-pin";
+      el.dataset.code = c;
+      el.style.setProperty("--i", i);
+      el.innerHTML = '<button type="button" class="hs-pin-btn" aria-label="Fly to ' + esc(R.full) + '"><b>' + c + "</b><span>" + esc(R.town) + "</span></button>";
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        goToArea(c);
+      });
+      el.addEventListener("mouseenter", () => setAreaHover(c));
+      el.addEventListener("mouseleave", () => setAreaHover(null));
+      return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(labelPoint(c)).addTo(map);
+    });
+  }
+  function removeMarkers(now) {
+    const old = markers;
+    markers = [];
+    old.forEach((m) => {
+      if (now || reduced()) return m.remove();
+      m.getElement().classList.add("is-leaving");
+      setTimeout(() => m.remove(), 260);
+    });
+  }
+
+  // Start screen or postcode: the paint that differs, fading by itself.
+  function setPaints() {
+    const s = view === "start";
+    map.setPaintProperty("outside", "fill-opacity", outsideAlpha());
+    map.setPaintProperty("areas-fill", "fill-opacity", areasFill());
+    map.setPaintProperty("areas-line", "line-opacity", s ? 1 : 0);
+    map.setPaintProperty("area-line", "line-opacity", s ? 0 : 0.85);
+    map.setPaintProperty("ghosts", "circle-opacity", s ? 0.55 : 0);
+  }
+
+  // The houses grow from nothing, the middle ones first (b from 0 to 1).
+  function setBloom(b) {
+    const d = ["-", b, ["get", "delay"]];
+    map.setPaintProperty("houses", "circle-radius", ["interpolate", ["linear"], d, 0, 0, 0.16, DOT_R + 3.5, 0.3, DOT_R]);
+    map.setPaintProperty("houses", "circle-stroke-width", ["interpolate", ["linear"], d, 0, 0, 0.04, 1.5]);
+  }
+  function endBloom() {
+    map.setPaintProperty("houses", "circle-radius", houseRadius());
+    map.setPaintProperty("houses", "circle-stroke-width", 1.5);
+  }
+  function animateBloom(token, wait, ms, from, to, done) {
+    const t0 = performance.now() + wait;
+    const step = (now) => {
+      if (token !== flight || !map) return;
+      const t = Math.min(1, Math.max(0, (now - t0) / ms));
+      setBloom(from + (to - from) * t);
+      if (t < 1) requestAnimationFrame(step);
+      else if (done) done();
+    };
+    requestAnimationFrame(step);
+  }
+
+  // The postcode's number, big over the map while it flies in.
+  function stamp(R) {
+    const el = $("stamp");
+    if (!el || reduced()) return;
+    el.innerHTML = "<b>" + R.code + "</b><span>" + esc(R.town) + "</span>";
+    el.getAnimations().forEach((a) => a.cancel());
+    el.animate(
+      [
+        { opacity: 0, letterSpacing: "0.5em", transform: "translateY(10px)" },
+        { opacity: 1, letterSpacing: "0.12em", transform: "none", offset: 0.25 },
+        { opacity: 1, letterSpacing: "0.08em", transform: "none", offset: 0.7 },
+        { opacity: 0, letterSpacing: "0.04em", transform: "translateY(-8px)" },
+      ],
+      { duration: 2300, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+    );
+  }
+
+  // The parts of the page that change with the view slide in one by one.
+  function swapIn() {
+    const page = pages.map;
+    if (!page || reduced()) return;
+    const els = [...page.querySelectorAll(".kpis .kpi"), page.querySelector(".hs-map-card .card-title"), $("map-legend")];
+    els.forEach((el, i) =>
+      el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 520, delay: 80 + i * 55, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "backwards" })
+    );
+  }
+
+  // Puts the street map straight into the current view (no flying).
+  function applyViewInstant() {
+    if (!map || !map.getSource("outside")) return;
+    flight++;
+    map.stop();
+    mapArea = state.area;
+    map.getSource("outside").setData(outsideGeo(view === "start" ? startRings() : areaRings()));
+    map.getSource("area").setData(lineGeo(areaRings()));
+    map.getSource("houses").setData(view === "start" ? EMPTY : housesGeojson());
+    endBloom();
+    setPaints();
+    const cam = map.cameraForBounds(viewBounds(), { padding: viewPadding(), bearing: 0 });
+    if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
+    if (view === "start") addMarkers();
+    else removeMarkers(true);
+    mapTouched = false;
+  }
+
+  // Into one postcode: the other goes dark, the camera swoops in at a tilt
+  // and straightens up, and the houses bloom out from the middle.
+  function flyToArea() {
+    if (!map || !map.getSource("outside")) return;
+    const token = ++flight;
+    map.stop();
+    const R = AR();
+    mapArea = R.code;
+    removeMarkers();
+    setAreaHover(null);
+    map.getSource("outside").setData(outsideGeo(areaRings()));
+    map.getSource("area").setData(lineGeo(areaRings()));
+    setPaints();
+    const cam = map.cameraForBounds(areaBounds(), { padding: viewPadding(), bearing: 0 });
+    if (reduced() || !cam) {
+      map.getSource("houses").setData(housesGeojson());
+      endBloom();
+      if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
+      mapTouched = false;
+      return;
+    }
+    setBloom(0);
+    map.getSource("houses").setData(housesGeojson());
+    stamp(R);
+    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, pitch: 52, bearing: R.code === "2670" ? 14 : -14, duration: 2000, curve: 1.42, essential: true });
+    map.once("moveend", () => {
+      if (token !== flight) return;
+      map.easeTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1100, easing: easeInOut, essential: true });
+      map.once("moveend", () => token === flight && (mapTouched = false));
+    });
+    animateBloom(token, 1500, 1500, 0, 1, () => token === flight && endBloom());
+  }
+
+  // Back out to both postcodes: the houses shrink away and the camera rises.
+  function flyToStart() {
+    if (!map || !map.getSource("outside")) return;
+    const token = ++flight;
+    map.stop();
+    map.getSource("outside").setData(outsideGeo(startRings()));
+    setPaints();
+    const cam = map.cameraForBounds(startBounds(), { padding: viewPadding(), bearing: 0 });
+    const clear = () => token === flight && (map.getSource("houses").setData(EMPTY), endBloom());
+    if (reduced() || !cam) {
+      clear();
+      if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
+      addMarkers();
+      mapTouched = false;
+      return;
+    }
+    animateBloom(token, 0, 500, 1, 0, clear);
+    map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1700, curve: 1.3, essential: true });
+    map.once("moveend", () => {
+      if (token !== flight) return;
+      addMarkers();
+      mapTouched = false;
+    });
+  }
+  const startBounds = () => boundsOf(startRings());
+
+  function goToArea(code) {
+    code = code === "2670" ? "2670" : "2820";
+    if (view === "area" && code === state.area && mapArea === code) return;
+    closeHouseNow();
+    view = "area";
+    if (code !== state.area) {
+      state.area = code;
+      save();
+      resultsKey = "";
+      dropAreaPages();
+    }
+    flyToArea();
+    updateMapPage();
+    swapIn();
+  }
+
+  function goToStart() {
+    if (view === "start") return;
+    closeHouseNow();
+    view = "start";
+    flyToStart();
+    updateMapPage();
+    swapIn();
+  }
+
+  // Shuts the house drawer at once (switching area or view).
+  function closeHouseNow() {
+    const drawer = $("drawer");
+    if (drawer) {
+      if (drawer.parentElement === document.body) {
+        if ($("map-wrap")) $("map-wrap").append(drawer);
+        else drawer.remove();
+      }
+      drawer.classList.remove("is-open");
+      drawer.hidden = true;
+    }
+    document.body.classList.remove("hs-sheet-open");
+    selectedId = null;
+    hoverId = null;
+    // The open house left room for the drawer on the right.
+    if (map) map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+  }
+
+  // The other tabs are built for one postcode: drop them, they are built
+  // again for the new one when opened.
+  function dropAreaPages() {
+    destroyCharts();
+    ["income", "market"].forEach((k) => {
+      if (!pages[k]) return;
+      pages[k].remove();
+      delete pages[k];
+    });
   }
 
   /* ---------- The house drawer ---------- */
@@ -1124,6 +1543,20 @@ window.Dash = window.Dash || {};
       else if (b.dataset.zoom === "out") map.zoomOut();
       else fitArea();
     });
+    const pick = page.querySelector(".hs-pick");
+    pick.addEventListener("click", (e) => {
+      const b = e.target.closest(".hs-pick-area");
+      if (!b) return;
+      // On narrow screens the cards sit under the map: bring the map into view first.
+      const box = $("map-wrap").getBoundingClientRect();
+      if (box.top < 0 || box.bottom > innerHeight) $("map-wrap").scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
+      goToArea(b.dataset.code);
+    });
+    pick.addEventListener("mouseover", (e) => {
+      const b = e.target.closest(".hs-pick-area");
+      setAreaHover(b ? b.dataset.code : null);
+    });
+    pick.addEventListener("mouseleave", () => setAreaHover(null));
     $("drawer-close").addEventListener("click", closeHouse);
     // Leaving the page (another tab or topic hides it): close a house that
     // is open as a sheet on a phone, since that sheet sits outside the page.
@@ -1758,31 +2191,22 @@ window.Dash = window.Dash || {};
     }
     el.querySelector(".hs-area-row").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-value]");
-      if (b && b.dataset.value !== AR().code) setArea(b.dataset.value);
+      if (!b) return;
+      if (tab === "map") return b.dataset.value === "both" ? goToStart() : goToArea(b.dataset.value);
+      if (b.dataset.value !== AR().code) setArea(b.dataset.value);
     });
     return el;
   }
 
-  // Switch postcode: every page is built again for the new area, and the
-  // street map starts over with the new outline. The household stays.
+  // Switch postcode on "Who can buy" or "Prices and market": those pages
+  // are built again for the new area; the map follows when it is opened.
   function setArea(code) {
-    const drawer = $("drawer");
-    if (drawer && drawer.parentElement === document.body) drawer.remove();
-    document.body.classList.remove("hs-sheet-open");
-    selectedId = null;
-    hoverId = null;
+    closeHouseNow();
     state.area = code;
+    view = "area";
     save();
     resultsKey = "";
-    destroyCharts();
-    Object.keys(pages).forEach((k) => {
-      pages[k].remove();
-      delete pages[k];
-    });
-    if (map) map.remove();
-    map = null;
-    mapState = "idle";
-    mapGen++;
+    dropAreaPages();
     lastKey = "";
     render(root, currentTopic);
     // Keep keyboard focus on the switch.
@@ -1799,6 +2223,11 @@ window.Dash = window.Dash || {};
       if (map) map.remove();
       map = null;
       mapState = "idle";
+      // Housing is hidden when you go to another topic: the next visit
+      // opens on the start screen again.
+      const watch = (el) => el && new MutationObserver(() => el.hidden && (leftHousing = true)).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+      watch(container);
+      watch(container.parentElement);
     }
     currentTopic = topicId;
     const tab = topicId === TABS.income ? "income" : topicId === TABS.market ? "market" : "map";
@@ -1811,11 +2240,17 @@ window.Dash = window.Dash || {};
     if (tab !== "map") document.body.classList.remove("hs-sheet-open");
     syncSettings(el.querySelector(".hs-settings"));
     if (tab === "map") {
+      if (leftHousing) {
+        view = "start";
+        closeHouseNow();
+      }
+      if (leftHousing || mapArea !== state.area) applyViewInstant();
       updateMapPage();
       startMap();
-      if (selectedId) openHouse(selectedId, { fly: true });
+      if (selectedId && view === "area") openHouse(selectedId, { fly: true });
     } else if (tab === "income") updateIncomePage(animate);
     else updateMarketPage(animate);
+    leftHousing = false;
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
 
@@ -1893,5 +2328,8 @@ window.Dash = window.Dash || {};
     results: compute,
     openHouse: (id) => openHouse(id, { fly: true }),
     map: () => map,
+    view: () => view,
+    goToArea: (c) => goToArea(c),
+    goToStart: () => goToStart(),
   };
 })();
