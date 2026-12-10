@@ -166,13 +166,14 @@ window.Dash = window.Dash || {};
 
   /* ---------- The household (kept in this browser) ---------- */
 
-  const DEFAULTS = { mode: "split", lon1: 40000, lon2: 40000, lonT: 80000, kids: 0, friv: 1000000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "2820", ref: "ftb" };
+  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "2820", ref: "ftb" };
 
-  // The typical Danish family buying its first home (Erik, 9 December 2026):
-  // a couple aged about 32, a baby or no children yet, about 1 million kr a
+  // The typical Danish family buying its first home (Erik, 9 December 2026),
+  // also the household the page starts with (10 December 2026):
+  // a couple aged about 32, one small child, about 1 million kr a
   // year before tax together and about 250,000 kr of their own money. Age and
   // family come from Danmarks Statistik; income and savings are estimates.
-  const FIRST_BUYERS = { mode: "split", lon1: 45000, lon2: 38000, kids: 0, friv: 250000, anden: 0 };
+  const FIRST_BUYERS = { mode: "split", lon1: 45000, lon2: 38000, kids: 1, friv: 250000, anden: 0 };
   const firstBuyersHh = () => ({ lons: [FIRST_BUYERS.lon1 * 12, FIRST_BUYERS.lon2 * 12], boern: FIRST_BUYERS.kids, friv: FIRST_BUYERS.friv, anden: FIRST_BUYERS.anden });
   const firstBuyersMonth = FIRST_BUYERS.lon1 + FIRST_BUYERS.lon2;
   const state = Object.assign({}, DEFAULTS);
@@ -182,6 +183,9 @@ window.Dash = window.Dash || {};
       // The equity used to start at 500,000 kr: anyone still on that old
       // starting value moves to the new one.
       if (!saved.v && saved.friv === 500000) delete saved.friv;
+      // Since version 3 the page starts with the typical first-time buyer
+      // family: a household saved before that starts over with them once.
+      if (!(saved.v >= 3)) ["mode", "lon1", "lon2", "lonT", "kids", "friv", "anden"].forEach((k) => delete saved[k]);
       Object.keys(DEFAULTS).forEach((k) => saved[k] != null && typeof saved[k] === typeof DEFAULTS[k] && (state[k] = saved[k]));
     }
   } catch (e) {
@@ -189,7 +193,7 @@ window.Dash = window.Dash || {};
   }
   const save = () => {
     try {
-      localStorage.setItem(STORE, JSON.stringify(Object.assign({ v: 2 }, state)));
+      localStorage.setItem(STORE, JSON.stringify(Object.assign({ v: 3 }, state)));
     } catch (e) {
       /* private mode */
     }
@@ -1226,7 +1230,7 @@ window.Dash = window.Dash || {};
     const maxPrice = Math.round((4 * firstBuyersMonth * 12 + FIRST_BUYERS.friv) / 50000) * 50000;
     const same = ["mode", "lon1", "lon2", "kids", "friv", "anden"].every((k) => state[k] === FIRST_BUYERS[k]);
     box.innerHTML =
-      '<p class="hs-p">The typical Danish family buying its first home is a couple aged about 32, with a baby or no children yet. Together they earn about <b>' +
+      '<p class="hs-p">The typical Danish family buying its first home is a couple aged about 32 with one small child. Together they earn about <b>' +
       kr(firstBuyersMonth) + " a month</b> before tax (about 1 million kr a year) and have about <b>" + kr(FIRST_BUYERS.friv) + "</b> of their own money. " +
       "The bank's debt limit lets them pay about " + mio(maxPrice) + ", so with their own money they could buy <b>" + can + " of the " + L.length + "</b> houses here.</p>" +
       (same
