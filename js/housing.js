@@ -90,6 +90,31 @@ window.Dash = window.Dash || {};
         ["Gladsaxe", "Gladsaxe", "Gladsaxe"],
       ],
     },
+    // The whole municipality (not Frederiksberg), and apartments, not houses.
+    kbh: {
+      code: "kbh",
+      tag: "KBH",
+      short: "Copenhagen",
+      label: "Copenhagen",
+      town: "Copenhagen",
+      full: "Copenhagen Municipality",
+      unit: "municipality",
+      kind: "apartment",
+      dotR: 4,
+      where: "The city itself, without Frederiksberg",
+      near: "without Frederiksberg",
+      bearing: -10,
+      regionKey: "Region Hovedstaden",
+      region: "the Capital Region",
+      regionShort: "Capital Region",
+      priceTable: "BM010",
+      tables: "BM020/BM030",
+      compare: [
+        ["Frederiksberg", "Frederiksberg", "Frederiksberg"],
+        ["Gentofte", "Gentofte", "Gentofte"],
+        ["Tårnby", "Tårnby", "Tårnby"],
+      ],
+    },
   };
   // What every area has unless it says otherwise: a postcode of houses.
   // tag: the big label on the map and cards; short: the name in running
@@ -328,7 +353,7 @@ window.Dash = window.Dash || {};
   // The area switch at the top of each page.
   // The map page also has "All areas", its start screen.
   function areaSwitchHtml(tab) {
-    const opts = AREA_CODES.map((c) => ({ value: c, label: AREA_INFO[c].full }));
+    const opts = AREA_CODES.map((c) => ({ value: c, label: AREA_INFO[c].label || AREA_INFO[c].full }));
     if (tab === "map") opts.unshift({ value: "both", label: "All areas" });
     return '<div class="hs-area-row">' + segmentedHtml("area-" + tab, "Area", opts, tab === "map" && view === "start" ? "both" : AR().code) + "</div>";
   }
@@ -539,7 +564,7 @@ window.Dash = window.Dash || {};
           <div class="hs-side">
             <aside class="card settings hs-pick" aria-labelledby="hs-pick-title">
               <h2 id="hs-pick-title">Pick an area</h2>
-              <p class="hs-pick-sub">Click a postcode, here or on the map, to fly in. Sold at = the average sale price, ${quarterName(AR().kvartaler[AR().kvartaler.length - 1])}.</p>
+              <p class="hs-pick-sub">Click one, here or on the map, to fly in. Sold at = average sale price, ${quarterName(AR().kvartaler[AR().kvartaler.length - 1])}.</p>
               <div class="hs-pick-list" id="hs-pick-list"></div>
             </aside>
             ${settingsHtml("map")}
@@ -588,16 +613,16 @@ window.Dash = window.Dash || {};
         can = canBuyIn(c);
       const fact = (label, value, cls) => '<span class="hs-pick-fact"><small>' + label + "</small><b" + (cls ? ' class="' + cls + '"' : "") + ">" + value + "</b></span>";
       return (
-        '<button type="button" class="hs-pick-area" data-code="' + c + '">' +
-        '<span class="hs-pick-top"><span><span class="hs-pick-code">' + esc(R.tag) + '</span><span class="hs-pick-name">' + esc(R.town) + "</span></span>" + outlineSvg(c) + "</span>" +
-        '<span class="hs-pick-where">' + esc(R.near.charAt(0).toUpperCase() + R.near.slice(1)) + "</span>" +
+        '<button type="button" class="hs-pick-area" data-code="' + c + '" aria-label="Fly to ' + esc(R.full) + '">' +
+        '<span class="hs-pick-top"><span class="hs-pick-id"><span class="hs-pick-title"><span class="hs-pick-code">' + esc(R.tag) + '</span><span class="hs-pick-name">' + esc(R.town) +
+        ' <span class="hs-pick-arrow" aria-hidden="true">→</span></span></span>' +
+        '<span class="hs-pick-where">' + esc(cap(R.near)) + "</span></span>" + outlineSvg(c) + "</span>" +
         '<span class="hs-pick-facts">' +
         fact("For sale", num(L.length) + " " + things(R)) +
         fact("Median asking", mio(median(L.map((l) => l.udbudspris)))) +
         fact("Sold at", num(P[P.length - 1]) + " kr/m²") +
-        fact("You could buy", can + " of " + L.length, can ? "hs-up" : "hs-down") +
+        fact("You could buy", num(can) + " of " + num(L.length), can ? "hs-up" : "hs-down") +
         "</span>" +
-        '<span class="hs-pick-go">Fly to ' + esc(R.town) + ' <span aria-hidden="true">→</span></span>' +
         "</button>"
       );
     }).join("");
@@ -609,6 +634,16 @@ window.Dash = window.Dash || {};
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   // Every area's kind together: "houses", or "homes" when they differ.
   const allThings = () => (new Set(AREA_CODES.map((c) => AREA_INFO[c].kind)).size > 1 ? "homes" : things(AR(AREA_CODES[0])));
+
+  // An apartment's floor from its address ("Århusgade 83, 4. th" -> "4th").
+  function floorOf(adr) {
+    const m = /, (st|kl|-?\d+)\./.exec(adr || "");
+    if (!m) return "unknown";
+    if (m[1] === "st" || m[1] === "0") return "Ground";
+    if (m[1] === "kl" || m[1] === "-1") return "Basement";
+    const n = +m[1];
+    return n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  }
 
   // "a, b and c"
   const andList = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
@@ -1087,7 +1122,7 @@ window.Dash = window.Dash || {};
     const inc = incomeYear();
     const P = AR().pris.realiseret_handelspris;
     return [
-      { label: "You could buy", value: ok + " of " + all.length, tone: ok ? "is-up" : "is-down", meta: ok === all.length ? "every " + thing() + " for sale passes the bank's three tests" : things() + " pass the bank's three tests" },
+      { label: "You could buy", value: num(ok) + " of " + num(all.length), tone: ok ? "is-up" : "is-down", meta: ok === all.length ? "every " + thing() + " for sale passes the bank's three tests" : things() + " pass the bank's three tests" },
       { label: "Typical " + thing() + " needs", value: med ? kr(med / 12) : "–", meta: "a month before tax (the median " + thing() + "); you earn " + kr(inc / 12) },
       { label: "Your income", value: pctTxt(M().percentil(inc, A())).replace(" percentile", ""), meta: "percentile among Danish families (" + A().indkomstfordeling.aar + ")" },
       { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in " + AR().short + ", " + quarterName(AR().kvartaler.slice(-1)[0]) },
@@ -1119,7 +1154,7 @@ window.Dash = window.Dash || {};
       $("map-legend").innerHTML = dot("A " + allThings().replace(/s$/, "") + " for sale", color("--text")) + dot("The area", color("--accent"), true);
       $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " " + allThings() + " for sale");
       $("pick-list").innerHTML = pickListHtml();
-      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Finans Danmark BM011", url: SRC.fd.url }, SRC.model], "", true);
+      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Finans Danmark BM010/BM011", url: SRC.fd.url }, SRC.model], "", true);
     } else {
       const n = LIST().length;
       const villas = LIST().filter((l) => /villa/i.test(l.type || "")).length;
@@ -1464,7 +1499,7 @@ window.Dash = window.Dash || {};
       '<div class="hs-facts">' +
       fact("Floor area", unknown(l.m2, " m²")) +
       fact("Per m²", kvm ? num(kvm) + " kr" : "unknown") +
-      fact("Plot", l.grund_m2 ? num(l.grund_m2) + " m²" : "unknown") +
+      (AR().kind === "apartment" ? fact("Floor", floorOf(l.adresse)) : fact("Plot", l.grund_m2 ? num(l.grund_m2) + " m²" : "unknown")) +
       fact("Built", unknown(l.byggeaar)) +
       fact("Rooms", unknown(l.vaerelser)) +
       fact("Energy label", unknown(l.energimaerke)) +
@@ -1686,7 +1721,7 @@ window.Dash = window.Dash || {};
                 <p class="card-sub" id="hs-then-sub"></p>
               </div></div>
               <div class="hs-pairs" id="hs-then"></div>
-              ${sourceHtml([{ text: "Finans Danmark BM011" }, { text: "Danmarks Statistik INDKF122 and INDKP221 (2000 and 2025)" }], "Kroner of each year (not adjusted for inflation). A typical " + thing() + " = the median floor area of the " + things() + " on the map × the average sale price per m². Loan = 95% of the price, income needed = loan ÷ 4. The debt limit of 4 is a newer rule, used here only as the same yardstick both years; interest, tax and budgets are left out.", true)}
+              ${sourceHtml([{ text: "Finans Danmark " + (AR().priceTable || "BM011") }, { text: "Danmarks Statistik INDKF122 and INDKP221 (2000 and 2025)" }], "Kroner of each year (not adjusted for inflation). A typical " + thing() + " = the median floor area of the " + things() + " on the map × the average sale price per m². Loan = 95% of the price, income needed = loan ÷ 4. The debt limit of 4 is a newer rule, used here only as the same yardstick both years; interest, tax and budgets are left out.", true)}
             </section>
           </div>
           ${settingsHtml("income")}
@@ -1709,7 +1744,7 @@ window.Dash = window.Dash || {};
       { label: "25–39s who could buy it", value: pctS(y.pct), meta: people(y.antal) + " people, with a partner on the same pay" },
       {
         label: "Held back by the debt limit",
-        value: gf + " of " + rows.length,
+        value: num(gf) + " of " + num(rows.length),
         meta: gf === rows.length ? things() + ": the 4× income limit, not the monthly budget, sets the income" : things() + "; for the rest the monthly budget sets the income",
       },
     ];
@@ -1996,7 +2031,7 @@ window.Dash = window.Dash || {};
           <section class="card sg-card" aria-labelledby="hs-discount-title">
             <div class="card-head"><div class="card-title">
               <h2 id="hs-discount-title">Asking price and sale price in ${R.short}</h2>
-              <p class="card-sub">First asking price, last asking price and the price houses sold at, per m². The gap is the discount buyers get.</p>
+              <p class="card-sub">First asking price, last asking price and the price ${things(R)} sold at, per m². The gap is the discount buyers get.</p>
             </div></div>
             <p class="chart-legend wt-legend" id="hs-discount-legend"></p>
             <div class="sg-chart" style="--sg-h:320px"><canvas id="hs-discount-canvas" role="img" aria-label="First asking price, last asking price and sale price per m² in ${R.short} by quarter"></canvas></div>
@@ -2019,7 +2054,7 @@ window.Dash = window.Dash || {};
             <div class="hs-energy" id="hs-energy" role="img"></div>
             <p class="chart-legend wt-legend hs-energy-key" id="hs-energy-key"></p>
             <p class="hs-p" id="hs-stock-note"></p>
-            ${sourceHtml([SRC.listings, { text: "Finans Danmark BM011", url: SRC.fd.url }])}
+            ${sourceHtml([SRC.listings, { text: "Finans Danmark " + (R.priceTable || "BM011"), url: SRC.fd.url }])}
           </section>
         </div>
       </div>`;
@@ -2187,7 +2222,7 @@ window.Dash = window.Dash || {};
       fact("Asking price", mio(median(L.map((l) => l.udbudspris))), "median") +
       fact("Floor area", num(median(L.map((l) => l.m2))) + " m²", "median") +
       fact("Asking per m²", num(kvm) + " kr", "median") +
-      fact("Built", Math.round(median(yrs)), old + " of " + yrs.length + " before 1950") +
+      fact("Built", Math.round(median(yrs)), num(old) + " of " + num(yrs.length) + " before 1950") +
       fact("Owner costs", kr(median(L.map((l) => l.ejerudgift_md))), "a month") +
       fact("For sale for", num(ligg) + " days", "so far");
     const labels = ["A", "B", "C", "D", "E", "F", "G"];
@@ -2204,7 +2239,7 @@ window.Dash = window.Dash || {};
       last = R.pris.realiseret_handelspris.slice(-1)[0],
       gap = (1 - last / kvm) * 100;
     $("stock-note").textContent =
-      bad + " of " + known + " " + things() + " have energy label D or worse, and " + old + " of " + yrs.length + " were built before 1950, so expect costs for insulation and heating on top of the price. " +
+      num(bad) + " of " + num(known) + " " + things() + " have energy label D or worse, and " + num(old) + " of " + num(yrs.length) + " were built before 1950, so expect costs for insulation and heating on top of the price. " +
       "The " + things() + " for sale now ask a median " + num(kvm) + " kr/m², while sales in " + quarterName(R.kvartaler[R.kvartaler.length - 1]) + " averaged " + num(last) + " kr/m². " +
       (gap > A().afslag.q3_pct + 2
         ? "That gap is bigger than the usual discount, which suggests the priciest " + things() + " stay on the market longest."
