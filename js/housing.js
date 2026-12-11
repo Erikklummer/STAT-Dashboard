@@ -90,11 +90,46 @@ window.Dash = window.Dash || {};
         ["Gladsaxe", "Gladsaxe", "Gladsaxe"],
       ],
     },
+    // The whole municipality (not Frederiksberg), and apartments, not houses.
+    kbh: {
+      code: "kbh",
+      tag: "KBH",
+      short: "Copenhagen",
+      label: "Copenhagen",
+      town: "Copenhagen",
+      full: "Copenhagen Municipality",
+      unit: "municipality",
+      kind: "apartment",
+      dotR: 4,
+      where: "The city itself, without Frederiksberg",
+      near: "without Frederiksberg",
+      bearing: -10,
+      regionKey: "Region Hovedstaden",
+      region: "the Capital Region",
+      regionShort: "Capital Region",
+      priceTable: "BM010",
+      tables: "BM020/BM030",
+      compare: [
+        ["Frederiksberg", "Frederiksberg", "Frederiksberg"],
+        ["Gentofte", "Gentofte", "Gentofte"],
+        ["Tårnby", "Tårnby", "Tårnby"],
+      ],
+    },
   };
+  // What every area has unless it says otherwise: a postcode of houses.
+  // tag: the big label on the map and cards; short: the name in running
+  // text ("the typical discount in 2730"); kind: what is for sale.
+  Object.values(AREA_INFO).forEach((a) => {
+    a.tag = a.tag || a.code;
+    a.short = a.short || a.code;
+    a.unit = a.unit || "postcode";
+    a.kind = a.kind || "house";
+    a.dotR = a.dotR || 7;
+  });
   // The data files for the areas other than 2820 (which is in housing.js).
-  const AREA_FILES = { 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730" };
+  const AREA_FILES = { 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH" };
   // North to south. An area whose data file is missing is left out.
-  const AREA_CODES = ["2820", "2730", "2670"].filter((c) => c === "2820" || Dash[AREA_FILES[c]]);
+  const AREA_CODES = ["2820", "2730", "kbh", "2670"].filter((c) => c === "2820" || Dash[AREA_FILES[c]]);
   const areaCode = (c) => (AREA_CODES.includes(c) ? c : "2820");
 
   // The area on show, in one shape whichever file its numbers come from.
@@ -187,7 +222,7 @@ window.Dash = window.Dash || {};
   const people = (x) => (x < 100 ? "under 100" : "about " + nf.format(Math.round(x / 100) * 100));
   const pctS = (p) => (p < 0.1 ? "under 0.1%" : (p < 10 ? nf1 : nf).format(p) + "%");
   const children = (n) => n + (n === 1 ? " child" : " children");
-  const typeName = (t) => (/række/i.test(t || "") ? "Terraced house" : /villa/i.test(t || "") ? "Detached house" : t || "House");
+  const typeName = (t) => (/række/i.test(t || "") ? "Terraced house" : /villa/i.test(t || "") ? "Detached house" : /lejlighed|condo/i.test(t || "") ? "Apartment" : t || "House");
   const loanName = (L) => (L.type === "fkort" ? "F-kort (variable rate)" : "Fixed rate " + nf1.format(L.rente) + "%");
 
   /* ---------- The household (kept in this browser) ---------- */
@@ -297,7 +332,7 @@ window.Dash = window.Dash || {};
     return R.code === "2820" ? "the estate agents' listings, from their own sites and Boligsiden (all agents), 9 December 2026" : "Boligsiden (every estate agent's listings), " + longDate(R.listings.meta.hentet);
       },
       get url() {
-        return "https://www.boligsiden.dk/postnummer/" + AR().code + "/tilsalg/villa,raekkehus";
+        return AR().listings.meta.url || "https://www.boligsiden.dk/postnummer/" + AR().code + "/tilsalg/villa,raekkehus";
       },
     },
     model: { text: "Erik's mortgage model with 2026 tax rates, Totalkredit prices and the Danish lending rules (God skik § 21)" },
@@ -306,10 +341,10 @@ window.Dash = window.Dash || {};
       text: "Typical first-time buyers: Danmarks Statistik (Analyse 2024:01 on first-time buyers, FOD11); their income and savings are estimates from INDKP201, FORMUE17 and Nationalbanken Analyse 27/2025",
     },
     young: { text: "Danmarks Statistik INDKP221 (personal income by age, 2025)", url: "https://www.statistikbanken.dk/INDKP221" },
-    fd: { text: "Finans Danmark BM010/BM011 (house prices per m²)", url: "https://rkr.statistikbank.dk/statbank5a/SelectTable/Omrade0.asp?SubjectCode=201&PLanguage=0" },
+    fd: { text: "Finans Danmark BM010/BM011 (prices per m²)", url: "https://rkr.statistikbank.dk/statbank5a/SelectTable/Omrade0.asp?SubjectCode=201&PLanguage=0" },
     fdMarket: {
       get text() {
-        return "Finans Danmark BM021/BM031 (sales and selling times, " + AR().code + ")";
+        return "Finans Danmark " + (AR().tables || "BM021/BM031") + " (sales and selling times, " + AR().short + ")";
       },
       url: "https://rkr.statistikbank.dk/statbank5a/SelectTable/Omrade0.asp?SubjectCode=201&PLanguage=0",
     },
@@ -318,7 +353,7 @@ window.Dash = window.Dash || {};
   // The area switch at the top of each page.
   // The map page also has "All areas", its start screen.
   function areaSwitchHtml(tab) {
-    const opts = AREA_CODES.map((c) => ({ value: c, label: AREA_INFO[c].full }));
+    const opts = AREA_CODES.map((c) => ({ value: c, label: AREA_INFO[c].label || AREA_INFO[c].full }));
     if (tab === "map") opts.unshift({ value: "both", label: "All areas" });
     return '<div class="hs-area-row">' + segmentedHtml("area-" + tab, "Area", opts, tab === "map" && view === "start" ? "both" : AR().code) + "</div>";
   }
@@ -529,7 +564,7 @@ window.Dash = window.Dash || {};
           <div class="hs-side">
             <aside class="card settings hs-pick" aria-labelledby="hs-pick-title">
               <h2 id="hs-pick-title">Pick an area</h2>
-              <p class="hs-pick-sub">Click a postcode, here or on the map, to fly in. Sold at = the average sale price, ${quarterName(AR().kvartaler[AR().kvartaler.length - 1])}.</p>
+              <p class="hs-pick-sub">Click one, here or on the map, to fly in. Sold at = average sale price, ${quarterName(AR().kvartaler[AR().kvartaler.length - 1])}.</p>
               <div class="hs-pick-list" id="hs-pick-list"></div>
             </aside>
             ${settingsHtml("map")}
@@ -564,6 +599,7 @@ window.Dash = window.Dash || {};
     const ox = (W - (x1 - x0) * k * s) / 2,
       oy = (H - (y1 - y0) * s) / 2;
     const d = rings
+      .concat(holesOf(code))
       .map((r) => "M" + r.map(([x, y]) => ((x - x0) * k * s + ox).toFixed(1) + " " + ((y1 - y) * s + oy).toFixed(1)).join("L") + "Z")
       .join("");
     return '<svg class="hs-pick-shape" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><path d="' + d + '"/></svg>';
@@ -577,23 +613,46 @@ window.Dash = window.Dash || {};
         can = canBuyIn(c);
       const fact = (label, value, cls) => '<span class="hs-pick-fact"><small>' + label + "</small><b" + (cls ? ' class="' + cls + '"' : "") + ">" + value + "</b></span>";
       return (
-        '<button type="button" class="hs-pick-area" data-code="' + c + '">' +
-        '<span class="hs-pick-top"><span><span class="hs-pick-code">' + c + '</span><span class="hs-pick-name">' + esc(R.town) + "</span></span>" + outlineSvg(c) + "</span>" +
-        '<span class="hs-pick-where">' + esc(R.near.charAt(0).toUpperCase() + R.near.slice(1)) + "</span>" +
+        '<button type="button" class="hs-pick-area" data-code="' + c + '" aria-label="Fly to ' + esc(R.full) + '">' +
+        '<span class="hs-pick-top"><span class="hs-pick-id"><span class="hs-pick-title"><span class="hs-pick-code">' + esc(R.tag) + '</span><span class="hs-pick-name">' + esc(R.town) +
+        ' <span class="hs-pick-arrow" aria-hidden="true">→</span></span></span>' +
+        '<span class="hs-pick-where">' + esc(cap(R.near)) + "</span></span>" + outlineSvg(c) + "</span>" +
         '<span class="hs-pick-facts">' +
-        fact("For sale", L.length + " houses") +
+        fact("For sale", num(L.length) + " " + things(R)) +
         fact("Median asking", mio(median(L.map((l) => l.udbudspris)))) +
         fact("Sold at", num(P[P.length - 1]) + " kr/m²") +
-        fact("You could buy", can + " of " + L.length, can ? "hs-up" : "hs-down") +
+        fact("You could buy", num(can) + " of " + num(L.length), can ? "hs-up" : "hs-down") +
         "</span>" +
-        '<span class="hs-pick-go">Fly to ' + esc(R.town) + ' <span aria-hidden="true">→</span></span>' +
         "</button>"
       );
     }).join("");
   }
 
+  // What is for sale in an area: "house"/"houses" or "apartment"/"apartments".
+  const thing = (R) => (R || AR()).kind;
+  const things = (R) => (R || AR()).kind + "s";
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  // Every area's kind together: "houses", or "homes" when they differ.
+  const allThings = () => (new Set(AREA_CODES.map((c) => AREA_INFO[c].kind)).size > 1 ? "homes" : things(AR(AREA_CODES[0])));
+
+  // An apartment's floor from its address ("Århusgade 83, 4. th" -> "4th").
+  function floorOf(adr) {
+    const m = /, (st|kl|-?\d+)\./.exec(adr || "");
+    if (!m) return "unknown";
+    if (m[1] === "st" || m[1] === "0") return "Ground";
+    if (m[1] === "kl" || m[1] === "-1") return "Basement";
+    const n = +m[1];
+    return n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  }
+
   // "a, b and c"
   const andList = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
+
+  // When the listings were collected: "9–11 December 2026".
+  function startWhen() {
+    const dates = [...new Set(AREA_CODES.map((c) => AR(c).listings.meta.hentet))].sort();
+    return dates.length > 1 ? new Date(dates[0] + "T12:00:00").getDate() + "–" + longDate(dates[dates.length - 1]) : longDate(dates[0]);
+  }
 
   function startKpis() {
     const areas = AREA_CODES.map((c) => AR(c));
@@ -606,13 +665,12 @@ window.Dash = window.Dash || {};
     const all = areas.reduce((t, R) => t + n(R), 0);
     const can = areas.map((R) => canBuyIn(R.code));
     const canAll = can.reduce((t, x) => t + x, 0);
-    const dates = [...new Set(areas.map((R) => R.listings.meta.hentet))].sort();
-    const when = dates.length > 1 ? new Date(dates[0] + "T12:00:00").getDate() + "–" + longDate(dates[dates.length - 1]) : longDate(dates[0]);
+    const when = startWhen();
     return [
-      { label: "Houses for sale", value: num(all), meta: andList(areas.map((R) => n(R) + " in " + R.code)) + ", " + when },
+      { label: cap(allThings()) + " for sale", value: num(all), meta: andList(areas.map((R) => num(n(R)) + " in " + R.short)) + ", " + when },
       { label: "Dearest: " + hi.town, value: num(last(hi)) + " kr/m²", meta: nf1.format(last(hi) / last(lo)) + "× " + lo.town + ", average sale price " + q(hi) },
-      { label: "Cheapest: " + lo.town, value: num(last(lo)) + " kr/m²", meta: "average sale price in " + lo.code + ", " + q(lo) },
-      { label: "You could buy", value: canAll + " of " + all, tone: canAll ? "is-up" : "is-down", meta: andList(areas.map((R, i) => can[i] + " in " + R.town)) + ", for your household" },
+      { label: "Cheapest: " + lo.town, value: num(last(lo)) + " kr/m²", meta: "average sale price in " + lo.short + ", " + q(lo) },
+      { label: "You could buy", value: num(canAll) + " of " + num(all), tone: canAll ? "is-up" : "is-down", meta: andList(areas.map((R, i) => can[i] + " in " + R.town)) + ", for your household" },
     ];
   }
 
@@ -674,16 +732,20 @@ window.Dash = window.Dash || {};
       features: L.map((l, i) => ({
           type: "Feature",
           id: i + 1,
-          properties: { id: l.id, color: houseColour(l, r.get(l.id)), r: DOT_R, sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0, delay: +((0.7 * dist(l)) / far).toFixed(3) },
+          properties: { id: l.id, color: houseColour(l, r.get(l.id)), r: AR().dotR, sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0, delay: +((0.7 * dist(l)) / far).toFixed(3) },
           geometry: { type: "Point", coordinates: [l.lon, l.lat] },
         })),
     };
   }
 
-  function ringsOf(code) {
-    const f = AR(code).boundary.features[0];
-    return f.geometry.type === "Polygon" ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map((p) => p[0]);
-  }
+  // An area's outline: its outer rings, and the holes in it (Frederiksberg
+  // inside Copenhagen), which are shaded like everything else outside.
+  const polysOf = (code) => {
+    const g = AR(code).boundary.features[0].geometry;
+    return g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+  };
+  const ringsOf = (code) => polysOf(code).map((p) => p[0]);
+  const holesOf = (code) => polysOf(code).flatMap((p) => p.slice(1));
   function boundsOf(rings) {
     const pts = rings.flat();
     const xs = pts.map((p) => p[0]),
@@ -696,6 +758,8 @@ window.Dash = window.Dash || {};
   const areaRings = () => ringsOf(state.area);
   const areaBounds = () => boundsOf(areaRings());
   const startRings = () => AREA_CODES.flatMap((c) => ringsOf(c));
+  const areaHoles = () => holesOf(state.area);
+  const startHoles = () => AREA_CODES.flatMap((c) => holesOf(c));
   const viewBounds = () => boundsOf(view === "start" ? startRings() : areaRings());
   const viewPadding = () => {
     const box = $("map");
@@ -712,8 +776,12 @@ window.Dash = window.Dash || {};
     [-180, -85],
   ];
   // Everything but the postcode(s): the dark shade outside.
-  const outsideGeo = (rings) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [WORLD].concat(rings.map((r) => r.slice().reverse())) } });
-  const lineGeo = (rings) => ({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rings } });
+  const outsideGeo = (rings, holes) => ({
+    type: "Feature",
+    properties: {},
+    geometry: { type: "MultiPolygon", coordinates: [[WORLD].concat(rings.map((r) => r.slice().reverse()))].concat((holes || []).map((h) => [h])) },
+  });
+  const lineGeo = (rings, holes) => ({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rings.concat(holes || []) } });
   // Both postcodes as shapes, for the start screen's tint and hover.
   const areasGeo = () => ({
     type: "FeatureCollection",
@@ -757,8 +825,8 @@ window.Dash = window.Dash || {};
       glyphs: GLYPHS,
       sources: {
         omt: { type: "vector", url: TILES, attribution: ATTRIBUTION },
-        outside: { type: "geojson", data: outsideGeo(view === "start" ? startRings() : areaRings()) },
-        area: { type: "geojson", data: lineGeo(areaRings()) },
+        outside: { type: "geojson", data: view === "start" ? outsideGeo(startRings(), startHoles()) : outsideGeo(areaRings(), areaHoles()) },
+        area: { type: "geojson", data: lineGeo(areaRings(), areaHoles()) },
         areas: { type: "geojson", data: areasGeo() },
         ghosts: { type: "geojson", data: ghostsGeo() },
         houses: { type: "geojson", data: view === "start" ? EMPTY : housesGeojson() },
@@ -915,7 +983,7 @@ window.Dash = window.Dash || {};
     if (mapState === "loading" || mapState === "ready") return;
     if (!hasWebGL()) {
       mapState = "failed";
-      mapNote("This browser can't draw the map (it needs WebGL). The houses are listed under the map.");
+      mapNote("This browser can't draw the map (it needs WebGL). The homes are listed under the map.");
       return;
     }
     mapState = "loading";
@@ -960,7 +1028,7 @@ window.Dash = window.Dash || {};
       .catch((err) => {
         if (gen !== mapGen) return;
         mapState = "failed";
-        mapNote("The map couldn't load (" + err.message + "). The houses are listed under the map.");
+        mapNote("The map couldn't load (" + err.message + "). The homes are listed under the map.");
       });
   }
 
@@ -1013,7 +1081,7 @@ window.Dash = window.Dash || {};
     });
     map.on("error", (e) => {
       // Tiles that can't load (offline): the houses still show on plain paper.
-      if (e && e.sourceId === "omt") mapNote("The street map couldn't load right now; the houses are still shown.");
+      if (e && e.sourceId === "omt") mapNote("The street map couldn't load right now; the homes are still shown.");
     });
   }
 
@@ -1054,10 +1122,10 @@ window.Dash = window.Dash || {};
     const inc = incomeYear();
     const P = AR().pris.realiseret_handelspris;
     return [
-      { label: "You could buy", value: ok + " of " + all.length, tone: ok ? "is-up" : "is-down", meta: ok === all.length ? "every house for sale passes the bank's three tests" : "houses pass the bank's three tests" },
-      { label: "Typical house needs", value: med ? kr(med / 12) : "–", meta: "a month before tax (the median house); you earn " + kr(inc / 12) },
+      { label: "You could buy", value: num(ok) + " of " + num(all.length), tone: ok ? "is-up" : "is-down", meta: ok === all.length ? "every " + thing() + " for sale passes the bank's three tests" : things() + " pass the bank's three tests" },
+      { label: "Typical " + thing() + " needs", value: med ? kr(med / 12) : "–", meta: "a month before tax (the median " + thing() + "); you earn " + kr(inc / 12) },
       { label: "Your income", value: pctTxt(M().percentil(inc, A())).replace(" percentile", ""), meta: "percentile among Danish families (" + A().indkomstfordeling.aar + ")" },
-      { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in " + AR().code + ", " + quarterName(AR().kvartaler.slice(-1)[0]) },
+      { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in " + AR().short + ", " + quarterName(AR().kvartaler.slice(-1)[0]) },
     ];
   }
   const quarterName = (q) => String(q).replace(/(\d{4})K(\d)/, "Q$2 $1");
@@ -1074,7 +1142,7 @@ window.Dash = window.Dash || {};
     page.querySelectorAll(".hs-area-row button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === (start ? "both" : R.code))));
     page.querySelector('[data-kpis="map"]').innerHTML = (start ? startKpis() : mapKpis()).map(kpiHtml).join("");
     const fit = $("map-fit"),
-      fitLabel = start ? "Show all areas" : "Show all of " + R.code;
+      fitLabel = start ? "Show all areas" : "Show all of " + R.short;
     fit.setAttribute("aria-label", fitLabel);
     fit.title = fitLabel;
     const dot = (label, c, ring) => '<span><svg class="sg-key bm-dot-key" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="' + (ring ? 4 : 5) + '" style="fill:' + c + (ring ? ";fill-opacity:0.25;stroke:" + c + ';stroke-width:2"' : '"') + "/></svg>" + esc(label) + "</span>";
@@ -1083,21 +1151,21 @@ window.Dash = window.Dash || {};
       const areas = AREA_CODES.map((c) => AR(c));
       $("map-title").textContent = (["", "One", "Two", "Three", "Four", "Five"][areas.length] || areas.length) + " places to look";
       $("map-sub").textContent = andList(areas.map((R) => R.full + " " + R.near)) + ". Pick one to fly in.";
-      $("map-legend").innerHTML = dot("A house for sale", color("--text")) + dot("The postcode", color("--accent"), true);
-      $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " houses for sale");
+      $("map-legend").innerHTML = dot("A " + allThings().replace(/s$/, "") + " for sale", color("--text")) + dot("The area", color("--accent"), true);
+      $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " " + allThings() + " for sale");
       $("pick-list").innerHTML = pickListHtml();
-      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, 9–10 December 2026" }, { text: "Finans Danmark BM011", url: SRC.fd.url }, SRC.model], "", true);
+      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Finans Danmark BM010/BM011", url: SRC.fd.url }, SRC.model], "", true);
     } else {
       const n = LIST().length;
       const villas = LIST().filter((l) => /villa/i.test(l.type || "")).length;
-      $("map-title").textContent = "Houses for sale in " + R.full;
+      $("map-title").textContent = cap(things()) + " for sale in " + R.full;
       $("map-sub").textContent =
-        n + " houses for sale (" + villas + " detached, " + (n - villas) + " terraced). " +
+        num(n) + " " + things() + " for sale" + (R.kind === "house" ? " (" + villas + " detached, " + (n - villas) + " terraced). " : ". ") +
         (state.colorBy === "price" ? "Coloured by asking price per m². " : "Coloured by whether your household passes the bank's tests. ") +
-        "Click a house for the whole calculation.";
+        "Click a" + (R.kind === "apartment" ? "n " : " ") + thing() + " for the whole calculation.";
       $("map-legend").innerHTML = legendHtml();
-      $("map").setAttribute("aria-label", "Map of the " + n + " houses for sale in " + R.full);
-      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in " + R.code + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
+      $("map").setAttribute("aria-label", "Map of the " + n + " " + things() + " for sale in " + R.full);
+      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in " + R.short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
       refreshMap();
       if (selectedId) renderHouse(selectedId);
     }
@@ -1128,7 +1196,7 @@ window.Dash = window.Dash || {};
       el.className = "hs-pin";
       el.dataset.code = c;
       el.style.setProperty("--i", i);
-      el.innerHTML = '<button type="button" class="hs-pin-btn" aria-label="Fly to ' + esc(R.full) + '"><b>' + c + "</b><span>" + esc(R.town) + "</span></button>";
+      el.innerHTML = '<button type="button" class="hs-pin-btn" aria-label="Fly to ' + esc(R.full) + '"><b>' + esc(R.tag) + "</b><span>" + esc(R.town) + "</span></button>";
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         goToArea(c);
@@ -1161,7 +1229,7 @@ window.Dash = window.Dash || {};
   // The houses grow from nothing, the middle ones first (b from 0 to 1).
   function setBloom(b) {
     const d = ["-", b, ["get", "delay"]];
-    map.setPaintProperty("houses", "circle-radius", ["interpolate", ["linear"], d, 0, 0, 0.16, DOT_R + 3.5, 0.3, DOT_R]);
+    map.setPaintProperty("houses", "circle-radius", ["interpolate", ["linear"], d, 0, 0, 0.16, AR().dotR + 3.5, 0.3, AR().dotR]);
     map.setPaintProperty("houses", "circle-stroke-width", ["interpolate", ["linear"], d, 0, 0, 0.04, 1.5]);
   }
   function endBloom() {
@@ -1184,7 +1252,7 @@ window.Dash = window.Dash || {};
   function stamp(R) {
     const el = $("stamp");
     if (!el || reduced()) return;
-    el.innerHTML = "<b>" + R.code + "</b><span>" + esc(R.town) + "</span>";
+    el.innerHTML = "<b>" + esc(R.tag) + "</b><span>" + esc(R.town) + "</span>";
     el.getAnimations().forEach((a) => a.cancel());
     el.animate(
       [
@@ -1213,8 +1281,8 @@ window.Dash = window.Dash || {};
     flight++;
     map.stop();
     mapArea = state.area;
-    map.getSource("outside").setData(outsideGeo(view === "start" ? startRings() : areaRings()));
-    map.getSource("area").setData(lineGeo(areaRings()));
+    map.getSource("outside").setData(view === "start" ? outsideGeo(startRings(), startHoles()) : outsideGeo(areaRings(), areaHoles()));
+    map.getSource("area").setData(lineGeo(areaRings(), areaHoles()));
     map.getSource("houses").setData(view === "start" ? EMPTY : housesGeojson());
     endBloom();
     setPaints();
@@ -1235,8 +1303,8 @@ window.Dash = window.Dash || {};
     mapArea = R.code;
     removeMarkers();
     setAreaHover(null);
-    map.getSource("outside").setData(outsideGeo(areaRings()));
-    map.getSource("area").setData(lineGeo(areaRings()));
+    map.getSource("outside").setData(outsideGeo(areaRings(), areaHoles()));
+    map.getSource("area").setData(lineGeo(areaRings(), areaHoles()));
     setPaints();
     const cam = map.cameraForBounds(areaBounds(), { padding: viewPadding(), bearing: 0 });
     if (reduced() || !cam) {
@@ -1263,7 +1331,7 @@ window.Dash = window.Dash || {};
     if (!map || !map.getSource("outside")) return;
     const token = ++flight;
     map.stop();
-    map.getSource("outside").setData(outsideGeo(startRings()));
+    map.getSource("outside").setData(outsideGeo(startRings(), startHoles()));
     setPaints();
     const cam = map.cameraForBounds(startBounds(), { padding: viewPadding(), bearing: 0 });
     const clear = () => token === flight && (map.getSource("houses").setData(EMPTY), endBloom());
@@ -1353,7 +1421,7 @@ window.Dash = window.Dash || {};
     requestAnimationFrame(() => drawer.classList.add("is-open"));
     $("drawer-body").scrollTop = 0;
     const l = byId(id);
-    $("drawer-label").textContent = l ? l.adresse : "House";
+    $("drawer-label").textContent = l ? l.adresse : cap(thing());
     const phone = sheet;
     if (map) {
       const src = map.getSource("houses");
@@ -1407,7 +1475,7 @@ window.Dash = window.Dash || {};
       '<h3 id="hs-house-title">' + esc(l.adresse) + "</h3>" +
       '<p class="hs-house-loc">' + esc(l.postnr || "") + " " + esc(l.by || "") + " · " + typeName(l.type) + "</p></div>";
     if (!x || !x.res) {
-      body.innerHTML = head + '<p class="hs-p">The asking price is unknown, so the house can\'t be worked out.</p>' + listingLink(l);
+      body.innerHTML = head + '<p class="hs-p">The asking price is unknown, so it can\'t be worked out.</p>' + listingLink(l);
       wirePhoto(body);
       return;
     }
@@ -1427,11 +1495,11 @@ window.Dash = window.Dash || {};
     let html =
       head +
       '<div class="hs-price"><span class="hs-big">' + mio(res.price) + '</span><span class="hs-price-note">Expected price: asking price ' + mio(l.udbudspris) +
-      " minus " + nf1.format(A().afslag.median_pct) + "%, the typical discount in " + AR().code + "</span></div>" +
+      " minus " + nf1.format(A().afslag.median_pct) + "%, the typical discount in " + AR().short + "</span></div>" +
       '<div class="hs-facts">' +
       fact("Floor area", unknown(l.m2, " m²")) +
       fact("Per m²", kvm ? num(kvm) + " kr" : "unknown") +
-      fact("Plot", l.grund_m2 ? num(l.grund_m2) + " m²" : "unknown") +
+      (AR().kind === "apartment" ? fact("Floor", floorOf(l.adresse)) : fact("Plot", l.grund_m2 ? num(l.grund_m2) + " m²" : "unknown")) +
       fact("Built", unknown(l.byggeaar)) +
       fact("Rooms", unknown(l.vaerelser)) +
       fact("Energy label", unknown(l.energimaerke)) +
@@ -1534,11 +1602,11 @@ window.Dash = window.Dash || {};
       '<span class="hs-need-me" style="left:' + pc(cur) + '">▲ You</span><span' + (md(cur) / maxV > 0.7 ? ' class="is-hidden"' : "") + ">" + num(maxV) + "</span></span><span>kr/mo</span></div>" +
       "</div>" +
       '<p class="hs-fine">The down payment (' + kr(C.udbetaling.krav) + ") doesn't depend on income, only on equity or savings.</p>" +
-      '<div class="hs-strip" role="img" aria-label="The house needs an income at the ' + pctTxt(pReq) + ". You are at the " + pctTxt(pCur) + '.">' +
+      '<div class="hs-strip" role="img" aria-label="It needs an income at the ' + pctTxt(pReq) + ". You are at the " + pctTxt(pCur) + '.">' +
       '<span class="hs-strip-mark is-you ' + anchor(pCur) + '" style="left:' + pCur.toFixed(2) + '%">You · ' + pctTxt(pCur) + "</span>" +
       '<span class="hs-strip-cells">' + cells + "</span>" +
       '<span class="hs-strip-mark is-need ' + anchor(pReq) + '" style="left:' + pReq.toFixed(2) + '%">Needed · ' + pctTxt(pReq) + "</span></div>" +
-      '<p class="hs-p">Each box is 1% of Danish families, poorest on the left. The green ones earn enough for this house: <b>' +
+      '<p class="hs-p">Each box is 1% of Danish families, poorest on the left. The green ones earn enough for this ' + thing() + ': <b>' +
       (share < 1 ? "under 1" : "about " + num(share)) + " in 100</b>.</p>"
     );
   }
@@ -1621,7 +1689,7 @@ window.Dash = window.Dash || {};
       <div class="sg-page hs-page">
         ${areaSwitchHtml("income")}
         ${introHtml(
-          `How much a household must earn before tax to buy each house in ${AR().code}, worked out with your equity, children and loan from the
+          `How much a household must earn before tax to buy each ${thing()} in ${AR().short}, worked out with your equity, children and loan from the
           panel on the right. A Danish bank lends at most about four times a household's income and wants money left over each month, so
           the price sets the income. Few families earn that much.`
         )}
@@ -1630,19 +1698,19 @@ window.Dash = window.Dash || {};
           <div class="hs-col">
             <section class="card sg-card" aria-labelledby="hs-need-title">
               <div class="card-head"><div class="card-title">
-                <h2 id="hs-need-title">Income each house needs</h2>
+                <h2 id="hs-need-title">Income each ${thing()} needs</h2>
                 <p class="card-sub" id="hs-need-sub"></p>
               </div></div>
               <div class="hs-ref-row">${segmentedHtml("ref", "Compare with", [{ value: "ftb", label: "Typical first-time buyers" }, { value: "off", label: "No one" }], state.ref)}</div>
               <p class="chart-legend wt-legend" id="hs-need-legend"></p>
-              <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each house for sale needs, from the cheapest need to the highest, with your income as a line"></canvas></div>
+              <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each ${thing()} for sale needs, from the cheapest need to the highest, with your income as a line"></canvas></div>
               <div class="hs-ref-note" id="hs-ref-note"></div>
-              ${sourceHtml([SRC.listings, SRC.model, SRC.dst, SRC.firstBuyers], "Click a bar to open the house on the map.", true)}
+              ${sourceHtml([SRC.listings, SRC.model, SRC.dst, SRC.firstBuyers], "Click a bar to open the " + thing() + " on the map.", true)}
             </section>
             <section class="card sg-card" aria-labelledby="hs-young-title">
               <div class="card-head"><div class="card-title">
                 <h2 id="hs-young-title">25 to 39-year-olds who could buy</h2>
-                <p class="card-sub">Share of Danes aged 25–39 who earn at least half of what each house needs, so they could buy it with a partner who earns the same.</p>
+                <p class="card-sub">Share of Danes aged 25–39 who earn at least half of what each ${thing()} needs, so they could buy it with a partner who earns the same.</p>
               </div></div>
               <div class="hs-bars" id="hs-young"></div>
               ${sourceHtml([SRC.young], "There are no family incomes by age, so each person counts if they earn half of the household's need. Above 750,000 kr a year the spread is an estimate.", true)}
@@ -1653,7 +1721,7 @@ window.Dash = window.Dash || {};
                 <p class="card-sub" id="hs-then-sub"></p>
               </div></div>
               <div class="hs-pairs" id="hs-then"></div>
-              ${sourceHtml([{ text: "Finans Danmark BM011" }, { text: "Danmarks Statistik INDKF122 and INDKP221 (2000 and 2025)" }], "Kroner of each year (not adjusted for inflation). A typical house = the median floor area of the houses on the map × the average sale price per m². Loan = 95% of the price, income needed = loan ÷ 4. The debt limit of 4 is a newer rule, used here only as the same yardstick both years; interest, tax and budgets are left out.", true)}
+              ${sourceHtml([{ text: "Finans Danmark " + (AR().priceTable || "BM011") }, { text: "Danmarks Statistik INDKF122 and INDKP221 (2000 and 2025)" }], "Kroner of each year (not adjusted for inflation). A typical " + thing() + " = the median floor area of the " + things() + " on the map × the average sale price per m². Loan = 95% of the price, income needed = loan ÷ 4. The debt limit of 4 is a newer rule, used here only as the same yardstick both years; interest, tax and budgets are left out.", true)}
             </section>
           </div>
           ${settingsHtml("income")}
@@ -1671,13 +1739,13 @@ window.Dash = window.Dash || {};
     const y = M().antalOver(med / 2, young);
     const gf = rows.filter((x) => x.decisive === "gaeldsfaktor").length;
     return [
-      { label: "Median house needs", value: kr(med / 12), meta: "a month before tax (" + mio(med) + " a year)" },
+      { label: "Median " + thing() + " needs", value: kr(med / 12), meta: "a month before tax (" + mio(med) + " a year)" },
       { label: "Families who earn that", value: (share < 1 ? "<1" : num(share)) + " in 100", tone: "is-down", meta: "the " + pctTxt(pMed) + " of Danish families" },
       { label: "25–39s who could buy it", value: pctS(y.pct), meta: people(y.antal) + " people, with a partner on the same pay" },
       {
         label: "Held back by the debt limit",
-        value: gf + " of " + rows.length,
-        meta: gf === rows.length ? "houses: the 4× income limit, not the monthly budget, sets the income" : "houses; for the rest the monthly budget sets the income",
+        value: num(gf) + " of " + num(rows.length),
+        meta: gf === rows.length ? things() + ": the 4× income limit, not the monthly budget, sets the income" : things() + "; for the rest the monthly budget sets the income",
       },
     ];
   }
@@ -1701,7 +1769,7 @@ window.Dash = window.Dash || {};
     box.innerHTML =
       '<p class="hs-p">The typical Danish family buying its first home is a couple aged about 32 with one small child. Together they earn about <b>' +
       kr(firstBuyersMonth) + " a month</b> before tax (about 1 million kr a year) and have about <b>" + kr(FIRST_BUYERS.friv) + "</b> of their own money. " +
-      "The bank's debt limit lets them pay about " + mio(maxPrice) + ", so with their own money they could buy <b>" + can + " of the " + L.length + "</b> houses here.</p>" +
+      "The bank's debt limit lets them pay about " + mio(maxPrice) + ", so with their own money they could buy <b>" + can + " of the " + L.length + "</b> " + things() + " here.</p>" +
       (same
         ? '<p class="setting-hint">The panel on the right is set to this family.</p>'
         : '<button type="button" class="button hs-ref-use">Use this family as your household</button>');
@@ -1725,7 +1793,7 @@ window.Dash = window.Dash || {};
       refC = color("--c2"),
       ref = firstBuyersMonth;
     $("need-sub").textContent =
-      rows.length + " houses, sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.";
+      num(rows.length) + " " + things() + ", sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.";
     $("need-legend").innerHTML =
       '<span><i class="wt-swatch" style="background:' + up + '"></i>You could buy it</span>' +
       '<span><i class="wt-swatch" style="background:' + down + '"></i>You couldn\'t</span>' +
@@ -1856,8 +1924,8 @@ window.Dash = window.Dash || {};
     const P = AREA().personer_25_39["2025"];
     const mid = rows[Math.floor((rows.length - 1) / 2)];
     const items = [
-      ["Cheapest house", rows[0]],
-      ["Median house", mid],
+      ["Cheapest " + thing(), rows[0]],
+      ["Median " + thing(), mid],
       ["Most expensive", rows[rows.length - 1]],
     ].map(([label, r]) => ({ label, r, ...M().antalOver(r.req / 2, P) }));
     const max = Math.max(...items.map((x) => x.pct), 1);
@@ -1870,7 +1938,7 @@ window.Dash = window.Dash || {};
             '<span class="hs-bar-value">' + pctS(x.pct) + "<small>" + people(x.antal) + "</small></span></div>"
         )
         .join("") +
-      '<p class="hs-p">Of ' + nf.format(P.i_alt) + " Danes aged 25–39, " + people(items[1].antal) + " (" + pctS(items[1].pct) + ") could buy the median house with a partner who earns the same.</p>"
+      '<p class="hs-p">Of ' + nf.format(P.i_alt) + " Danes aged 25–39, " + people(items[1].antal) + " (" + pctS(items[1].pct) + ") could buy the median " + thing() + " with a partner who earns the same.</p>"
     );
   }
 
@@ -1902,7 +1970,7 @@ window.Dash = window.Dash || {};
     const n = calc(avg(AR().pris.realiseret_handelspris.slice(-4)), A().indkomstfordeling, P["2025"]);
     const x = (a, b) => nf1.format(b / a) + "×";
     $("then-sub").textContent =
-      "A typical " + m2 + " m² house in " + AR().code + " cost about " + mio(o.pris) + " in 2000 and " + mio(n.pris) + " now. Prices rose " + x(o.pris, n.pris) +
+      "A typical " + m2 + " m² " + thing() + " in " + AR().short + " cost about " + mio(o.pris) + " in 2000 and " + mio(n.pris) + " now. Prices rose " + x(o.pris, n.pris) +
       ", family incomes " + x(o.med, n.med) + ".";
     const pair = (label, delta, a, b, fmt) => {
       const mx = Math.max(a, b) || 1;
@@ -1913,10 +1981,10 @@ window.Dash = window.Dash || {};
       );
     };
     return (
-      pair("Price of a typical house", x(o.pris, n.pris), o.pris, n.pris, mio) +
+      pair("Price of a typical " + thing(), x(o.pris, n.pris), o.pris, n.pris, mio) +
       pair("Income it needs", x(o.req, n.req), o.req / 12, n.req / 12, (val) => kr(val) + "/mo") +
       pair("Median family income", x(o.med, n.med), o.med, n.med, (val) => kr(val) + "/yr") +
-      pair("House price in years of median income", nf1.format(o.years) + " → " + nf1.format(n.years) + " years", o.years, n.years, (val) => nf1.format(val) + " yrs") +
+      pair(cap(thing()) + " price in years of median income", nf1.format(o.years) + " → " + nf1.format(n.years) + " years", o.years, n.years, (val) => nf1.format(val) + " yrs") +
       pair("Families who could buy it", num(o.share) + " → " + nf1.format(n.share) + " in 100", o.share, n.share, pctS) +
       pair("25–39s who could buy it", people(o.young.antal) + " → " + people(n.young.antal), o.young.pct, n.young.pct, pctS)
     );
@@ -1947,46 +2015,46 @@ window.Dash = window.Dash || {};
       <div class="sg-page hs-page">
         ${areaSwitchHtml("market")}
         ${introHtml(
-          `What houses actually sell for in ${R.full}, against nearby areas and the whole of Denmark, and how the market is moving.
-          Prices are for detached and terraced houses, in kroner per square metre of floor area.`
+          `What ${things(R)} actually sell for in ${R.full}, against nearby areas and the whole of Denmark, and how the market is moving.
+          Prices are for ${R.kind === "apartment" ? "owner-occupied apartments (ejerlejligheder)" : "detached and terraced houses"}, in kroner per square metre of floor area.`
         )}
         <div class="kpis wt-kpis" data-kpis="market" aria-live="polite"></div>
         <div class="sg-charts hs-charts">
           <section class="card sg-card" aria-labelledby="hs-areas-title">
             <div class="card-head"><div class="card-title">
               <h2 id="hs-areas-title">Sale price per m²</h2>
-              <p class="card-sub">Average price per m² in house sales each quarter, ${R.code} against its neighbours, ${R.region} and Denmark.</p>
+              <p class="card-sub">Average price per m² in ${thing(R)} sales each quarter, ${R.short} against its neighbours, ${R.region} and Denmark.</p>
             </div></div>
             <div class="sg-chart" style="--sg-h:360px"><canvas id="hs-areas-canvas" role="img" aria-label="Sale price per m² by quarter in ${esc([R.full].concat(R.compare.map((c) => c[1]), [R.region, "Denmark"]).join(", "))}"></canvas></div>
             ${sourceHtml([SRC.fd], period + " Quarterly numbers jump around, so the headline numbers use averages of four quarters.")}
           </section>
           <section class="card sg-card" aria-labelledby="hs-discount-title">
             <div class="card-head"><div class="card-title">
-              <h2 id="hs-discount-title">Asking price and sale price in ${R.code}</h2>
-              <p class="card-sub">First asking price, last asking price and the price houses sold at, per m². The gap is the discount buyers get.</p>
+              <h2 id="hs-discount-title">Asking price and sale price in ${R.short}</h2>
+              <p class="card-sub">First asking price, last asking price and the price ${things(R)} sold at, per m². The gap is the discount buyers get.</p>
             </div></div>
             <p class="chart-legend wt-legend" id="hs-discount-legend"></p>
-            <div class="sg-chart" style="--sg-h:320px"><canvas id="hs-discount-canvas" role="img" aria-label="First asking price, last asking price and sale price per m² in ${R.code} by quarter"></canvas></div>
-            ${sourceHtml([{ text: "Finans Danmark BM011 (" + R.full + ", houses)", url: SRC.fd.url }], period)}
+            <div class="sg-chart" style="--sg-h:320px"><canvas id="hs-discount-canvas" role="img" aria-label="First asking price, last asking price and sale price per m² in ${R.short} by quarter"></canvas></div>
+            ${sourceHtml([{ text: "Finans Danmark " + (R.priceTable || "BM011") + " (" + R.full + ", " + things(R) + ")", url: SRC.fd.url }], period)}
           </section>
           <section class="card sg-card" aria-labelledby="hs-speed-title">
             <div class="card-head"><div class="card-title">
-              <h2 id="hs-speed-title">How fast houses sell</h2>
-              <p class="card-sub">Average days from first listing to sale in ${R.code}, each quarter.</p>
+              <h2 id="hs-speed-title">How fast ${things(R)} sell</h2>
+              <p class="card-sub">Average days from first listing to sale in ${R.short}, each quarter.</p>
             </div></div>
-            <div class="sg-chart" style="--sg-h:320px"><canvas id="hs-speed-canvas" role="img" aria-label="Average selling time in days in ${R.code} by quarter"></canvas></div>
+            <div class="sg-chart" style="--sg-h:320px"><canvas id="hs-speed-canvas" role="img" aria-label="Average selling time in days in ${R.short} by quarter"></canvas></div>
             ${sourceHtml([SRC.fdMarket], period)}
           </section>
           <section class="card sg-card" aria-labelledby="hs-stock-title">
             <div class="card-head"><div class="card-title">
-              <h2 id="hs-stock-title">The houses on the map</h2>
+              <h2 id="hs-stock-title">The ${things(R)} on the map</h2>
               <p class="card-sub" id="hs-stock-sub"></p>
             </div></div>
             <div class="hs-facts hs-facts-wide" id="hs-stock"></div>
             <div class="hs-energy" id="hs-energy" role="img"></div>
             <p class="chart-legend wt-legend hs-energy-key" id="hs-energy-key"></p>
             <p class="hs-p" id="hs-stock-note"></p>
-            ${sourceHtml([SRC.listings, { text: "Finans Danmark BM011", url: SRC.fd.url }])}
+            ${sourceHtml([SRC.listings, { text: "Finans Danmark " + (R.priceTable || "BM011"), url: SRC.fd.url }])}
           </section>
         </div>
       </div>`;
@@ -2008,7 +2076,7 @@ window.Dash = window.Dash || {};
       { label: "Sale price, last year", value: num(lvl(P)) + " kr/m²", meta: nf1.format(lvl(P) / lvl(S["Hele landet"])) + "× the average for Denmark" },
       { label: "Up in two years", value: signed(gr(P)), tone: gr(P) >= 0 ? "is-up" : "is-down", meta: "Denmark " + signed(gr(S["Hele landet"])) + ", " + R.region + " " + signed(gr(S[R.regionKey])) },
       { label: "Selling time", value: num(t1) + " days", meta: (t1 < t0 ? "down from " + num(t0) + " days" : t1 > t0 ? "up from " + num(t0) + " days" : "the same as") + " two years before" },
-      { label: "Months of supply", value: nf1.format(forSale / (sold / 12)), meta: forSale + " houses for sale, " + sold + " sold in the last year" },
+      { label: "Months of supply", value: nf1.format(forSale / (sold / 12)), meta: num(forSale) + " " + things() + " for sale, " + num(sold) + " sold in the last year" },
     ];
   }
 
@@ -2104,7 +2172,7 @@ window.Dash = window.Dash || {};
     const near = ["--c2", "--c3", "--c5"];
     lineChart(
       "areas-canvas",
-      [lineSet(R.full, P.realiseret_handelspris, color("--c1"), 3, R.code)].concat(
+      [lineSet(R.full, P.realiseret_handelspris, color("--c1"), 3, R.short)].concat(
         R.compare.map(([key, name, end], i) => lineSet(name, S[key], color(near[i]), 1.75, end)),
         [
           lineSet(R.regionShort, S[R.regionKey], color("--series-6"), 1.75, R.regionShort),
@@ -2148,12 +2216,13 @@ window.Dash = window.Dash || {};
     const villa = L.filter((l) => /villa/i.test(l.type || "")).length;
     const ligg = median(L.map((l) => l.liggetid_dage));
     const fact = (label, value, note) => "<div><span>" + label + "</span><b>" + value + "</b><small>" + note + "</small></div>";
-    $("stock-sub").textContent = N + " houses for sale on " + longDate(AR().listings.meta.hentet) + ": " + villa + " detached and " + (N - villa) + " terraced. Medians unless noted.";
+    $("stock-sub").textContent =
+      num(N) + " " + things() + " for sale on " + longDate(AR().listings.meta.hentet) + (AR().kind === "house" ? ": " + villa + " detached and " + (N - villa) + " terraced" : "") + ". Medians unless noted.";
     $("stock").innerHTML =
       fact("Asking price", mio(median(L.map((l) => l.udbudspris))), "median") +
       fact("Floor area", num(median(L.map((l) => l.m2))) + " m²", "median") +
       fact("Asking per m²", num(kvm) + " kr", "median") +
-      fact("Built", Math.round(median(yrs)), old + " of " + yrs.length + " before 1950") +
+      fact("Built", Math.round(median(yrs)), num(old) + " of " + num(yrs.length) + " before 1950") +
       fact("Owner costs", kr(median(L.map((l) => l.ejerudgift_md))), "a month") +
       fact("For sale for", num(ligg) + " days", "so far");
     const labels = ["A", "B", "C", "D", "E", "F", "G"];
@@ -2163,17 +2232,17 @@ window.Dash = window.Dash || {};
     const energy = $("energy");
     energy.setAttribute("aria-label", "Energy labels: " + labels.map((x, i) => x + " " + cnt[i]).join(", "));
     energy.innerHTML = labels
-      .map((x, i) => (cnt[i] ? '<span style="flex:' + cnt[i] + ";background:var(--energy-" + x.toLowerCase() + ')" title="' + x + ": " + cnt[i] + ' houses">' + x + (cnt[i] >= 3 ? " " + cnt[i] : "") + "</span>" : ""))
+      .map((x, i) => (cnt[i] ? '<span style="flex:' + cnt[i] + ";background:var(--energy-" + x.toLowerCase() + ')" title="' + x + ": " + cnt[i] + " " + things() + '">' + x + (cnt[i] >= 3 ? " " + cnt[i] : "") + "</span>" : ""))
       .join("");
     $("energy-key").textContent = "Energy labels, A best: " + labels.map((x, i) => x + " " + cnt[i]).join(" · ");
     const R = AR(),
       last = R.pris.realiseret_handelspris.slice(-1)[0],
       gap = (1 - last / kvm) * 100;
     $("stock-note").textContent =
-      bad + " of " + known + " houses have energy label D or worse, and " + old + " of " + yrs.length + " were built before 1950, so expect costs for insulation and heating on top of the price. " +
-      "The houses for sale now ask a median " + num(kvm) + " kr/m², while sales in " + quarterName(R.kvartaler[R.kvartaler.length - 1]) + " averaged " + num(last) + " kr/m². " +
+      num(bad) + " of " + num(known) + " " + things() + " have energy label D or worse, and " + num(old) + " of " + num(yrs.length) + " were built before 1950, so expect costs for insulation and heating on top of the price. " +
+      "The " + things() + " for sale now ask a median " + num(kvm) + " kr/m², while sales in " + quarterName(R.kvartaler[R.kvartaler.length - 1]) + " averaged " + num(last) + " kr/m². " +
       (gap > A().afslag.q3_pct + 2
-        ? "That gap is bigger than the usual discount, which suggests the priciest houses stay on the market longest."
+        ? "That gap is bigger than the usual discount, which suggests the priciest " + things() + " stay on the market longest."
         : "That gap is about the usual discount of " + nf1.format(A().afslag.median_pct) + "%.");
   }
 
@@ -2319,7 +2388,7 @@ window.Dash = window.Dash || {};
           label: "Map",
           build: () => ({
             title: $("map-title").textContent,
-            subtitle: $("map-sub").textContent.replace(/ Click a house.*$/, ""),
+            subtitle: $("map-sub").textContent.replace(/ Click an? (house|apartment).*$/, ""),
             legend: Array.from($("map-legend").querySelectorAll("span")).map((s) => ({
               kind: "box",
               color: s.querySelector("circle") ? s.querySelector("circle").style.fill : "",
@@ -2346,6 +2415,8 @@ window.Dash = window.Dash || {};
       full: AR().full,
       date: AR().listings.meta.hentet,
       ring: areaRings()[0],
+      holes: areaHoles(),
+      thing: AR().kind,
       bounds: { x0, y0, x1, y1, k },
       houses: LIST().map((l) => ({ x: l.lon, y: l.lat, ok: !!(r.get(l.id) && r.get(l.id).res && r.get(l.id).res.ok), price: l.udbudspris })),
       can: LIST().filter((l) => r.get(l.id) && r.get(l.id).res && r.get(l.id).res.ok).length,

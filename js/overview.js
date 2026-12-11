@@ -131,10 +131,10 @@ window.Dash = window.Dash || {};
         kind: "dots",
         ...m,
         legend: [
-          { name: "You could buy", value: m.can + " houses", colour: "var(--up)" },
-          { name: "You couldn't", value: m.total - m.can + " houses", colour: "var(--down)" },
+          { name: "You could buy", value: m.can.toLocaleString("en-US") + " " + (m.thing || "house") + "s", colour: "var(--up)" },
+          { name: "You couldn't", value: (m.total - m.can).toLocaleString("en-US") + " " + (m.thing || "house") + "s", colour: "var(--down)" },
         ],
-        caption: m.total + " houses for sale in " + m.full + ", " + (m.date ? new Date(m.date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "9 Dec 2026") + ", for the household typed on the page. Estate agents' listings.",
+        caption: m.total.toLocaleString("en-US") + " " + (m.thing || "house") + "s for sale in " + m.full + ", " + (m.date ? new Date(m.date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "9 Dec 2026") + ", for the household typed on the page. Estate agents' listings.",
       };
     },
 
@@ -456,10 +456,13 @@ window.Dash = window.Dash || {};
     const Y = (y) => H - ((y - y0) / h) * H;
     const plot = el("div", "ov-plot ov-dots");
     const svg = svgEl("svg", { viewBox: "-3 -3 " + (W + 6) + " " + (H + 6), "aria-hidden": "true", focusable: "false" });
-    svg.append(svgEl("path", { d: spec.ring.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(2) + " " + Y(p[1]).toFixed(2)).join("") + "Z", class: "ov-area-shape" }));
+    const ringPath = (ring) => ring.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(2) + " " + Y(p[1]).toFixed(2)).join("") + "Z";
+    svg.append(svgEl("path", { d: [spec.ring].concat(spec.holes || []).map(ringPath).join(""), class: "ov-area-shape", "fill-rule": "evenodd" }));
     // Every house is the same size of dot, as on the Housing map.
+    // Smaller dots when there are many (Copenhagen's apartments).
+    const dotR = spec.houses.length > 400 ? "1.1" : "2";
     spec.houses.forEach((d) => {
-      svg.append(svgEl("circle", { cx: X(d.x).toFixed(2), cy: Y(d.y).toFixed(2), r: "2", class: "ov-house", style: "fill:" + (d.ok ? "var(--up)" : "var(--down)") }));
+      svg.append(svgEl("circle", { cx: X(d.x).toFixed(2), cy: Y(d.y).toFixed(2), r: dotR, class: "ov-house", style: "fill:" + (d.ok ? "var(--up)" : "var(--down)") }));
     });
     plot.append(svg);
     const legend = el("ul", "ov-legend");

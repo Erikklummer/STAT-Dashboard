@@ -130,14 +130,14 @@
 
 .hs-pick-list {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hs-pick-area {
   display: grid;
   gap: 4px;
   width: 100%;
-  padding: 12px 14px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: inherit;
@@ -169,34 +169,54 @@
   gap: 10px;
 }
 
-.hs-pick-top > span {
+.hs-pick-id {
   display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hs-pick-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .hs-pick-code {
   font-family: var(--font-number);
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .hs-pick-name {
-  margin-top: 3px;
   font-family: var(--font-heading);
   font-size: 0.9375rem;
   font-weight: 500;
+  white-space: nowrap;
+}
+
+.hs-pick-arrow {
+  display: inline-block;
+  color: var(--accent);
+  transition: transform 200ms var(--ease-out);
+}
+
+.hs-pick-area:hover .hs-pick-arrow,
+.hs-pick-area.is-hover .hs-pick-arrow {
+  transform: translateX(4px);
 }
 
 .hs-pick-shape {
   flex: none;
-  width: 64px;
-  height: 40px;
+  width: 56px;
+  height: 36px;
   color: var(--accent);
 }
 
 .hs-pick-shape path {
   fill: currentColor;
+  fill-rule: evenodd;
   fill-opacity: 0.14;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -204,23 +224,24 @@
 }
 
 .hs-pick-where {
-  margin-top: -2px;
   color: var(--muted);
   font-size: 0.75rem;
 }
 
+/* The facts as rows: name on the left, number on the right. */
 .hs-pick-facts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
-  margin-top: 6px;
-  padding-top: 8px;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 7px;
   border-top: 1px solid var(--rule, var(--border));
 }
 
 .hs-pick-fact {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -233,27 +254,10 @@
 }
 
 .hs-pick-fact b {
-  font-size: 0.875rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.hs-pick-go {
-  display: inline-flex;
-  gap: 6px;
-  margin-top: 4px;
-  color: var(--accent);
   font-size: 0.8125rem;
   font-weight: 600;
-}
-
-.hs-pick-go span {
-  transition: transform 200ms var(--ease-out);
-}
-
-.hs-pick-area:hover .hs-pick-go span,
-.hs-pick-area.is-hover .hs-pick-go span {
-  transform: translateX(4px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* The postcodes' names on the start screen's map: a label on a short stem. */
