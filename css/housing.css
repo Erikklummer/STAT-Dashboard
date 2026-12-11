@@ -197,6 +197,7 @@
 
 .hs-pick-shape path {
   fill: currentColor;
+  fill-rule: evenodd;
   fill-opacity: 0.14;
   stroke: currentColor;
   stroke-width: 1.5;
