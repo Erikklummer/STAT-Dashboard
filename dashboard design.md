@@ -306,7 +306,7 @@ money rows (name left, kroner right, 1px `--rule` between, totals bold). On
 phones the drawer is a sheet from the bottom of the screen. A household panel
 (the settings card) runs down the right with square inputs (34px, 1px
 `--border`) and a − n + stepper.
-A page that covers more than one place (Housing: 2820 Gentofte, 2730 Herlev, 2670 Greve and Copenhagen Municipality)
+A page that covers more than one place (Housing: Aalborg, Aarhus and Copenhagen Municipality, 2820 Gentofte, 2730 Herlev and 2670 Greve)
 has an "Area" segmented switch at the very top, above the intro and the
 numbers; it switches every tab at once and is remembered in the browser.
 On the Map tab the switch starts with "All areas", the start screen shown each
@@ -320,7 +320,15 @@ An area that is not a postcode gets a short tag instead of a number (Copenhagen
 = "KBH"), and its words follow what is for sale there ("apartments", not
 "houses"); a hole in an outline (Frederiksberg inside Copenhagen) is shaded
 like the rest of the outside. The pick cards list their facts as rows (name
-left, number right) so four fit beside the map.
+left, number right) so four fit beside the map; with more than four areas each
+card shrinks to two lines (tag, name and sale price; how many for sale and how
+many you could buy). Areas whose name tags would overlap at the current zoom
+(the four around Copenhagen, seen from the whole country) share one stacked
+tag on a single stem, one row per area; zooming in splits them. On phones the
+Area switch wraps into rows of four boxes that fill each row.
+A bar chart of many homes can be re-sorted with a "Sort by" segmented switch
+(Income needed / Size); sorted by size, the x axis gets about six floor-area
+labels at the first bar that reaches each round size.
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 

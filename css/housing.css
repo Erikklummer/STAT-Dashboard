@@ -228,6 +228,68 @@
   font-size: 0.75rem;
 }
 
+/* Many areas: one short row each. */
+.hs-pick-area.is-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 9px 12px;
+}
+
+.hs-pick-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hs-pick-line > * {
+  min-width: 0;
+}
+
+.hs-pick-area.is-row .hs-pick-code {
+  font-size: 1.125rem;
+}
+
+.hs-pick-area.is-row .hs-pick-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  gap: 6px;
+}
+
+.hs-pick-area.is-row .hs-pick-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+}
+
+.hs-pick-price {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hs-pick-price small {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+.hs-pick-small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.hs-pick-small .hs-up,
+.hs-pick-small .hs-down {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* The facts as rows: name on the left, number on the right. */
 .hs-pick-facts {
   display: grid;
@@ -320,6 +382,70 @@
 .hs-pin-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Areas too close to tell apart at this zoom share one stacked pin. */
+.hs-pin-stack {
+  position: relative;
+  display: grid;
+  margin-bottom: 12px;
+  border: 1px solid var(--text);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  transform-origin: 50% calc(100% + 12px);
+  animation: hs-pin-in 620ms var(--ease-out) calc(var(--i, 0) * 90ms) both;
+}
+
+.hs-pin-stack::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  width: 1px;
+  height: 12px;
+  background: var(--text);
+}
+
+.hs-pin-stack .hs-pin-btn {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 10px 5px;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.hs-pin-stack .hs-pin-btn + .hs-pin-btn {
+  border-top: 1px solid var(--border);
+}
+
+.hs-pin-stack .hs-pin-btn::after {
+  content: none;
+}
+
+.hs-pin-stack .hs-pin-btn b {
+  font-size: 0.9375rem;
+}
+
+.hs-pin-btn.is-hover {
+  background: var(--text);
+  color: var(--surface);
+}
+
+.hs-pin-btn.is-hover span {
+  color: inherit;
+}
+
+.hs-pin.is-quiet .hs-pin-btn,
+.hs-pin.is-quiet .hs-pin-stack {
+  animation: none;
+}
+
+.hs-pin.is-leaving .hs-pin-stack {
+  animation: hs-pin-out 240ms ease both;
 }
 
 .hs-pin.is-leaving .hs-pin-btn {
@@ -1432,6 +1558,32 @@
   .hs-need-axis {
     grid-template-columns: 78px 1fr 52px;
   }
+
+  /* Many areas: the switch wraps into rows of four boxes that fill each row. */
+  .hs-area-row .wt-control {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .hs-area-row .segmented {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    width: 100%;
+    background: var(--outline);
+  }
+
+  .hs-area-row .segmented button {
+    flex: 1 0 calc(25% - 1px);
+    min-width: 0;
+    border-left: 0 !important;
+    background: var(--raised);
+    padding: 2px 4px;
+  }
+
+  .hs-area-row .segmented button[aria-pressed="true"] {
+    background: var(--bg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1442,6 +1594,8 @@
   }
 
   .hs-pin-btn,
+  .hs-pin-stack,
+  .hs-pin.is-leaving .hs-pin-stack,
   .hs-pin.is-leaving .hs-pin-btn {
     animation: none;
   }

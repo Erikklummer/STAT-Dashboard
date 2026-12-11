@@ -115,6 +115,56 @@ window.Dash = window.Dash || {};
         ["Tårnby", "Tårnby", "Tårnby"],
       ],
     },
+    // The two big cities in Jutland, apartments in the whole municipality,
+    // compared with the other big cities.
+    aarhus: {
+      code: "aarhus",
+      tag: "AAR",
+      short: "Aarhus",
+      label: "Aarhus",
+      town: "Aarhus",
+      full: "Aarhus Municipality",
+      unit: "municipality",
+      kind: "apartment",
+      dotR: 5,
+      where: "Denmark's second city, in East Jutland",
+      near: "in East Jutland",
+      bearing: 12,
+      regionKey: "Region Midtjylland",
+      region: "the Central Denmark Region",
+      regionShort: "Central Denmark",
+      priceTable: "BM010",
+      tables: "BM020/BM030",
+      compare: [
+        ["København", "Copenhagen", "Copenhagen"],
+        ["Odense", "Odense", "Odense"],
+        ["Aalborg", "Aalborg", "Aalborg"],
+      ],
+    },
+    aalborg: {
+      code: "aalborg",
+      tag: "AAL",
+      short: "Aalborg",
+      label: "Aalborg",
+      town: "Aalborg",
+      full: "Aalborg Municipality",
+      unit: "municipality",
+      kind: "apartment",
+      dotR: 5,
+      where: "On the Limfjord, in North Jutland",
+      near: "in North Jutland",
+      bearing: -12,
+      regionKey: "Region Nordjylland",
+      region: "the North Denmark Region",
+      regionShort: "North Denmark",
+      priceTable: "BM010",
+      tables: "BM020/BM030",
+      compare: [
+        ["København", "Copenhagen", "Copenhagen"],
+        ["Aarhus", "Aarhus", "Aarhus"],
+        ["Odense", "Odense", "Odense"],
+      ],
+    },
   };
   // What every area has unless it says otherwise: a postcode of houses.
   // tag: the big label on the map and cards; short: the name in running
@@ -127,9 +177,9 @@ window.Dash = window.Dash || {};
     a.dotR = a.dotR || 7;
   });
   // The data files for the areas other than 2820 (which is in housing.js).
-  const AREA_FILES = { 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH" };
+  const AREA_FILES = { 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH", aarhus: "HOUSING_DATA_AARHUS", aalborg: "HOUSING_DATA_AALBORG" };
   // North to south. An area whose data file is missing is left out.
-  const AREA_CODES = ["2820", "2730", "kbh", "2670"].filter((c) => c === "2820" || Dash[AREA_FILES[c]]);
+  const AREA_CODES = ["aalborg", "aarhus", "2820", "2730", "kbh", "2670"].filter((c) => c === "2820" || Dash[AREA_FILES[c]]);
   const areaCode = (c) => (AREA_CODES.includes(c) ? c : "2820");
 
   // The area on show, in one shape whichever file its numbers come from.
@@ -227,7 +277,7 @@ window.Dash = window.Dash || {};
 
   /* ---------- The household (kept in this browser) ---------- */
 
-  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "2820", ref: "ftb" };
+  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "2820", ref: "ftb", sortBy: "need" };
 
   // The typical Danish family buying its first home (Erik, 9 December 2026),
   // also the household the page starts with (10 December 2026):
@@ -253,6 +303,7 @@ window.Dash = window.Dash || {};
     /* nothing saved */
   }
   state.area = areaCode(state.area);
+  if (state.sortBy !== "size") state.sortBy = "need";
   const save = () => {
     try {
       localStorage.setItem(STORE, JSON.stringify(Object.assign({ v: 3 }, state)));
@@ -526,6 +577,7 @@ window.Dash = window.Dash || {};
   let mapTouched = false; // someone moved the map: stop fitting it to its box
   let flight = 0; // goes up with each camera move, so an older one stops
   let markers = [];
+  let markerKey = "";
   let areaHover = null;
 
   function mapPageHtml() {
@@ -564,7 +616,7 @@ window.Dash = window.Dash || {};
           <div class="hs-side">
             <aside class="card settings hs-pick" aria-labelledby="hs-pick-title">
               <h2 id="hs-pick-title">Pick an area</h2>
-              <p class="hs-pick-sub">Click one, here or on the map, to fly in. Sold at = average sale price, ${quarterName(AR().kvartaler[AR().kvartaler.length - 1])}.</p>
+              <p class="hs-pick-sub">Click one, here or on the map, to fly in. Sold at (kr/m²) = average sale price, ${quarterName(AR().kvartaler[AR().kvartaler.length - 1])}.</p>
               <div class="hs-pick-list" id="hs-pick-list"></div>
             </aside>
             ${settingsHtml("map")}
@@ -606,6 +658,22 @@ window.Dash = window.Dash || {};
   }
 
   function pickListHtml() {
+    // Many areas: one short row each, so they all fit beside the map.
+    if (AREA_CODES.length > 4)
+      return AREA_CODES.map((c) => {
+        const R = AR(c),
+          L = R.listings.listings,
+          P = R.pris.realiseret_handelspris,
+          can = canBuyIn(c);
+        return (
+          '<button type="button" class="hs-pick-area is-row" data-code="' + c + '" aria-label="Fly to ' + esc(R.full) + '">' +
+          '<span class="hs-pick-line"><span class="hs-pick-title"><span class="hs-pick-code">' + esc(R.tag) + '</span><span class="hs-pick-name">' + esc(R.town) +
+          '</span></span><b class="hs-pick-price">' + num(P[P.length - 1]) + " <small>kr/m²</small></b></span>" +
+          '<span class="hs-pick-line hs-pick-small"><span>' + num(L.length) + " for sale</span>" +
+          '<span class="' + (can ? "hs-up" : "hs-down") + '">' + num(can) + " you could buy</span></span>" +
+          "</button>"
+        );
+      }).join("");
     return AREA_CODES.map((c) => {
       const R = AR(c),
         L = R.listings.listings,
@@ -667,10 +735,10 @@ window.Dash = window.Dash || {};
     const canAll = can.reduce((t, x) => t + x, 0);
     const when = startWhen();
     return [
-      { label: cap(allThings()) + " for sale", value: num(all), meta: andList(areas.map((R) => num(n(R)) + " in " + R.short)) + ", " + when },
+      { label: cap(allThings()) + " for sale", value: num(all), meta: (areas.length > 3 ? "in " + areas.length + " areas" : andList(areas.map((R) => num(n(R)) + " in " + R.short))) + ", " + when },
       { label: "Dearest: " + hi.town, value: num(last(hi)) + " kr/m²", meta: nf1.format(last(hi) / last(lo)) + "× " + lo.town + ", average sale price " + q(hi) },
       { label: "Cheapest: " + lo.town, value: num(last(lo)) + " kr/m²", meta: "average sale price in " + lo.short + ", " + q(lo) },
-      { label: "You could buy", value: num(canAll) + " of " + num(all), tone: canAll ? "is-up" : "is-down", meta: andList(areas.map((R, i) => can[i] + " in " + R.town)) + ", for your household" },
+      { label: "You could buy", value: num(canAll) + " of " + num(all), tone: canAll ? "is-up" : "is-down", meta: areas.length > 3 ? "for your household, " + andList(areas.map((R, i) => [R.town, can[i]]).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([t, k]) => num(k) + " in " + t)) : andList(areas.map((R, i) => can[i] + " in " + R.town)) + ", for your household" },
     ];
   }
 
@@ -1002,7 +1070,7 @@ window.Dash = window.Dash || {};
           pitchWithRotate: false,
           touchPitch: false,
           maxZoom: 18,
-          minZoom: 8,
+          minZoom: 5,
           cooperativeGestures: matchMedia("(pointer: coarse)").matches,
           // Lets the download button copy the map.
           canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -1018,6 +1086,7 @@ window.Dash = window.Dash || {};
         // Until someone moves the map, keep the area in view when the box changes size.
         map.on("dragstart", () => (mapTouched = true));
         map.on("wheel", () => (mapTouched = true));
+        map.on("zoomend", regroupMarkers);
         new ResizeObserver(() => {
           if (!map || !box.isConnected) return;
           map.resize();
@@ -1149,8 +1218,11 @@ window.Dash = window.Dash || {};
     if (start) {
       const n = AREA_CODES.reduce((t, c) => t + AR(c).listings.listings.length, 0);
       const areas = AREA_CODES.map((c) => AR(c));
-      $("map-title").textContent = (["", "One", "Two", "Three", "Four", "Five"][areas.length] || areas.length) + " places to look";
-      $("map-sub").textContent = andList(areas.map((R) => R.full + " " + R.near)) + ". Pick one to fly in.";
+      $("map-title").textContent = (["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"][areas.length] || areas.length) + " places to look";
+      $("map-sub").textContent =
+        areas.length > 4
+          ? "From " + areas[0].town + " in the north to " + areas[areas.length - 1].town + " in the south: " + andList(areas.map((R) => R.full)) + ". Pick one to fly in."
+          : andList(areas.map((R) => R.full + " " + R.near)) + ". Pick one to fly in.";
       $("map-legend").innerHTML = dot("A " + allThings().replace(/s$/, "") + " for sale", color("--text")) + dot("The area", color("--accent"), true);
       $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " " + allThings() + " for sale");
       $("pick-list").innerHTML = pickListHtml();
@@ -1183,28 +1255,58 @@ window.Dash = window.Dash || {};
       if (code) map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(code) + 1 }, { hover: true });
     }
     areaHover = code;
-    document.querySelectorAll(".hs-pick-area, .hs-pin").forEach((el) => el.classList.toggle("is-hover", el.dataset.code === code));
+    document.querySelectorAll(".hs-pick-area, .hs-pin, .hs-pin-btn").forEach((el) => el.dataset.code && el.classList.toggle("is-hover", el.dataset.code === code));
   }
 
   // The postcodes' names on the start screen's map, as buttons.
-  function addMarkers() {
+  function addMarkers(quiet) {
     removeMarkers(true);
     if (!map || view !== "start" || !window.maplibregl) return;
-    markers = AREA_CODES.map((c, i) => {
-      const R = AR(c);
+    const groups = pinGroups();
+    markerKey = groups.map((g) => g.join("+")).join("|");
+    markers = groups.map((g, i) => {
       const el = document.createElement("div");
-      el.className = "hs-pin";
-      el.dataset.code = c;
+      el.className = "hs-pin" + (g.length > 1 ? " is-group" : "") + (quiet ? " is-quiet" : "");
+      if (g.length === 1) el.dataset.code = g[0];
       el.style.setProperty("--i", i);
-      el.innerHTML = '<button type="button" class="hs-pin-btn" aria-label="Fly to ' + esc(R.full) + '"><b>' + esc(R.tag) + "</b><span>" + esc(R.town) + "</span></button>";
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        goToArea(c);
+      el.innerHTML = (g.length > 1 ? '<div class="hs-pin-stack">' : "") + g.map((c) => {
+        const R = AR(c);
+        return '<button type="button" class="hs-pin-btn" data-code="' + esc(c) + '" aria-label="Fly to ' + esc(R.full) + '"><b>' + esc(R.tag) + "</b><span>" + esc(R.town) + "</span></button>";
+      }).join("") + (g.length > 1 ? "</div>" : "");
+      el.querySelectorAll(".hs-pin-btn").forEach((b) => {
+        const c = b.dataset.code;
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          goToArea(c);
+        });
+        b.addEventListener("mouseenter", () => setAreaHover(c));
+        b.addEventListener("mouseleave", () => setAreaHover(null));
       });
-      el.addEventListener("mouseenter", () => setAreaHover(c));
-      el.addEventListener("mouseleave", () => setAreaHover(null));
-      return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(labelPoint(c)).addTo(map);
+      const pts = g.map(labelPoint);
+      const at = [pts.reduce((a, p) => a + p[0], 0) / pts.length, Math.max(...pts.map((p) => p[1]))];
+      return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(g.length > 1 ? at : pts[0]).addTo(map);
     });
+  }
+  // Areas whose names would sit on top of each other at this zoom (the four
+  // around Copenhagen, seen from the whole country) share one stacked pin.
+  function pinGroups() {
+    const pts = AREA_CODES.map((c) => map.project(labelPoint(c)));
+    const up = AREA_CODES.map((_, i) => i);
+    const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
+    for (let i = 0; i < pts.length; i++)
+      for (let j = i + 1; j < pts.length; j++)
+        if (Math.abs(pts[i].x - pts[j].x) < 110 && Math.abs(pts[i].y - pts[j].y) < 70) up[find(j)] = find(i);
+    const out = new Map();
+    AREA_CODES.forEach((c, i) => {
+      const r = find(i);
+      if (!out.has(r)) out.set(r, []);
+      out.get(r).push(c);
+    });
+    return [...out.values()];
+  }
+  function regroupMarkers() {
+    if (!map || view !== "start" || !markers.length) return;
+    if (pinGroups().map((g) => g.join("+")).join("|") !== markerKey) addMarkers(true);
   }
   function removeMarkers(now) {
     const old = markers;
@@ -1701,9 +1803,9 @@ window.Dash = window.Dash || {};
                 <h2 id="hs-need-title">Income each ${thing()} needs</h2>
                 <p class="card-sub" id="hs-need-sub"></p>
               </div></div>
-              <div class="hs-ref-row">${segmentedHtml("ref", "Compare with", [{ value: "ftb", label: "Typical first-time buyers" }, { value: "off", label: "No one" }], state.ref)}</div>
+              <div class="hs-ref-row">${segmentedHtml("sort", "Sort by", [{ value: "need", label: "Income needed" }, { value: "size", label: "Size" }], state.sortBy)}${segmentedHtml("ref", "Compare with", [{ value: "ftb", label: "Typical first-time buyers" }, { value: "off", label: "No one" }], state.ref)}</div>
               <p class="chart-legend wt-legend" id="hs-need-legend"></p>
-              <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each ${thing()} for sale needs, from the cheapest need to the highest, with your income as a line"></canvas></div>
+              <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each ${thing()} for sale needs, sorted by income needed or by size, with your income as a line"></canvas></div>
               <div class="hs-ref-note" id="hs-ref-note"></div>
               ${sourceHtml([SRC.listings, SRC.model, SRC.dst, SRC.firstBuyers], "Click a bar to open the " + thing() + " on the map.", true)}
             </section>
@@ -1782,9 +1884,45 @@ window.Dash = window.Dash || {};
     onHouseholdChange();
   }
 
+  // Sorted by size: how many you could buy among the smaller and the bigger
+  // half, so the line says what the bars show.
+  function sizeSub(rows, cur, can) {
+    const mid = rows[Math.floor((rows.length - 1) / 2)];
+    const small = rows.filter((x) => x.l.m2 <= mid.l.m2),
+      big = rows.filter((x) => x.l.m2 > mid.l.m2);
+    const n = (a) => a.filter((x) => x.res.ok).length;
+    const ok = rows.filter((x) => x.res.ok);
+    return (
+      num(rows.length) + " " + things() + ", from the smallest to the biggest. With " + kr(cur) + " a month you could buy " + num(can) +
+      " of them: " + num(n(small)) + " of the " + num(small.length) + " up to " + mid.l.m2 + " m² and " + num(n(big)) + " of the " + num(big.length) + " bigger ones" +
+      (ok.length ? ". The biggest you could buy has " + Math.max(...ok.map((x) => x.l.m2)) + " m²." : ".")
+    );
+  }
+  // About six round sizes along the bottom, each at the first bar that reaches it.
+  function sizeTicks(rows, width) {
+    if (sizeTicks.rows === rows && sizeTicks.width === width) return sizeTicks.set;
+    // The few huge ones at the end would crowd the labels, so the steps
+    // follow the 95% in the middle and labels keep a gap between them.
+    const lo = rows[0].l.m2,
+      hi = rows[Math.floor((rows.length - 1) * 0.95)].l.m2,
+      gap = Math.max(1, (rows.length * 70) / Math.max(width || 0, 280));
+    const step = [10, 20, 25, 50, 100, 200, 250, 500].find((s) => (hi - lo) / s <= 6) || 1000;
+    const set = new Set();
+    let prev = -Infinity;
+    for (let v = Math.ceil(lo / step) * step; v <= rows[rows.length - 1].l.m2; v += step) {
+      const i = rows.findIndex((x) => x.l.m2 >= v);
+      if (i >= 0 && i - prev >= gap) set.add((prev = i));
+    }
+    sizeTicks.rows = rows;
+    sizeTicks.width = width;
+    sizeTicks.set = set;
+    return set;
+  }
+
   function drawNeed(animate) {
     const p = Dash.chartTheme();
-    const rows = ranked();
+    const bySize = state.sortBy === "size";
+    const rows = bySize ? ranked().filter((x) => x.l.m2).sort((a, b) => a.l.m2 - b.l.m2 || a.req - b.req) : ranked();
     const cur = incomeYear() / 12;
     const up = color("--up"),
       down = color("--down");
@@ -1792,7 +1930,7 @@ window.Dash = window.Dash || {};
     const showRef = state.ref === "ftb",
       refC = color("--c2"),
       ref = firstBuyersMonth;
-    $("need-sub").textContent =
+    $("need-sub").textContent = bySize ? sizeSub(rows, cur, can) :
       num(rows.length) + " " + things() + ", sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.";
     $("need-legend").innerHTML =
       '<span><i class="wt-swatch" style="background:' + up + '"></i>You could buy it</span>' +
@@ -1889,7 +2027,21 @@ window.Dash = window.Dash || {};
           showHouseOnMap(id);
         },
         scales: {
-          x: { grid: { display: false }, border: { display: false }, ticks: { display: false } },
+          x: bySize
+            ? {
+                grid: { display: false },
+                border: { display: false },
+                title: { display: true, text: "Floor area, smallest to biggest", color: p.textSecondary, font: Dash.chartFont() },
+                ticks: {
+                  ...ticks,
+                  autoSkip: false,
+                  maxRotation: 0,
+                  callback(val, i) {
+                    return sizeTicks(rows, this.chart.width).has(i) ? rows[i].l.m2 + " m²" : "";
+                  },
+                },
+              }
+            : { grid: { display: false }, border: { display: false }, ticks: { display: false } },
           y: {
             beginAtZero: true,
             suggestedMax: Math.max(cur, showRef ? ref : 0) * 1.08,
@@ -1907,7 +2059,7 @@ window.Dash = window.Dash || {};
               title: (items) => (items.length ? rows[items[0].dataIndex].l.adresse : ""),
               label: (item) => {
                 const r = rows[item.dataIndex];
-                return [" Needs " + kr(r.req / 12) + " a month (" + pctTxt(M().percentil(r.req, A())) + ")", " Expected price " + mio(r.res.price), " " + (r.res.ok ? "You could buy it" : "You couldn't")];
+                return [" Needs " + kr(r.req / 12) + " a month (" + pctTxt(M().percentil(r.req, A())) + ")", " Expected price " + mio(r.res.price) + (r.l.m2 ? ", " + r.l.m2 + " m²" : ""), " " + (r.res.ok ? "You could buy it" : "You couldn't")];
               },
             },
           },
@@ -2291,6 +2443,17 @@ window.Dash = window.Dash || {};
         save();
         b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
         updateIncomePage(false);
+      });
+      // Sort the bars by the income they need, or from the smallest home to the biggest.
+      el.querySelector('[data-seg="sort"]').addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-value]");
+        if (!b || b.dataset.value === state.sortBy) return;
+        state.sortBy = b.dataset.value;
+        save();
+        b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        if (charts.get("need")) charts.get("need").destroy();
+        charts.delete("need");
+        drawNeed(!reduced());
       });
       el.querySelector(".hs-ref-note").addEventListener("click", (e) => e.target.closest(".hs-ref-use") && useFirstBuyers());
     }

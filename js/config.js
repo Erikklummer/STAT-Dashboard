@@ -321,7 +321,7 @@ Dash.FIRST_YEAR = 1990;
  *                "oil" oil prices and African GDP (js/oil.js),
  *                "bls" the BLS article "50 years of the Employment Cost Index" (js/bls.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
- *                "housing" homes for sale in 2820 Gentofte, 2730 Herlev, Copenhagen (apartments) or 2670 Greve on a map (js/housing.js),
+ *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), 2820 Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
  *                "overview" a category's start page: small charts of every page
  *                in the category (js/overview.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
@@ -467,14 +467,14 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // Its own pages (js/housing.js): homes for sale in 2820 Gentofte, 2730 Herlev, Copenhagen or 2670 Greve on a
+    // Its own pages (js/housing.js): homes for sale in Aalborg, Aarhus, Copenhagen, 2820 Gentofte, 2730 Herlev or 2670 Greve on a
     // street map, and which of them a household could borrow for. Made from
     // Erik's own house-price map (Dec 2026). Numbers: js/data/housing.js;
     // the mortgage sums: js/housing-model.js.
     id: "housing",
     label: "Housing",
-    description: "Houses for sale in 2820 Gentofte, 2730 Herlev and 2670 Greve, apartments in Copenhagen, and which of them your household could borrow for",
-    sidebarDescription: "Home prices in Gentofte, Herlev, Copenhagen and Greve on a map",
+    description: "Apartments for sale in Aalborg, Aarhus and Copenhagen, houses in 2820 Gentofte, 2730 Herlev and 2670 Greve, and which of them your household could borrow for",
+    sidebarDescription: "Home prices in Aalborg, Aarhus, Copenhagen, Gentofte, Herlev and Greve on a map",
     icon: "house",
     group: "Economy",
     family: "housing",
@@ -487,7 +487,7 @@ Dash.TOPICS = [
     family: "housing",
     tab: "Who can buy",
     label: "Housing: who can buy",
-    description: "What a household must earn to buy each home for sale in Gentofte, Herlev, Copenhagen or Greve, and how few families earn that",
+    description: "What a household must earn to buy each home for sale in Aalborg, Aarhus, Copenhagen, Gentofte, Herlev or Greve, by price or by size, and how few families earn that",
     icon: "house",
     group: "Economy",
     view: "housing",
@@ -498,7 +498,7 @@ Dash.TOPICS = [
     family: "housing",
     tab: "Prices and market",
     label: "Housing: prices and market",
-    description: "Prices per m² in Gentofte, Herlev, Copenhagen or Greve against nearby areas and Denmark, and how fast homes sell",
+    description: "Prices per m² in Aalborg, Aarhus, Copenhagen, Gentofte, Herlev or Greve against other areas and Denmark, and how fast homes sell",
     icon: "house",
     group: "Economy",
     view: "housing",
