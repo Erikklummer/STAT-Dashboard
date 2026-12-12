@@ -4,8 +4,8 @@
  * treats Tinder as an economy where the money is "likes" (right swipes) and
  * measures how unequally they are shared, as economists do with income.
  *
- * Erik asked for this in December 2026. Each chart of the article is one tab
- * of the "Tinder Inequality" sidebar entry (see Dash.TOPICS in js/config.js):
+ * Erik asked for this in December 2026. It is one page to scroll (at first it
+ * was four tabs; Erik asked to combine them), one part per chart of the article:
  *
  *   Who likes whom     figure 1, how attractive a man must be for a woman to like him
  *   Lorenz curve       figure 2, share of likes vs share of men, next to US income
@@ -157,7 +157,7 @@ window.Dash = window.Dash || {};
     ...(extra || {}),
   });
 
-  /* ---------- The tabs ---------- */
+  /* ---------- The parts of the page (one per chart) ---------- */
 
   const TABS = {
     tinder: {
@@ -166,12 +166,10 @@ window.Dash = window.Dash || {};
       sub:
         "By how attractive she is herself. Both axes are percentiles: 0 is the least attractive, 100 the most. " +
         "Read the line across: a woman at the 22nd percentile only likes men from the 80th percentile up (the top 20%).",
-      intro: () => `In 2015 a blogger treated Tinder as an economy where the money is "likes" (right swipes), and asked how
-        evenly that money is shared. He set up a fake profile and asked the ${F().women} women who liked it how many men they
-        swipe right on: ${F().likeRate}% on average. But they don't like a random ${F().likeRate}%: they mostly like the same,
-        best-looking men. So <b>the bottom ${F().bottomMen}% of men compete for the bottom ${F().bottomWomen}% of women</b>,
-        while the top ${100 - F().bottomWomen}% of women compete for the top ${100 - F().bottomMen}% of men.
-        <a href="#" data-tab="tinder-lorenz">How unequal is that?</a>`,
+      intro: () => `On average the women liked ${F().likeRate}% of the men they saw. But not a random ${F().likeRate}%:
+        they mostly like the same, best-looking men. So <b>the bottom ${F().bottomMen}% of men compete for the bottom
+        ${F().bottomWomen}% of women</b>, while the top ${100 - F().bottomWomen}% of women compete for the top
+        ${100 - F().bottomMen}% of men. <a href="#" data-jump="tinder-lorenz">How unequal is that?</a>`,
       kpis: () => [
         { label: "Average woman likes", value: F().likeRate + "%", meta: "of the men she sees (her own answer; a New York Times experiment found " + F().nytLikeRate + "%)" },
         { label: "Bottom " + F().bottomMen + "% of men", value: F().bottomWomen + "%", meta: "of women are left to them: the least attractive " + F().bottomWomen + "%" },
@@ -636,88 +634,116 @@ window.Dash = window.Dash || {};
 
   /* ---------- The page ---------- */
 
+  // The four parts, top to bottom (Erik, Dec 2026: one page to scroll, not tabs).
+  const ORDER = [
+    ["tinder", "Who likes whom"],
+    ["tinder-lorenz", "Lorenz curve"],
+    ["tinder-gini", "Gini vs countries"],
+    ["tinder-looks", "Likes by looks"],
+  ];
+
   let root = null;
   let lastKey = "";
-  let chart = null;
+  const charts = {};
   const $ = (id) => root.querySelector("#td-" + id);
 
-  function pageHtml(tabId) {
-    const tab = TABS[tabId];
+  const pageIntro = () => `In 2015 a blogger treated Tinder as an economy where the money is "likes" (right swipes), and
+    measured how evenly that money is shared, the way economists measure income inequality. He set up a fake profile and
+    asked the ${F().women} women who liked it how many men they swipe right on. The four charts below rebuild his results,
+    from who likes whom to how Tinder compares with the world's most unequal countries.`;
+
+  function sectionHtml([id, name], i) {
+    const tab = TABS[id];
+    return `
+        <section class="td-section" id="td-sec-${id}" aria-labelledby="td-${id}-title">
+          <p class="td-step wt-control-label">${i + 1} · ${esc(name)}</p>
+          <p class="metric-description sg-intro">${tab.intro()}</p>
+          <div class="kpis wt-kpis">${tab.kpis().map(kpiHtml).join("")}</div>
+          <div class="card sg-card">
+            <div class="card-head"><div class="card-title">
+              <h2 id="td-${id}-title">${esc(tab.title)}</h2>
+              <p class="card-sub">${esc(tab.sub)}</p>
+            </div></div>
+            ${tab.calculator ? calculatorHtml() : ""}
+            <p class="chart-legend wt-legend">${tab.legend(palette()).join("")}</p>
+            <div class="sg-chart" style="--sg-h:480px"><canvas id="td-${id}-canvas" role="img" aria-label="${esc(tab.title)}"></canvas></div>
+            ${sourceHtml(tab)}
+          </div>
+        </section>`;
+  }
+
+  function pageHtml() {
     return `
       <div class="sg-page wt-page td-page">
-        <p class="metric-description sg-intro">${tab.intro()}</p>
-        <div class="kpis wt-kpis" id="td-kpis" aria-live="polite"></div>
-        <section class="card sg-card" aria-labelledby="td-title">
-          <div class="card-head"><div class="card-title">
-            <h2 id="td-title">${esc(tab.title)}</h2>
-            <p class="card-sub">${esc(tab.sub)}</p>
-          </div></div>
-          ${tab.calculator ? calculatorHtml() : ""}
-          <p class="chart-legend wt-legend" id="td-legend"></p>
-          <div class="sg-chart" style="--sg-h:480px"><canvas id="td-canvas" role="img" aria-label="${esc(tab.title)}"></canvas></div>
-          ${sourceHtml(tab)}
-        </section>
+        <p class="metric-description sg-intro">${pageIntro()}</p>
+        <nav class="td-toc" aria-label="On this page">
+          <span class="wt-control-label">On this page</span>
+          ${ORDER.map(([id, name], i) => '<a href="#" data-jump="' + id + '">' + (i + 1) + " · " + esc(name) + "</a>").join("")}
+        </nav>
+        ${ORDER.map(sectionHtml).join("")}
       </div>`;
   }
 
-  function draw(tabId, animate) {
-    if (chart) chart.destroy();
-    chart = newChart($("canvas"), TABS[tabId].chart(palette(), animate));
+  function draw(id, animate) {
+    if (charts[id]) charts[id].destroy();
+    charts[id] = newChart($(id + "-canvas"), TABS[id].chart(palette(), animate));
   }
 
-  function wireCalculator(tabId) {
+  function wireCalculator() {
     const swipes = $("swipes");
     if (!swipes) return;
     const onInput = () => {
       calc.swipes = swipes.value;
       calc.matches = $("matches").value;
       writeResult();
-      draw(tabId, false);
+      draw("tinder-looks", false);
     };
     swipes.addEventListener("input", onInput);
     $("matches").addEventListener("input", onInput);
     writeResult();
   }
 
-  // Links to another tab open it with the usual slide.
-  function wireTabLinks() {
-    root.querySelectorAll("a[data-tab]").forEach((a) =>
+  // "On this page" links (and "How unequal is that?") scroll to their part.
+  // The address bar's # is used for the page itself, so the links don't change it.
+  function wireJumps() {
+    root.querySelectorAll("a[data-jump]").forEach((a) =>
       a.addEventListener("click", (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !Dash.goToTopic) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
         e.preventDefault();
-        Dash.goToTopic(a.dataset.tab);
+        const target = $("sec-" + a.dataset.jump);
+        if (target) target.scrollIntoView({ behavior: Dash.motion.reduced() ? "auto" : "smooth", block: "start" });
       })
     );
   }
 
+  // `topicId` is "tinder"; old links to the former tabs (#topic=tinder-gini …)
+  // are sent here by Dash.TOPIC_ALIASES.
   function render(container, topicId) {
     root = container;
-    const tabId = TABS[topicId] ? topicId : "tinder";
     const mode = document.documentElement.dataset.mode || document.documentElement.dataset.theme || "";
-    const key = tabId + "|" + mode;
-    if (key === lastKey && chart) return; // nothing changed
+    const key = "tinder|" + mode;
+    if (key === lastKey && charts.tinder) return; // nothing changed
 
-    // Animate the first time a page is shown, not when only the colours change.
-    const animate = !Dash.motion.reduced() && key.split("|")[0] !== lastKey.split("|")[0];
+    // Animate the first time the page is shown, not when only the colours change.
+    const animate = !Dash.motion.reduced() && !lastKey;
     lastKey = key;
-    if (chart) chart.destroy();
-    chart = null;
+    Object.keys(charts).forEach((id) => {
+      charts[id].destroy();
+      delete charts[id];
+    });
 
-    const tab = TABS[tabId];
-    root.innerHTML = pageHtml(tabId);
-    $("kpis").innerHTML = tab.kpis().map(kpiHtml).join("");
-    $("legend").innerHTML = tab.legend(palette()).join("");
-    draw(tabId, animate);
-    wireCalculator(tabId);
-    wireTabLinks();
+    root.innerHTML = pageHtml();
+    ORDER.forEach(([id]) => draw(id, animate));
+    wireCalculator();
+    wireJumps();
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
 
   Dash.tinder = {
-    // Draws the page for `topicId` (one of the Tinder tabs) into `container`.
+    // Draws the page into `container`.
     render,
-    // The tabs, for tests: id -> which figure of the article it shows.
-    tabs: () => Object.fromEntries(Object.entries(TABS).map(([id, t]) => [id, t.figure])),
+    // The parts of the page, for tests: id -> which figure of the article it shows.
+    parts: () => Object.fromEntries(ORDER.map(([id]) => [id, TABS[id].figure])),
     // The article's formula, both ways (for tests and the start page).
     looksFromLikes,
     likesFromLooks,
