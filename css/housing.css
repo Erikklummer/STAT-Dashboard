@@ -1443,6 +1443,7 @@
 
 .hs-quart-family {
   position: absolute;
+  z-index: 5;
   top: 0;
   left: var(--x);
   transform: translateX(-50%);
@@ -1455,6 +1456,28 @@
 
 .hs-quart-family.is-end {
   transform: translateX(calc(-100% + 1px));
+}
+
+.hs-quart-plot.has-you {
+  padding-top: 86px;
+}
+
+.hs-quart-plot.has-you .hs-quart-family:not(.is-you) {
+  top: 40px;
+}
+
+.hs-quart-line.is-you {
+  z-index: 4;
+  top: -56px;
+  background: var(--c5);
+}
+
+.hs-quart-family.is-you .hs-quart-tag {
+  border-color: var(--c5);
+}
+
+.hs-quart-family.is-you b {
+  color: var(--c5);
 }
 
 .hs-quart-tag {
