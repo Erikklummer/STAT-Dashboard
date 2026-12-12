@@ -120,11 +120,11 @@ Fixed steps, so a colour means the same size of fall whatever year is shown.
 
 | Token | Step | Light | Dark |
 | --- | --- | --- | --- |
-| `--map-1` | fall of 0–5% | `#B1A187` tan | `#B1A187` |
-| `--map-2` | 5–10% | `#AB6F61` | `#AB6F61` |
-| `--map-3` | 10–20% | `#81454E` | `#81454E` |
-| `--map-4` | 20–30% | `#491E31` | `#491E31` |
-| `--map-5` | 30% or more | `#4B2479` purple | `#7446B0` (brighter) |
+| `--map-1` | fall of 0–5% | `#B1A187` tan | `#5C4E3E` |
+| `--map-2` | 5–10% | `#AB6F61` | `#946050` |
+| `--map-3` | 10–20% | `#81454E` | `#BA7578` |
+| `--map-4` | 20–30% | `#5A2438` plum | `#DA97A8` |
+| `--map-5` | 30% or more | `#2B0F1C` near-black plum | `#F5C2D6` light pink |
 | `--map-none` | no fall / a rise | `#E0E0DE` | `#2E332E` |
 | `--map-nodata` | no data (also tiny countries) | `#CFCFCF` | `#3A403A` |
 | `--map-nodata-bg` | sea / empty area | `#EFEFED` | `#1B1D1B` |
