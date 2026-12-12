@@ -1071,7 +1071,6 @@ window.Dash = window.Dash || {};
           touchPitch: false,
           maxZoom: 18,
           minZoom: 5,
-          cooperativeGestures: matchMedia("(pointer: coarse)").matches,
           // Lets the download button copy the map.
           canvasContextAttributes: { preserveDrawingBuffer: true },
           preserveDrawingBuffer: true,
@@ -1483,14 +1482,9 @@ window.Dash = window.Dash || {};
   function closeHouseNow() {
     const drawer = $("drawer");
     if (drawer) {
-      if (drawer.parentElement === document.body) {
-        if ($("map-wrap")) $("map-wrap").append(drawer);
-        else drawer.remove();
-      }
       drawer.classList.remove("is-open");
       drawer.hidden = true;
     }
-    document.body.classList.remove("hs-sheet-open");
     selectedId = null;
     hoverId = null;
     // The open house left room for the drawer on the right.
@@ -1513,10 +1507,7 @@ window.Dash = window.Dash || {};
   function openHouse(id, opts) {
     selectedId = id;
     const drawer = $("drawer");
-    // On phones the house is a sheet over the whole screen: it moves to the
-    // page's body so no part of the page can sit on top of it.
-    const sheet = matchMedia("(max-width: 760px)").matches;
-    const home = sheet ? document.body : $("map-wrap");
+    const home = $("map-wrap");
     if (drawer.parentElement !== home) home.append(drawer);
     renderHouse(id);
     drawer.hidden = false;
@@ -1524,16 +1515,14 @@ window.Dash = window.Dash || {};
     $("drawer-body").scrollTop = 0;
     const l = byId(id);
     $("drawer-label").textContent = l ? l.adresse : cap(thing());
-    const phone = sheet;
     if (map) {
       const src = map.getSource("houses");
       if (src) src.setData(housesGeojson());
       // Centre the house in the part of the map the drawer doesn't cover.
-      const right = phone ? 0 : drawer.offsetWidth;
+      const right = drawer.offsetWidth;
       if (opts && opts.fly && l)
         map.easeTo({ center: [l.lon, l.lat], zoom: Math.max(map.getZoom(), 14.5), padding: { right, left: 0, top: 0, bottom: 0 }, duration: Dash.motion && Dash.motion.reduced() ? 0 : 700 });
     }
-    if (phone) document.body.classList.add("hs-sheet-open");
     if (opts && opts.focus) $("drawer-close").focus({ preventScroll: true });
   }
 
@@ -1543,7 +1532,6 @@ window.Dash = window.Dash || {};
     selectedId = null;
     const drawer = $("drawer");
     drawer.classList.remove("is-open");
-    document.body.classList.remove("hs-sheet-open");
     setTimeout(() => {
       if (selectedId || !$("map-wrap")) return;
       drawer.hidden = true;
@@ -1764,12 +1752,6 @@ window.Dash = window.Dash || {};
     });
     pick.addEventListener("mouseleave", () => setAreaHover(null));
     $("drawer-close").addEventListener("click", closeHouse);
-    // Leaving the page (another tab or topic hides it): close a house that
-    // is open as a sheet on a phone, since that sheet sits outside the page.
-    const wrap = $("map-wrap");
-    new ResizeObserver(() => {
-      if (wrap.isConnected && !wrap.getClientRects().length && $("drawer").parentElement === document.body) closeHouse();
-    }).observe(wrap);
     if (!escWired) {
       escWired = true;
       document.addEventListener("keydown", (e) => {
@@ -2483,7 +2465,6 @@ window.Dash = window.Dash || {};
     lastKey = key;
     const el = page(tab);
     Object.values(pages).forEach((p) => (p.hidden = p !== el));
-    if (tab !== "map") document.body.classList.remove("hs-sheet-open");
     syncSettings(el.querySelector(".hs-settings"));
     if (tab === "map") {
       if (leftHousing) {

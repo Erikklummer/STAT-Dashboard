@@ -178,7 +178,7 @@ Roboto Slab → `Georgia, serif`.
 
 | Role | Font | Size | Weight | Other |
 | --- | --- | --- | --- | --- |
-| Page title (h1) | Roboto Mono | 30px (24px on phones) | 500 | line-height 1.2, letter-spacing −0.03em |
+| Page title (h1) | Roboto Mono | 30px | 500 | line-height 1.2, letter-spacing −0.03em |
 | Card title (h2) | Roboto Mono | 18px (settings panel 16px) | 500 | line-height 1.3, letter-spacing −0.02em |
 | KPI number | Roboto Slab | 28px | 500 | letter-spacing −0.01em, tabular figures |
 | Body text | Inter | 14px | 400 | line-height 1.45 |
@@ -203,10 +203,10 @@ There is no strict 4/8 grid; these are the values in use.
 | Whole app max width | 1600px, centred (no max on ultrawide) |
 | Sidebar width | 260px open, 76px collapsed |
 | Settings column on chart pages | 272px |
-| Page padding (content) | 0 48px 48px 40px; 24px at ≤1100px; 16px at ≤760px |
+| Page padding (content) | 0 48px 48px 40px; 24px at ≤1100px |
 | Title block | 34px above the title, 18px under it before the rule |
 | Gap between page sections | 22px |
-| Card padding | 22px 26px (16px on phones) |
+| Card padding | 22px 26px |
 | Gap between cards on chart pages | 18px |
 | Chart paper padding | 14px 16px 10px 10px |
 | KPI tiles | 4 in a row, 24px apart (2 in a row under 980px, 1 under 300px) |
@@ -302,8 +302,7 @@ colour carries the meaning, size carries none. Hovering a house shows the popove
 slides a 420px drawer in over the right of the map: a bar with the address in
 small grey capitals and a square close button, then the photo, a badge, Roboto
 Mono address, the price in Roboto Slab, a grid of facts split by hairlines, and
-money rows (name left, kroner right, 1px `--rule` between, totals bold). On
-phones the drawer is a sheet from the bottom of the screen. A household panel
+money rows (name left, kroner right, 1px `--rule` between, totals bold). A household panel
 (the settings card) runs down the right with square inputs (34px, 1px
 `--border`) and a − n + stepper.
 A page that covers more than one place (Housing: Aalborg, Aarhus and Copenhagen Municipality, 2820 Gentofte, 2730 Herlev and 2670 Greve)
@@ -324,8 +323,7 @@ left, number right) so four fit beside the map; with more than four areas each
 card shrinks to two lines (tag, name and sale price; how many for sale and how
 many you could buy). Areas whose name tags would overlap at the current zoom
 (the four around Copenhagen, seen from the whole country) share one stacked
-tag on a single stem, one row per area; zooming in splits them. On phones the
-Area switch wraps into rows of four boxes that fill each row.
+tag on a single stem, one row per area; zooming in splits them.
 A bar chart of many homes can be re-sorted with a "Sort by" segmented switch
 (Income needed / Size); sorted by size, the x axis gets about six floor-area
 labels at the first bar that reaches each round size.
@@ -382,7 +380,7 @@ switch with light/dark automatically.
 ## 9. Downloaded chart picture and the download editor
 
 The download button opens the **download editor**: a live preview on the left, a
-settings panel on the right (on phones the preview sits on top). Nothing done in
+settings panel on the right. Nothing done in
 the editor changes the chart on the page. The picture is laid out like a chart
 you would post online:
 
@@ -454,11 +452,12 @@ right, and the four KPI tiles **under** the chart.
 
 **≤1100px.** Page padding drops to 24px.
 
-**≤760px (phones).** The sidebar becomes a top bar: the categories in one row
-(glyph 14px, hidden under 380px) and the open category's pages in a row under it
-that scrolls sideways, the open one underlined in green; one category open at a time. View mode and footer are hidden; a
-small round light/dark switch sits top right. Everything stacks in one column:
-countries, chart, settings, numbers. Cards get 16px padding, the title 24px.
+**Phones are not supported (Erik, 2026-12-12).** The site is desktop only:
+there is no phone layout, and new pages need no phone version and no phone
+testing. The page is never narrower than 1024px (a smaller window scrolls
+sideways), and a phone shows the desktop page zoomed out (`<meta
+name="viewport" content="width=1280">`). Don't add `max-width` media queries
+for small screens.
 
 **Ultrawide (21:9),** when `(min-width: 2000px) and (min-aspect-ratio: 2/1)`:
 the sidebar sits on the left screen edge, the content grows but stays at most
@@ -493,6 +492,7 @@ the design.
 - No icons next to page names in the wide sidebar; only the categories have glyphs. **(Erik, Dec 2026)**
 - No rounded corners and no drop shadows on cards.
 - No second accent colour: green is the only "selected" colour.
+- No phone layout and no small-screen `max-width` breakpoints: the site is desktop only. **(Erik, Dec 2026)**
 
 **One exception:** the Spain slide show has its own "Cartesian" style (stone
 paper, Playfair Display headlines, taupe greys, `css/spain-cartesian.css`). It

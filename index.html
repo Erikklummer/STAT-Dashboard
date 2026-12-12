@@ -2,7 +2,8 @@
 <html lang="en" data-palette="juice">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Desktop only: a phone shows the desktop page zoomed out (no phone layout). -->
+    <meta name="viewport" content="width=1280" />
     <title>STAT Dashboard</title>
     <meta name="description" content="Compare countries on GDP, purchasing power, prices, fertility, immigration and more." />
     <meta name="color-scheme" content="light dark" />
@@ -19,21 +20,21 @@
     <!-- "?v=12" makes browsers fetch the new files after a design change instead of
          mixing an old copy with the new page. Raise it when the design changes. -->
     <link rel="stylesheet" href="css/themes.css?v=15" />
-    <link rel="stylesheet" href="css/style.css?v=18" />
+    <link rel="stylesheet" href="css/style.css?v=19" />
     <!-- Design v3 ("Juice", Erik's design): white paper, thin rules, serif titles,
          one dark green accent. It applies with data-palette="juice" above. -->
-    <link rel="stylesheet" href="css/juice.css?v=14" />
+    <link rel="stylesheet" href="css/juice.css?v=15" />
     <!-- The Spain slide show's own "Cartesian" look (stone paper, Playfair titles,
          hairlines). It only touches the slide show and loads last so it wins. -->
-    <link rel="stylesheet" href="css/spain-cartesian.css?v=12" />
-    <link rel="stylesheet" href="css/singularity.css?v=12" />
-    <link rel="stylesheet" href="css/worktime.css?v=18" />
-    <link rel="stylesheet" href="css/baumol.css?v=2" />
-    <link rel="stylesheet" href="css/oil.css?v=1" />
-    <link rel="stylesheet" href="css/bls.css?v=2" />
-    <link rel="stylesheet" href="css/videos.css?v=1" />
+    <link rel="stylesheet" href="css/spain-cartesian.css?v=13" />
+    <link rel="stylesheet" href="css/singularity.css?v=13" />
+    <link rel="stylesheet" href="css/worktime.css?v=19" />
+    <link rel="stylesheet" href="css/baumol.css?v=3" />
+    <link rel="stylesheet" href="css/oil.css?v=2" />
+    <link rel="stylesheet" href="css/bls.css?v=3" />
+    <link rel="stylesheet" href="css/videos.css?v=2" />
     <link rel="stylesheet" href="css/overview.css?v=2" />
-    <link rel="stylesheet" href="css/housing.css?v=10" />
+    <link rel="stylesheet" href="css/housing.css?v=11" />
     <!-- The light / dark switch. These two load first (not at the bottom) so the
          page shows the right colours from the start. See js/theme.js. -->
     <script src="js/theme.js?v=13"></script>
@@ -344,7 +345,7 @@
     <script src="js/data/fertility-un.js?v=12"></script>
     <script src="js/data/fertility-latest.js?v=12"></script>
     <script src="js/data/world-shapes.js?v=12"></script>
-    <script src="js/fertility-map.js?v=14"></script>
+    <script src="js/fertility-map.js?v=15"></script>
     <script src="js/normal.js?v=13"></script>
     <script src="js/milestones.js?v=14"></script>
     <!-- The Immigration flow map: its numbers, the start/end points of the lines, then the page. -->
@@ -353,14 +354,14 @@
     <script src="js/immigration.js?v=12"></script>
     <!-- The Spain slide show (its numbers are inside the file). -->
     <script src="js/spain-provinces.js?v=12"></script>
-    <script src="js/spain.js?v=14"></script>
+    <script src="js/spain.js?v=15"></script>
     <script src="js/data/singularity.js?v=12"></script>
     <script src="js/singularity.js?v=12"></script>
     <script src="js/data/worktime.js?v=18"></script>
-    <script src="js/worktime.js?v=21"></script>
+    <script src="js/worktime.js?v=22"></script>
     <!-- Baumol's cost disease: its numbers, then the pages. -->
     <script src="js/data/baumol.js?v=1"></script>
-    <script src="js/baumol.js?v=3"></script>
+    <script src="js/baumol.js?v=4"></script>
     <script src="js/data/oil.js?v=1"></script>
     <script src="js/oil.js?v=1"></script>
     <script src="js/data/bls.js?v=1"></script>
@@ -375,11 +376,11 @@
     <script src="js/data/housing-aarhus.js?v=1"></script>
     <script src="js/data/housing-aalborg.js?v=1"></script>
     <script src="js/housing-model.js?v=1"></script>
-    <script src="js/housing.js?v=12"></script>
+    <script src="js/housing.js?v=13"></script>
     <!-- A category's start page (Economy, Population, Technology): small charts of its pages. -->
     <script src="js/overview.js?v=6"></script>
     <!-- The download button (save the chart as a picture). -->
     <script src="js/export.js?v=14"></script>
-    <script src="js/app.js?v=25"></script>
+    <script src="js/app.js?v=26"></script>
   </body>
 </html>

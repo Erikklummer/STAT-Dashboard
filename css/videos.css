@@ -184,14 +184,6 @@
   font-size: 0.8125rem;
 }
 
-/* Phones: the slider gets a row of its own. */
-@media (max-width: 640px) {
-  .vd-scrub {
-    order: 5;
-    flex-basis: 100%;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .vd-big-play,
   .vd-button {

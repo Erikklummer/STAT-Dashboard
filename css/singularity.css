@@ -206,27 +206,6 @@
   font-family: var(--font-number, inherit);
 }
 
-@media (max-width: 760px) {
-  .sg-overview {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .sg-chart,
-  .sg-charts > .sg-card:last-child:nth-child(odd) .sg-chart {
-    height: min(var(--sg-h, 340px), 300px);
-  }
-
-  .sg-facts {
-    grid-template-columns: 1fr;
-  }
-
-  .sg-source {
-    flex-direction: column;
-    gap: 6px;
-  }
-}
-
 /* Ultrawide screens (same test as css/juice.css): three charts side by side. */
 @media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
   .sg-charts {
