@@ -1357,7 +1357,176 @@
   background: var(--surface-hover, var(--raised));
 }
 
-/* ---------- Bars (25-39-year-olds, 2000 against now) ---------- */
+/* ---------- Where the standard family fits in (quartiles, laid flat) ---------- */
+
+.hs-quart {
+  display: grid;
+  gap: 18px;
+}
+
+.hs-quart-plot {
+  position: relative;
+  padding-top: 46px;
+}
+
+.hs-quart-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: 64px;
+  border: 1px solid var(--text);
+  background: var(--raised);
+}
+
+.hs-quart-seg {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.hs-quart-name {
+  color: var(--muted);
+  font-family: var(--font-heading);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hs-quart-name .hs-short {
+  display: none;
+}
+
+.hs-quart-range {
+  font-family: var(--font-number);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The homes the family's income reaches, tinted green. */
+.hs-quart-reach {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--up) 18%, transparent);
+}
+
+.hs-quart-cut {
+  position: absolute;
+  z-index: 2;
+  top: -6px;
+  bottom: -16px;
+  left: var(--p);
+  border-left: 2px dashed var(--c2);
+  transform: translateX(-1px);
+}
+
+.hs-quart-cut.is-mid {
+  border-left-color: var(--c3);
+}
+
+.hs-quart-line {
+  position: absolute;
+  z-index: 3;
+  top: -16px;
+  bottom: -1px;
+  left: var(--x);
+  width: 2px;
+  background: var(--text);
+  transform: translateX(-1px);
+}
+
+.hs-quart-family {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.hs-quart-family.is-start {
+  transform: translateX(-1px);
+}
+
+.hs-quart-family.is-end {
+  transform: translateX(calc(-100% + 1px));
+}
+
+.hs-quart-tag {
+  display: inline-block;
+  padding: 5px 9px;
+  border: 1px solid var(--text);
+  background: var(--surface);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-quart-marks {
+  position: relative;
+  height: 118px;
+  margin-top: 22px;
+}
+
+.hs-quart-mark {
+  position: absolute;
+  top: 0;
+  left: var(--p);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: calc(25% - 8px);
+  text-align: center;
+  font-size: 0.8125rem;
+  transform: translateX(-50%);
+}
+
+.hs-quart-mark b {
+  color: var(--c2);
+  font-family: var(--font-number);
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.hs-quart-mark.is-mid b {
+  color: var(--c3);
+}
+
+.hs-quart-label {
+  color: var(--muted);
+  font-family: var(--font-heading);
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hs-quart-value {
+  margin-top: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hs-quart-mark small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.hs-quart-mark .hs-up,
+.hs-quart-mark .hs-down {
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.hs-quart .hs-p {
+  margin: 0;
+}
+
+/* ---------- Bars (2000 against now) ---------- */
 
 .hs-bars,
 .hs-pairs {

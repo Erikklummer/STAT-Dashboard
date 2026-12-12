@@ -327,6 +327,13 @@ tag on a single stem, one row per area; zooming in splits them.
 A bar chart of many homes can be re-sorted with a "Sort by" segmented switch
 (Income needed / Size); sorted by size, the x axis gets about six floor-area
 labels at the first bar that reaches each round size.
+Where a group splits into quartiles, it is drawn as a box plot laid flat: a
+64px strip (1px `--text` border, `--raised` fill) cut into four equal quarters,
+each with its name in small caps and its range; dashed 2px cuts in `--c2` (Q1,
+Q3) and `--c3` (median) run past the strip to big Q1 / Q2 / Q3 labels with the
+value, a muted detail line and a green "within reach" or red "1.4× their pay".
+A person or household is a solid 2px `--text` line with a square name tag
+above, and the part of the strip it reaches is tinted `--up` at 18%.
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 
