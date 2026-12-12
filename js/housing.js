@@ -284,6 +284,9 @@ window.Dash = window.Dash || {};
   // Statistik; income and savings are estimates. The chart's line is only
   // the household typed in the panel (no "Compare with", Erik 12 Dec 2026).
   const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "2820", sortBy: "need" };
+  // That standard family, fixed: the quartile card always shows them, whatever is typed in the panel.
+  const STANDARD = { hh: { lons: [DEFAULTS.lon1 * 12, DEFAULTS.lon2 * 12], boern: DEFAULTS.kids, friv: DEFAULTS.friv, anden: DEFAULTS.anden }, opts: { laanetype: DEFAULTS.laanetype, loebetid: DEFAULTS.loebetid } };
+  const standardMonth = DEFAULTS.lon1 + DEFAULTS.lon2;
   const state = Object.assign({}, DEFAULTS);
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || "null");
@@ -1805,13 +1808,13 @@ window.Dash = window.Dash || {};
               <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each ${thing()} for sale needs, sorted by income needed or by size, with your income as a line"></canvas></div>
               ${sourceHtml([SRC.listings, SRC.model, SRC.dst, SRC.firstBuyers], "Click a bar to open the " + thing() + " on the map.", true)}
             </section>
-            <section class="card sg-card" aria-labelledby="hs-young-title">
+            <section class="card sg-card" aria-labelledby="hs-quart-title">
               <div class="card-head"><div class="card-title">
-                <h2 id="hs-young-title">25 to 39-year-olds who could buy</h2>
-                <p class="card-sub">Share of Danes aged 25–39 who earn at least half of what each ${thing()} needs, so they could buy it with a partner who earns the same.</p>
+                <h2 id="hs-quart-title">Where the standard family fits in</h2>
+                <p class="card-sub">The ${things()} for sale, lined up from the lowest income need to the highest and cut into four equal quarters. The marker is the standard family from the panel: a couple with one child, earning ${kr(standardMonth)} a month before tax, with ${kr(DEFAULTS.friv)} of their own money. It stays the same when you change the panel.</p>
               </div></div>
-              <div class="hs-bars" id="hs-young"></div>
-              ${sourceHtml([SRC.young], "There are no family incomes by age, so each person counts if they earn half of the household's need. Above 750,000 kr a year the spread is an estimate.", true)}
+              <div class="hs-quart" id="hs-quart"></div>
+              ${sourceHtml([SRC.listings, SRC.model, SRC.firstBuyers], "Q1, the median and Q3 are the incomes a quarter, half and three quarters of the " + things() + " need at most (between two " + things() + ", the point between them). Prices are expected sale prices. Fixed-rate loan over 30 years.", true)}
             </section>
             <section class="card sg-card" aria-labelledby="hs-then-title">
               <div class="card-head"><div class="card-title">
@@ -1999,27 +2002,82 @@ window.Dash = window.Dash || {};
     charts.set("need", chart);
   }
 
-  function youngHtml() {
-    const rows = ranked();
-    if (!rows.length) return "";
-    const P = AREA().personer_25_39["2025"];
-    const mid = rows[Math.floor((rows.length - 1) / 2)];
-    const items = [
-      ["Cheapest " + thing(), rows[0]],
-      ["Median " + thing(), mid],
-      ["Most expensive", rows[rows.length - 1]],
-    ].map(([label, r]) => ({ label, r, ...M().antalOver(r.req / 2, P) }));
-    const max = Math.max(...items.map((x) => x.pct), 1);
+  // The standard family's sums for every home in this area (fixed, so worked out once per area).
+  const standardCache = new Map();
+  function standardRanked() {
+    const code = AR().code;
+    if (!standardCache.has(code)) {
+      const { hh, opts } = STANDARD;
+      const rows = [];
+      LIST().forEach((l) => {
+        const res = M().evaluate(l, hh, opts, A());
+        if (!res) return;
+        const req = M().indkomstKrav(l, hh, opts, A()).samlet;
+        if (req != null) rows.push({ l, res, req });
+      });
+      standardCache.set(code, rows.sort((a, b) => a.req - b.req));
+    }
+    return standardCache.get(code);
+  }
+
+  // Like a box plot laid flat: four equal quarters of the homes, the cuts
+  // (Q1, median, Q3) marked under the strip, and the standard family as a
+  // marker at the point where their income stops reaching.
+  function quartHtml() {
+    const rows = standardRanked();
+    const n = rows.length;
+    if (n < 4) return "";
+    const at = (arr, p) => {
+      const i = (arr.length - 1) * p,
+        lo = Math.floor(i),
+        hi = Math.ceil(i);
+      return arr[lo] + (arr[hi] - arr[lo]) * (i - lo);
+    };
+    const need = rows.map((x) => x.req / 12),
+      price = rows.map((x) => x.res.price);
+    const cuts = [0, 0.25, 0.5, 0.75, 1].map((p) => at(need, p));
+    const fam = standardMonth;
+    const reach = need.filter((x) => x <= fam).length;
+    const can = rows.filter((x) => x.res.ok).length;
+    const x = (reach / n) * 100;
+    const k = (v) => nf.format(Math.round(v / 1000)) + "k";
+    const names = [["First", "1st"], ["Second", "2nd"], ["Third", "3rd"], ["Fourth", "4th"]];
+    const segs = names
+      .map(
+        ([full, short], i) =>
+          '<span class="hs-quart-seg"><span class="hs-quart-name"><span class="hs-long">' + full + ' quarter</span><span class="hs-short">' + short + "</span></span>" +
+          '<span class="hs-quart-range">' + k(cuts[i]) + "–" + k(cuts[i + 1]) + "</span></span>"
+      )
+      .join("");
+    const marks = [
+      ["Q1", "First quartile", 0.25, "is-side"],
+      ["Q2", "Median", 0.5, "is-mid"],
+      ["Q3", "Third quartile", 0.75, "is-side"],
+    ]
+      .map(([q, label, p, cls]) => {
+        const v = at(need, p),
+          ok = v <= fam,
+          gap = ok ? "within reach" : nf1.format(v / fam) + "× their pay";
+        return (
+          '<div class="hs-quart-mark ' + cls + '" style="--p:' + p * 100 + '%"><b>' + q + '</b><span class="hs-quart-label' + (q === "Q2" ? "" : " hs-long") + '">' + label + "</span>" +
+          '<span class="hs-quart-value">' + kr(Math.round(v / 100) * 100) + '</span><small><span class="hs-long">a month · </span>' + mio(at(price, p)) + " home</small>" +
+          '<span class="' + (ok ? "hs-up" : "hs-down") + '">' + gap + "</span></div>"
+        );
+      })
+      .join("");
+    const side = x < 18 ? " is-start" : x > 82 ? " is-end" : "";
+    const where =
+      reach >= n ? "reaches every " + thing() : !reach ? "can't reach even the cheapest " + thing() : reach < n / 4 ? "reaches only part of the cheapest quarter" : "reaches into the " + names[Math.min(3, Math.floor((reach / n) * 4))][0].toLowerCase() + " quarter";
     return (
-      items
-        .map(
-          (x) =>
-            '<div class="hs-bar-row"><span class="hs-bar-name">' + x.label + "<small>" + mio(x.r.res.price) + " · needs " + kr(x.r.req / 12) + "/mo</small></span>" +
-            '<span class="hs-bar-track"><span style="width:' + ((x.pct / max) * 100).toFixed(1) + '%"></span></span>' +
-            '<span class="hs-bar-value">' + pctS(x.pct) + "<small>" + people(x.antal) + "</small></span></div>"
-        )
-        .join("") +
-      '<p class="hs-p">Of ' + nf.format(P.i_alt) + " Danes aged 25–39, " + people(items[1].antal) + " (" + pctS(items[1].pct) + ") could buy the median " + thing() + " with a partner who earns the same.</p>"
+      '<div class="hs-quart-plot">' +
+      '<div class="hs-quart-family' + side + '" style="--x:' + x.toFixed(1) + '%"><span class="hs-quart-tag"><b>Standard family</b> <span class="hs-long">' + kr(fam) + " a month · could buy </span>" + num(can) + " of " + num(n) + "</span></div>" +
+      '<div class="hs-quart-strip" role="img" aria-label="' + esc("Quartiles of the income " + things() + " need: Q1 " + kr(cuts[1]) + ", median " + kr(cuts[2]) + ", Q3 " + kr(cuts[3]) + " a month. The standard family earns " + kr(fam) + ".") + '">' +
+      '<span class="hs-quart-reach" style="width:' + x.toFixed(1) + '%"></span>' + segs +
+      '<span class="hs-quart-cut is-side" style="--p:25%"></span><span class="hs-quart-cut is-mid" style="--p:50%"></span><span class="hs-quart-cut is-side" style="--p:75%"></span>' +
+      '<span class="hs-quart-line" style="--x:' + x.toFixed(1) + '%"></span></div>' +
+      '<div class="hs-quart-marks">' + marks + "</div></div>" +
+      '<p class="hs-p">With ' + kr(fam) + " a month the standard family " + where + ": they could buy " + (can ? "<b>" + num(can) + " of the " + num(n) + "</b> " + things() + " (" + pctS((can / n) * 100) + "). " : "<b>none</b> of the " + num(n) + " " + things() + ". ") +
+      "The median " + thing() + " needs " + kr(Math.round(cuts[2] / 100) * 100) + " a month" + (cuts[2] <= fam ? ", within their pay." : ", " + nf1.format(cuts[2] / fam) + " times what they earn.") + "</p>"
     );
   }
 
@@ -2077,7 +2135,7 @@ window.Dash = window.Dash || {};
     page.querySelector('[data-kpis="income"]').innerHTML = incomeKpis().map(kpiHtml).join("");
     destroyCharts();
     drawNeed(animate);
-    $("young").innerHTML = youngHtml();
+    $("quart").innerHTML = quartHtml();
     $("then").innerHTML = thenHtml();
   }
 
