@@ -77,6 +77,9 @@ body {
   font-family: var(--font-body, system-ui, sans-serif);
   font-size: 0.9375rem;
   line-height: 1.5;
+  /* Desktop only (Erik, 2026-12-12): there is no phone layout, so the page is
+     never narrower than this; a smaller window scrolls sideways. */
+  min-width: 1024px;
 }
 
 h1,
@@ -253,7 +256,7 @@ input {
   border: 0;
   background: transparent;
   outline: none;
-  font-size: 1rem; /* 16px stops phones from zooming in */
+  font-size: 1rem;
 }
 
 .topic-search:focus-within,
@@ -366,41 +369,39 @@ input {
   }
 }
 
-/* Collapsed sidebar: icons only (wide screens; phones use the top bar below) */
-@media (min-width: 761px) {
-  .is-collapsed .sidebar {
-    padding-inline: 12px;
-  }
+/* Collapsed sidebar: icons only */
+.is-collapsed .sidebar {
+  padding-inline: 12px;
+}
 
-  .is-collapsed .sidebar-head {
-    flex-direction: column;
-    padding-inline-start: 0;
-  }
+.is-collapsed .sidebar-head {
+  flex-direction: column;
+  padding-inline-start: 0;
+}
 
-  .is-collapsed .collapse-button .icon {
-    transform: scaleX(-1);
-  }
+.is-collapsed .collapse-button .icon {
+  transform: scaleX(-1);
+}
 
-  .is-collapsed .brand-name,
-  .is-collapsed .topic-text,
-  .is-collapsed .nav-group-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
+.is-collapsed .brand-name,
+.is-collapsed .topic-text,
+.is-collapsed .nav-group-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 
-  .is-collapsed .topic-link {
-    grid-template-columns: 1fr;
-    justify-items: center;
-  }
+.is-collapsed .topic-link {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
 
-  .is-collapsed .nav-group + .nav-group {
-    border-top: 1px solid var(--border);
-    padding-top: 20px;
-  }
+.is-collapsed .nav-group + .nav-group {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
 }
 
 .content {
@@ -1303,13 +1304,6 @@ theme-switch:not(:defined) {
   font-size: 0.875rem; /* the same size as the country names */
 }
 
-/* On touch screens 16px stops the phone from zooming in when you tap the box. */
-@media (pointer: coarse) {
-  .country-search input {
-    font-size: 1rem;
-  }
-}
-
 .country-options {
   position: absolute;
   z-index: 5;
@@ -1560,95 +1554,6 @@ theme-switch:not(:defined) {
 @container (max-width: 300px) {
   .kpis {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* ---------- Phones and small windows: sidebar becomes a top bar ---------- */
-
-@media (max-width: 760px) {
-  .app,
-  .app.is-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sidebar {
-    position: static;
-    height: auto;
-    overflow: visible;
-    padding: 12px 0 0;
-    gap: 8px;
-  }
-
-  .sidebar-head {
-    padding-inline: 16px;
-  }
-
-  .collapse-button,
-  .nav-group-label,
-  .topic-desc {
-    display: none;
-  }
-
-  .topic-search {
-    margin-inline: 16px;
-  }
-
-  /* Topics scroll sideways; the next one peeks in at the edge. */
-  .topic-nav {
-    flex-direction: row;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 4px 16px 8px;
-    scrollbar-width: none;
-  }
-
-  /* Topics keep their full width; the row scrolls instead of squeezing them. */
-  .topic-nav > .nav-group {
-    flex: none;
-  }
-
-  /* In the row of topics the pre-made views just come last. */
-  .nav-group.is-premade {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .nav-group ul {
-    flex-direction: row;
-    gap: 6px;
-  }
-
-  .topic-link {
-    grid-template-columns: 20px auto;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 12px 7px 10px;
-    white-space: nowrap;
-  }
-
-  .topic-link[aria-current="page"] {
-    padding: 6px 11px 6px 9px;
-  }
-
-  .content {
-    padding: 0 8px 8px;
-  }
-
-  .topbar {
-    padding: 8px 8px 12px;
-    min-height: 0;
-  }
-
-  /* On a phone the switch sits up beside the STAT logo. */
-  .theme-corner {
-    top: 12px;
-    right: 16px;
-  }
-
-  .panel {
-    padding: 16px;
-    border-radius: var(--radius);
   }
 }
 
@@ -2489,31 +2394,6 @@ h3,
   }
 }
 
-/* Phones: the numbers box sits under the map instead of on top of it. */
-@media (max-width: 560px) {
-  .map-years button {
-    min-width: 0;
-    padding-inline: 5px;
-  }
-  .map-years-divider {
-    margin-inline: 2px;
-  }
-
-  .map-tip {
-    position: static;
-    width: auto;
-    margin-top: 12px;
-    box-shadow: none;
-    border: 1px solid var(--border);
-    pointer-events: auto;
-  }
-
-  .map-ranks-table td,
-  .map-ranks-table th {
-    padding-inline: 4px;
-  }
-}
-
 @media (forced-colors: active) {
   .map-countries path {
     stroke: CanvasText;
@@ -2663,13 +2543,6 @@ h3,
 
 .nd-input.is-bad {
   border-color: var(--error);
-}
-
-/* 16px stops phones from zooming in when you tap a box. */
-@media (pointer: coarse) {
-  .nd-input {
-    font-size: 1rem;
-  }
 }
 
 .nd-add {
@@ -4741,140 +4614,6 @@ h3,
   height: auto;
 }
 
-/* ----- Phones and small windows ----- */
-@media (max-width: 820px) {
-  .sp-deck {
-    height: max(600px, calc(100dvh - 150px));
-  }
-
-  /* On phones a slide is as tall as its content and scrolls inside the deck. */
-  .sp-slide {
-    grid-template-rows: auto auto auto;
-    align-content: start;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 22px 18px 16px;
-  }
-
-  .sp-slide--act {
-    overflow: hidden;
-  }
-
-  .sp-body {
-    min-height: auto;
-  }
-
-  .sp-chart {
-    flex: none;
-    height: 300px;
-  }
-
-  /* Lists of bars are as tall as they need to be. */
-  .sp-chart:has(.sp-hbars),
-  .sp-chart:has(.sp-votes) {
-    height: auto;
-  }
-
-  .sp-votes,
-  .sp-hbars,
-  .sp-workers,
-  .sp-shots,
-  .sp-video-frame {
-    height: auto;
-  }
-
-  .sp-title-map {
-    height: 230px;
-  }
-
-  .sp-sources {
-    max-height: none;
-  }
-
-  .sp-body--aside,
-  .sp-body--home,
-  .sp-body--fb,
-  .sp-slide--end {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sp-aside {
-    gap: 12px;
-  }
-
-  .sp-slide--title {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
-  }
-
-  .sp-slide--end {
-    grid-template-rows: auto auto;
-    align-items: start;
-  }
-
-  .sp-race-row {
-    grid-template-columns: 104px minmax(0, 1fr);
-    padding-right: 58px;
-  }
-
-  .sp-race-name { font-size: 12.5px; }
-
-  .sp-hrow {
-    grid-template-columns: 112px minmax(0, 1fr) 50px;
-    gap: 8px;
-    font-size: 12px;
-  }
-
-  .sp-vrow {
-    grid-template-columns: 104px minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .sp-vseg span { display: none; }
-
-  .sp-dots {
-    width: min(100%, 300px);
-    height: auto;
-    justify-self: center;
-  }
-
-  .sp-fbmap-col {
-    height: auto;
-  }
-
-  .sp-fbmap {
-    flex: none;
-    aspect-ratio: 704 / 556;
-  }
-
-  .sp-map-labels text,
-  .sp-map-labels .is-num {
-    font-size: 24px;
-  }
-
-  .sp-hratio-num { font-size: 32px; }
-  .sp-bcn-pct { font-size: 24px; }
-  .sp-bcn-year { font-size: 15px; }
-  .sp-hend { font-size: 17px; }
-
-  .sp-workers-row {
-    grid-template-columns: 44px minmax(0, 1fr) 40px;
-    gap: 8px;
-  }
-
-  .sp-workers-num { font-size: 20px; }
-
-  .sp-shots {
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  .sp-shot { flex: none; width: 92%; }
-  .sp-shot img { max-height: none; }
-
-  .sp-hint { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sp-a,
   .is-live .sp-a {
@@ -5506,15 +5245,6 @@ h3,
   }
 }
 
-@media (max-width: 560px) {
-  .im-map {
-    aspect-ratio: 4 / 3.4;
-  }
-  .im-pick {
-    margin-left: 0;
-  }
-}
-
 /* ---------- Download the chart as a picture (js/export.js) ----------
  * A square button in the top right corner of the page title. On pages with
  * several charts it opens a small menu to pick one. */
@@ -5624,22 +5354,13 @@ h3,
   margin-top: -4px;
 }
 
-@media (min-width: 761px) {
-  [data-palette="juice"] .app.is-collapsed .export-wrap {
-    margin-right: 24px;
-  }
-}
-
-/* On a phone the light / dark switch sits up by the logo, so nothing moves. */
-@media (max-width: 760px) {
-  [data-palette="juice"] .export-wrap {
-    margin-top: 0;
-  }
+[data-palette="juice"] .app.is-collapsed .export-wrap {
+  margin-right: 24px;
 }
 
 /* ---------- The download editor (js/export.js) ----------
  * A large dialog: the live preview on the left, the settings on the right
- * (under the preview on phones), Undo / Reset / Copy / Download at the bottom. */
+ * Undo / Reset / Copy / Download at the bottom. */
 .xe {
   width: min(1480px, calc(100vw - 32px));
   height: min(920px, calc(100dvh - 32px));
@@ -6028,37 +5749,3 @@ h3,
   background: var(--panel);
 }
 
-/* Phones and narrow windows: the preview on top, the settings under it. */
-@media (max-width: 860px) {
-  .xe {
-    width: 100vw;
-    height: 100dvh;
-    border: 0;
-    border-radius: 0;
-  }
-  .xe-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(220px, 42dvh) minmax(0, 1fr);
-  }
-  .xe-stage {
-    padding: 10px;
-  }
-  .xe-hint {
-    display: none;
-  }
-  .xe-panel {
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
-  .xe-foot {
-    gap: 8px;
-    padding: 10px;
-  }
-  .xe-status {
-    order: -1;
-    flex-basis: 100%;
-  }
-  .xe-go {
-    margin-left: auto;
-  }
-}

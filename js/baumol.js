@@ -293,7 +293,7 @@ window.Dash = window.Dash || {};
           ticks: {
             ...ticks,
             autoSkip: false,
-            // On a narrow chart (phones) long names go on two lines.
+            // On a narrow chart long names go on two lines.
             callback: function (v) {
               const label = this.getLabelForValue(v);
               if (this.chart.width >= 520 || label.length <= 16) return label;
@@ -767,7 +767,7 @@ window.Dash = window.Dash || {};
   }
 
   // Room right of the chart for the names: the longest name and change fit
-  // on a wide screen; on a phone long names are shortened with "…".
+  // on a wide screen; on a narrow one long names are shortened with "…".
   function trendNameRoom() {
     const width = $("trend-canvas").parentElement.clientWidth || root.clientWidth;
     const ctx = document.createElement("canvas").getContext("2d");
@@ -1038,7 +1038,7 @@ window.Dash = window.Dash || {};
   const NAMED = {
     price: new Set(["N443___", "N454___", "N5173__", "N5112__", "N334___", "N622A__", "N7225__", "N8121__", "N315___", "N331___", "N56172_"]),
     pay: new Set(["N454___", "N443___", "N5173__", "N334___", "N622A__", "N541213", "N51213_", "N315___", "N491___", "N7225__"]),
-    // On a narrow chart (phones) only these.
+    // On a narrow chart only these.
     few: new Set(["N443___", "N454___", "N622A__", "N315___"]),
   };
 
