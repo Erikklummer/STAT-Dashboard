@@ -27,8 +27,9 @@
   --series-9:#8B6038; --series-10:#A3477F; --series-11:#6B7F1A; --series-12:#2C6E8C;
   --map-none:#E0E0DE;
   /* Decline map (Erik's "Gradual Decline" palette, Dec 2026): light tan for a
-     small fall, darker for a bigger one, purple for 30% or more. */
-  --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#491E31; --map-5:#4B2479;
+     small fall, each step clearly darker, near-black plum for 30% or more
+     (ColorBrewer rule: lightness alone shows the order). */
+  --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#5A2438; --map-5:#2B0F1C;
   --map-nodata:#CFCFCF; --map-nodata-bg:#EFEFED;
   /* Street map under the Housing page (js/housing.js): quiet greys so the
      coloured houses stand out. --basemap-outside (at --basemap-outside-alpha)
@@ -54,9 +55,9 @@
   --series-6:#5FB8B5; --series-7:#E2794B; --series-8:#9AA09A;
   --series-9:#C99A6C; --series-10:#E07FC0; --series-11:#B2C552; --series-12:#72B6D6;
   --map-none:#2E332E;
-  /* The same "Gradual Decline" colours; the purple is a little brighter so
-     the biggest falls still stand out against the dark page. */
-  --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#491E31; --map-5:#7446B0;
+  /* Same idea flipped for the dark page: dim tan for a small fall, each step
+     brighter, light pink for 30% or more, so the biggest falls stand out. */
+  --map-1:#5C4E3E; --map-2:#946050; --map-3:#BA7578; --map-4:#DA97A8; --map-5:#F5C2D6;
   --map-nodata:#3A403A; --map-nodata-bg:#1B1D1B;
   --basemap-land:#1C1F1C; --basemap-water:#111517; --basemap-park:#1F2620;
   --basemap-building:#232723; --basemap-road:#2B302B; --basemap-road-edge:#202420;
