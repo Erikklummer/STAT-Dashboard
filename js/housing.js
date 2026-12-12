@@ -277,16 +277,13 @@ window.Dash = window.Dash || {};
 
   /* ---------- The household (kept in this browser) ---------- */
 
-  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "2820", ref: "ftb", sortBy: "need" };
-
-  // The typical Danish family buying its first home (Erik, 9 December 2026),
-  // also the household the page starts with (10 December 2026):
-  // a couple aged about 32, one small child, about 1 million kr a
-  // year before tax together and about 250,000 kr of their own money. Age and
-  // family come from Danmarks Statistik; income and savings are estimates.
-  const FIRST_BUYERS = { mode: "split", lon1: 45000, lon2: 38000, kids: 1, friv: 250000, anden: 0 };
-  const firstBuyersHh = () => ({ lons: [FIRST_BUYERS.lon1 * 12, FIRST_BUYERS.lon2 * 12], boern: FIRST_BUYERS.kids, friv: FIRST_BUYERS.friv, anden: FIRST_BUYERS.anden });
-  const firstBuyersMonth = FIRST_BUYERS.lon1 + FIRST_BUYERS.lon2;
+  // The household the page starts with is the typical Danish family buying
+  // its first home (Erik, 9-10 December 2026): a couple aged about 32, one
+  // small child, about 1 million kr a year before tax together and about
+  // 250,000 kr of their own money. Age and family come from Danmarks
+  // Statistik; income and savings are estimates. The chart's line is only
+  // the household typed in the panel (no "Compare with", Erik 12 Dec 2026).
+  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "2820", sortBy: "need" };
   const state = Object.assign({}, DEFAULTS);
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || "null");
@@ -389,7 +386,7 @@ window.Dash = window.Dash || {};
     model: { text: "Erik's mortgage model with 2026 tax rates, Totalkredit prices and the Danish lending rules (God skik § 21)" },
     dst: { text: "Danmarks Statistik INDKF122 (families' income, 2025)", url: "https://www.statistikbanken.dk/INDKF122" },
     firstBuyers: {
-      text: "Typical first-time buyers: Danmarks Statistik (Analyse 2024:01 on first-time buyers, FOD11); their income and savings are estimates from INDKP201, FORMUE17 and Nationalbanken Analyse 27/2025",
+      text: "Starting household = typical first-time buyers: Danmarks Statistik (Analyse 2024:01 on first-time buyers, FOD11); their income and savings are estimates from INDKP201, FORMUE17 and Nationalbanken Analyse 27/2025",
     },
     young: { text: "Danmarks Statistik INDKP221 (personal income by age, 2025)", url: "https://www.statistikbanken.dk/INDKP221" },
     fd: { text: "Finans Danmark BM010/BM011 (prices per m²)", url: "https://rkr.statistikbank.dk/statbank5a/SelectTable/Omrade0.asp?SubjectCode=201&PLanguage=0" },
@@ -1803,10 +1800,9 @@ window.Dash = window.Dash || {};
                 <h2 id="hs-need-title">Income each ${thing()} needs</h2>
                 <p class="card-sub" id="hs-need-sub"></p>
               </div></div>
-              <div class="hs-ref-row">${segmentedHtml("sort", "Sort by", [{ value: "need", label: "Income needed" }, { value: "size", label: "Size" }], state.sortBy)}${segmentedHtml("ref", "Compare with", [{ value: "ftb", label: "Typical first-time buyers" }, { value: "off", label: "No one" }], state.ref)}</div>
+              <div class="hs-ref-row">${segmentedHtml("sort", "Sort by", [{ value: "need", label: "Income needed" }, { value: "size", label: "Size" }], state.sortBy)}</div>
               <p class="chart-legend wt-legend" id="hs-need-legend"></p>
               <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each ${thing()} for sale needs, sorted by income needed or by size, with your income as a line"></canvas></div>
-              <div class="hs-ref-note" id="hs-ref-note"></div>
               ${sourceHtml([SRC.listings, SRC.model, SRC.dst, SRC.firstBuyers], "Click a bar to open the " + thing() + " on the map.", true)}
             </section>
             <section class="card sg-card" aria-labelledby="hs-young-title">
@@ -1852,38 +1848,6 @@ window.Dash = window.Dash || {};
     ];
   }
 
-  // Under the chart: who the typical first-time buyers are, how many of the
-  // houses they could buy with their own money, and a button to try them.
-  function refNote() {
-    const box = $("ref-note");
-    if (!box) return;
-    box.hidden = state.ref !== "ftb";
-    if (box.hidden) return (box.innerHTML = "");
-    const hh = firstBuyersHh(),
-      o = loanOpts();
-    const L = LIST(),
-      can = L.filter((l) => {
-        const r = M().evaluate(l, hh, o, A());
-        return r && r.ok;
-      }).length;
-    const maxPrice = Math.round((4 * firstBuyersMonth * 12 + FIRST_BUYERS.friv) / 50000) * 50000;
-    const same = ["mode", "lon1", "lon2", "kids", "friv", "anden"].every((k) => state[k] === FIRST_BUYERS[k]);
-    box.innerHTML =
-      '<p class="hs-p">The typical Danish family buying its first home is a couple aged about 32 with one small child. Together they earn about <b>' +
-      kr(firstBuyersMonth) + " a month</b> before tax (about 1 million kr a year) and have about <b>" + kr(FIRST_BUYERS.friv) + "</b> of their own money. " +
-      "The bank's debt limit lets them pay about " + mio(maxPrice) + ", so with their own money they could buy <b>" + can + " of the " + L.length + "</b> " + things() + " here.</p>" +
-      (same
-        ? '<p class="setting-hint">The panel on the right is set to this family.</p>'
-        : '<button type="button" class="button hs-ref-use">Use this family as your household</button>');
-  }
-
-  function useFirstBuyers() {
-    Object.assign(state, FIRST_BUYERS);
-    state.lonT = FIRST_BUYERS.lon1 + FIRST_BUYERS.lon2;
-    save();
-    onHouseholdChange();
-  }
-
   // Sorted by size: how many you could buy among the smaller and the bigger
   // half, so the line says what the bars show.
   function sizeSub(rows, cur, can) {
@@ -1927,56 +1891,22 @@ window.Dash = window.Dash || {};
     const up = color("--up"),
       down = color("--down");
     const can = rows.filter((x) => x.res.ok).length;
-    const showRef = state.ref === "ftb",
-      refC = color("--c2"),
-      ref = firstBuyersMonth;
     $("need-sub").textContent = bySize ? sizeSub(rows, cur, can) :
       num(rows.length) + " " + things() + ", sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.";
     $("need-legend").innerHTML =
       '<span><i class="wt-swatch" style="background:' + up + '"></i>You could buy it</span>' +
       '<span><i class="wt-swatch" style="background:' + down + '"></i>You couldn\'t</span>' +
-      '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + p.text + '" stroke-width="2"/></svg>Your income</span>' +
-      (showRef ? '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + refC + '" stroke-width="2" stroke-dasharray="5 3"/></svg>Typical first-time buyers</span>' : "");
-    refNote();
+      '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + p.text + '" stroke-width="2"/></svg>Your income</span>';
     const canvas = $("need-canvas");
     const labels = rows.map((x) => x.l.adresse);
     const data = rows.map((x) => Math.round(x.req / 12));
     const fmtK = (val) => nf.format(val / 1000) + "k";
-    // The typical first-time buyers: a dashed line named on the right, drawn
-    // over "You" so it still shows when the two incomes are close.
-    const drawRef = (chart, y) => {
-      const { left, right, top } = chart.chartArea;
-      const ry = chart.scales.y.getPixelForValue(ref);
-      if (!showRef || ry < top) return;
-      const ctx = chart.ctx;
-      ctx.save();
-      ctx.strokeStyle = refC;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.moveTo(left, ry);
-      ctx.lineTo(right, ry);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.font = "600 12px " + Dash.chartFont().family;
-      const rl = "Typical first-time buyers: " + kr(ref) + " a month";
-      const rw = ctx.measureText(rl).width;
-      // Under the line when it is just above "You", so the labels don't meet.
-      const below = Math.abs(ry - y) < 22 && ry <= y + 1;
-      const ty = below ? ry + 17 : ry - 7;
-      ctx.fillStyle = Dash.cssColor("--plot") || p.surface;
-      ctx.fillRect(right - rw - 14, ty - 13, rw + 8, 16);
-      ctx.fillStyle = refC;
-      ctx.textAlign = "left";
-      ctx.fillText(rl, right - rw - 10, ty);
-      ctx.restore();
-    };
     const youLine = {
       id: "hsYou",
       afterDatasetsDraw(chart) {
         const y = chart.scales.y.getPixelForValue(cur);
         const { left, right, top } = chart.chartArea;
-        if (y < top) return drawRef(chart, y);
+        if (y < top) return;
         const ctx = chart.ctx;
         ctx.save();
         ctx.strokeStyle = p.text;
@@ -1995,7 +1925,6 @@ window.Dash = window.Dash || {};
         ctx.fillStyle = p.text;
         ctx.fillText(label, left + 10, y - 7);
         ctx.restore();
-        drawRef(chart, y);
       },
     };
     const ticks = { color: p.textSecondary, font: Dash.chartNumberFont() };
@@ -2044,7 +1973,7 @@ window.Dash = window.Dash || {};
             : { grid: { display: false }, border: { display: false }, ticks: { display: false } },
           y: {
             beginAtZero: true,
-            suggestedMax: Math.max(cur, showRef ? ref : 0) * 1.08,
+            suggestedMax: cur * 1.08,
             grid: { color: p.grid, drawTicks: false },
             border: { display: false },
             title: { display: true, text: "kr a month before tax", color: p.textSecondary, font: Dash.chartFont() },
@@ -2436,14 +2365,6 @@ window.Dash = window.Dash || {};
     if (tab === "map") wireMapPage(el);
     if (tab === "income") {
       wireSettings(el.querySelector(".hs-settings"), onHouseholdChange);
-      el.querySelector('[data-seg="ref"]').addEventListener("click", (e) => {
-        const b = e.target.closest("button[data-value]");
-        if (!b || b.dataset.value === state.ref) return;
-        state.ref = b.dataset.value;
-        save();
-        b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-        updateIncomePage(false);
-      });
       // Sort the bars by the income they need, or from the smallest home to the biggest.
       el.querySelector('[data-seg="sort"]').addEventListener("click", (e) => {
         const b = e.target.closest("button[data-value]");
@@ -2455,7 +2376,6 @@ window.Dash = window.Dash || {};
         charts.delete("need");
         drawNeed(!reduced());
       });
-      el.querySelector(".hs-ref-note").addEventListener("click", (e) => e.target.closest(".hs-ref-use") && useFirstBuyers());
     }
     el.querySelector(".hs-area-row").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-value]");
