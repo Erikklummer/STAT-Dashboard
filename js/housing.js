@@ -1793,7 +1793,7 @@ window.Dash = window.Dash || {};
             <section class="card sg-card" aria-labelledby="hs-quart-title">
               <div class="card-head"><div class="card-title">
                 <h2 id="hs-quart-title">Where the standard family fits in</h2>
-                <p class="card-sub">The ${things()} for sale, lined up from the lowest income need to the highest and cut into four equal quarters. The marker is the standard family from the panel: a couple with one child, earning ${kr(standardMonth)} a month before tax, with ${kr(DEFAULTS.friv)} of their own money. It stays the same when you change the panel.</p>
+                <p class="card-sub">The ${things()} for sale, lined up from the lowest income need to the highest and cut into four equal quarters. The marker is the standard family from the panel: a couple with one child, earning ${kr(standardMonth)} a month before tax, with ${kr(DEFAULTS.friv)} of their own money. The purple "You" line is the household typed in the panel, so you can see where your income falls.</p>
               </div></div>
               <div class="hs-quart" id="hs-quart"></div>
               ${sourceHtml([SRC.listings, SRC.model, SRC.firstBuyers], "Q1, the median and Q3 are the incomes a quarter, half and three quarters of the " + things() + " need at most (between two " + things() + ", the point between them). Prices are expected sale prices. Fixed-rate loan over 30 years.", true)}
@@ -2047,19 +2047,36 @@ window.Dash = window.Dash || {};
         );
       })
       .join("");
-    const side = x < 18 ? " is-start" : x > 82 ? " is-end" : "";
+    const sideOf = (v) => (v < 18 ? " is-start" : v > 82 ? " is-end" : "");
+    const side = sideOf(x);
+    // The household typed in the panel, placed by its income on the same strip.
+    const cur = incomeYear() / 12,
+      mine = ranked(),
+      myCan = mine.filter((r) => r.res.ok).length;
+    const same = cur === fam && ["kids", "friv", "anden", "laanetype", "loebetid"].every((key) => state[key] === DEFAULTS[key]);
+    const myReach = need.filter((v) => v <= cur).length,
+      myX = (myReach / n) * 100;
+    const quarterOf = (r) => (r >= n ? "above every " + thing() : !r ? "below the cheapest " + thing() : "in the " + names[Math.min(3, Math.floor((r / n) * 4))][0].toLowerCase() + " quarter");
+    const you = same
+      ? ""
+      : '<div class="hs-quart-family is-you' + sideOf(myX) + '" style="--x:' + myX.toFixed(1) + '%"><span class="hs-quart-tag"><b>You</b> <span class="hs-long">' + kr(cur) + " a month · could buy </span>" + num(myCan) + " of " + num(mine.length) + "</span></div>";
     const where =
       reach >= n ? "reaches every " + thing() : !reach ? "can't reach even the cheapest " + thing() : reach < n / 4 ? "reaches only part of the cheapest quarter" : "reaches into the " + names[Math.min(3, Math.floor((reach / n) * 4))][0].toLowerCase() + " quarter";
     return (
-      '<div class="hs-quart-plot">' +
-      '<div class="hs-quart-family' + side + '" style="--x:' + x.toFixed(1) + '%"><span class="hs-quart-tag"><b>Standard family</b> <span class="hs-long">' + kr(fam) + " a month · could buy </span>" + num(can) + " of " + num(n) + "</span></div>" +
-      '<div class="hs-quart-strip" role="img" aria-label="' + esc("Quartiles of the income " + things() + " need: Q1 " + kr(cuts[1]) + ", median " + kr(cuts[2]) + ", Q3 " + kr(cuts[3]) + " a month. The standard family earns " + kr(fam) + ".") + '">' +
+      '<div class="hs-quart-plot' + (same ? "" : " has-you") + '">' + you +
+      '<div class="hs-quart-family' + side + '" style="--x:' + x.toFixed(1) + '%"><span class="hs-quart-tag"><b>Standard family' + (same ? " = you" : "") + '</b> <span class="hs-long">' + kr(fam) + " a month · could buy </span>" + num(can) + " of " + num(n) + "</span></div>" +
+      '<div class="hs-quart-strip" role="img" aria-label="' + esc("Quartiles of the income " + things() + " need: Q1 " + kr(cuts[1]) + ", median " + kr(cuts[2]) + ", Q3 " + kr(cuts[3]) + " a month. The standard family earns " + kr(fam) + (same ? "" : ", your household " + kr(cur)) + ".") + '">' +
       '<span class="hs-quart-reach" style="width:' + x.toFixed(1) + '%"></span>' + segs +
       '<span class="hs-quart-cut is-side" style="--p:25%"></span><span class="hs-quart-cut is-mid" style="--p:50%"></span><span class="hs-quart-cut is-side" style="--p:75%"></span>' +
-      '<span class="hs-quart-line" style="--x:' + x.toFixed(1) + '%"></span></div>' +
+      '<span class="hs-quart-line" style="--x:' + x.toFixed(1) + '%"></span>' +
+      (same ? "" : '<span class="hs-quart-line is-you" style="--x:' + myX.toFixed(1) + '%"></span>') + "</div>" +
       '<div class="hs-quart-marks">' + marks + "</div></div>" +
       '<p class="hs-p">With ' + kr(fam) + " a month the standard family " + where + ": they could buy " + (can ? "<b>" + num(can) + " of the " + num(n) + "</b> " + things() + " (" + pctS((can / n) * 100) + "). " : "<b>none</b> of the " + num(n) + " " + things() + ". ") +
-      "The median " + thing() + " needs " + kr(Math.round(cuts[2] / 100) * 100) + " a month" + (cuts[2] <= fam ? ", within their pay." : ", " + nf1.format(cuts[2] / fam) + " times what they earn.") + "</p>"
+      "The median " + thing() + " needs " + kr(Math.round(cuts[2] / 100) * 100) + " a month" + (cuts[2] <= fam ? ", within their pay." : ", " + nf1.format(cuts[2] / fam) + " times what they earn.") +
+      (same
+        ? ""
+        : " Your household's " + kr(cur) + " a month lands " + quarterOf(myReach) + ": you could buy " + (myCan ? "<b>" + num(myCan) + " of the " + num(mine.length) + "</b> " + things() + "." : "<b>none</b> of them.")) +
+      "</p>"
     );
   }
 

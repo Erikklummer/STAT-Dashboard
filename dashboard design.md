@@ -333,7 +333,10 @@ each with its name in small caps and its range; dashed 2px cuts in `--c2` (Q1,
 Q3) and `--c3` (median) run past the strip to big Q1 / Q2 / Q3 labels with the
 value, a muted detail line and a green "within reach" or red "1.4× their pay".
 A person or household is a solid 2px `--text` line with a square name tag
-above, and the part of the strip it reaches is tinted `--up` at 18%.
+above, and the part of the strip it reaches is tinted `--up` at 18%. A second
+household (the one typed in the panel) is a 2px `--c5` line whose tag, with a
+`--c5` border, sits on its own row above; when the two are the same household,
+one tag says "= you".
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 
