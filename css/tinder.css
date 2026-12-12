@@ -1,0 +1,56 @@
+/*
+ * tinder.css — the "Tinder Inequality" pages (js/tinder.js). The cards,
+ * charts, numbers and source lines reuse the Singularity and Work time
+ * classes (css/singularity.css, css/worktime.css). Uses only the palette's
+ * colour names.
+ */
+
+/* Ultrawide: every tab has one chart, so it uses the full width. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .td-page > .sg-card {
+    grid-column: 1 / -1;
+  }
+}
+
+/* "Where would you be?": two numbers typed in, the answer beside them. */
+.td-calc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule, var(--border));
+  background: var(--tint, var(--surface-muted));
+}
+
+.td-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.td-input.nd-input {
+  width: 92px;
+  background: var(--surface);
+  border-color: var(--border);
+  text-align: right;
+}
+
+.td-result {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.td-result b {
+  color: var(--text);
+}
+
+.td-result.is-bad {
+  color: var(--down, var(--error));
+}

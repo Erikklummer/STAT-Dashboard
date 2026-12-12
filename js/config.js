@@ -320,6 +320,7 @@ Dash.FIRST_YEAR = 1990;
  *                "baumol" Baumol's cost disease: goods vs services (js/baumol.js),
  *                "oil" oil prices and African GDP (js/oil.js),
  *                "bls" the BLS article "50 years of the Employment Cost Index" (js/bls.js),
+ *                "tinder" the Tinder Inequality charts of "Tinder Experiments II" (js/tinder.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), 2820 Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
  *                "overview" a category's start page: small charts of every page
@@ -688,7 +689,7 @@ Dash.TOPICS = [
     // The Population category's start page (js/overview.js).
     id: "population",
     label: "Population",
-    description: "Births, ageing, migration and height: a quick look at every page",
+    description: "Births, ageing, migration, height and dating: a quick look at every page",
     sidebarDescription: "Fertility, ageing, migration and more",
     icon: "users",
     group: "Population",
@@ -789,6 +790,55 @@ Dash.TOPICS = [
     icon: "bell",
     group: "Population",
     view: "normal",
+    metrics: [],
+  },
+  {
+    // Its own pages (js/tinder.js): the 4 charts of the blog post "Tinder
+    // Experiments II" (worst-online-dater, Medium, 2015), which measures how
+    // unequally Tinder "likes" are shared, like income (Erik, Dec 2026). One
+    // chart per tab. Numbers: js/data/tinder.js.
+    id: "tinder",
+    label: "Tinder Inequality",
+    description: "How unequally Tinder \"likes\" are shared between men, measured like income inequality, from a 2015 blog experiment",
+    sidebarDescription: "Likes shared like income: Lorenz curve and Gini",
+    icon: "heart",
+    group: "Population",
+    family: "tinder",
+    tab: "Who likes whom",
+    view: "tinder",
+    metrics: [],
+  },
+  {
+    id: "tinder-lorenz",
+    family: "tinder",
+    label: "Tinder Inequality: Lorenz curve",
+    description: "The share of all likes the bottom x% of men get, next to US income",
+    icon: "heart",
+    group: "Population",
+    tab: "Lorenz curve",
+    view: "tinder",
+    metrics: [],
+  },
+  {
+    id: "tinder-gini",
+    family: "tinder",
+    label: "Tinder Inequality: Gini vs countries",
+    description: "Tinder's Gini coefficient of 0.58 next to the income inequality of 162 countries",
+    icon: "heart",
+    group: "Population",
+    tab: "Gini vs countries",
+    view: "tinder",
+    metrics: [],
+  },
+  {
+    id: "tinder-looks",
+    family: "tinder",
+    label: "Tinder Inequality: likes by looks",
+    description: "The share of women who like a man, by how attractive he is, and where your own matches put you",
+    icon: "heart",
+    group: "Population",
+    tab: "Likes by looks",
+    view: "tinder",
     metrics: [],
   },
   {
