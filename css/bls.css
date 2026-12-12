@@ -26,9 +26,3 @@
   white-space: nowrap;
 }
 
-@media (max-width: 760px) {
-  .bls-toolbar .wt-control {
-    flex-wrap: wrap;
-    gap: 6px 12px;
-  }
-}

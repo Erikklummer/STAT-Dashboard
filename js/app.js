@@ -518,12 +518,6 @@
 
   // Shows or hides a category's pages in the sidebar.
   function setCategoryOpen(name, open) {
-    // On a phone the pages show in one row under the categories, so only one category is open at a time.
-    if (open && window.matchMedia("(max-width: 760px)").matches) {
-      document.querySelectorAll(".nav-cat").forEach((section) => {
-        if (section.querySelector(".cat-link")) openCategories.delete(section.dataset.category);
-      });
-    }
     if (open) openCategories.add(name);
     else openCategories.delete(name);
     markCategories();
@@ -629,7 +623,7 @@
       if (a.dataset.topic === t.id) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    // When the tabs are wider than the page (phones, families with many tabs),
+    // When the tabs are wider than the page (families with many tabs),
     // scroll the open one into the middle so it can be seen.
     const open = nav.querySelector(".family-tab[aria-current]");
     if (open && nav.scrollWidth > nav.clientWidth + 1) {

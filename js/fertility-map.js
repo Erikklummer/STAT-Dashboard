@@ -4,8 +4,8 @@
  * A world map where each country is coloured by how much its fertility rate
  * (births per woman) fell over ten years. Pick a starting year and the map
  * shows the fall from that year to ten years later (2010 shows 2010 → 2020).
- * Hover a country (or tap it on a phone) to see its numbers; click it to see
- * which countries have lower fertility (on a phone the tapped box stays).
+ * Hover a country (or tap it on a touch screen) to see its numbers; click it to see
+ * which countries have lower fertility (on a touch screen the tapped box stays).
  *
  * The "Above replacement level" button switches the map to show which
  * countries have 2.1 or more births per woman in the picked year (in "Latest":
@@ -90,7 +90,7 @@ window.Dash = window.Dash || {};
     hover: null, // the country under the pointer
     pinned: null, // the country you clicked (its numbers stay on screen)
     pinAt: null, // where the pinned box sits: { x, y } inside the map
-    keepBox: false, // the pinned country's box stays on screen (phones only)
+    keepBox: false, // the pinned country's box stays on screen (touch screens only)
     rank: "fall", // the list under the map: "fall" (biggest falls) or "lowest" (lowest fertility)
     above: false, // showing which countries are above replacement level
     lastAt: null, // where the pointer last was over the map
@@ -207,7 +207,7 @@ window.Dash = window.Dash || {};
     $("map-box").prepend(svg);
 
     svg.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch") return; // on phones a tap picks the country instead
+      if (e.pointerType === "touch") return; // on touch screens a tap picks the country instead
       const code = codeAt(e.target);
       state.hover = code;
       state.lastAt = pointIn(e);
@@ -357,7 +357,7 @@ window.Dash = window.Dash || {};
   }
 
   // When the pointer leaves a country: back to the pinned one (only after a
-  // tap on a phone, where there is no pointing), or nothing.
+  // tap on a touch screen, where there is no pointing), or nothing.
   function restoreTip() {
     if (state.pinned && state.keepBox) showTip(state.pinned, state.pinAt);
     else hideTip();
@@ -365,7 +365,7 @@ window.Dash = window.Dash || {};
 
   // A click picks the country (outline + the lower-fertility colours). With a
   // mouse its box only shows while you point at a country (Erik, Dec 2026); a
-  // tap on a phone keeps the box, since a phone can't point.
+  // tap on a touch screen keeps the box, since a finger can't point.
   function pinCountry(code, at, keepBox) {
     state.pinned = code;
     state.pinAt = at;

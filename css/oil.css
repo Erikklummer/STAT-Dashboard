@@ -23,16 +23,6 @@
   padding-top: 6px;
 }
 
-@media (max-width: 760px) {
-  .oil-pick-group {
-    grid-template-columns: 1fr;
-  }
-
-  .oil-pick-group > .wt-control-label {
-    padding-top: 0;
-  }
-}
-
 /* The key of the oil price: a pale area with a thin top line, like the chart. */
 .wt-swatch.oil-area-key {
   background: color-mix(in srgb, var(--area) 11%, transparent);

@@ -12,13 +12,6 @@
   gap: 10px 22px;
 }
 
-@media (max-width: 760px) {
-  .bm-toolbar .wt-control {
-    width: 100%;
-    justify-content: space-between;
-  }
-}
-
 /* Ultrawide: the switches span the page like the numbers do (css/worktime.css). */
 @media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
   .bm-page > .bm-toolbar {
@@ -38,28 +31,14 @@
 }
 
 /* The sideways bar charts get one row per item, so they keep their full
-   height everywhere (other charts are capped on phones and ultrawide). */
+   height everywhere (other charts are capped on ultrawide). */
 .sg-chart.bm-tall {
   height: var(--sg-h, 600px);
-}
-
-@media (max-width: 760px) {
-  .sg-chart.bm-tall {
-    height: var(--sg-h, 600px);
-  }
 }
 
 @media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
   .sg-chart.bm-tall {
     height: var(--sg-h, 600px);
-  }
-}
-
-/* The chart over time (Erik's reference picture): tall enough for a name per
-   line at the right end; a little shorter on phones. */
-@media (max-width: 760px) {
-  .sg-chart.bm-tall.bm-trend {
-    height: 460px;
   }
 }
 

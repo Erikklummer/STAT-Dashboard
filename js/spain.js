@@ -409,7 +409,7 @@ window.Dash = window.Dash || {};
   // Year labels along the bottom.
   function xLabels(f, values, x, fmt) {
     const g = s("g", { class: "sp-xlabels" });
-    // Too tight for every label (phones): show every other one, keeping the last.
+    // Too tight for every label: show every other one, keeping the last.
     if ((f.r - f.l) / values.length < 46) values = values.filter((v, i) => (values.length - 1 - i) % 2 === 0);
     values.forEach((v) => g.append(s("text", { x: x(v), y: f.b + 20, class: "sp-tick", "text-anchor": "middle" }, fmt ? fmt(v) : String(v))));
     f.svg.append(g);
@@ -747,7 +747,7 @@ window.Dash = window.Dash || {};
     play(grid, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 100 });
 
     // Two value columns on the right; their headings are the legend.
-    // Phones show only the per-person number, and the legend as one row on the left.
+    // Narrow charts show only the per-person number, and the legend as one row on the left.
     const c1 = f.r + 76, c2 = small ? f.W - 2 : f.r + 190;
     const t1 = s("text", { x: c1, y: 18, "text-anchor": "end" }, "Hele økonomien");
     const t2 = s("text", { x: c2, y: 18, "text-anchor": "end", class: "is-strong" }, "Pr. indbygger");
@@ -985,7 +985,7 @@ window.Dash = window.Dash || {};
       { i: 65, v: 950000, text: "Rekordindvandring" },
     ];
     notes.forEach((nn, k) => {
-      // Phones only have room for the two biggest moments.
+      // Narrow charts only have room for the two biggest moments.
       if (f.small && (nn.i === 4 || nn.i === 65)) return;
       const tx = Math.min(f.r - 4, Math.max(f.l + 4, x(nn.i) + bw / 2));
       const anchor = nn.i > n - 8 ? "end" : nn.i < 8 ? "start" : "middle";
@@ -993,7 +993,7 @@ window.Dash = window.Dash || {};
       const ty = nn.below ? y(nn.v) + 18 : y(nn.v) - 6;
       const t = s("text", { x: tx2, y: ty, class: "sp-annot", "text-anchor": anchor }, nn.text);
       f.svg.append(t);
-      // Keep the note inside the chart (a phone is narrow).
+      // Keep the note inside the chart.
       const bb = t.getBBox();
       if (bb.x + bb.width > f.W - 2) t.setAttribute("x", tx2 - (bb.x + bb.width - f.W + 2));
       else if (bb.x < 2) t.setAttribute("x", tx2 + (2 - bb.x));
@@ -1243,7 +1243,7 @@ window.Dash = window.Dash || {};
     drawLine(lineH, { delay: T0, duration: T, easing: "linear" });
     [...dotsP, ...dotsH].forEach((d, k) => play(d, [{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 350, delay: T0 + (T * (k % n)) / (n - 1) - 60 }));
 
-    // End labels (desktop) or labels inside the chart (phone).
+    // End labels (wide chart) or labels inside the chart (narrow chart).
     const endP = s("text", { class: "sp-hend is-people" });
     const endH = s("text", { class: "sp-hend is-homes" });
     const subP = s("text", { class: "sp-hend-sub" }, "flere indbyggere");
@@ -1266,7 +1266,7 @@ window.Dash = window.Dash || {};
     [subP, subH].forEach((t) => play(t, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: T0 + T - 200 }));
 
     // The ratio, in the space between the lines.
-    // Phones: in the empty top-left corner instead.
+    // Narrow charts: in the empty top-left corner instead.
     const k = n - 2;
     const rx = small ? f.l + 6 : x(k);
     const ry = small ? y(2600000) : (P[k][1] + H[k][1]) / 2;

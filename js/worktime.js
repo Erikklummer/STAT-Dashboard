@@ -144,7 +144,7 @@ window.Dash = window.Dash || {};
           border: { display: false },
           afterBuildTicks: (scale) => {
             // Every 5 or 10 years; twice as far apart when the labels would
-            // sit closer than 80 pixels (phones, small cards).
+            // sit closer than 80 pixels (small cards).
             const base = o.xStep || 10;
             const step = base * (base < 10 && scale.chart.width / ((scale.max - scale.min) / base) < 80 ? 2 : 1);
             const t = [];
@@ -737,7 +737,7 @@ window.Dash = window.Dash || {};
               ticks: {
                 ...ticks,
                 autoSkip: false,
-                // On a narrow chart (phones) long names go on two lines.
+                // On a narrow chart long names go on two lines.
                 callback: function (v) {
                   const label = this.getLabelForValue(v);
                   if (this.chart.width >= 480 || label.length <= 16) return label;

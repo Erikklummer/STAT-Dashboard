@@ -649,7 +649,6 @@
   align-items: center;
 }
 
-
 .hs-map-wrap {
   position: relative;
   height: clamp(440px, 66vh, 760px);
@@ -1509,80 +1508,6 @@
 
   .hs-settings .setting-group {
     max-width: 520px;
-  }
-}
-
-@media (max-width: 760px) {
-  .hs-map-wrap {
-    height: min(68vh, 520px);
-  }
-
-  /* On phones the house opens as a sheet from the bottom of the screen. */
-  .hs-drawer {
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1000;
-    width: auto;
-    height: 88dvh;
-    border-left: 0;
-    border-top: 1px solid var(--border);
-    box-shadow: 0 -8px 32px rgb(0 0 0 / 0.18);
-    transform: translateY(24px);
-  }
-
-  .hs-drawer-body {
-    padding: 0 16px 32px;
-  }
-
-  .hs-photo {
-    margin: 0 -16px;
-  }
-
-  body.hs-sheet-open {
-    overflow: hidden;
-  }
-
-  .hs-bar-row {
-    grid-template-columns: 1fr 90px;
-  }
-
-  .hs-bar-row .hs-bar-track {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .hs-need,
-  .hs-need-axis {
-    grid-template-columns: 78px 1fr 52px;
-  }
-
-  /* Many areas: the switch wraps into rows of four boxes that fill each row. */
-  .hs-area-row .wt-control {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-
-  .hs-area-row .segmented {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1px;
-    width: 100%;
-    background: var(--outline);
-  }
-
-  .hs-area-row .segmented button {
-    flex: 1 0 calc(25% - 1px);
-    min-width: 0;
-    border-left: 0 !important;
-    background: var(--raised);
-    padding: 2px 4px;
-  }
-
-  .hs-area-row .segmented button[aria-pressed="true"] {
-    background: var(--bg);
   }
 }
 

@@ -253,25 +253,6 @@
   }
 }
 
-@media (max-width: 760px) {
-  .wt-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .wt-row {
-    grid-template-columns: minmax(92px, 0.9fr) minmax(0, 2fr) 46px;
-    gap: 10px;
-  }
-
-  .wt-change {
-    font-size: 0.875rem;
-  }
-
-  .wt-controls {
-    width: 100%;
-  }
-}
-
 /* Ultrawide screens (same test as css/juice.css). Juice puts .kpis in a named
    grid area there for its chart pages; on these pages that would push the
    cards into odd columns, so the numbers stay one row of four above the cards.
