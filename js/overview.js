@@ -275,6 +275,22 @@ window.Dash = window.Dash || {};
       };
     },
 
+    // Tinder Inequality: the Lorenz curves of Tinder "likes" and US income.
+    tinder() {
+      const d = Dash.TINDER_DATA;
+      return {
+        kind: "lines",
+        series: [
+          { name: 'Tinder "likes"', points: d.lorenz.tinder.map((y, i) => [i * 5, y]), value: "Gini " + d.facts.gini.toFixed(2) },
+          { name: "US income", points: d.lorenz.usQuintiles.map((y, i) => [i * 20, y]), value: "Gini " + d.facts.giniUS.toFixed(2) },
+        ],
+        format: F.pct,
+        xFormat: F.pct,
+        zero: true,
+        caption: "Share of all likes (or income) the bottom x% of men (or households) get. A 2015 blog experiment.",
+      };
+    },
+
     // Technology has one page, Singularity, so its start page shows each tab.
     singularity() {
       const g = Dash.SINGULARITY_DATA.graphite;
