@@ -123,7 +123,7 @@ window.Dash = window.Dash || {};
       };
     },
 
-    // Housing: the houses for sale as dots inside the outline of the postcode on show (2820, 2730 or 2670),
+    // Housing: the houses for sale as dots inside the outline of the area on show,
     // green where the household on the Housing page could buy, red where not.
     housing() {
       const m = Dash.housing.mini();

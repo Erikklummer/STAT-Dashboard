@@ -1,6 +1,7 @@
 /*
- * housing.js — the "Housing" pages: houses for sale in 2820 Gentofte,
- * 2730 Herlev or 2670 Greve (a switch at the top of each page), and which of them a
+ * housing.js — the "Housing" pages: homes for sale in Aalborg, Aarhus,
+ * Gentofte, 2730 Herlev, Copenhagen or 2670 Greve (a switch at the top of
+ * each page; Gentofte and Copenhagen also by postcode), and which of them a
  * household could borrow for.
  *
  * Made from Erik's own house-price map ("Kan vi låne til huset?", December
@@ -19,8 +20,8 @@
  * The household (incomes, children, equity, loan) is typed in the panel on
  * the right and kept in this browser only (localStorage "stat-housing").
  * The sums are Erik's mortgage model (js/housing-model.js); the numbers are
- * in js/data/housing.js (2820 and everything the areas share) and
- * js/data/housing-2670.js (Greve) and js/data/housing-2730.js (Herlev). The street map is MapLibre (lib/maplibre-gl.js,
+ * in js/data/housing.js (everything the areas share) and one file per area
+ * (js/data/housing-gentofte.js, -2730, -kbh, -2670, -aarhus, -aalborg). The street map is MapLibre (lib/maplibre-gl.js,
  * loaded the first time the map opens) with OpenFreeMap's free tiles, drawn
  * in the palette's own greys (the --basemap-* colours in css/themes.css).
  */
@@ -42,20 +43,29 @@ window.Dash = window.Dash || {};
   // Each postcode the pages can show. compare: the BM010 lines drawn next to
   // the postcode on "Prices and market" ([key in the data, name, end label]).
   const AREA_INFO = {
-    2820: {
-      code: "2820",
+    // Gentofte Municipality, houses, with its five postcodes as districts
+    // (Erik, 13 December 2026; 2820 was the first area of all).
+    gentofte: {
+      code: "gentofte",
+      tag: "GEN",
+      short: "Gentofte",
+      label: "Gentofte",
       town: "Gentofte",
-      full: "2820 Gentofte",
-      where: "North of Copenhagen, with Vangede",
+      full: "Gentofte Municipality",
+      unit: "municipality",
+      dotR: 5,
+      where: "North of Copenhagen, from Hellerup to Klampenborg",
       near: "north of Copenhagen",
       bearing: -14,
       regionKey: "Region Hovedstaden",
       region: "the Capital Region",
       regionShort: "Capital Region",
+      priceTable: "BM010",
+      tables: "BM020/BM030",
       compare: [
-        ["Gentofte Kommune", "Gentofte municipality", "Gentofte"],
         ["Lyngby-Taarbæk", "Lyngby-Taarbæk", "Lyngby"],
         ["Gladsaxe", "Gladsaxe", "Gladsaxe"],
+        ["Rudersdal", "Rudersdal", "Rudersdal"],
       ],
     },
     2670: {
@@ -176,45 +186,51 @@ window.Dash = window.Dash || {};
     a.kind = a.kind || "house";
     a.dotR = a.dotR || 7;
   });
-  // The data files for the areas other than 2820 (which is in housing.js).
-  const AREA_FILES = { 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH", aarhus: "HOUSING_DATA_AARHUS", aalborg: "HOUSING_DATA_AALBORG" };
+  // Each area's data file (js/data/housing.js holds what the areas share).
+  const AREA_FILES = { gentofte: "HOUSING_DATA_GENTOFTE", 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH", aarhus: "HOUSING_DATA_AARHUS", aalborg: "HOUSING_DATA_AALBORG" };
   // North to south. An area whose data file is missing is left out.
-  const AREA_CODES = ["aalborg", "aarhus", "2820", "2730", "kbh", "2670"].filter((c) => c === "2820" || Dash[AREA_FILES[c]]);
-  const areaCode = (c) => (AREA_CODES.includes(c) || districtInfo(c) ? c : "2820");
+  const AREA_CODES = ["aalborg", "aarhus", "gentofte", "2730", "kbh", "2670"].filter((c) => Dash[AREA_FILES[c]]);
+  // 2820 was an area of its own until it became one of Gentofte's postcodes.
+  const areaCode = (c) => (c === "2820" ? "gentofte-2820" : AREA_CODES.includes(c) || districtInfo(c) ? c : AREA_CODES.includes("gentofte") ? "gentofte" : AREA_CODES[0]);
 
   // Copenhagen can also be picked one postal district at a time (Erik,
   // 13 December 2026): "kbh-2100" and so on, with the central numbers
   // grouped as København K (1000–1499) and V (1500–1799). Each is a slice of
   // the municipality's apartments; prices, sales and taxes stay the
-  // municipality's, as Finans Danmark has no figures by postcode.
+  // municipality's. Gentofte's postcodes ("gentofte-2900") are slices of its
+  // houses too, but with their own Finans Danmark figures (BM011/021/031).
+  const DISTRICT_PARENTS = ["kbh", "gentofte"];
   const DISTRICT_NAMES = { K: "København K", V: "København V", 2100: "København Ø", 2150: "Nordhavn", 2200: "København N", 2300: "København S", 2400: "København NV", 2450: "København SV", 2500: "Valby", 2700: "Brønshøj", 2720: "Vanløse", 2900: "Hellerup" };
-  const districtKey = (zip) => (+zip < 1500 ? "K" : +zip < 1800 ? "V" : String(+zip));
-  let districtList = null;
-  function districts() {
-    if (districtList) return districtList;
-    const d = Dash[AREA_FILES.kbh];
-    if (!d) return (districtList = []);
+  const districtKey = (zip, parent) => (parent === "kbh" && +zip < 1500 ? "K" : parent === "kbh" && +zip < 1800 ? "V" : String(+zip));
+  const districtLists = {};
+  function districts(parent) {
+    if (!DISTRICT_PARENTS.includes(parent)) return [];
+    if (districtLists[parent]) return districtLists[parent];
+    const d = Dash[AREA_FILES[parent]];
+    if (!d) return (districtLists[parent] = []);
     const by = new Map();
     d.listings.listings.forEach((l) => {
-      const k = districtKey(l.postnr);
+      const k = districtKey(l.postnr, parent);
       if (!by.has(k)) by.set(k, []);
       by.get(k).push(l);
     });
-    districtList = [...by.entries()]
+    const list = [...by.entries()]
       .map(([k, L]) => {
         const zips = L.map((l) => +l.postnr);
         const lo = Math.min(...zips),
           hi = Math.max(...zips);
         const span = lo === hi ? String(lo) : lo + "–" + hi;
-        const name = DISTRICT_NAMES[k] || L[0].by;
-        return { code: "kbh-" + k, key: k, num: span, name, listings: L, sort: lo };
+        const own = (d.postnumre || {})[k];
+        const name = (parent === "kbh" && DISTRICT_NAMES[k]) || (own && own.navn) || L[0].by;
+        return { code: parent + "-" + k, parent, key: k, num: span, name, listings: L, sort: lo, own };
       })
       .sort((a, b) => a.sort - b.sort);
-    return districtList;
+    return (districtLists[parent] = list);
   }
-  const districtInfo = (c) => (typeof c === "string" && c.startsWith("kbh-") ? districts().find((x) => x.code === c) || null : null);
-  // The area whose prices and sales the market page shows (a district shows Copenhagen's).
-  const MR = () => AR(AR().parent || AR().code);
+  const districtInfo = (c) => (typeof c === "string" && c.includes("-") ? districts(c.split("-")[0]).find((x) => x.code === c) || null : null);
+  // The area whose prices and sales the market page shows: a Copenhagen
+  // district shows the city's, a Gentofte postcode its own.
+  const MR = () => (AR().parent && !AR().own ? AR(AR().parent) : AR());
 
   // The area on show, in one shape whichever file its numbers come from.
   const areaCache = {};
@@ -223,23 +239,24 @@ window.Dash = window.Dash || {};
     if (areaCache[code]) return areaCache[code];
     const dist = districtInfo(code);
     if (dist) {
-      const city = AR("kbh");
-      const shape = (Dash.HOUSING_KBH_POSTCODES || {})[dist.key] || null;
+      const city = AR(dist.parent),
+        kbh = dist.parent === "kbh";
+      const shape = (kbh ? (Dash.HOUSING_KBH_POSTCODES || {})[dist.key] : dist.own && dist.own.shape) || null;
       const pts = dist.listings.filter((l) => l.lat != null && l.lon != null);
       const xs = pts.map((l) => l.lon),
         ys = pts.map((l) => l.lat);
-      return (areaCache[code] = Object.assign({}, city, {
+      const x = Object.assign({}, city, {
         code,
-        parent: "kbh",
+        parent: dist.parent,
         tag: dist.key.length === 1 ? "KBH " + dist.key : dist.key,
         town: dist.name,
         short: dist.name,
         label: dist.num + " " + dist.name,
         full: dist.num + " " + dist.name,
         unit: "postcode",
-        near: "in Copenhagen",
-        where: "Part of Copenhagen Municipality",
-        dotR: 6,
+        near: "in " + city.short,
+        where: "Part of " + city.full,
+        dotR: kbh ? 6 : 7,
         listings: { meta: city.listings.meta, listings: dist.listings },
         // The district's own outline, so everything around it is shaded
         // (js/data/housing-kbh-postcodes.js, clipped to the municipality).
@@ -250,28 +267,35 @@ window.Dash = window.Dash || {};
               [Math.min(...xs), Math.min(...ys)],
               [Math.max(...xs), Math.max(...ys)],
             ],
-      }));
+      });
+      // A postcode with its own prices, sales and usual discount.
+      if (dist.own) {
+        const a = dist.own.area;
+        Object.assign(x, {
+          own: true,
+          priceTable: "BM011",
+          tables: "BM021/BM031",
+          compare: [
+            ["Gentofte Kommune", "Gentofte municipality", "Gentofte"],
+            ["Lyngby-Taarbæk", "Lyngby-Taarbæk", "Lyngby"],
+            ["Gladsaxe", "Gladsaxe", "Gladsaxe"],
+          ],
+          afslag: dist.own.afslag,
+          kvartaler: a.kvartaler,
+          pris: a.pris_kr_m2,
+          sammenligning: a.sammenligning_realiseret_kr_m2,
+          salgstid: a.salgstid_dage.vaerdier,
+          bevaegelser: a.bevaegelser,
+          pris2000: a.pris_2000_kr_m2.vaerdier,
+          assumptions: Object.assign({}, city.assumptions, { afslag: dist.own.afslag }),
+        });
+      }
+      return (areaCache[code] = x);
     }
     const base = D();
-    let x;
-    if (code === "2820") {
-      const a = base.area;
-      x = {
-        listings: base.listings,
-        boundary: base.boundary,
-        kommune: base.assumptions.skat.kommune,
-        afslag: base.assumptions.afslag,
-        kvartaler: a.kvartaler,
-        pris: a.pris_2820_kr_m2,
-        sammenligning: a.sammenligning_realiseret_kr_m2,
-        salgstid: a.salgstid_2820_dage.vaerdier,
-        bevaegelser: a.bevaegelser_2820,
-        pris2000: a.aar2000.pris_2820_kr_m2.vaerdier,
-      };
-    } else {
-      const d = Dash[AREA_FILES[code]],
-        a = d.area;
-      x = {
+    const d = Dash[AREA_FILES[code]],
+      a = d.area;
+    const x = {
         listings: d.listings,
         boundary: d.boundary,
         kommune: d.kommune,
@@ -281,9 +305,8 @@ window.Dash = window.Dash || {};
         sammenligning: a.sammenligning_realiseret_kr_m2,
         salgstid: a.salgstid_dage.vaerdier,
         bevaegelser: a.bevaegelser,
-        pris2000: a.pris_2000_kr_m2.vaerdier,
-      };
-    }
+      pris2000: a.pris_2000_kr_m2.vaerdier,
+    };
     // The model's numbers, with this area's tax rates and usual discount.
     const A0 = base.assumptions;
     x.assumptions = Object.assign({}, A0, { skat: Object.assign({}, A0.skat, { kommune: x.kommune }), afslag: x.afslag });
@@ -348,7 +371,7 @@ window.Dash = window.Dash || {};
   // 250,000 kr of their own money. Age and family come from Danmarks
   // Statistik; income and savings are estimates. The chart's line is only
   // the household typed in the panel (no "Compare with", Erik 12 Dec 2026).
-  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "2820", sortBy: "need" };
+  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "gentofte", sortBy: "need" };
   // That standard family, fixed: the quartile card always shows them, whatever is typed in the panel.
   const STANDARD = { hh: { lons: [DEFAULTS.lon1 * 12, DEFAULTS.lon2 * 12], boern: DEFAULTS.kids, friv: DEFAULTS.friv, anden: DEFAULTS.anden }, opts: { laanetype: DEFAULTS.laanetype, loebetid: DEFAULTS.loebetid } };
   const standardMonth = DEFAULTS.lon1 + DEFAULTS.lon2;
@@ -445,7 +468,7 @@ window.Dash = window.Dash || {};
     listings: {
       get text() {
         const R = AR();
-    return R.code === "2820" ? "the estate agents' listings, from their own sites and Boligsiden (all agents), 9 December 2026" : "Boligsiden (every estate agent's listings), " + longDate(R.listings.meta.hentet);
+        return "Boligsiden (every estate agent's listings), " + longDate(R.listings.meta.hentet);
       },
       get url() {
         return AR().listings.meta.url || "https://www.boligsiden.dk/postnummer/" + AR().code + "/tilsalg/villa,raekkehus";
@@ -474,11 +497,11 @@ window.Dash = window.Dash || {};
     const R = AR();
     const cur = tab === "map" && view === "start" ? "both" : R.parent || R.code;
     let row = segmentedHtml("area-" + tab, "Area", opts, cur);
-    // Copenhagen: one more switch for its postal districts.
-    if (cur === "kbh" && districts().length) {
-      const all = Dash[AREA_FILES.kbh].listings.listings.length;
-      const dOpts = [{ value: "kbh", label: "All", html: "<b>All</b><small>" + num(all) + "</small>" }].concat(
-        districts().map((x) => ({ value: x.code, label: x.num + " " + x.name, html: "<b>" + esc(x.num) + "</b><small>" + esc(x.name.replace(/^København /, "")) + " · " + num(x.listings.length) + "</small>" }))
+    // Copenhagen and Gentofte: one more switch for their postcodes.
+    if (districts(cur).length) {
+      const all = Dash[AREA_FILES[cur]].listings.listings.length;
+      const dOpts = [{ value: cur, label: "All", html: "<b>All</b><small>" + num(all) + "</small>" }].concat(
+        districts(cur).map((x) => ({ value: x.code, label: x.num + " " + x.name, html: "<b>" + esc(x.num) + "</b><small>" + esc(x.name.replace(/^København /, "")) + " · " + num(x.listings.length) + "</small>" }))
       );
       row += '<div class="hs-district">' + segmentedHtml("district-" + tab, "Postcode", dOpts, R.code) + "</div>";
     }
@@ -1269,7 +1292,7 @@ window.Dash = window.Dash || {};
       { label: "You could buy", value: num(ok) + " of " + num(all.length), tone: ok ? "is-up" : "is-down", meta: ok === all.length ? "every " + thing() + " for sale passes the bank's three tests" : things() + " pass the bank's three tests" },
       { label: "Typical " + thing() + " needs", value: med ? kr(med / 12) : "–", meta: "a month before tax (the median " + thing() + "); you earn " + kr(inc / 12) },
       { label: "Your income", value: pctTxt(M().percentil(inc, A())).replace(" percentile", ""), meta: "percentile among Danish families (" + A().indkomstfordeling.aar + ")" },
-      { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in " + MR().short + (AR().parent ? " as a whole (no figures by postcode)" : "") + ", " + quarterName(AR().kvartaler.slice(-1)[0]) },
+      { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in " + MR().short + (AR().parent && !AR().own ? " as a whole (no figures by postcode)" : "") + ", " + quarterName(AR().kvartaler.slice(-1)[0]) },
     ];
   }
   const quarterName = (q) => String(q).replace(/(\d{4})K(\d)/, "Q$2 $1");
@@ -1316,7 +1339,7 @@ window.Dash = window.Dash || {};
         "Click a" + (R.kind === "apartment" ? "n " : " ") + thing() + " for the whole calculation.";
       $("map-legend").innerHTML = legendHtml();
       $("map").setAttribute("aria-label", "Map of the " + n + " " + things() + " for sale in " + R.full);
-      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && (Dash.HOUSING_KBH_POSTCODES || {})[R.code.split("-")[1]] ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
+      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && R.boundary !== AR(R.parent).boundary ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
       refreshMap();
       if (selectedId) renderHouse(selectedId);
     }
@@ -2205,7 +2228,7 @@ window.Dash = window.Dash || {};
         ${introHtml(
           `What ${things(R)} actually sell for in ${R.full}, against nearby areas and the whole of Denmark, and how the market is moving.
           Prices are for ${R.kind === "apartment" ? "owner-occupied apartments (ejerlejligheder)" : "detached and terraced houses"}, in kroner per square metre of floor area.${
-            AR().parent ? ` Finans Danmark counts sales by municipality, not postcode, so the prices and sales are for the whole of Copenhagen; the last card shows the ${num(LIST().length)} ${things(R)} for sale in ${AR().full}.` : ""
+            AR().parent && !AR().own ? ` Finans Danmark counts these sales by municipality, not postcode, so the prices and sales are for the whole of ${MR().short}; the last card shows the ${num(LIST().length)} ${things(R)} for sale in ${AR().full}.` : ""
           }`
         )}
         <div class="kpis wt-kpis" data-kpis="market" aria-live="polite"></div>
