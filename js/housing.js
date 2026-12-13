@@ -224,6 +224,7 @@ window.Dash = window.Dash || {};
     const dist = districtInfo(code);
     if (dist) {
       const city = AR("kbh");
+      const shape = (Dash.HOUSING_KBH_POSTCODES || {})[dist.key] || null;
       const pts = dist.listings.filter((l) => l.lat != null && l.lon != null);
       const xs = pts.map((l) => l.lon),
         ys = pts.map((l) => l.lat);
@@ -240,10 +241,15 @@ window.Dash = window.Dash || {};
         where: "Part of Copenhagen Municipality",
         dotR: 6,
         listings: { meta: city.listings.meta, listings: dist.listings },
-        bounds: [
-          [Math.min(...xs), Math.min(...ys)],
-          [Math.max(...xs), Math.max(...ys)],
-        ],
+        // The district's own outline, so everything around it is shaded
+        // (js/data/housing-kbh-postcodes.js, clipped to the municipality).
+        boundary: shape ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: shape }] } : city.boundary,
+        bounds: shape
+          ? boundsOf(shape.type === "Polygon" ? [shape.coordinates[0]] : shape.coordinates.map((q) => q[0]))
+          : [
+              [Math.min(...xs), Math.min(...ys)],
+              [Math.max(...xs), Math.max(...ys)],
+            ],
       }));
     }
     const base = D();
@@ -1310,7 +1316,7 @@ window.Dash = window.Dash || {};
         "Click a" + (R.kind === "apartment" ? "n " : " ") + thing() + " for the whole calculation.";
       $("map-legend").innerHTML = legendHtml();
       $("map").setAttribute("aria-label", "Map of the " + n + " " + things() + " for sale in " + R.full);
-      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
+      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && (Dash.HOUSING_KBH_POSTCODES || {})[R.code.split("-")[1]] ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
       refreshMap();
       if (selectedId) renderHouse(selectedId);
     }

@@ -321,7 +321,9 @@ An area that is not a postcode gets a short tag instead of a number (Copenhagen
 like the rest of the outside. A big area can be split further (Copenhagen by
 postal district): a second "Postcode" switch under the Area switch, each box
 the postcode in the number font with its name and count in small muted text
-under it, "All" first. The pick cards list their facts as rows (name
+under it, "All" first. Picking a district shades everything outside the
+district's own outline (official postcode outlines, clipped to the city), just
+like the outside of an area. The pick cards list their facts as rows (name
 left, number right) so four fit beside the map; with more than four areas each
 card shrinks to two lines (tag, name and sale price; how many for sale and how
 many you could buy). Areas whose name tags would overlap at the current zoom
