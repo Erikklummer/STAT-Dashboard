@@ -180,13 +180,72 @@ window.Dash = window.Dash || {};
   const AREA_FILES = { 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH", aarhus: "HOUSING_DATA_AARHUS", aalborg: "HOUSING_DATA_AALBORG" };
   // North to south. An area whose data file is missing is left out.
   const AREA_CODES = ["aalborg", "aarhus", "2820", "2730", "kbh", "2670"].filter((c) => c === "2820" || Dash[AREA_FILES[c]]);
-  const areaCode = (c) => (AREA_CODES.includes(c) ? c : "2820");
+  const areaCode = (c) => (AREA_CODES.includes(c) || districtInfo(c) ? c : "2820");
+
+  // Copenhagen can also be picked one postal district at a time (Erik,
+  // 13 December 2026): "kbh-2100" and so on, with the central numbers
+  // grouped as København K (1000–1499) and V (1500–1799). Each is a slice of
+  // the municipality's apartments; prices, sales and taxes stay the
+  // municipality's, as Finans Danmark has no figures by postcode.
+  const DISTRICT_NAMES = { K: "København K", V: "København V", 2100: "København Ø", 2150: "Nordhavn", 2200: "København N", 2300: "København S", 2400: "København NV", 2450: "København SV", 2500: "Valby", 2700: "Brønshøj", 2720: "Vanløse", 2900: "Hellerup" };
+  const districtKey = (zip) => (+zip < 1500 ? "K" : +zip < 1800 ? "V" : String(+zip));
+  let districtList = null;
+  function districts() {
+    if (districtList) return districtList;
+    const d = Dash[AREA_FILES.kbh];
+    if (!d) return (districtList = []);
+    const by = new Map();
+    d.listings.listings.forEach((l) => {
+      const k = districtKey(l.postnr);
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(l);
+    });
+    districtList = [...by.entries()]
+      .map(([k, L]) => {
+        const zips = L.map((l) => +l.postnr);
+        const lo = Math.min(...zips),
+          hi = Math.max(...zips);
+        const span = lo === hi ? String(lo) : lo + "–" + hi;
+        const name = DISTRICT_NAMES[k] || L[0].by;
+        return { code: "kbh-" + k, key: k, num: span, name, listings: L, sort: lo };
+      })
+      .sort((a, b) => a.sort - b.sort);
+    return districtList;
+  }
+  const districtInfo = (c) => (typeof c === "string" && c.startsWith("kbh-") ? districts().find((x) => x.code === c) || null : null);
+  // The area whose prices and sales the market page shows (a district shows Copenhagen's).
+  const MR = () => AR(AR().parent || AR().code);
 
   // The area on show, in one shape whichever file its numbers come from.
   const areaCache = {};
   function AR(want) {
     const code = areaCode(want || state.area);
     if (areaCache[code]) return areaCache[code];
+    const dist = districtInfo(code);
+    if (dist) {
+      const city = AR("kbh");
+      const pts = dist.listings.filter((l) => l.lat != null && l.lon != null);
+      const xs = pts.map((l) => l.lon),
+        ys = pts.map((l) => l.lat);
+      return (areaCache[code] = Object.assign({}, city, {
+        code,
+        parent: "kbh",
+        tag: dist.key.length === 1 ? "KBH " + dist.key : dist.key,
+        town: dist.name,
+        short: dist.name,
+        label: dist.num + " " + dist.name,
+        full: dist.num + " " + dist.name,
+        unit: "postcode",
+        near: "in Copenhagen",
+        where: "Part of Copenhagen Municipality",
+        dotR: 6,
+        listings: { meta: city.listings.meta, listings: dist.listings },
+        bounds: [
+          [Math.min(...xs), Math.min(...ys)],
+          [Math.max(...xs), Math.max(...ys)],
+        ],
+      }));
+    }
     const base = D();
     let x;
     if (code === "2820") {
@@ -395,7 +454,7 @@ window.Dash = window.Dash || {};
     fd: { text: "Finans Danmark BM010/BM011 (prices per m²)", url: "https://rkr.statistikbank.dk/statbank5a/SelectTable/Omrade0.asp?SubjectCode=201&PLanguage=0" },
     fdMarket: {
       get text() {
-        return "Finans Danmark " + (AR().tables || "BM021/BM031") + " (sales and selling times, " + AR().short + ")";
+        return "Finans Danmark " + (AR().tables || "BM021/BM031") + " (sales and selling times, " + MR().short + ")";
       },
       url: "https://rkr.statistikbank.dk/statbank5a/SelectTable/Omrade0.asp?SubjectCode=201&PLanguage=0",
     },
@@ -406,14 +465,25 @@ window.Dash = window.Dash || {};
   function areaSwitchHtml(tab) {
     const opts = AREA_CODES.map((c) => ({ value: c, label: AREA_INFO[c].label || AREA_INFO[c].full }));
     if (tab === "map") opts.unshift({ value: "both", label: "All areas" });
-    return '<div class="hs-area-row">' + segmentedHtml("area-" + tab, "Area", opts, tab === "map" && view === "start" ? "both" : AR().code) + "</div>";
+    const R = AR();
+    const cur = tab === "map" && view === "start" ? "both" : R.parent || R.code;
+    let row = segmentedHtml("area-" + tab, "Area", opts, cur);
+    // Copenhagen: one more switch for its postal districts.
+    if (cur === "kbh" && districts().length) {
+      const all = Dash[AREA_FILES.kbh].listings.listings.length;
+      const dOpts = [{ value: "kbh", label: "All", html: "<b>All</b><small>" + num(all) + "</small>" }].concat(
+        districts().map((x) => ({ value: x.code, label: x.num + " " + x.name, html: "<b>" + esc(x.num) + "</b><small>" + esc(x.name.replace(/^København /, "")) + " · " + num(x.listings.length) + "</small>" }))
+      );
+      row += '<div class="hs-district">' + segmentedHtml("district-" + tab, "Postcode", dOpts, R.code) + "</div>";
+    }
+    return '<div class="hs-area-row">' + row + "</div>";
   }
 
   function segmentedHtml(id, label, options, current) {
     return (
       '<div class="wt-control"><span class="wt-control-label" id="hs-' + id + '-label">' + esc(label) + "</span>" +
       '<div class="segmented" role="group" aria-labelledby="hs-' + id + '-label" data-seg="' + id + '">' +
-      options.map((o) => '<button type="button" data-value="' + o.value + '" aria-pressed="' + (String(o.value) === String(current)) + '">' + esc(o.label) + "</button>").join("") +
+      options.map((o) => '<button type="button" data-value="' + o.value + '" aria-pressed="' + (String(o.value) === String(current)) + '"' + (o.html ? ' aria-label="' + esc(o.label) + '"' : "") + ">" + (o.html || esc(o.label)) + "</button>").join("") +
       "</div></div>"
     );
   }
@@ -824,11 +894,11 @@ window.Dash = window.Dash || {};
     ];
   }
   const areaRings = () => ringsOf(state.area);
-  const areaBounds = () => boundsOf(areaRings());
+  const areaBounds = () => AR().bounds || boundsOf(areaRings());
   const startRings = () => AREA_CODES.flatMap((c) => ringsOf(c));
   const areaHoles = () => holesOf(state.area);
   const startHoles = () => AREA_CODES.flatMap((c) => holesOf(c));
-  const viewBounds = () => boundsOf(view === "start" ? startRings() : areaRings());
+  const viewBounds = () => (view === "start" ? boundsOf(startRings()) : areaBounds());
   const viewPadding = () => {
     const box = $("map");
     const small = box && box.clientWidth < 600;
@@ -1193,7 +1263,7 @@ window.Dash = window.Dash || {};
       { label: "You could buy", value: num(ok) + " of " + num(all.length), tone: ok ? "is-up" : "is-down", meta: ok === all.length ? "every " + thing() + " for sale passes the bank's three tests" : things() + " pass the bank's three tests" },
       { label: "Typical " + thing() + " needs", value: med ? kr(med / 12) : "–", meta: "a month before tax (the median " + thing() + "); you earn " + kr(inc / 12) },
       { label: "Your income", value: pctTxt(M().percentil(inc, A())).replace(" percentile", ""), meta: "percentile among Danish families (" + A().indkomstfordeling.aar + ")" },
-      { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in " + AR().short + ", " + quarterName(AR().kvartaler.slice(-1)[0]) },
+      { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in " + MR().short + (AR().parent ? " as a whole (no figures by postcode)" : "") + ", " + quarterName(AR().kvartaler.slice(-1)[0]) },
     ];
   }
   const quarterName = (q) => String(q).replace(/(\d{4})K(\d)/, "Q$2 $1");
@@ -1207,7 +1277,11 @@ window.Dash = window.Dash || {};
     page.querySelector(".hs-pick").inert = !start;
     page.querySelector(".hs-settings").inert = start;
     page.querySelector(".hs-colorby").inert = start;
-    page.querySelectorAll(".hs-area-row button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === (start ? "both" : R.code))));
+    // The switch is drawn again: Copenhagen brings its postcode row with it.
+    const row = page.querySelector(".hs-area-row"),
+      had = row.contains(document.activeElement) && document.activeElement.dataset.value;
+    row.innerHTML = areaSwitchHtml("map").replace(/^<div class="hs-area-row">|<\/div>$/g, "");
+    if (had) (row.querySelector('button[data-value="' + had + '"]') || row.querySelector('button[aria-pressed="true"]') || {}).focus?.({ preventScroll: true });
     page.querySelector('[data-kpis="map"]').innerHTML = (start ? startKpis() : mapKpis()).map(kpiHtml).join("");
     const fit = $("map-fit"),
       fitLabel = start ? "Show all areas" : "Show all of " + R.short;
@@ -1236,7 +1310,7 @@ window.Dash = window.Dash || {};
         "Click a" + (R.kind === "apartment" ? "n " : " ") + thing() + " for the whole calculation.";
       $("map-legend").innerHTML = legendHtml();
       $("map").setAttribute("aria-label", "Map of the " + n + " " + things() + " for sale in " + R.full);
-      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in " + R.short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
+      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model], "Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
       refreshMap();
       if (selectedId) renderHouse(selectedId);
     }
@@ -1585,7 +1659,7 @@ window.Dash = window.Dash || {};
     let html =
       head +
       '<div class="hs-price"><span class="hs-big">' + mio(res.price) + '</span><span class="hs-price-note">Expected price: asking price ' + mio(l.udbudspris) +
-      " minus " + nf1.format(A().afslag.median_pct) + "%, the typical discount in " + AR().short + "</span></div>" +
+      " minus " + nf1.format(A().afslag.median_pct) + "%, the typical discount in " + MR().short + "</span></div>" +
       '<div class="hs-facts">' +
       fact("Floor area", unknown(l.m2, " m²")) +
       fact("Per m²", kvm ? num(kvm) + " kr" : "unknown") +
@@ -2078,7 +2152,7 @@ window.Dash = window.Dash || {};
     const n = calc(avg(AR().pris.realiseret_handelspris.slice(-4)), A().indkomstfordeling, P["2025"]);
     const x = (a, b) => nf1.format(b / a) + "×";
     $("then-sub").textContent =
-      "A typical " + m2 + " m² " + thing() + " in " + AR().short + " cost about " + mio(o.pris) + " in 2000 and " + mio(n.pris) + " now. Prices rose " + x(o.pris, n.pris) +
+      "A typical " + m2 + " m² " + thing() + " in " + MR().short + " cost about " + mio(o.pris) + " in 2000 and " + mio(n.pris) + " now. Prices rose " + x(o.pris, n.pris) +
       ", family incomes " + x(o.med, n.med) + ".";
     const pair = (label, delta, a, b, fmt) => {
       const mx = Math.max(a, b) || 1;
@@ -2116,7 +2190,7 @@ window.Dash = window.Dash || {};
   /* ---------- Page 3: prices and market ---------- */
 
   function marketPageHtml() {
-    const R = AR(),
+    const R = MR(),
       Q = R.kvartaler,
       period = "Period: " + quarterName(Q[0]) + " to " + quarterName(Q[Q.length - 1]) + ".";
     return `
@@ -2124,7 +2198,9 @@ window.Dash = window.Dash || {};
         ${areaSwitchHtml("market")}
         ${introHtml(
           `What ${things(R)} actually sell for in ${R.full}, against nearby areas and the whole of Denmark, and how the market is moving.
-          Prices are for ${R.kind === "apartment" ? "owner-occupied apartments (ejerlejligheder)" : "detached and terraced houses"}, in kroner per square metre of floor area.`
+          Prices are for ${R.kind === "apartment" ? "owner-occupied apartments (ejerlejligheder)" : "detached and terraced houses"}, in kroner per square metre of floor area.${
+            AR().parent ? ` Finans Danmark counts sales by municipality, not postcode, so the prices and sales are for the whole of Copenhagen; the last card shows the ${num(LIST().length)} ${things(R)} for sale in ${AR().full}.` : ""
+          }`
         )}
         <div class="kpis wt-kpis" data-kpis="market" aria-live="polite"></div>
         <div class="sg-charts hs-charts">
@@ -2169,7 +2245,7 @@ window.Dash = window.Dash || {};
   }
 
   function marketKpis() {
-    const R = AR(),
+    const R = MR(),
       P = R.pris.realiseret_handelspris,
       S = R.sammenligning;
     const lvl = (a) => avg(a.slice(-4)),
@@ -2219,7 +2295,7 @@ window.Dash = window.Dash || {};
 
   function lineChart(id, datasets, o) {
     const p = Dash.chartTheme();
-    const Q = AR().kvartaler;
+    const Q = MR().kvartaler;
     const ticks = { color: p.textSecondary, font: Dash.chartNumberFont() };
     const chart = new Chart($(id), {
       type: "line",
@@ -2273,7 +2349,7 @@ window.Dash = window.Dash || {};
     if (!page) return;
     page.querySelector('[data-kpis="market"]').innerHTML = marketKpis().map(kpiHtml).join("");
     destroyCharts();
-    const R = AR(),
+    const R = MR(),
       P = R.pris,
       S = R.sammenligning;
     const k = (val) => nf.format(Math.round(val / 1000)) + "k";
@@ -2343,7 +2419,7 @@ window.Dash = window.Dash || {};
       .map((x, i) => (cnt[i] ? '<span style="flex:' + cnt[i] + ";background:var(--energy-" + x.toLowerCase() + ')" title="' + x + ": " + cnt[i] + " " + things() + '">' + x + (cnt[i] >= 3 ? " " + cnt[i] : "") + "</span>" : ""))
       .join("");
     $("energy-key").textContent = "Energy labels, A best: " + labels.map((x, i) => x + " " + cnt[i]).join(" · ");
-    const R = AR(),
+    const R = MR(),
       last = R.pris.realiseret_handelspris.slice(-1)[0],
       gap = (1 - last / kvm) * 100;
     $("stock-note").textContent =
