@@ -1787,7 +1787,7 @@ window.Dash = window.Dash || {};
               </div></div>
               <div class="hs-ref-row">${segmentedHtml("sort", "Sort by", [{ value: "need", label: "Income needed" }, { value: "size", label: "Size" }], state.sortBy)}</div>
               <p class="chart-legend wt-legend" id="hs-need-legend"></p>
-              <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each ${thing()} for sale needs, sorted by income needed or by size, with your income as a line"></canvas></div>
+              <div class="sg-chart" style="--sg-h:380px"><canvas id="hs-need-canvas" role="img" aria-label="Income each ${thing()} for sale needs, sorted by income needed (with your income as a line) or by floor area"></canvas></div>
               ${sourceHtml([SRC.listings, SRC.model, SRC.dst, SRC.firstBuyers], "Click a bar to open the " + thing() + " on the map.", true)}
             </section>
             <section class="card sg-card" aria-labelledby="hs-quart-title">
@@ -1833,52 +1833,20 @@ window.Dash = window.Dash || {};
     ];
   }
 
-  // Sorted by size: the ones you could buy first, then the rest, each group
-  // from the smallest to the biggest.
+  // Sorted by size: the bars are the floor areas, smallest to biggest,
+  // green for the ones you could buy.
   function sizeSub(rows, cur, can) {
-    const ok = rows.slice(0, can),
-      no = rows.slice(can);
-    const range = (a) => (a.length ? a[0].l.m2 + "–" + a[a.length - 1].l.m2 + " m²" : "");
-    if (!can) return num(rows.length) + " " + things() + " by size, smallest to biggest (" + range(no) + "). With " + kr(cur) + " a month you could buy none of them.";
-    if (!no.length) return num(rows.length) + " " + things() + " by size, smallest to biggest (" + range(ok) + "). With " + kr(cur) + " a month you could buy all of them.";
+    const ok = rows.filter((x) => x.res.ok);
     return (
-      num(rows.length) + " " + things() + " by size, smallest to biggest: first the " + num(can) + " you could buy with " + kr(cur) + " a month" +
-      (can ? " (" + range(ok) + ")" : "") + ", then the " + num(no.length) + " you couldn't" + (no.length ? " (" + range(no) + ")" : "") + "." +
-      (can ? " The biggest you could buy has " + ok[ok.length - 1].l.m2 + " m²." : "")
+      num(rows.length) + " " + things() + " by floor area, from the smallest (" + rows[0].l.m2 + " m²) to the biggest (" + rows[rows.length - 1].l.m2 + " m²). With " + kr(cur) +
+      " a month you could buy " + (can ? num(can) + " of them, the green ones; the biggest you could buy has " + Math.max(...ok.map((x) => x.l.m2)) + " m²." : "none of them.")
     );
-  }
-  // About six round sizes along the bottom of each group, each at the first
-  // bar that reaches it, and the first bar of each group.
-  function sizeTicks(rows, width, can) {
-    if (sizeTicks.rows === rows && sizeTicks.width === width) return sizeTicks.set;
-    // The few huge ones at the end would crowd the labels, so the steps
-    // follow the 95% in the middle and labels keep a gap between them.
-    const sizes = rows.map((x) => x.l.m2).sort((a, b) => a - b);
-    const lo = sizes[0],
-      hi = sizes[Math.floor((sizes.length - 1) * 0.95)],
-      gap = Math.max(1, (rows.length * 70) / Math.max(width || 0, 280));
-    const step = [10, 20, 25, 50, 100, 200, 250, 500].find((s) => (hi - lo) / s <= 6) || 1000;
-    const set = new Set();
-    let prev = -Infinity;
-    [[0, can], [can, rows.length]].forEach(([a, b]) => {
-      if (b <= a) return;
-      if (a - prev >= gap) set.add((prev = a));
-      for (let v = Math.ceil((rows[a].l.m2 + 1) / step) * step; v <= rows[b - 1].l.m2; v += step) {
-        let i = a;
-        while (i < b && rows[i].l.m2 < v) i++;
-        if (i < b && i - prev >= gap && b - i >= gap * 0.6) set.add((prev = i));
-      }
-    });
-    sizeTicks.rows = rows;
-    sizeTicks.width = width;
-    sizeTicks.set = set;
-    return set;
   }
 
   function drawNeed(animate) {
     const p = Dash.chartTheme();
     const bySize = state.sortBy === "size";
-    const rows = bySize ? ranked().filter((x) => x.l.m2).sort((a, b) => b.res.ok - a.res.ok || a.l.m2 - b.l.m2 || a.req - b.req) : ranked();
+    const rows = bySize ? ranked().filter((x) => x.l.m2).sort((a, b) => a.l.m2 - b.l.m2 || a.req - b.req) : ranked();
     const cur = incomeYear() / 12;
     const up = color("--up"),
       down = color("--down");
@@ -1888,61 +1856,12 @@ window.Dash = window.Dash || {};
     $("need-legend").innerHTML =
       '<span><i class="wt-swatch" style="background:' + up + '"></i>You could buy it</span>' +
       '<span><i class="wt-swatch" style="background:' + down + '"></i>You couldn\'t</span>' +
-      '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + p.text + '" stroke-width="2"/></svg>Your income</span>';
+      (bySize ? "" : '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + p.text + '" stroke-width="2"/></svg>Your income</span>');
+    $("need-title").textContent = bySize ? "Floor area of each " + thing() : "Income each " + thing() + " needs";
     const canvas = $("need-canvas");
     const labels = rows.map((x) => x.l.adresse);
-    const data = rows.map((x) => Math.round(x.req / 12));
+    const data = rows.map((x) => (bySize ? x.l.m2 : Math.round(x.req / 12)));
     const fmtK = (val) => nf.format(val / 1000) + "k";
-    // Sorted by size: a line between the ones you could buy and the rest, named at the top.
-    const split = {
-      id: "hsSplit",
-      afterDatasetsDraw(chart) {
-        if (!bySize || !can || can === rows.length) return;
-        const meta = chart.getDatasetMeta(0);
-        const a = meta.data[can - 1],
-          b = meta.data[can];
-        if (!a || !b) return;
-        const x = (a.x + b.x) / 2;
-        const { top, bottom } = chart.chartArea;
-        const ctx = chart.ctx;
-        ctx.save();
-        ctx.strokeStyle = p.text;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.lineTo(x, bottom);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.font = "600 12px " + Dash.chartFont().family;
-        ctx.textBaseline = "top";
-        const l1 = "← You could buy: " + num(can),
-          l2 = "You couldn't: " + num(rows.length - can) + " →";
-        const w1 = ctx.measureText(l1).width,
-          w2 = ctx.measureText(l2).width;
-        const { left, right } = chart.chartArea;
-        // Each name beside the line on its own side; near an edge both go on the roomier side, one under the other.
-        const put = (txt, col, align, px, py) => {
-          ctx.fillStyle = Dash.cssColor("--plot") || p.surface;
-          const w = ctx.measureText(txt).width;
-          ctx.fillRect(align === "right" ? px - w - 3 : px - 3, py - 2, w + 6, 16);
-          ctx.fillStyle = col;
-          ctx.textAlign = align;
-          ctx.fillText(txt, px, py);
-        };
-        if (x - 6 - w1 < left) {
-          put(l1.replace("← ", ""), up, "left", x + 6, top + 2);
-          put(l2, down, "left", x + 6, top + 20);
-        } else if (x + 6 + w2 > right) {
-          put(l1, up, "right", x - 6, top + 2);
-          put(l2.replace(" →", ""), down, "right", x - 6, top + 20);
-        } else {
-          put(l1, up, "right", x - 6, top + 2);
-          put(l2, down, "left", x + 6, top + 2);
-        }
-        ctx.restore();
-      },
-    };
     const youLine = {
       id: "hsYou",
       afterDatasetsDraw(chart) {
@@ -1976,7 +1895,7 @@ window.Dash = window.Dash || {};
         labels,
         datasets: [
           {
-            label: "Income needed",
+            label: bySize ? "Floor area" : "Income needed",
             data,
             backgroundColor: rows.map((x) => (x.res.ok ? up : down)),
             hoverBackgroundColor: rows.map((x) => Dash.withAlpha(x.res.ok ? up : down, 0.75)),
@@ -1998,29 +1917,23 @@ window.Dash = window.Dash || {};
           showHouseOnMap(id);
         },
         scales: {
-          x: bySize
+          x: { grid: { display: false }, border: { display: false }, ticks: { display: false } },
+          y: bySize
             ? {
-                grid: { display: false },
+                beginAtZero: true,
+                grid: { color: p.grid, drawTicks: false },
                 border: { display: false },
-                title: { display: true, text: "Floor area, smallest to biggest", color: p.textSecondary, font: Dash.chartFont() },
-                ticks: {
-                  ...ticks,
-                  autoSkip: false,
-                  maxRotation: 0,
-                  callback(val, i) {
-                    return sizeTicks(rows, this.chart.width, can).has(i) ? rows[i].l.m2 + " m²" : "";
-                  },
-                },
+                title: { display: true, text: "Floor area, m²", color: p.textSecondary, font: Dash.chartFont() },
+                ticks: { ...ticks, padding: 8, maxTicksLimit: 7, callback: (val) => nf.format(val) + " m²" },
               }
-            : { grid: { display: false }, border: { display: false }, ticks: { display: false } },
-          y: {
-            beginAtZero: true,
-            suggestedMax: cur * 1.08,
-            grid: { color: p.grid, drawTicks: false },
-            border: { display: false },
-            title: { display: true, text: "kr a month before tax", color: p.textSecondary, font: Dash.chartFont() },
-            ticks: { ...ticks, padding: 8, maxTicksLimit: 7, callback: (val) => fmtK(val) },
-          },
+            : {
+                beginAtZero: true,
+                suggestedMax: cur * 1.08,
+                grid: { color: p.grid, drawTicks: false },
+                border: { display: false },
+                title: { display: true, text: "kr a month before tax", color: p.textSecondary, font: Dash.chartFont() },
+                ticks: { ...ticks, padding: 8, maxTicksLimit: 7, callback: (val) => fmtK(val) },
+              },
         },
         plugins: {
           legend: { display: false },
@@ -2036,7 +1949,7 @@ window.Dash = window.Dash || {};
           },
         },
       },
-      plugins: [split, youLine],
+      plugins: bySize ? [] : [youLine],
     });
     charts.set("need", chart);
   }
