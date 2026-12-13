@@ -322,7 +322,7 @@ Dash.FIRST_YEAR = 1990;
  *                "bls" the BLS article "50 years of the Employment Cost Index" (js/bls.js),
  *                "tinder" the Tinder Inequality charts of "Tinder Experiments II" (js/tinder.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
- *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), 2820 Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
+ *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
  *                "overview" a category's start page: small charts of every page
  *                in the category (js/overview.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
@@ -472,13 +472,13 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // Its own pages (js/housing.js): homes for sale in Aalborg, Aarhus, Copenhagen, 2820 Gentofte, 2730 Herlev or 2670 Greve on a
+    // Its own pages (js/housing.js): homes for sale in Aalborg, Aarhus, Copenhagen, Gentofte, 2730 Herlev or 2670 Greve on a
     // street map, and which of them a household could borrow for. Made from
     // Erik's own house-price map (Dec 2026). Numbers: js/data/housing.js;
     // the mortgage sums: js/housing-model.js.
     id: "housing",
     label: "Housing",
-    description: "Apartments for sale in Aalborg, Aarhus and Copenhagen, houses in 2820 Gentofte, 2730 Herlev and 2670 Greve, and which of them your household could borrow for",
+    description: "Apartments for sale in Aalborg, Aarhus and Copenhagen, houses in Gentofte, 2730 Herlev and 2670 Greve, and which of them your household could borrow for",
     sidebarDescription: "Home prices in Aalborg, Aarhus, Copenhagen, Gentofte, Herlev and Greve on a map",
     icon: "house",
     group: "Economy",
