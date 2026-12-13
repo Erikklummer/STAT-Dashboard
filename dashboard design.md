@@ -318,7 +318,10 @@ out. Reduced motion jumps straight there.
 An area that is not a postcode gets a short tag instead of a number (Copenhagen
 = "KBH"), and its words follow what is for sale there ("apartments", not
 "houses"); a hole in an outline (Frederiksberg inside Copenhagen) is shaded
-like the rest of the outside. The pick cards list their facts as rows (name
+like the rest of the outside. A big area can be split further (Copenhagen by
+postal district): a second "Postcode" switch under the Area switch, each box
+the postcode in the number font with its name and count in small muted text
+under it, "All" first. The pick cards list their facts as rows (name
 left, number right) so four fit beside the map; with more than four areas each
 card shrinks to two lines (tag, name and sale price; how many for sale and how
 many you could buy). Areas whose name tags would overlap at the current zoom
