@@ -325,10 +325,9 @@ many you could buy). Areas whose name tags would overlap at the current zoom
 (the four around Copenhagen, seen from the whole country) share one stacked
 tag on a single stem, one row per area; zooming in splits them.
 A bar chart of many homes can be re-sorted with a "Sort by" segmented switch
-(Income needed / Size); sorted by size, the homes you could buy come first
-and the rest after, each group smallest to biggest, split by a dashed 1px
-`--text` line named in green and red at the top, and the x axis gets about six
-floor-area labels at the first bar that reaches each round size.
+(Income needed / Size); sorted by size, the bars become the floor areas
+(y axis in m²) from the smallest to the biggest, still green for the ones you
+could buy and red for the rest, and the income line is left out.
 Where a group splits into quartiles, it is drawn as a box plot laid flat: a
 64px strip (1px `--text` border, `--raised` fill) cut into four equal quarters,
 each with its name in small caps and its range; dashed 2px cuts in `--c2` (Q1,
