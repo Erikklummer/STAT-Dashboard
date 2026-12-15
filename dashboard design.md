@@ -353,11 +353,10 @@ a 1px frame of `--estimate` at 35%, the "Experimental" badge (estimate colours)
 and one or two sentences, the first in bold. Its source lines use the same
 badge, and the page ends with "How it is calculated", "Left out" and "Sources"
 as plain text under a 1px rule (headings in small grey capitals).
-The bar chart and the picked family's two charts (income | house gain, each
-its own scale) sit **side by side** in three columns from 1800px (1.3fr 1fr 1fr,
-18px gap; narrower, the bar chart takes its own row); the page lifts the 1600px
-app limit so they have room. The picked bar's numbers sit under them as a
-**bento grid** (Erik, Dec 2026):
+The bar chart and the picked family's chart (income and house gain, before
+and after tax, one scale) sit **side by side** (two equal columns, 18px gap; the
+page lifts the 1600px app limit so they have room). The picked bar's numbers
+sit under both as a **bento grid** (Erik, Dec 2026):
 6 equal columns, each box spanning 1 or 2 (`--span`), 1px `--border` frame on
 `--panel`, 10px gaps; a small grey capital label, the number in the number font
 (22px; headline boxes 36px on `--tint`), a 13px muted line. Rows: who and the
