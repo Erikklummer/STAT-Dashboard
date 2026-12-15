@@ -23,6 +23,23 @@ Dash.HOUSING_DATA = {
    "skatteaar": 2026
   },
   "udbetaling": {
+   "laan": {
+    "rente_pct": {
+     "value": 5.966,
+     "unit": "% p.a. (ÅOP)",
+     "kilde": "Danmarks Nationalbank via Statistikbanken, tabel DNRNUPI: nye udlån fra pengeinstitutter til forbrug, husholdninger (lønmodtagere m.fl.), DKK, årlige omkostninger i procent (ÅOP), oktober 2026. Bruges til den del af udbetalingen på 5 %, som opsparingen ikke dækker (Erik, 15. december 2026): et usikret lån, prissat som et forbrugslån.",
+     "url": "https://www.statistikbanken.dk/DNRNUPI",
+     "dato": "2026-10"
+    },
+    "loebetid_aar": {
+     "value": 10,
+     "unit": "år",
+     "kilde": "Skøn: løbetid på lånet til udbetalingen.",
+     "url": "",
+     "dato": "2026-12-15",
+     "skoen": true
+    }
+   },
    "min_pct": {
     "value": 5,
     "unit": "% af købspris",
