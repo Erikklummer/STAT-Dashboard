@@ -54,6 +54,36 @@ window.Dash = window.Dash || {};
     return g || D().ages[D().ages.length - 1];
   }
 
+  // Official valuations are set below market prices. The tax on the home uses
+  // 80% of the house's price as its valuation, which puts the sums close to
+  // the ministry's revenue figures (2001: 1% of 80% of the average house).
+  const VALUATION = 0.8;
+
+  /*
+   * The tax on the home's value in `year`, kr of that year, for a house worth
+   * `value(y)` kr in year y (see homeTax in the data file):
+   *   until 1999  imputed rent (lejeværdi) minus a standard deduction, taxed as income
+   *   2000-2001   property value tax (ejendomsværdiskat) on that year's valuation
+   *   2002-       the same on a frozen valuation (skattestop): the lower of the 2001
+   *               valuation + 5% and the current one. From 2024 the tax rebate
+   *               (skatterabat) keeps owners who already owned at the old rules.
+   */
+  function homeValueTax(year, value) {
+    const h = D().homeTax;
+    const lower = at(h.lower, year) / 100;
+    const top = at(h.top, year) / 100;
+    const limit = at(h.limit, year);
+    const tiers = (base) => (limit > 0 ? lower * Math.min(base, limit) + top * Math.max(0, base - limit) : lower * base);
+    if (year <= 1999) {
+      const base = VALUATION * value(year);
+      const deduct = Math.max(400, Math.min(0.01 * base, at(h.deduct, year)));
+      return Math.max(0, tiers(base) - deduct) * at(h.taxValue, year);
+    }
+    let base = VALUATION * value(year);
+    if (year >= 2002) base = Math.min(base, VALUATION * Math.min(value(2001) * 1.05, value(2002)));
+    return tiers(base);
+  }
+
   /*
    * One family that bought in `buyYear`. Returns null when there is no price
    * for that year or they haven't owned the house a full year yet.
@@ -64,6 +94,10 @@ window.Dash = window.Dash || {};
    *   mortgageCost       the real cost of the mortgage (today's kr): all payments and
    *                      the debt still left at the end, in today's kr, minus the loan
    *   netGain, netShare  the same after the mortgage cost
+   *   incomeTax          income tax paid on that income (today's kr)
+   *   propertyTax        tax on the home paid in those years: land tax + imputed rent tax /
+   *                      property value tax (today's kr)
+   *   incomeAfterTax, gainAfterTax, shareAfterTax   the same after those taxes
    *   complete           true when they have reached pension age by the last year
    *   path               the same numbers for each year since buying
    */
@@ -91,7 +125,11 @@ window.Dash = window.Dash || {};
     let incomeReal = 0;
     let paidReal = 0;
     let interestReal = 0;
+    let incomeTaxReal = 0;
+    let propertyTaxReal = 0;
     const path = [];
+    // The house's value in kr of year y (the same house, following the area's index).
+    const valueIn = (y) => (P * at(area.index, y)) / at(area.index, buyYear);
 
     for (let y = buyYear; y < lastYear; y++) {
       // A Danish fixed-rate loan can be paid off at 100 when rates fall, so a
@@ -103,7 +141,11 @@ window.Dash = window.Dash || {};
       }
       // This year's income: both partners at their age this year.
       const age = o.buyAge + (y - buyYear);
-      incomeReal += real(at(area.income[ageGroup(age)], y), y);
+      const inc = at(area.income[ageGroup(age)], y);
+      incomeReal += real(inc, y);
+      incomeTaxReal += real(inc * at(area.incomeTax[ageGroup(age)], y), y);
+      // This year's taxes on the home: land tax and the tax on its value.
+      propertyTaxReal += real((valueIn(y) * at(area.landTax, y)) / 1000 + homeValueTax(y, valueIn), y);
       // This year's mortgage payment.
       if (left > 0) {
         const interest = balance * rate;
@@ -130,6 +172,11 @@ window.Dash = window.Dash || {};
         share: gain / incomeReal,
         mortgageCost,
         netShare: (gain - mortgageCost) / incomeReal,
+        incomeTax: incomeTaxReal,
+        propertyTax: propertyTaxReal,
+        incomeAfterTax: incomeReal - incomeTaxReal,
+        gainAfterTax: gain - propertyTaxReal,
+        shareAfterTax: (gain - propertyTaxReal) / (incomeReal - incomeTaxReal),
       });
     }
     const end = path[path.length - 1];
@@ -152,6 +199,11 @@ window.Dash = window.Dash || {};
       interest: interestReal,
       netGain: end.gain - end.mortgageCost,
       netShare: end.netShare,
+      incomeTax: end.incomeTax,
+      propertyTax: end.propertyTax,
+      incomeAfterTax: end.incomeAfterTax,
+      gainAfterTax: end.gainAfterTax,
+      shareAfterTax: end.shareAfterTax,
       rate: at(d.rate, buyYear),
       refinances,
       path,
@@ -168,5 +220,5 @@ window.Dash = window.Dash || {};
     return out;
   }
 
-  Dash.housingAppreciationModel = { DEFAULTS, pensionAge, cohort, cohorts, real };
+  Dash.housingAppreciationModel = { DEFAULTS, pensionAge, cohort, cohorts, real, homeValueTax };
 })();

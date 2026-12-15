@@ -1,0 +1,46 @@
+# Tax on owner-occupied homes by year, from Skatte- og Vækstministeriet (svmn.dk, read 15 Dec 2026):
+#   1970-1999 "Lejeværdiregler - en historisk oversigt": imputed rent (lejeværdi) = lower% of the
+#             valuation up to the threshold + top% above it, minus a standard deduction
+#             (1% of the valuation, at most 2,000 kr; 3,000 kr from 1996; at least 400 kr),
+#             added to taxable (capital) income. Columns: owner under 67, old houses.
+#   2000-     "Ejendomsværdiskatteregler - en historisk oversigt": property value tax
+#             (ejendomsværdiskat) = lower% up to the threshold + top% above, paid directly.
+#             From 2002 the tax base is frozen (skattestop): the lower of the 2001 valuation + 5%
+#             and the current valuation. From 2024 a tax rebate (skatterabat) keeps owners who
+#             already owned at the old amount.
+#   surplus / tax: "Lejeværdiskat og ejendomsværdiskat 1982-2011": surplus of owner-occupied
+#             homes and the tax on it, bn kr; their ratio is the tax rate on the imputed rent.
+# year lower% top% threshold_kr deduct_max_kr surplus_bn tax_bn   (0 = none; - = not given)
+1970 3.25 0   0       2000 - -
+1971 3.50 0   0       2000 - -
+1972 3.75 0   0       2000 - -
+1973 4.00 0   0       2000 - -
+1974 4.00 0   0       2000 - -
+1975 2.00 5.0 600000  2000 - -
+1976 2.00 5.0 600000  2000 - -
+1977 2.00 5.0 600000  2000 - -
+1978 2.00 5.0 615000  2000 - -
+1979 2.00 5.0 750000  2000 - -
+1980 1.70 5.0 1000000 2000 - -
+1981 1.70 5.0 1000000 2000 - -
+1982 2.50 7.5 700000  2000 5.1 3.1
+1983 2.50 7.5 771100  2000 5.8 3.5
+1984 2.50 7.5 802100  2000 7.1 4.3
+1985 2.50 7.5 818300  2000 10.0 6.0
+1986 2.50 7.5 834400  2000 11.6 7.0
+1987 2.50 7.5 1200000 2000 14.5 7.4
+1988 2.50 7.5 1248000 2000 14.8 7.6
+1989 2.50 7.5 1298000 2000 13.7 7.1
+1990 2.50 7.5 1336800 2000 13.7 7.1
+1991 2.50 7.5 1363200 2000 13.0 6.7
+1992 2.50 7.5 1390800 2000 14.0 7.3
+1993 2.50 7.5 1440000 2000 13.9 7.3
+1994 2.00 6.0 1483200 2000 10.9 5.4
+1995 2.00 6.0 1494000 2000 11.6 5.7
+1996 2.00 6.0 1534800 3000 12.3 5.9
+1997 2.00 6.0 1544400 3000 13.3 6.2
+1998 2.00 6.0 2150000 3000 15.0 6.7
+1999 2.00 6.0 2393000 3000 16.9 7.0
+2000 1.00 3.0 2684000 0 - -
+2001 1.00 3.0 2894000 0 - -
+2002 1.00 3.0 3040000 0 - -
