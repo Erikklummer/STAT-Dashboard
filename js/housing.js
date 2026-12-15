@@ -371,7 +371,9 @@ window.Dash = window.Dash || {};
   // 250,000 kr of their own money. Age and family come from Danmarks
   // Statistik; income and savings are estimates. The chart's line is only
   // the household typed in the panel (no "Compare with", Erik 12 Dec 2026).
-  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "gentofte", sortBy: "need" };
+  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "gentofte", sortBy: "need", pct: 50 };
+  // The income percentiles you can pick instead of typing an income (Erik, 15 December 2026).
+  const PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99];
   // That standard family, fixed: the quartile card always shows them, whatever is typed in the panel.
   const STANDARD = { hh: { lons: [DEFAULTS.lon1 * 12, DEFAULTS.lon2 * 12], boern: DEFAULTS.kids, friv: DEFAULTS.friv, anden: DEFAULTS.anden }, opts: { laanetype: DEFAULTS.laanetype, loebetid: DEFAULTS.loebetid } };
   const standardMonth = DEFAULTS.lon1 + DEFAULTS.lon2;
@@ -391,6 +393,8 @@ window.Dash = window.Dash || {};
     /* nothing saved */
   }
   state.area = areaCode(state.area);
+  if (!["split", "total", "pct"].includes(state.mode)) state.mode = "split";
+  if (!PCTS.includes(state.pct)) state.pct = DEFAULTS.pct;
   if (state.sortBy !== "size") state.sortBy = "need";
   const save = () => {
     try {
@@ -400,8 +404,26 @@ window.Dash = window.Dash || {};
     }
   };
 
+  // The yearly family income at percentile p of all Danish families
+  // (Danmarks Statistik INDKF122), the inverse of the model's percentil(),
+  // rounded to 100 kr a month.
+  const pctCache = new Map();
+  function pctIncome(p) {
+    if (!pctCache.has(p)) {
+      let lo = 0,
+        hi = 1e8;
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (M().percentil(mid, A()) < p) lo = mid;
+        else hi = mid;
+      }
+      pctCache.set(p, Math.round(hi / 12 / 100) * 100 * 12);
+    }
+    return pctCache.get(p);
+  }
+
   const household = () => ({
-    lons: state.mode === "split" ? [state.lon1 * 12, state.lon2 * 12] : [state.lonT * 6, state.lonT * 6],
+    lons: state.mode === "split" ? [state.lon1 * 12, state.lon2 * 12] : state.mode === "pct" ? [pctIncome(state.pct) / 2, pctIncome(state.pct) / 2] : [state.lonT * 6, state.lonT * 6],
     boern: state.kids,
     friv: state.friv,
     anden: state.anden,
@@ -538,7 +560,7 @@ window.Dash = window.Dash || {};
         <h2 id="hs-${p}-settings-title">Your household</h2>
         <div class="setting-group">
           <span class="setting-label">Income before tax</span>
-          ${seg("mode", [["split", "Each person"], ["total", "Together"]])}
+          ${seg("mode", [["split", "Custom"], ["total", "Together"], ["pct", "Percentile"]])}
           <div class="hs-split">
             ${moneyField("hs-" + p + "-lon1", "Person 1", "1,000 kr/month", true)}
             ${moneyField("hs-" + p + "-lon2", "Person 2", "1,000 kr/month", true)}
@@ -546,6 +568,11 @@ window.Dash = window.Dash || {};
           <div class="hs-total" hidden>
             ${moneyField("hs-" + p + "-lonT", "Household", "1,000 kr/month", true)}
             <p class="setting-hint">Split 50/50 between two adults for the tax.</p>
+          </div>
+          <div class="hs-pct" hidden>
+            <span class="hs-pct-label">Income of Danish families, percentile</span>
+            ${seg("pct", PCTS.map((n) => [String(n), String(n)]))}
+            <p class="setting-hint hs-pct-hint"></p>
           </div>
         </div>
         <div class="setting-group">
@@ -585,6 +612,13 @@ window.Dash = window.Dash || {};
     });
     panel.querySelector(".hs-split").hidden = state.mode !== "split";
     panel.querySelector(".hs-total").hidden = state.mode !== "total";
+    panel.querySelector(".hs-pct").hidden = state.mode !== "pct";
+    if (state.mode === "pct") {
+      const y = pctIncome(state.pct);
+      panel.querySelector(".hs-pct-hint").textContent =
+        "= " + kr(y / 12) + " a month, " + kr(y) + " a year: the family at the " + ordinal(state.pct) +
+        " percentile, so " + state.pct + "% of Danish families earn less (Danmarks Statistik INDKF122, 2025; all families, singles too). Split 50/50 between two adults for the tax.";
+    }
     panel.querySelector(".hs-kids").textContent = state.kids;
     panel.querySelector('[data-step="-1"]').disabled = state.kids <= 0;
     panel.querySelector('[data-step="1"]').disabled = state.kids >= 6;
@@ -633,10 +667,15 @@ window.Dash = window.Dash || {};
         if (!b) return;
         const key = seg.dataset.key;
         let val = b.dataset.value;
-        if (key === "loebetid") val = Number(val);
+        if (key === "loebetid" || key === "pct") val = Number(val);
         if (key === "mode" && val !== state.mode) {
-          if (val === "total") state.lonT = state.lon1 + state.lon2;
-          else {
+          // The income carries over: a percentile becomes the typed amount.
+          if (state.mode === "pct") {
+            state.lonT = pctIncome(state.pct) / 12;
+            state.lon1 = Math.round(state.lonT / 2 / 100) * 100;
+            state.lon2 = state.lonT - state.lon1;
+          } else if (val === "total") state.lonT = state.lon1 + state.lon2;
+          else if (val === "split") {
             state.lon1 = Math.round(state.lonT / 2);
             state.lon2 = state.lonT - state.lon1;
           }
