@@ -429,6 +429,16 @@ window.Dash = window.Dash || {};
     return pctCache.get(key);
   }
 
+  // The household's equity or savings at percentile p (Erik, 15 December
+  // 2026): two adults who each have the net wealth of the person at
+  // percentile p (FORMUE16, everyone 18 and over), minus the average share
+  // held as pension, which can't pay a down payment. Rounded to 1,000 kr.
+  // There is no percentile table of couples' wealth, so both choices use it.
+  function pctWealth(p) {
+    const W = A().formue_percentiler;
+    return Math.max(0, Math.round((2 * W.percentiler[p] * (1 - W.pension_andel)) / 1000) * 1000);
+  }
+
   const household = () => ({
     lons: state.mode === "split" ? [state.lon1 * 12, state.lon2 * 12] : state.mode === "pct" ? [pctIncome(state.pct) / 2, pctIncome(state.pct) / 2] : [state.lonT * 6, state.lonT * 6],
     boern: state.kids,
@@ -629,6 +639,10 @@ window.Dash = window.Dash || {};
             " percentile earns, so " + state.pct + "% of Danes earn less (Danmarks Statistik INDKP102, 2025; everyone 15 and over)."
           : "= " + kr(y / 12) + " a month together, " + kr(y) + " a year: the couple at the " + ordinal(state.pct) +
             " percentile, so " + state.pct + "% of Danish couples earn less (Danmarks Statistik INDKF122, 2025; couples only). Split 50/50 between the two for the tax.";
+      const W = A().formue_percentiler;
+      panel.querySelector(".hs-pct-hint").textContent +=
+        " Equity is set to the same percentile: twice the net wealth of the person at the " + ordinal(state.pct) + " percentile (" + kr(W.percentiler[state.pct]) +
+        ", FORMUE16, everyone 18 and over) minus the " + nf.format(W.pension_andel * 100) + "% that is pension on average, " + kr(pctWealth(state.pct)) + ".";
     }
     panel.querySelector(".hs-kids").textContent = state.kids;
     panel.querySelector('[data-step="-1"]').disabled = state.kids <= 0;
@@ -693,6 +707,8 @@ window.Dash = window.Dash || {};
         }
         if (key === "loebetid" && state.laanetype === "fkort") state.laanetype = "fast";
         state[key] = val;
+        // A percentile sets the savings to the same percentile.
+        if (state.mode === "pct" && (key === "pct" || key === "pctOf" || key === "mode")) state.friv = pctWealth(state.pct);
         syncSettings(panel);
         changed(true);
       })
