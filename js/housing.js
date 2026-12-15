@@ -474,7 +474,7 @@ window.Dash = window.Dash || {};
         return AR().listings.meta.url || "https://www.boligsiden.dk/postnummer/" + AR().code + "/tilsalg/villa,raekkehus";
       },
     },
-    model: { text: "Erik's mortgage model with 2026 tax rates, Totalkredit prices and the Danish lending rules (God skik § 21)" },
+    model: { text: "Erik's mortgage model with 2026 tax rates, Totalkredit prices and the Danish lending rules (God skik § 21); savings short of the 5% down payment are borrowed at the consumer-loan rate (Nationalbanken DNRNUPI, October 2026)" },
     dst: { text: "Danmarks Statistik INDKF122 (families' income, 2025)", url: "https://www.statistikbanken.dk/INDKF122" },
     firstBuyers: {
       text: "Starting household = typical first-time buyers: Danmarks Statistik (Analyse 2024:01 on first-time buyers, FOD11); their income and savings are estimates from INDKP201, FORMUE17 and Nationalbanken Analyse 27/2025",
@@ -745,15 +745,14 @@ window.Dash = window.Dash || {};
   /* ---------- The overview ---------- */
 
   // How many houses in postcode `code` the household could buy.
-  // A home's verdict for the household: "ok" (they could buy it), "cash"
-  // (the income is enough but their own money doesn't cover the 5% down
-  // payment) or "no" (the income is too low). null = no price.
-  const verdict = (res) => (!res ? null : res.ok ? "ok" : res.checks.gaeldsfaktor.ok && res.checks.raadighed.ok ? "cash" : "no");
-  const VERDICT_COLOUR = { ok: "--up", cash: "--energy-e", no: "--down" };
+  // A home's verdict for the household: "ok" (they could buy it) or "no".
+  // null = no price. Savings short of the 5% down payment no longer block a
+  // home: the model borrows the rest (Erik, 15 December 2026).
+  const verdict = (res) => (!res ? null : res.ok ? "ok" : "no");
+  const VERDICT_COLOUR = { ok: "--up", no: "--down" };
   const verdictColour = (v) => color(v ? VERDICT_COLOUR[v] : "--map-nodata");
-  const CASH_LABEL = "Income enough, savings too low";
 
-  // Each home's verdict in area `code`: id -> "ok" / "cash" / "no" / null.
+  // Each home's verdict in area `code`: id -> "ok" / "no" / null.
   // Worked out again only when the household changes.
   const okCache = new Map();
   let okKey = "";
@@ -899,7 +898,7 @@ window.Dash = window.Dash || {};
       labels.push(k(cuts[cuts.length - 1]) + "+ kr/m²");
       return labels.map((t, i) => dot(t, color(STEP_COLOURS[i]))).join("");
     }
-    return dot("Within budget", verdictColour("ok")) + dot(CASH_LABEL, verdictColour("cash")) + dot("Income too low", verdictColour("no"));
+    return dot("Within budget", verdictColour("ok")) + dot("Over budget", verdictColour("no"));
   }
 
   const GHOST_ALPHA = 0.8;
@@ -979,19 +978,18 @@ window.Dash = window.Dash || {};
     features: AREA_CODES.map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
   });
   // Every house in all areas, as small dots on the start screen: green if
-  // the household could buy it, amber if only the savings are short, red
-  // if the income is too low (Erik, 15 December 2026).
+  // the household could buy it, red if not (Erik, 15 December 2026).
   const ghostsGeo = () => ({
     type: "FeatureCollection",
     features: AREA_CODES.flatMap((c) => {
       const ok = okIn(c),
-        cols = { ok: verdictColour("ok"), cash: verdictColour("cash"), no: verdictColour("no"), none: verdictColour(null) };
+        cols = { ok: verdictColour("ok"), no: verdictColour("no"), none: verdictColour(null) };
       return AR(c)
         .listings.listings.filter((l) => l.lat != null && l.lon != null)
         .map((l) => {
           const v = ok.get(l.id);
           // Over budget first, so the green ones are drawn on top.
-          return { type: "Feature", properties: { code: c, color: cols[v || "none"], z: v === "ok" ? 2 : v === "cash" ? 1 : 0 }, geometry: { type: "Point", coordinates: [l.lon, l.lat] } };
+          return { type: "Feature", properties: { code: c, color: cols[v || "none"], z: v === "ok" ? 1 : 0 }, geometry: { type: "Point", coordinates: [l.lon, l.lat] } };
         });
     }),
   });
@@ -1337,9 +1335,7 @@ window.Dash = window.Dash || {};
   function tipHtml(l) {
     const r = compute().get(l.id);
     const res = r && r.res;
-    const v = verdict(res);
-    const status = !v ? "" : v === "ok" ? '<span class="hs-up">You could buy it</span>' :
-      v === "cash" ? '<span class="hs-down">Your income is enough, but the down payment is ' + kr(res.checks.udbetaling.krav) + "</span>" : '<span class="hs-down">You couldn\'t buy it</span>';
+    const status = res ? (res.ok ? '<span class="hs-up">You could buy it</span>' : '<span class="hs-down">You couldn\'t buy it</span>') : "";
     return (
       "<b>" + esc(l.adresse) + "</b>" +
       "<span>" + (res ? mio(res.price) + " expected" : "Price unknown") + (l.m2 ? " · " + l.m2 + " m²" : "") + "</span>" +
@@ -1389,7 +1385,7 @@ window.Dash = window.Dash || {};
       const areas = AREA_CODES.map((c) => AR(c));
       $("map-title").textContent = "Homes for sale in Denmark";
       $("map-sub").textContent = num(n) + " listings across " + areas.length + " areas · " + startWhen();
-      $("map-legend").innerHTML = dot("Within budget", verdictColour("ok")) + dot(CASH_LABEL, verdictColour("cash")) + dot("Income too low", verdictColour("no")) + dot("Area", color("--accent"), true);
+      $("map-legend").innerHTML = dot("Within budget", verdictColour("ok")) + dot("Over budget", verdictColour("no")) + dot("Area", color("--accent"), true);
       $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " " + allThings() + " for sale");
       $("pick-list").innerHTML = pickListHtml(counts);
       $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Average sale prices, " + quarterName(R.kvartaler.slice(-1)[0]) + " (Finans Danmark BM010/BM011)", url: SRC.fd.url }, SRC.model], "", true);
@@ -1725,6 +1721,9 @@ window.Dash = window.Dash || {};
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#hs-drawer") && map) map.getCanvas().focus({ preventScroll: true });
   }
 
+  // The loan for the part of the 5% down payment that savings don't cover.
+  const downLoanName = () => "Down-payment loan, " + nf2.format(v(A().udbetaling.laan.rente_pct)) + "%, " + v(A().udbetaling.laan.loebetid_aar) + " years";
+
   const row = (label, value, cls, note) =>
     '<div class="hs-row' + (cls ? " " + cls : "") + '"><dt>' + label + (note ? '<small>' + note + "</small>" : "") + "</dt><dd>" + value + "</dd></div>";
 
@@ -1777,8 +1776,7 @@ window.Dash = window.Dash || {};
       fact("Owner costs", l.ejerudgift_md != null ? kr(l.ejerudgift_md) + "/mo" : "unknown") +
       fact("Listed by", esc(l.kilde || "")) +
       "</div>" +
-      '<h4 class="hs-h">The bank\'s three tests</h4><ul class="hs-checks">' +
-      check(C.udbetaling.ok, "Down payment, at least " + v(A().udbetaling.min_pct) + "%", kr(C.udbetaling.har) + " of " + kr(C.udbetaling.krav)) +
+      '<h4 class="hs-h">The bank\'s two tests</h4><ul class="hs-checks">' +
       check(C.gaeldsfaktor.ok, "Debt is at most " + nf1.format(C.gaeldsfaktor.max) + "× income", nf2.format(C.gaeldsfaktor.vaerdi) + "×") +
       check(C.raadighed.ok, "Money left each month", minus(kr(C.raadighed.vaerdi))) +
       "</ul>" +
@@ -1786,7 +1784,7 @@ window.Dash = window.Dash || {};
     if (!res.ok) html += gapBlock(l, res, hh, o);
     html +=
       '<h4 class="hs-h">Cash needed on the day</h4><dl class="hs-rows">' +
-      row("Down payment (" + v(A().udbetaling.min_pct) + "%)", kr(res.kontantbehov.udbetaling)) +
+      row("Down payment (" + v(A().udbetaling.min_pct) + "%)", kr(res.kontantbehov.udbetaling), "", fin.U ? kr(fin.U) + " of it borrowed, see Loans" : "") +
       row("Land registry, deed", kr(cp.skoede)) +
       row("Land registry, mortgage", kr(cp.pantRK)) +
       (cp.pantBank ? row("Land registry, bank loan", kr(cp.pantBank)) : "") +
@@ -1797,6 +1795,7 @@ window.Dash = window.Dash || {};
       '<h4 class="hs-h">Loans</h4><dl class="hs-rows">' +
       row("Mortgage, " + loanName(fin.loanSpec) + ", " + fin.loanSpec.years + " years", kr(fin.H), "", nf1.format((fin.H / res.price) * 100) + "% of the price · bond price " + nf2.format(fin.loanSpec.kurs)) +
       row("Bank loan, " + nf2.format(v(A().bank.rente_pct)) + "%, " + v(A().bank.loebetid_aar) + " years", kr(fin.B)) +
+      (fin.U ? row(downLoanName(), kr(fin.U), "", "the part of the down payment your savings don't cover") : "") +
       (hh.anden ? row("Other debt", kr(hh.anden)) : "") +
       row("All debt", kr(C.gaeldsfaktor.gaeld), "is-total", nf2.format(C.gaeldsfaktor.vaerdi) + "× your income") +
       "</dl>" +
@@ -1804,6 +1803,7 @@ window.Dash = window.Dash || {};
       row("Mortgage, interest and repayment", kr(md.rkYdelse)) +
       row("Mortgage fee (bidrag)", kr(md.bidragMd)) +
       (fin.B ? row("Bank loan, interest and repayment", kr(md.bankYdelse)) : "") +
+      (fin.U ? row("Down-payment loan, interest and repayment", kr(md.udbYdelse)) : "") +
       row(
         md.ejerudgiftKilde === "annonce" ? "Owner costs from the listing" : "Property taxes and insurance (worked out)",
         kr(md.ejerudgift),
@@ -1871,7 +1871,9 @@ window.Dash = window.Dash || {};
       '<div class="hs-need-axis"><span></span><span class="hs-need-scale"><span' + (md(cur) / maxV < 0.15 ? ' class="is-hidden"' : "") + ">0</span>" +
       '<span class="hs-need-me" style="left:' + pc(cur) + '">▲ You</span><span' + (md(cur) / maxV > 0.7 ? ' class="is-hidden"' : "") + ">" + num(maxV) + "</span></span><span>kr/mo</span></div>" +
       "</div>" +
-      '<p class="hs-fine">The down payment (' + kr(C.udbetaling.krav) + ") doesn't depend on income, only on equity or savings.</p>" +
+      (C.udbetaling.laan
+        ? '<p class="hs-fine">Your savings cover ' + kr(C.udbetaling.har) + " of the " + kr(C.udbetaling.krav) + " down payment. The other " + kr(C.udbetaling.laan) + " is borrowed (" + downLoanName().toLowerCase() + "), and its payments are in the sums above.</p>"
+        : "") +
       '<div class="hs-strip" role="img" aria-label="It needs an income at the ' + pctTxt(pReq) + ". You are at the " + pctTxt(pCur) + '.">' +
       '<span class="hs-strip-mark is-you ' + anchor(pCur) + '" style="left:' + pCur.toFixed(2) + '%">You · ' + pctTxt(pCur) + "</span>" +
       '<span class="hs-strip-cells">' + cells + "</span>" +
@@ -1884,7 +1886,6 @@ window.Dash = window.Dash || {};
   function gapBlock(l, res, hh, o) {
     const C = res.checks,
       fails = [];
-    if (!C.udbetaling.ok) fails.push("down payment");
     if (!C.gaeldsfaktor.ok) fails.push("debt");
     if (!C.raadighed.ok) fails.push("budget");
     const cur = res.indkomstAar;
@@ -1894,7 +1895,6 @@ window.Dash = window.Dash || {};
     let s = '<div class="hs-gap"><p>Fails on: <b>' + fails.join(", ") + "</b></p>";
     if (incomeFails && req != null) s += "<p>You'd need <b>" + kr((req - cur) / 12) + " more a month</b> before tax (" + kr(req - cur) + " a year), " + kr(req / 12) + " a month in all.</p>";
     else if (incomeFails) s += "<p>Debt and budget can't be met with income alone.</p>";
-    if (!C.udbetaling.ok) s += "<p>The down payment is <b>" + kr(C.udbetaling.mangler) + "</b> short. Income can't fix that, only equity or savings.</p>";
     if (extra != null) s += "<p>" + (incomeFails ? "Or" : "Fix:") + " <b>" + kr(extra) + " more equity</b> with the same income.</p>";
     else s += "<p>More equity alone can't fix it at your income.</p>";
     return s + "</div>";
@@ -2035,17 +2035,11 @@ window.Dash = window.Dash || {};
     const cur = incomeYear() / 12;
     const colourOf = (x) => verdictColour(verdict(x.res));
     const can = rows.filter((x) => x.res.ok).length;
-    // Homes the income is enough for, but the savings aren't.
-    const cash = rows.filter((x) => verdict(x.res) === "cash");
-    const cashTxt = cash.length
-      ? " Your income is enough for " + num(cash.length) + (can ? " more" : " of them") + ", the amber ones, but their 5% down payment (from " + kr(Math.ceil(Math.min(...cash.map((x) => x.res.checks.udbetaling.krav)) / 1000) * 1000) + ") is more than the " + kr(state.friv) + " you have."
-      : "";
     $("need-sub").textContent = (bySize ? sizeSub(rows, cur, can) :
-      num(rows.length) + " " + things() + ", sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.") + cashTxt;
+      num(rows.length) + " " + things() + ", sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.");
     $("need-legend").innerHTML =
       '<span><i class="wt-swatch" style="background:' + verdictColour("ok") + '"></i>You could buy it</span>' +
-      '<span><i class="wt-swatch" style="background:' + verdictColour("cash") + '"></i>' + CASH_LABEL + "</span>" +
-      '<span><i class="wt-swatch" style="background:' + verdictColour("no") + '"></i>Income too low</span>' +
+      '<span><i class="wt-swatch" style="background:' + verdictColour("no") + '"></i>You couldn\'t</span>' +
       (bySize ? "" : '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + p.text + '" stroke-width="2"/></svg>Your income</span>');
     $("need-title").textContent = bySize ? "Floor area of each " + thing() : "Income each " + thing() + " needs";
     const canvas = $("need-canvas");
@@ -2133,7 +2127,7 @@ window.Dash = window.Dash || {};
               title: (items) => (items.length ? rows[items[0].dataIndex].l.adresse : ""),
               label: (item) => {
                 const r = rows[item.dataIndex];
-                return [" Needs " + kr(r.req / 12) + " a month (" + pctTxt(M().percentil(r.req, A())) + ")", " Expected price " + mio(r.res.price) + (r.l.m2 ? ", " + r.l.m2 + " m²" : ""), " " + (r.res.ok ? "You could buy it" : verdict(r.res) === "cash" ? "Income enough, but the down payment is " + kr(r.res.checks.udbetaling.krav) : "Your income is too low")];
+                return [" Needs " + kr(r.req / 12) + " a month (" + pctTxt(M().percentil(r.req, A())) + ")", " Expected price " + mio(r.res.price) + (r.l.m2 ? ", " + r.l.m2 + " m²" : ""), " " + (r.res.ok ? "You could buy it" : "You couldn't")];
               },
             },
           },

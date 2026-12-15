@@ -1,11 +1,14 @@
 /*
  * housing-model.js — the mortgage model behind the "Housing" pages.
  *
- * Copied unchanged from Erik's house-price map ("Kan vi låne til huset?").
+ * Copied from Erik's house-price map ("Kan vi låne til huset?").
  * For one house and one household it works out the loans (mortgage up to
- * 80 %, the rest a bank loan), the monthly costs after tax, and the three
- * tests a Danish bank uses: down payment (5 %), debt-to-income (max 4) and
- * money left each month after a standard budget. No rate is written here:
+ * 80 %, the rest a bank loan), the monthly costs after tax, and the tests a
+ * Danish bank uses: debt-to-income (max 4) and money left each month after
+ * a standard budget. The 5 % down payment is no longer a test (Erik, 15
+ * December 2026): what savings don't cover of it is borrowed as a separate
+ * down-payment loan at a consumer-loan rate (A.udbetaling.laan), and that
+ * loan counts in the debt and the monthly budget. No rate is written here:
  * everything is read from Dash.HOUSING_DATA.assumptions.
  * Field and function names are Danish, as in Erik's file.
  */
@@ -90,13 +93,15 @@
     return m == null ? listing.udbudspris : Math.round(listing.udbudspris * (1 - m / 100));
   }
 
-  /** Låneopbygning. Friværdi dækker først udbetalingen, resten nedbringer lånet (banklån først, så realkredit). */
+  /** Låneopbygning. Friværdi dækker først udbetalingen, resten nedbringer lånet (banklån først, så realkredit).
+   *  Den del af udbetalingen (5 %), som friværdien ikke dækker, er et særskilt udbetalingslån U (usikret, uden pantebrev). */
   function finansiering(price, friv, opts, A) {
     const R = A.realkredit, T = A.tinglysning;
     const loanSpec = loanParams(opts.laanetype, opts.loebetid, A);
     const f = (loanSpec.kurs - v(R.kursfradrag_point)) / 100; // provenu pr. krone hovedstol
     const Hmax = price * v(R.max_belaaning_pct) / 100;
     const skoede = v(T.skoede_fast_kr) + ceil100(price * v(T.skoede_pct) / 100);
+    const U = Math.max(0, price * v(A.udbetaling.min_pct) / 100 - friv);
     let H = Hmax, B = 0, costs = 0, parts = {};
     for (let i = 0; i < 25; i++) {
       const pantRK = H > 0 ? v(T.pant_fast_kr) + ceil100(H * v(T.pant_pct) / 100) : 0;
@@ -106,13 +111,13 @@
       const bankGebyr = B > 0 ? v(A.bank.etableringsgebyr_kr) : 0;
       parts = { skoede, pantRK, pantBank, afregningsprovision: prov, laanesagsgebyr: gebyr, bankgebyr: bankGebyr };
       costs = skoede + pantRK + pantBank + prov + gebyr + bankGebyr;
-      const need = Math.max(0, price + costs - friv);
+      const need = Math.max(0, price + costs - friv - U);
       const maxProv = Hmax * f;
       if (need <= maxProv) { H = need / f; B = 0; }
       else { H = Hmax; B = need - maxProv; }
     }
     const kurstab = H * (1 - f);
-    return { H, B, f, costs, costParts: parts, kurstab, loanSpec };
+    return { H, B, U, f, costs, costParts: parts, kurstab, loanSpec };
   }
 
   function loanParams(type, years, A) {
@@ -133,6 +138,9 @@
     const bankYrs = v(A.bank.loebetid_aar), bankRate = v(A.bank.rente_pct);
     const bankYdelse = annuity(fin.B, bankRate, bankYrs);
     const bankRente = firstYearInterest(fin.B, bankRate, bankYrs);
+    const uRate = v(A.udbetaling.laan.rente_pct), uYrs = v(A.udbetaling.laan.loebetid_aar);
+    const udbYdelse = annuity(fin.U || 0, uRate, uYrs);
+    const udbRente = firstYearInterest(fin.U || 0, uRate, uYrs);
     const aRate = v(A.anden_gaeld.rente_pct), aYrs = v(A.anden_gaeld.loebetid_aar);
     const andenYdelse = annuity(anden, aRate, aYrs);
     const andenRente = firstYearInterest(anden, aRate, aYrs);
@@ -149,14 +157,14 @@
     }
     const vedligehold = listing.m2 ? v(A.drift.vedligehold_kr_m2_aar) * listing.m2 / 12 : 0;
 
-    const boligRenterAar = rkRente + bidrag + bankRente;
+    const boligRenterAar = rkRente + bidrag + bankRente + udbRente;
     const nettoUden = nettoHusstand(lons, andenRente, A);
     const nettoMed = nettoHusstand(lons, andenRente + boligRenterAar, A);
     const rentefradragMd = (nettoMed - nettoUden) / 12;
 
-    const foerSkat = rkYdelse + bidrag / 12 + bankYdelse + ejerudgift + vedligehold;
+    const foerSkat = rkYdelse + bidrag / 12 + bankYdelse + udbYdelse + ejerudgift + vedligehold;
     return {
-      rkYdelse, bidragMd: bidrag / 12, bankYdelse, andenYdelse, ejerudgift, ejerudgiftKilde, skatter, vedligehold,
+      rkYdelse, bidragMd: bidrag / 12, bankYdelse, udbYdelse, udbRenteAar: udbRente, andenYdelse, ejerudgift, ejerudgiftKilde, skatter, vedligehold,
       rkRenteAar: rkRente, bankRenteAar: bankRente, bidragAar: bidrag, andenRenteAar: andenRente,
       boligFoerSkat: foerSkat, rentefradragMd, boligEfterSkat: foerSkat - rentefradragMd,
       nettoMd: nettoMed / 12
@@ -188,21 +196,22 @@
       mdTest = stress.md;
     }
 
-    const gaeld = fin.H + fin.B + hh.anden;
+    const gaeld = fin.H + fin.B + fin.U + hh.anden;
     const gf = indkomstAar > 0 ? gaeld / indkomstAar : Infinity;
     const budget = standardbudget(hh.boern, A);
     const raadighed = mdTest.nettoMd - mdTest.boligFoerSkat - mdTest.andenYdelse - budget;
     const raadMin = v(A.raadighed.minimum_efter_budget_kr_md);
 
     const checks = {
-      udbetaling: { ok: hh.friv >= udbMin, krav: udbMin, har: hh.friv, mangler: Math.max(0, udbMin - hh.friv) },
+      // Altid bestået: det, opsparingen mangler, lånes (udbetalingslån fin.U).
+      udbetaling: { ok: true, krav: udbMin, har: hh.friv, mangler: Math.max(0, udbMin - hh.friv), laan: fin.U },
       gaeldsfaktor: { ok: gf <= v(A.gaeldsfaktor.max), vaerdi: gf, max: v(A.gaeldsfaktor.max), gaeld },
       raadighed: { ok: raadighed >= raadMin, vaerdi: raadighed, min: raadMin, budget }
     };
-    const ok = checks.udbetaling.ok && checks.gaeldsfaktor.ok && checks.raadighed.ok;
+    const ok = checks.gaeldsfaktor.ok && checks.raadighed.ok;
     return {
       price, udbudspris: listing.udbudspris, indkomstAar, fin, md, stress, checks, ok,
-      kontantbehov: { udbetaling: udbMin, omkostninger: fin.costs, ialt: udbMin + fin.costs }
+      kontantbehov: { udbetaling: udbMin, udbetalingslaan: fin.U, omkostninger: fin.costs, ialt: udbMin + fin.costs }
     };
   }
 
