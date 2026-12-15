@@ -54,34 +54,52 @@ window.Dash = window.Dash || {};
     return g || D().ages[D().ages.length - 1];
   }
 
-  // Official valuations are set below market prices. The tax on the home uses
-  // 80% of the house's price as its valuation, which puts the sums close to
-  // the ministry's revenue figures (2001: 1% of 80% of the average house).
+  // Official valuations under the old system were set below market prices, so
+  // the tax uses 80% of the house's price as its valuation, which puts the sums
+  // close to the ministry's revenue figures (2001: 1% of 80% of the average house).
   const VALUATION = 0.8;
+  // The new system (2024): new valuations close to market prices, taxed on 80% of them
+  // (the 20% "forsigtighedsprincip"). A valuation is made every second year and
+  // used two years later: the 2022 valuation for 2024 and 2025, 2024's for 2026...
+  const NEW_SYSTEM = 2024;
+  const NEW_SHARE = 0.8;
+  const valuationYear = (y) => y - 2 - (y % 2);
 
   /*
    * The tax on the home's value in `year`, kr of that year, for a house worth
-   * `value(y)` kr in year y (see homeTax in the data file):
+   * `value(y)` kr in year y and bought in `buyYear` (see homeTax in the data file):
    *   until 1999  imputed rent (lejeværdi) minus a standard deduction, taxed as income
    *   2000-2001   property value tax (ejendomsværdiskat) on that year's valuation
-   *   2002-       the same on a frozen valuation (skattestop): the lower of the 2001
-   *               valuation + 5% and the current one. From 2024 the tax rebate
-   *               (skatterabat) keeps owners who already owned at the old rules.
+   *   2002-2023   the same on a frozen valuation (skattestop): the lower of the 2001
+   *               valuation + 5% and the current one; 0.92% instead of 1% in 2021-2023
+   *   2024-       the new system on the new valuation. Owners who owned the home in
+   *               2023 get a fixed rebate (skatterabat): the rise from 2023 to 2024,
+   *               kept for as long as they own it. Later rises are paid.
+   * Returns { tax, base } (base = the valuation the tax was worked out on).
    */
-  function homeValueTax(year, value) {
+  function homeValueTax(year, value, buyYear) {
     const h = D().homeTax;
-    const lower = at(h.lower, year) / 100;
-    const top = at(h.top, year) / 100;
-    const limit = at(h.limit, year);
-    const tiers = (base) => (limit > 0 ? lower * Math.min(base, limit) + top * Math.max(0, base - limit) : lower * base);
+    const tiers = (y, base) => {
+      const lower = at(h.lower, y) / 100;
+      const top = at(h.top, y) / 100;
+      const limit = at(h.limit, y);
+      return limit > 0 ? lower * Math.min(base, limit) + top * Math.max(0, base - limit) : lower * base;
+    };
     if (year <= 1999) {
       const base = VALUATION * value(year);
       const deduct = Math.max(400, Math.min(0.01 * base, at(h.deduct, year)));
-      return Math.max(0, tiers(base) - deduct) * at(h.taxValue, year);
+      return { tax: Math.max(0, tiers(year, base) - deduct) * at(h.taxValue, year), base };
     }
-    let base = VALUATION * value(year);
-    if (year >= 2002) base = Math.min(base, VALUATION * Math.min(value(2001) * 1.05, value(2002)));
-    return tiers(base);
+    if (year < NEW_SYSTEM) {
+      let base = VALUATION * value(year);
+      if (year >= 2002) base = Math.min(base, VALUATION * Math.min(value(2001) * 1.05, value(2002)));
+      return { tax: tiers(year, base), base };
+    }
+    const base = NEW_SHARE * value(valuationYear(year));
+    const fresh = tiers(year, base);
+    if (buyYear >= NEW_SYSTEM) return { tax: fresh, base };
+    const rebate = Math.max(0, tiers(NEW_SYSTEM, NEW_SHARE * value(valuationYear(NEW_SYSTEM))) - homeValueTax(NEW_SYSTEM - 1, value, buyYear).tax);
+    return { tax: Math.max(0, fresh - rebate), base };
   }
 
   /*
@@ -145,7 +163,10 @@ window.Dash = window.Dash || {};
       incomeReal += real(inc, y);
       incomeTaxReal += real(inc * at(area.incomeTax[ageGroup(age)], y), y);
       // This year's taxes on the home: land tax and the tax on its value.
-      propertyTaxReal += real((valueIn(y) * at(area.landTax, y)) / 1000 + homeValueTax(y, valueIn), y);
+      const land = (valueIn(y) * at(area.landTax, y)) / 1000;
+      const valueTax = homeValueTax(y, valueIn, buyYear);
+      propertyTaxReal += real(land + valueTax.tax, y);
+      const taxYear = { land: real(land, y), valueTax: real(valueTax.tax, y), valuation: valueTax.base, valuationReal: real(valueTax.base, y) };
       // This year's mortgage payment.
       if (left > 0) {
         const interest = balance * rate;
@@ -174,6 +195,7 @@ window.Dash = window.Dash || {};
         netShare: (gain - mortgageCost) / incomeReal,
         incomeTax: incomeTaxReal,
         propertyTax: propertyTaxReal,
+        taxYear, // the taxes on the home in the year just ended (today's kr) and the valuation used
         incomeAfterTax: incomeReal - incomeTaxReal,
         gainAfterTax: gain - propertyTaxReal,
         shareAfterTax: (gain - propertyTaxReal) / (incomeReal - incomeTaxReal),

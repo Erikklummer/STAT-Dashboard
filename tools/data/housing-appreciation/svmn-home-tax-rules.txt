@@ -6,8 +6,11 @@
 #   2000-     "Ejendomsværdiskatteregler - en historisk oversigt": property value tax
 #             (ejendomsværdiskat) = lower% up to the threshold + top% above, paid directly.
 #             From 2002 the tax base is frozen (skattestop): the lower of the 2001 valuation + 5%
-#             and the current valuation. From 2024 a tax rebate (skatterabat) keeps owners who
-#             already owned at the old amount.
+#             and the current valuation. 2021-2023 the rate was 0.92% (Skatteøkonomisk
+#             Redegørelse 2021, kap. 6).
+#   2024-     the new system (Bolius, Skatteministeriet): 0.51% of 80% of the new valuation up to
+#             9.2 mio. kr, 1.4% above. Owners who owned on 31 Dec 2023 keep a fixed tax rebate
+#             (skatterabat) = the 2024 rise, for as long as they own the home.
 #   surplus / tax: "Lejeværdiskat og ejendomsværdiskat 1982-2011": surplus of owner-occupied
 #             homes and the tax on it, bn kr; their ratio is the tax rate on the imputed rent.
 # year lower% top% threshold_kr deduct_max_kr surplus_bn tax_bn   (0 = none; - = not given)
@@ -44,3 +47,5 @@
 2000 1.00 3.0 2684000 0 - -
 2001 1.00 3.0 2894000 0 - -
 2002 1.00 3.0 3040000 0 - -
+2021 0.92 3.0 3040000 0 - -
+2024 0.51 1.4 9200000 0 - -
