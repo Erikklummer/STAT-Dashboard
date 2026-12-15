@@ -28,7 +28,7 @@
 }
 
 /* The bar chart and the picked family's "before and after tax" chart side by
-   side, with the picked year's numbers under both as a bento grid of boxes
+   side, with the picked family as a budget under each (see .ha-budget)
    (Erik, Dec 2026). Square boxes, 1px frames, no shadows. */
 .ha-pair {
   display: grid;
@@ -46,30 +46,134 @@
   max-width: none;
 }
 
-.ha-bento {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: auto;
-  align-content: start;
-  gap: 10px;
-}
-
-.ha-tile {
-  grid-column: span var(--span, 1);
+/* Under each chart, the picked family as a budget (Erik, Dec 2026): lines of
+   label and kroner, subtotals over a rule, a thin bar of kept vs tax.
+   Square, 1px frame, the panel paper, like the cards. */
+.ha-budget {
   display: grid;
   align-content: start;
-  gap: 4px;
+  gap: 12px;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 20px 24px;
   border: 1px solid var(--border);
   background: var(--panel);
 }
 
-.ha-tile.is-big {
+.ha-budget-title {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ha-budget-sub,
+.ha-budget-note {
+  margin: -6px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.ha-budget-note {
+  margin: 0;
+}
+
+.ha-rows {
+  display: grid;
+  margin: 0;
+}
+
+.ha-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.ha-row dt {
+  display: grid;
+  gap: 1px;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.ha-row-meta {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.ha-row dd {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-number, inherit);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ha-row.is-minus dd {
+  color: var(--text-secondary);
+}
+
+.ha-row.is-total {
+  border-top: 1px solid var(--text-secondary);
+  border-bottom: 0;
+}
+
+.ha-row.is-total dt,
+.ha-row.is-total dd {
+  font-weight: 600;
+}
+
+.ha-row.is-total dd {
+  font-size: 1.125rem;
+}
+
+.ha-split {
+  display: flex;
+  height: 10px;
+  margin-top: 4px;
+  background: var(--raised, var(--panel));
+}
+
+.ha-split.is-income .is-kept {
+  background: var(--c5);
+}
+
+.ha-split.is-income .is-tax {
+  background: color-mix(in srgb, var(--c5) 25%, transparent);
+}
+
+.ha-split.is-house .is-kept {
+  background: var(--c2);
+}
+
+.ha-split.is-house .is-tax {
+  background: color-mix(in srgb, var(--c2) 25%, transparent);
+}
+
+.ha-split-key {
+  display: flex;
+  justify-content: space-between;
+  margin: -6px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.ha-budget-big {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
   background: var(--tint);
 }
 
-.ha-tile-label {
+.ha-big-label {
   color: var(--text-secondary);
   font-family: var(--font-heading, inherit);
   font-size: 0.6875rem;
@@ -77,26 +181,19 @@
   text-transform: uppercase;
 }
 
-.ha-tile-value {
+.ha-big-value {
   color: var(--text);
   font-family: var(--font-number, inherit);
-  font-size: 1.375rem;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.ha-tile.is-big .ha-tile-value {
   font-size: 2.25rem;
+  line-height: 1.15;
 }
 
-.ha-tile-meta {
-  margin: 0;
+.ha-big-meta {
   color: var(--text-secondary);
   font-size: 0.8125rem;
-  line-height: 1.4;
 }
 
-.ha-tile-meta b {
+.ha-big-meta b {
   color: var(--text);
 }
 

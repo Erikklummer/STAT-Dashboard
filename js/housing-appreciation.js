@@ -12,7 +12,8 @@
  *   Chart 2  (beside chart 1) the picked family year by year: income and the
  *            house's gain added up, before and after income tax and the taxes
  *            on the home
- *   Bento    the picked purchase year in kroner, and the tax rates (under both)
+ *   Budgets  under each chart, the picked family as a budget: income and its
+ *            tax; the house from price paid to its gain after taxes
  *   Chart 3  how the share grew year by year after buying, for a few years
  *   Chart 3  what goes in: house price vs income, mortgage rate vs inflation
  *   Text     how it is calculated, sources, what's left out
@@ -461,78 +462,67 @@ window.Dash = window.Dash || {};
     );
   }
 
-  // The picked year's numbers as a bento grid of boxes beside the bar chart
-  // (Erik, Dec 2026). A box: { label, value, meta, wide, big }.
-  // Under the two charts the grid has 6 columns; span = how many a box takes.
-  const tileHtml = (t) =>
-    '<div class="ha-tile' + (t.big ? " is-big" : "") + '" style="--span:' + (t.span || 1) + '"><span class="ha-tile-label">' + esc(t.label) +
-    '</span><span class="ha-tile-value">' + esc(t.value) + "</span>" + (t.meta ? '<p class="ha-tile-meta">' + t.meta + "</p>" : "") + "</div>";
+  // Under each chart, the picked family's numbers as a budget (Erik, Dec 2026):
+  // left their income and the tax on it, right the house from price paid to
+  // what the gain is after taxes and how big it is next to their income.
+  // A row: [label, kr, kind] with kind "" | "minus" | "total"; meta is small grey text.
+  const rowHtml = (label, value, kind, meta) =>
+    '<div class="ha-row' + (kind ? " is-" + kind : "") + '"><dt>' + label + (meta ? '<span class="ha-row-meta">' + meta + "</span>" : "") +
+    "</dt><dd>" + (kind === "minus" ? "− " + kr(Math.abs(value)) : kr(value)) + "</dd></div>";
+  // A thin bar split in what was kept and what went in tax.
+  const splitHtml = (kept, tax, cls, keptText, taxText) => {
+    const k = Math.max(0, kept);
+    const t = Math.max(0, tax);
+    const w = (v) => (k + t > 0 ? (100 * v) / (k + t) : 0).toFixed(1) + "%";
+    return (
+      '<div class="ha-split ' + cls + '" role="img" aria-label="' + esc(keptText + ", " + taxText) + '">' +
+      '<span class="is-kept" style="width:' + w(k) + '"></span><span class="is-tax" style="width:' + w(t) + '"></span></div>' +
+      '<p class="ha-split-key"><span>' + esc(keptText) + "</span><span>" + esc(taxText) + "</span></p>"
+    );
+  };
 
-  function bento() {
+  function budgets() {
     const c = M().cohort(state.pick, options());
-    if (!c) return "";
+    if (!c) return { income: "", house: "" };
+    const span = c.buyYear + "–" + (c.lastYear - 1);
     const years = c.lastYear - c.buyYear;
-    const tone = (v) => '<span class="' + (v >= 0 ? "ha-up" : "ha-down") + '">' + (v >= 0 ? "▲ " : "▼ ") + kr(Math.abs(v)) + "</span>";
+    const who = "Bought in " + c.buyYear + " at " + c.buyAge + ", pension age " + c.retireAge + " in " + c.endYear +
+      (c.complete ? "" : " (counted to " + c.lastYear + ")") + ". Today's kroner.";
+    const land = c.path.reduce((t, r) => t + r.taxYear.land, 0);
+    const valueTax = c.propertyTax - land;
+    const rise = c.gain >= 0;
     const refi = c.refinances.length
-      ? "Cheaper loan in " + c.refinances.map((r) => r.year + " (" + num(r.rate, 1) + "%)").join(", ") + "."
-      : state.refinance ? "Rates never fell enough to refinance." : "Kept the same loan.";
-    const gainTax = c.gain > 0
-      ? { value: pct(c.propertyTax / c.gain), meta: kr(c.propertyTax) + " of the " + kr(c.gain) + " gain went in land tax and the tax on the home's value" + (c.propertyTax > c.gain ? ": more than the gain" : "") }
-      : { value: "No gain", meta: "The house lost value, yet they paid " + kr(c.propertyTax) + " in taxes on it" };
-    const earned = c.income + Math.max(0, c.gain);
-    // Rows of 6: who and the headline | income, mortgage, what's left | the tax rates (Erik, Dec 2026).
-    return [
-      {
-        label: "Bought in " + c.buyYear,
-        value: "Pension age in " + c.endYear,
-        meta: "Both " + c.buyAge + " when buying, " + c.retireAge + " at pension age. " +
-          (c.complete ? years + " years in the house." : "Not there yet: counted to " + c.lastYear + ", " + years + " years."),
-        span: 2,
-      },
-      {
-        label: "House gain ÷ income",
-        value: pct(c.share, 1),
-        meta: "After the mortgage: <b>" + pct(c.netShare, 1) + "</b> · after taxes: <b>" + pct(c.shareAfterTax, 1) + "</b>",
-        span: 2,
-        big: true,
-      },
-      { label: "Paid", value: kr(c.price), meta: kr(c.pricePaid) + " at the time" },
-      { label: "Worth in " + c.lastYear, value: kr(c.value), meta: tone(c.gain) + " real gain" },
-      {
-        label: "Their income, " + c.buyYear + "–" + (c.lastYear - 1),
-        value: kr(c.income),
-        meta: "The couple's median income before tax, all years added up",
-        span: 2,
-      },
-      {
-        label: "Mortgage, real cost",
-        value: kr(c.mortgageCost),
-        meta: "80% loan at " + num(c.rate, 1) + "% in " + c.buyYear + ". " + esc(refi),
-        span: 2,
-      },
-      {
-        label: "Kept after tax",
-        value: kr(c.incomeAfterTax + c.gainAfterTax),
-        meta: kr(c.incomeAfterTax) + " from work " + (c.gainAfterTax >= 0 ? "+ " + kr(c.gainAfterTax) + " from the house" : "− " + kr(-c.gainAfterTax) + " lost on the house"),
-        span: 2,
-      },
-      {
-        label: "Tax rate on their work",
-        value: pct(c.incomeTax / c.income),
-        meta: kr(c.incomeTax) + " of " + kr(c.income) + " went in income tax",
-        span: 2,
-      },
-      { label: "Tax rate on the house gain", value: gainTax.value, meta: gainTax.meta, span: 2 },
-      {
-        label: "Tax rate on both",
-        value: pct((c.incomeTax + c.propertyTax) / earned),
-        meta: kr(c.incomeTax + c.propertyTax) + " of the " + kr(earned) + " they made from work and the house",
-        span: 2,
-        big: true,
-      },
-    ]
-      .map(tileHtml)
-      .join("");
+      ? ", refinanced in " + c.refinances.map((r) => r.year + " (" + num(r.rate, 1) + "%)").join(", ")
+      : "";
+    const income = `
+      <h3 class="ha-budget-title">Their income, ${span}</h3>
+      <p class="ha-budget-sub">${esc(who)}</p>
+      <dl class="ha-rows">
+        ${rowHtml("Income before tax", c.income, "", "The couple's median income, " + years + " years added up")}
+        ${rowHtml("Income tax", c.incomeTax, "minus", pct(c.incomeTax / c.income) + " of it, incl. labour market contribution")}
+        ${rowHtml("Kept after tax", c.incomeAfterTax, "total")}
+      </dl>
+      ${splitHtml(c.incomeAfterTax, c.incomeTax, "is-income", "Kept " + pct(c.incomeAfterTax / c.income), "Tax " + pct(c.incomeTax / c.income))}`;
+    const house = `
+      <h3 class="ha-budget-title">Their house, ${c.buyYear}–${c.lastYear}</h3>
+      <p class="ha-budget-sub">The same house all the way, in today's kroner. Selling a home you live in is tax-free.</p>
+      <dl class="ha-rows">
+        ${rowHtml("Paid for the house", c.price, "", kr(c.pricePaid) + " in " + c.buyYear + " kroner")}
+        ${rowHtml("Worth in " + c.lastYear, c.value, "")}
+        ${rowHtml(rise ? "Price increase" : "Price fall", c.gain, "total", "Worth − paid, after inflation")}
+        ${rowHtml("Land tax", land, "minus", "Grundskyld, all years")}
+        ${rowHtml(c.buyYear < 2000 ? "Tax on its value" : "Property value tax", valueTax, "minus", c.buyYear < 2000 ? "Imputed rent tax to 1999, property value tax from 2000" : "Ejendomsværdiskat")}
+        ${rowHtml("Gain after taxes", c.gainAfterTax, "total", rise && c.gain > 0 ? pct(c.propertyTax / c.gain) + " of the increase went in tax" : "")}
+      </dl>
+      ${c.gain > 0 ? splitHtml(c.gainAfterTax, Math.min(c.propertyTax, c.gain), "is-house", "Kept " + pct(Math.max(0, c.gainAfterTax) / c.gain), "Tax " + pct(c.propertyTax / c.gain)) : ""}
+      <div class="ha-budget-big">
+        <span class="ha-big-label">The house's increase ÷ their income</span>
+        <span class="ha-big-value">${pct(c.share, 1)}</span>
+        <span class="ha-big-meta">After taxes on both: <b>${pct(c.shareAfterTax, 1)}</b> (gain after taxes ÷ income after tax)</span>
+      </div>
+      <p class="ha-budget-note">Not in the budget: the mortgage. Its real cost was ${esc(kr(c.mortgageCost))} (80% loan at ${num(c.rate, 1)}% in ${c.buyYear}${esc(refi)});
+        after it the increase is ${pct(c.netShare, 1)} of their income.</p>`;
+    return { income, house };
   }
 
   const SRC = {
@@ -579,7 +569,7 @@ window.Dash = window.Dash || {};
   function barSub() {
     return (
       "For each year a family bought a house in " + esc(areaInfo().long) + " at age " + state.buyAge +
-      ": how much the house rose in value (after inflation) until they reached pension age, as a share of everything the couple earned in those years. Click a bar to follow that family in the chart beside it and the boxes below."
+      ": how much the house rose in value (after inflation) until they reached pension age, as a share of everything the couple earned in those years. Click a bar to follow that family in the chart beside it and the budgets below."
     );
   }
 
@@ -637,9 +627,10 @@ window.Dash = window.Dash || {};
           "the picked year to pension age (at most " + D().last + ")",
           460
         )}
+          <section class="ha-budget" id="ha-budget-income" aria-live="polite">${budgets().income}</section>
+          <section class="ha-budget" id="ha-budget-house" aria-live="polite">${budgets().house}</section>
         </div>
         ${taxInfoHtml()}
-        <section class="ha-bento" id="ha-bento" aria-live="polite" aria-label="The picked year in kroner (today's money) and its tax rates">${bento()}</section>
         ${card(
           "path",
           "How the share grew, year by year",
@@ -828,7 +819,9 @@ window.Dash = window.Dash || {};
     make("path", pathChart(p, animate));
     make("prices", inputChart(p, "prices", animate));
     make("rates", inputChart(p, "rates", animate));
-    $("bento").innerHTML = bento();
+    const b = budgets();
+    $("budget-income").innerHTML = b.income;
+    $("budget-house").innerHTML = b.house;
     $("bars-sub").innerHTML = barSub();
   }
 
