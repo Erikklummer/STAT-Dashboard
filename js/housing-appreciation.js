@@ -66,8 +66,9 @@ window.Dash = window.Dash || {};
 
   /* ---------- Chart.js add-ons used here ---------- */
 
-  // A pale band behind the picked purchase year, and a dashed divider where the
-  // families that have reached pension age end: { band: label, divider: label, text }.
+  // A pale band behind the picked purchase year, and a dashed line just after
+  // it with the picked family's years written at its top (Erik, Dec 2026: the
+  // line and the pale part follow the year you click): { band, text, color }.
   const marks = {
     id: "haMarks",
     beforeDatasetsDraw(chart, args, o) {
@@ -83,10 +84,12 @@ window.Dash = window.Dash || {};
           ctx.fillRect(x.getPixelForValue(i) - w / 2, a.top, w, a.bottom - a.top);
         }
       }
-      if (o.divider != null) {
-        const i = x.getLabels().indexOf(o.divider);
-        if (i > 0) {
-          const px = (x.getPixelForValue(i) + x.getPixelForValue(i - 1)) / 2;
+      if (o.band != null && o.text) {
+        const labels = x.getLabels();
+        const i = labels.indexOf(o.band);
+        if (i >= 0) {
+          const step = labels.length > 1 ? x.getPixelForValue(1) - x.getPixelForValue(0) : x.width;
+          const px = x.getPixelForValue(i) + step / 2;
           ctx.strokeStyle = o.color;
           ctx.lineWidth = 1;
           ctx.setLineDash([4, 4]);
@@ -99,9 +102,11 @@ window.Dash = window.Dash || {};
           ctx.font = "500 12px " + Dash.chartFont().family;
           ctx.textBaseline = "top";
           ctx.textAlign = "right";
-          ctx.fillText("Reached pension age  ", px, a.top + 4);
-          ctx.textAlign = "left";
-          ctx.fillText("  Still working (so far)", px, a.top + 4);
+          // The text sits left of the line, or right of it when there's no room.
+          const w = ctx.measureText(o.text).width + 12;
+          const left = px - a.left > w;
+          ctx.textAlign = left ? "right" : "left";
+          ctx.fillText(o.text, left ? px - 6 : px + 6, a.top + 4);
         }
       }
       ctx.restore();
@@ -156,8 +161,13 @@ window.Dash = window.Dash || {};
 
   function barChart(p, list, animate) {
     const labels = list.map((c) => String(c.buyYear));
+    // Bars after the picked year are pale, so the picked family stands at the edge.
+    const alpha = (c, col) => (c.buyYear <= state.pick ? col : Dash.withAlpha(col, 0.35));
+    const picked = list.find((c) => c.buyYear === state.pick);
+    const lineText = picked
+      ? "Bought " + picked.buyYear + " at " + picked.buyAge + " · pension age " + picked.retireAge + " in " + picked.endYear + (picked.complete ? "" : " (counted to " + picked.lastYear + ")")
+      : "";
     const firstOpen = list.find((c) => !c.complete);
-    const alpha = (c, col) => (c.complete ? col : Dash.withAlpha(col, 0.35));
     return {
       type: "bar",
       data: {
@@ -183,7 +193,9 @@ window.Dash = window.Dash || {};
           requestAnimationFrame(() => update(false));
         },
         scales: {
-          x: xAxis(p, { title: axisTitle(p, "Year they bought (at age " + state.buyAge + ")") }),
+          x: xAxis(p, {
+            title: axisTitle(p, "Year they bought (at age " + state.buyAge + ")" + (firstOpen ? ". From " + firstOpen.buyYear + " they haven't reached pension age yet: counted to " + D().last : "")),
+          }),
           y: yAxis(p, "Gain as a share of their income", (v) => v + "%"),
         },
         plugins: {
@@ -204,7 +216,7 @@ window.Dash = window.Dash || {};
               footer: () => "Click to see this year in kroner",
             },
           },
-          haMarks: { band: String(state.pick), bandColor: p.tint, divider: firstOpen ? String(firstOpen.buyYear) : null, color: p.textSecondary },
+          haMarks: { band: String(state.pick), bandColor: p.tint, text: lineText, color: p.textSecondary },
         },
       },
     };
@@ -341,44 +353,51 @@ window.Dash = window.Dash || {};
     );
   }
 
-  const kpiHtml = (k) =>
-    '<div class="kpi"><span class="kpi-label">' + esc(k.label) + '</span><span class="kpi-value">' + esc(k.value) +
-    '</span><p class="kpi-meta"><span>' + k.meta + "</span></p></div>";
+  // The picked year's numbers as a bento grid of boxes beside the bar chart
+  // (Erik, Dec 2026). A box: { label, value, meta, wide, big }.
+  const tileHtml = (t) =>
+    '<div class="ha-tile' + (t.wide ? " is-wide" : "") + (t.big ? " is-big" : "") + '"><span class="ha-tile-label">' + esc(t.label) +
+    '</span><span class="ha-tile-value">' + esc(t.value) + "</span>" + (t.meta ? '<p class="ha-tile-meta">' + t.meta + "</p>" : "") + "</div>";
 
-  function kpis() {
+  function bento() {
     const c = M().cohort(state.pick, options());
     if (!c) return "";
     const years = c.lastYear - c.buyYear;
-    const end = c.complete ? "at pension age (" + c.endYear + ")" : "now (" + c.lastYear + ")";
-    const tone = (v) => '<span class="' + (v >= 0 ? "ha-up" : "ha-down") + '">' + (v >= 0 ? "▲ " : "▼ ") + kr(Math.abs(v)).replace("−", "") + "</span>";
+    const tone = (v) => '<span class="' + (v >= 0 ? "ha-up" : "ha-down") + '">' + (v >= 0 ? "▲ " : "▼ ") + kr(Math.abs(v)) + "</span>";
     const refi = c.refinances.length
-      ? ", moved to a cheaper loan in " + c.refinances.map((r) => r.year + " (" + num(r.rate, 1) + "%)").join(", ")
-      : "";
+      ? "Cheaper loan in " + c.refinances.map((r) => r.year + " (" + num(r.rate, 1) + "%)").join(", ") + "."
+      : state.refinance ? "Rates never fell enough to refinance." : "Kept the same loan.";
     return [
       {
-        label: "Paid in " + c.buyYear,
-        value: kr(c.price),
-        meta: "in today's money (" + kr(c.pricePaid) + " at the time), the average house in " + esc(state.area === "dk" ? "Denmark" : "the " + areaInfo().label),
-      },
-      {
-        label: "Worth " + end,
-        value: kr(c.value),
-        meta: tone(c.gain) + " real gain after " + years + " years",
-      },
-      {
-        label: "Their income, " + c.buyYear + "–" + (c.lastYear - 1),
-        value: kr(c.income),
-        meta: "a couple, both " + c.buyAge + " when buying, median income before tax, today's money",
+        label: "Bought in " + c.buyYear,
+        value: "Pension age in " + c.endYear,
+        meta: "Both " + c.buyAge + " when buying, " + c.retireAge + " at pension age. " +
+          (c.complete ? years + " years in the house." : "Not there yet: counted to " + c.lastYear + ", " + years + " years."),
+        wide: true,
       },
       {
         label: "House gain ÷ income",
         value: pct(c.share, 1),
-        meta:
-          "after the mortgage: <b>" + pct(c.netShare, 1) + "</b>. Loan at " + num(c.rate, 1) + "%" + esc(refi) +
-          "; real cost " + kr(c.mortgageCost),
+        meta: "After the mortgage: <b>" + pct(c.netShare, 1) + "</b>",
+        wide: true,
+        big: true,
+      },
+      { label: "Paid", value: kr(c.price), meta: kr(c.pricePaid) + " at the time" },
+      { label: "Worth in " + c.lastYear, value: kr(c.value), meta: tone(c.gain) + " real gain" },
+      {
+        label: "Their income, " + c.buyYear + "–" + (c.lastYear - 1),
+        value: kr(c.income),
+        meta: "The couple's median income before tax, all years added up",
+        wide: true,
+      },
+      {
+        label: "Mortgage, real cost",
+        value: kr(c.mortgageCost),
+        meta: "80% loan at " + num(c.rate, 1) + "% in " + c.buyYear + ". " + esc(refi),
+        wide: true,
       },
     ]
-      .map(kpiHtml)
+      .map(tileHtml)
       .join("");
   }
 
@@ -419,7 +438,7 @@ window.Dash = window.Dash || {};
   function barSub() {
     return (
       "For each year a family bought a house in " + esc(areaInfo().long) + " at age " + state.buyAge +
-      ": how much the house rose in value (after inflation) until they reached pension age, as a share of everything the couple earned in those years. Click a bar to see that year in kroner."
+      ": how much the house rose in value (after inflation) until they reached pension age, as a share of everything the couple earned in those years. Click a bar to see that year in kroner on the right."
     );
   }
 
@@ -441,6 +460,7 @@ window.Dash = window.Dash || {};
           ${segmentedHtml("age", "Age when buying", AGES.map((a) => ({ value: a, label: String(a) })), state.buyAge)}
           ${segmentedHtml("refi", "When rates fall", [{ value: "yes", label: "Refinance" }, { value: "no", label: "Keep the loan" }], state.refinance ? "yes" : "no")}
         </div>
+        <div class="ha-bars-row">
         ${card(
           "bars",
           "The house's gain as a share of the family's income",
@@ -448,13 +468,14 @@ window.Dash = window.Dash || {};
           '<p class="chart-legend wt-legend">' +
             boxKey("House gain (price rise after inflation)", p.gain) +
             boxKey("After the real cost of the mortgage", p.net) +
-            boxKey("Pale: not at pension age yet, so far", Dash.withAlpha(p.textSecondary, 0.35)) +
+            boxKey("Pale: bought after the year you picked", Dash.withAlpha(p.textSecondary, 0.35)) +
             "</p>",
           ["ej", "bis", "inc", "na", "nb", "rate", "cpi"],
           "bought 1970–" + (D().last - MIN_YEARS) + ", followed to " + D().last,
           460
         )}
-        <div class="kpis wt-kpis ha-kpis" id="ha-kpis" aria-live="polite">${kpis()}</div>
+          <aside class="ha-bento" id="ha-bento" aria-live="polite" aria-label="The picked year in kroner (today's money)">${bento()}</aside>
+        </div>
         ${card(
           "path",
           "How the share grew, year by year",
@@ -547,7 +568,7 @@ window.Dash = window.Dash || {};
     make("path", pathChart(p, animate));
     make("prices", inputChart(p, "prices", animate));
     make("rates", inputChart(p, "rates", animate));
-    $("kpis").innerHTML = kpis();
+    $("bento").innerHTML = bento();
     $("bars-sub").innerHTML = barSub();
   }
 
