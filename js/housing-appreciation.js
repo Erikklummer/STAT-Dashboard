@@ -501,23 +501,37 @@ window.Dash = window.Dash || {};
     // The mortgage's real cost: interest, minus what inflation took off the debt.
     const shrink = c.interest - c.mortgageCost;
     const paidOff = c.paidOff ? "paid off in " + c.paidOff : esc(kr(c.debtLeft)) + " still owed in " + c.lastYear;
+    // Inflation, shown in both budgets (Erik, Dec 2026): each year's money is
+    // turned into today's kroner with the consumer price index of that year,
+    // then added up. The "not adjusted" sums show what that changes.
+    const det = c.path.map((r) => r.detail);
+    const incomeNominal = det.reduce((t, r) => t + r.income, 0);
+    const buyFactor = det[0].toToday;
+    const endFactor = c.toTodayEnd;
+    const today = D().last;
+    const valueNominal = c.value / endFactor;
+    const x = (f) => "×" + num(f, 2);
     const income = `
       <h3 class="ha-budget-title">Their income, ${span}</h3>
       <p class="ha-budget-sub">${esc(who)}</p>
       <dl class="ha-rows">
-        ${rowHtml("Income before tax", c.income, "", "The couple's median income, " + years + " years added up")}
+        ${rowHtml("Income before tax", c.income, "", "The couple's median income, " + years + " years, each year in " + today + " kroner, then added up")}
         ${rowHtml("Income tax", c.incomeTax, "minus", pct(c.incomeTax / c.income) + " of it, incl. labour market contribution")}
         ${rowHtml("Kept after tax", c.incomeAfterTax, "total")}
       </dl>
       ${splitHtml(c.incomeAfterTax, c.incomeTax, "is-income", "Kept " + pct(c.incomeAfterTax / c.income), "Tax " + pct(c.incomeTax / c.income))}
+      <p class="ha-budget-note"><b>Inflation:</b> prices rose ${x(buyFactor)} from ${c.buyYear} to ${today} (consumer price index).
+        So each year's pay is multiplied by how much prices have risen since that year, from ${x(buyFactor)} for ${c.buyYear}
+        down to ${x(det[det.length - 1].toToday)} for ${c.lastYear - 1}, before it is added up. Without that, in the kroner of each year,
+        their income was ${esc(kr(incomeNominal))}.</p>
       ${calcBtn}`;
     const house = `
       <h3 class="ha-budget-title">Their house, ${c.buyYear}–${c.lastYear}</h3>
       <p class="ha-budget-sub">The same house all the way, in today's kroner. Selling a home you live in is tax-free.</p>
       <dl class="ha-rows">
-        ${rowHtml("Paid for the house", c.price, "", kr(c.pricePaid) + " in " + c.buyYear + " kroner")}
-        ${rowHtml("Worth in " + c.lastYear, c.value, "")}
-        ${rowHtml(rise ? "Price increase" : "Price fall", c.gain, "total", "Worth − paid, after inflation")}
+        ${rowHtml("Paid for the house", c.price, "", esc(kr(c.pricePaid)) + " in " + c.buyYear + " kroner " + x(buyFactor) + " inflation to " + today)}
+        ${rowHtml("Worth in " + c.lastYear, c.value, "", c.lastYear < today ? esc(kr(valueNominal)) + " in " + c.lastYear + " kroner " + x(endFactor) + " inflation to " + today : "In " + today + " kroner")}
+        ${rowHtml(rise ? "Price increase" : "Price fall", c.gain, "total", "Worth − paid, both in " + today + " kroner. Without taking out inflation it would look like " + esc(kr(valueNominal - c.pricePaid)))}
         ${rowHtml("Land tax", land, "minus", "Grundskyld, all years")}
         ${rowHtml(c.buyYear < 2000 ? "Tax on its value" : "Property value tax", valueTax, "minus", c.buyYear < 2000 ? "Imputed rent tax to 1999, property value tax from 2000" : "Ejendomsværdiskat")}
         ${rowHtml("Gain after taxes", c.gainAfterTax, "total", rise && c.gain > 0 ? pct(c.propertyTax / c.gain) + " of the increase went in tax" : "")}
@@ -849,6 +863,12 @@ window.Dash = window.Dash || {};
             bond rate; 20% is their own money. With "Refinance" they take a new loan when rates fall 2 points below
             theirs, as Danish loans allow. The real cost of the mortgage = every payment plus the debt still left,
             each in today's kroner, minus the loan. High inflation makes it small, high interest makes it big.</li>
+          <li><b>Inflation.</b> Every kroner is turned into ${D().last} kroner with the consumer price index (DST PRIS8)
+            of the year it was paid or earned: kroner × prices in ${D().last} ÷ prices that year. That is done before
+            anything is added up, for the income year by year, for the price paid in the year of buying and for the value
+            in the last year. It is how real house prices are usually measured (the OECD and the Dallas Fed divide by
+            consumer prices too). Adding up kroner from different years without it would count a 1980 krone the same
+            as a ${D().last} krone and make every gain look several times bigger.</li>
           <li><b>The share.</b> House gain = value at the end − price paid, both in today's kroner.
             The main number is house gain ÷ income; "after the mortgage" subtracts the mortgage's real cost first.</li>
           <li><b>Income tax.</b> Each year the couple pays the share of income that the median man and woman of
