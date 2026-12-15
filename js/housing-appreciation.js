@@ -36,7 +36,12 @@ window.Dash = window.Dash || {};
   const pct = (v, d = 0) => (v < 0 ? "−" : "") + num(Math.abs(v * 100), d) + "%";
   const signedPct = (v) => (v > 0 ? "+" : "") + pct(v);
 
+  // Four single municipalities first (Erik, Dec 2026), then the wider areas.
   const AREAS = [
+    { value: "gentofte", label: "Gentofte", long: "Gentofte Municipality", fd: true },
+    { value: "herlev", label: "Herlev", long: "Herlev Municipality", fd: true },
+    { value: "rodovre", label: "Rødovre", long: "Rødovre Municipality", fd: true },
+    { value: "greve", label: "Greve", long: "Greve Municipality", fd: true },
     { value: "omegn", label: "Copenhagen suburbs", long: "the Copenhagen suburbs (Københavns omegn)" },
     { value: "kbh", label: "City of Copenhagen", long: "the City of Copenhagen (Byen København)" },
     { value: "dk", label: "All Denmark", long: "all of Denmark" },
@@ -46,7 +51,7 @@ window.Dash = window.Dash || {};
   const MIN_YEARS = 5; // the bar chart shows families that have owned their house this long
 
   // What is picked, kept while the page is open.
-  const state = { area: "omegn", buyAge: 32, refinance: true, show: "share", pick: 1980 };
+  const state = { area: "gentofte", buyAge: 32, refinance: true, show: "share", pick: 1980 };
   const options = () => ({ area: state.area, buyAge: state.buyAge, refinance: state.refinance });
   const areaInfo = () => AREAS.find((a) => a.value === state.area);
 
@@ -403,6 +408,7 @@ window.Dash = window.Dash || {};
 
   const SRC = {
     ej: { text: "DST EJEN88 + EJ67 (house sales, 1992–2025)", url: "https://www.statbank.dk/EJ67" },
+    fd: { text: "Finans Danmark BM010 (house prices per m² by municipality, 1992–2025)", url: "https://rkr.statistikbank.dk/statbank5a/SelectVarVal/Define.asp?MainTable=BM010" },
     bis: { text: "BIS house prices for Denmark (1970–1992)", url: "https://fred.stlouisfed.org/series/QDKN628BIS" },
     nb: { text: "Danmarks Nationalbank, Abildgren (2005), mortgage bond yields 1960–2003", url: "https://www.nationalbanken.dk/da/publikationer/Documents/2005/02/WP_24.pdf" },
     rate: { text: "DST DNRENTA, MPK3, DNRNURI (2004–2025)", url: "https://www.statbank.dk/DNRNURI" },
@@ -470,7 +476,7 @@ window.Dash = window.Dash || {};
             boxKey("After the real cost of the mortgage", p.net) +
             boxKey("Pale: bought after the year you picked", Dash.withAlpha(p.textSecondary, 0.35)) +
             "</p>",
-          ["ej", "bis", "inc", "na", "nb", "rate", "cpi"],
+          ["ej", "fd", "bis", "inc", "na", "nb", "rate", "cpi"],
           "bought 1970–" + (D().last - MIN_YEARS) + ", followed to " + D().last,
           460
         )}
@@ -481,12 +487,12 @@ window.Dash = window.Dash || {};
           "How the share grew, year by year",
           "The same number for a few purchase years, counted after each year of owning the house: the gain so far divided by the income so far. The picked year is the thick line.",
           '<div class="wt-controls">' + segmentedHtml("show", "Show", [{ value: "share", label: "House gain" }, { value: "net", label: "After the mortgage" }], state.show) + "</div>",
-          ["ej", "bis", "inc", "nb", "rate", "cpi"],
+          ["ej", "fd", "bis", "inc", "nb", "rate", "cpi"],
           "1970–2025",
           420
         )}
         <div class="sg-charts">
-          ${card("prices", "House price vs a couple's income", "The average house sold each year and a couple's yearly income (both 30–34, median, before tax), in today's kroner.", "", ["ej", "bis", "inc", "na", "cpi"], "1970–2025", 340)}
+          ${card("prices", "House price vs a couple's income", "The average house sold each year and a couple's yearly income (both 30–34, median, before tax), in today's kroner.", "", ["ej", "fd", "bis", "inc", "na", "cpi"], "1970–2025", 340)}
           ${card("rates", "Mortgage rate vs inflation", "The interest on a new fixed-rate mortgage and the rise in consumer prices. When inflation is close to the rate, the debt melts away in real terms.", "", ["nb", "rate", "cpi"], "1970–2025", 340)}
         </div>
         ${methodHtml()}
@@ -502,7 +508,9 @@ window.Dash = window.Dash || {};
             first-time buyers every year 2012–2022 (<a href="${SRC.age.url}" target="_blank" rel="noopener">DST Analyse 2024:01</a>).
             Both partners are the same age.</li>
           <li><b>The house.</b> The average price of a one-family house sold in the area that year. Its value later follows
-            the area's house price index, so it is the same house, not a bigger one.</li>
+            the area's house price index, so it is the same house, not a bigger one. Statistics Denmark has house prices
+            only for wider areas, so for Gentofte, Herlev, Rødovre and Greve the house is the Copenhagen suburbs' average
+            house at the municipality's own price per m² (Finans Danmark), and its value follows that price per m².</li>
           <li><b>The end.</b> The year they reach the state pension age, which depends on the year they were born
             (67 for those born before 1939, 65 for 1939–1953, rising to 70 for those born from 1971). Families that are
             not there yet are followed to ${D().last} and shown pale.</li>

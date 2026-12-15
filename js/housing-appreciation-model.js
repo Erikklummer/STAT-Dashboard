@@ -22,7 +22,7 @@ window.Dash = window.Dash || {};
 
   // The settings the page starts with (the page can change them).
   const DEFAULTS = {
-    area: "omegn", // Copenhagen suburbs (Københavns omegn)
+    area: "gentofte", // Gentofte Municipality (the page's first area)
     buyAge: 32, // median age of first-time buyers (DST Analyse 2024:01)
     loanShare: 0.8, // mortgage loan, share of the price (the rest is their own money)
     years: 30, // the loan is paid back over 30 years
