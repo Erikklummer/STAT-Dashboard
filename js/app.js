@@ -397,32 +397,39 @@
 
   // The sidebar's categories (Economy, Population, Technology): the group: of
   // each topic in js/config.js. A category's start page is its topic with
-  // view: "overview"; the rest are its pages, listed under it.
+  // view: "overview"; it is the first item ("Overview") in the category's list,
+  // and the rest are its pages.
+  // Clicking a category's name only shows or hides its list (one click, one
+  // job: see NN/g "Don't use split buttons for navigation"). Every category is
+  // open at first; one you close stays closed (remembered in this browser)
+  // until you close it again or go to one of its pages.
   const categoryOf = (t) => t.group || "Topics";
-  // The categories whose pages are showing in the sidebar.
-  const openCategories = new Set();
-  let shownCategory = null;
+  const CLOSED_KEY = "stat-sidebar-closed";
+  const closedCategories = new Set();
+  try {
+    JSON.parse(localStorage.getItem(CLOSED_KEY) || "[]").forEach((name) => closedCategories.add(name));
+  } catch (e) {
+    /* private mode or bad value: start with everything open */
+  }
 
   function topicLink(t, isHead) {
     const link = document.createElement("a");
-    link.className = "topic-link" + (isHead ? " cat-link" : "");
+    link.className = "topic-link" + (isHead ? " is-overview" : "");
     link.dataset.topic = t.id;
     link.href = hashFor(t.id);
     link.innerHTML =
       '<span class="topic-icon">' +
       Dash.icon(t.icon) +
       '</span><span class="topic-text"><span class="topic-label"></span><span class="topic-desc"></span></span>';
-    link.querySelector(".topic-label").textContent = t.label;
+    link.querySelector(".topic-label").textContent = isHead ? "Overview" : t.label;
     link.querySelector(".topic-desc").textContent = t.sidebarDescription || t.description;
-    // Searching finds the family by any of its tabs too.
-    const words = familyTabs(t).map((x) => x.label + " " + (x.tab || "") + " " + x.description);
-    link.dataset.search = (words.join(" ") + " " + categoryOf(t)).toLowerCase();
+    // Searching finds the family by any of its tabs too, and by an older name (aka:).
+    const words = familyTabs(t).map((x) => x.label + " " + (x.tab || "") + " " + x.description + " " + (x.aka || ""));
+    link.dataset.search = ((isHead ? "overview " : "") + words.join(" ") + " " + categoryOf(t)).toLowerCase();
     link.addEventListener("click", (e) => {
       // Let Ctrl/Cmd/middle-click open the topic in a new tab as usual.
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
-      // Clicking the open category's name again shows or hides its pages.
-      if (isHead && t.id === state.topicId) return setCategoryOpen(categoryOf(t), !openCategories.has(categoryOf(t)));
       selectTopic(t.id);
     });
     return link;
@@ -431,7 +438,6 @@
   function buildSidebar() {
     $("brand-icon").innerHTML = Dash.icon("logo", "brand-icon");
     $("search-icon").innerHTML = Dash.icon("search");
-    $("collapse-button").innerHTML = Dash.icon("collapse");
 
     const nav = $("topic-nav");
     nav.innerHTML = "";
@@ -449,28 +455,20 @@
       const section = document.createElement("div");
       section.className = "nav-group nav-cat";
       section.dataset.category = g.name;
-      // The pre-made views sit at the bottom of the sidebar.
-      section.classList.toggle("is-premade", g.topics.length > 0 && g.topics.every((t) => t.preset));
-      const row = document.createElement("div");
-      row.className = "cat-row";
       const listId = "cat-list-" + i;
-      if (g.head) row.appendChild(topicLink(g.head, true));
-      else {
-        // A group without a start page: just its name over its topics.
-        const heading = document.createElement("p");
-        heading.className = "nav-group-label";
-        heading.id = "nav-group-" + i;
-        heading.textContent = g.name;
-        row.appendChild(heading);
-      }
-      // The small arrow: shows the category's pages without opening its start page.
-      const toggle = document.createElement("button");
-      toggle.type = "button";
-      toggle.className = "icon-button cat-toggle";
-      toggle.setAttribute("aria-controls", listId);
-      toggle.innerHTML = Dash.icon("chevron");
-      toggle.addEventListener("click", () => setCategoryOpen(g.name, !openCategories.has(g.name)));
-      row.appendChild(toggle);
+      // The category's name: a button that shows or hides its list.
+      const heading = document.createElement("button");
+      heading.type = "button";
+      heading.className = "cat-heading";
+      heading.setAttribute("aria-controls", listId);
+      heading.innerHTML =
+        '<span class="topic-icon">' +
+        (g.head ? Dash.icon(g.head.icon) : "") +
+        '</span><span class="cat-name"></span><span class="cat-chevron">' +
+        Dash.icon("chevron") +
+        "</span>";
+      heading.querySelector(".cat-name").textContent = g.name;
+      heading.addEventListener("click", () => setCategoryOpen(g.name, closedCategories.has(g.name)));
 
       const body = document.createElement("div");
       body.className = "cat-body";
@@ -478,17 +476,15 @@
       list.className = "cat-list";
       list.id = listId;
       list.setAttribute("aria-label", g.name + " pages");
-      g.topics.forEach((t) => {
+      (g.head ? [g.head] : []).concat(g.topics).forEach((t) => {
         const li = document.createElement("li");
-        li.appendChild(topicLink(t, false));
+        li.appendChild(topicLink(t, t === g.head));
         list.appendChild(li);
       });
       body.appendChild(list);
-      section.append(row, body);
+      section.append(heading, body);
       nav.appendChild(section);
     });
-    // A group without a start page always shows its topics.
-    groups.forEach((g) => !g.head && openCategories.add(g.name));
     markCategories();
 
     // Search box, only once the list gets long.
@@ -496,30 +492,17 @@
       $("topic-search").hidden = false;
       $("topic-search-input").addEventListener("input", (e) => filterTopics(e.target.value));
     }
-
-    // Collapse / expand (remembered in this browser).
-    let collapsed = false;
-    try {
-      collapsed = localStorage.getItem("stat-sidebar-collapsed") === "1";
-    } catch (e) {
-      /* private mode: just don't remember */
-    }
-    setCollapsed(collapsed);
-    $("collapse-button").addEventListener("click", () => {
-      const next = !$("app").classList.contains("is-collapsed");
-      setCollapsed(next);
-      try {
-        localStorage.setItem("stat-sidebar-collapsed", next ? "1" : "0");
-      } catch (e) {
-        /* ignore */
-      }
-    });
   }
 
-  // Shows or hides a category's pages in the sidebar.
+  // Shows or hides a category's pages in the sidebar, and remembers it.
   function setCategoryOpen(name, open) {
-    if (open) openCategories.add(name);
-    else openCategories.delete(name);
+    if (open) closedCategories.delete(name);
+    else closedCategories.add(name);
+    try {
+      localStorage.setItem(CLOSED_KEY, JSON.stringify([...closedCategories]));
+    } catch (e) {
+      /* ignore */
+    }
     markCategories();
   }
 
@@ -528,38 +511,22 @@
     document.querySelectorAll(".nav-cat").forEach((section) => {
       const name = section.dataset.category;
       // While searching, every category with a match shows its pages.
-      const open = searching || openCategories.has(name);
+      const open = searching || !closedCategories.has(name);
       section.classList.toggle("is-open", open);
       section.classList.toggle("has-current", name === categoryOf(topic()));
-      const toggle = section.querySelector(".cat-toggle");
-      toggle.setAttribute("aria-expanded", String(open));
-      const label = (open ? "Hide " : "Show ") + name + " pages";
-      toggle.setAttribute("aria-label", label);
-      toggle.title = label;
+      const heading = section.querySelector(".cat-heading");
+      heading.setAttribute("aria-expanded", String(open));
+      heading.title = (open ? "Hide " : "Show ") + name + " pages";
       // Hidden pages can't be reached with the Tab key.
       section.querySelector(".cat-body").inert = !open;
-    });
-  }
-
-  function setCollapsed(collapsed) {
-    $("app").classList.toggle("is-collapsed", collapsed);
-    const button = $("collapse-button");
-    button.setAttribute("aria-expanded", String(!collapsed));
-    button.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
-    button.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
-    // When only icons show, hovering an icon shows the topic's name.
-    document.querySelectorAll(".topic-link").forEach((link) => {
-      if (collapsed) link.title = topicById[link.dataset.topic].label;
-      else link.removeAttribute("title");
     });
   }
 
   function filterTopics(query) {
     const q = query.trim().toLowerCase();
     document.querySelectorAll(".nav-cat").forEach((group) => {
-      const head = group.querySelector(".cat-link");
       // A category whose name matches shows all its pages.
-      const headMatch = !q || (head && head.dataset.search.includes(q)) || group.dataset.category.toLowerCase().includes(q);
+      const headMatch = !q || group.dataset.category.toLowerCase().includes(q);
       let any = Boolean(headMatch);
       group.querySelectorAll(".cat-list .topic-link").forEach((link) => {
         const match = headMatch || link.dataset.search.includes(q);
@@ -573,16 +540,11 @@
 
   function updateSidebar() {
     renderFamilyTabs();
-    // Going to another category opens its pages in the sidebar and closes the others.
+    // Going to a page in a closed category opens it, so you can see where you
+    // are. Other categories stay as they were.
     const category = categoryOf(topic());
-    if (category !== shownCategory) {
-      shownCategory = category;
-      document.querySelectorAll(".nav-cat").forEach((section) => {
-        if (section.querySelector(".cat-link")) openCategories.delete(section.dataset.category);
-      });
-      openCategories.add(category);
-    }
-    markCategories();
+    if (closedCategories.has(category)) setCategoryOpen(category, true);
+    else markCategories();
     const here = familyOf(topic());
     document.querySelectorAll(".topic-link").forEach((link) => {
       const active = link.dataset.topic === here;
