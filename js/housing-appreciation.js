@@ -464,8 +464,15 @@ window.Dash = window.Dash || {};
         <div class="wt-controls ha-controls">
           ${segmentedHtml("area", "Area", AREAS, state.area)}
           ${segmentedHtml("age", "Age when buying", AGES.map((a) => ({ value: a, label: String(a) })), state.buyAge)}
-          ${segmentedHtml("refi", "When rates fall", [{ value: "yes", label: "Refinance" }, { value: "no", label: "Keep the loan" }], state.refinance ? "yes" : "no")}
+          <div class="ha-refi">
+            ${segmentedHtml("refi", "When rates fall", [{ value: "yes", label: "Refinance" }, { value: "no", label: "Keep the loan" }], state.refinance ? "yes" : "no")}
+            <button type="button" class="ha-info-btn" id="ha-refi-info-btn" aria-expanded="false" aria-controls="ha-refi-info" title="How refinancing works">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><circle cx="8" cy="4.9" r=".6" class="dot"/></svg>
+              How refinancing works
+            </button>
+          </div>
         </div>
+        ${refiInfoHtml()}
         <div class="ha-bars-row">
         ${card(
           "bars",
@@ -497,6 +504,37 @@ window.Dash = window.Dash || {};
         </div>
         ${methodHtml()}
       </div>`;
+  }
+
+  // A small box that explains the Danish refinancing rules and what the
+  // "Refinance" switch does (Erik, Dec 2026). Opened by the (i) button.
+  function refiInfoHtml() {
+    const link = (url, text) => '<a href="' + url + '" target="_blank" rel="noopener">' + text + "</a>";
+    return `
+      <aside class="ha-info" id="ha-refi-info" hidden aria-labelledby="ha-refi-info-title">
+        <h2 id="ha-refi-info-title">How refinancing works in Denmark</h2>
+        <dl>
+          <dt>The rule</dt>
+          <dd>A fixed-rate mortgage can always be paid off at price (kurs) 100, with two months' notice to the next
+            quarterly payment day. So when rates fall, you take a new loan at the lower rate and use it to pay off the
+            old one at 100. This is called <i>nedkonvertering</i>.</dd>
+          <dt>When rates rise</dt>
+          <dd>The opposite, <i>opkonvertering</i>: you buy back your loan's bonds below 100, so the debt shrinks, but
+            the new loan has a higher rate.</dd>
+          <dt>What it costs</dt>
+          <dd>Typically 15,000–30,000 kr in fees plus registration tax (2024), and the new loan is often priced a little
+            under 100, so the debt grows slightly. Banks' rule of thumb: worth it when the new rate is about 1–1.5 points
+            lower and the loan has 10+ years left. An older rule said 2 points.</dd>
+          <dt>On this page</dt>
+          <dd><b>Refinance</b>: the family takes a new loan in any year when that year's rate is at least 2 points below
+            theirs. The debt and the years left stay the same, the costs are not counted, and there is no
+            <i>opkonvertering</i>. <b>Keep the loan</b>: they keep the rate from the year they bought for all 30 years.</dd>
+        </dl>
+        <p class="ha-info-src">Sources: ${link("https://www.bolius.dk/omlaegning-af-dit-realkreditlaan-17799", "Bolius, Omlægning af dit realkreditlån")} ·
+          ${link("https://www.nordea.com/da/nyhed/nedkonvertering-den-nemme-guide", "Nordea, Nedkonvertering: den nemme guide")} ·
+          ${link("https://www.nationalbanken.dk/media/zfancju4/nedkonvertering-af-fastforrentede-realkreditlaan-og-boligejernes-finansielle-robusthed.pdf", "Danmarks Nationalbank (2025)")}.
+          Rules and costs change: check with a mortgage bank.</p>
+      </aside>`;
   }
 
   function methodHtml() {
@@ -580,6 +618,17 @@ window.Dash = window.Dash || {};
     $("bars-sub").innerHTML = barSub();
   }
 
+  function wireInfo() {
+    const btn = $("refi-info-btn");
+    const box = $("refi-info");
+    if (!btn || !box) return;
+    btn.addEventListener("click", () => {
+      const open = btn.getAttribute("aria-expanded") !== "true";
+      btn.setAttribute("aria-expanded", String(open));
+      box.hidden = !open;
+    });
+  }
+
   function wireControls() {
     const wire = (id, apply) => {
       const box = $(id);
@@ -611,6 +660,7 @@ window.Dash = window.Dash || {};
     });
     root.innerHTML = pageHtml();
     wireControls();
+    wireInfo();
     update(animate);
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
