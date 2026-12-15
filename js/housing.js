@@ -23,7 +23,7 @@
  * in js/data/housing.js (everything the areas share) and one file per area
  * (js/data/housing-gentofte.js, -2730, -kbh, -2670, -aarhus, -aalborg). The street map is MapLibre (lib/maplibre-gl.js,
  * loaded the first time the map opens) with OpenFreeMap's free tiles, drawn
- * in the palette's own greys (the --basemap-* colours in css/themes.css).
+ * using the --basemap-* colours in css/themes.css.
  */
 window.Dash = window.Dash || {};
 
@@ -668,7 +668,7 @@ window.Dash = window.Dash || {};
   let mapGen = 0; // goes up when the map is thrown away, so a late load is dropped
   let selectedId = null;
   let escWired = false;
-  // "start": both postcodes on one map (the first thing you see when you
+  // "start": all areas on one map (the first thing you see when you
   // open Housing); "area": one postcode with its houses.
   let view = "area";
   let leftHousing = true; // set when Housing is hidden, so the next visit starts over
@@ -691,11 +691,20 @@ window.Dash = window.Dash || {};
                 <h2 id="hs-map-title"></h2>
                 <p class="card-sub" id="hs-map-sub"></p>
               </div>
-              <div class="hs-colorby">${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Can you buy it" }, { value: "price", label: "Price per m²" }], state.colorBy)}</div>
+              <div class="hs-colorby">${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Affordability" }, { value: "price", label: "Price per m²" }], state.colorBy)}</div>
             </div>
             <p class="chart-legend wt-legend hs-legend" id="hs-map-legend"></p>
             <div class="hs-map-wrap" id="hs-map-wrap">
               <div class="hs-map" id="hs-map" role="application"></div>
+              <svg class="hs-north" id="hs-north" viewBox="0 0 42 56" aria-hidden="true">
+                <text x="21" y="10" text-anchor="middle" fill="currentColor">N</text>
+                <g stroke="currentColor" fill="none">
+                  <circle cx="21" cy="34" r="15" opacity=".55"/>
+                  <path d="M1 34h40M21 14v40" opacity=".55"/>
+                  <path d="M21 15l6 29-6-5-6 5z"/>
+                  <path d="M21 15l-6 29 6-5z" fill="currentColor"/>
+                </g>
+              </svg>
               <div class="hs-map-buttons" role="group" aria-label="Map zoom">
                 <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
                 <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
@@ -710,21 +719,30 @@ window.Dash = window.Dash || {};
                 <div class="hs-drawer-body" id="hs-drawer-body"></div>
               </aside>
             </div>
-            <div id="hs-map-source"></div>
           </section>
           <div class="hs-side">
             <aside class="card settings hs-pick" aria-labelledby="hs-pick-title">
-              <h2 id="hs-pick-title">Pick an area</h2>
-              <p class="hs-pick-sub">Click one, here or on the map, to fly in. Sold at (kr/m²) = average sale price, ${quarterName(AR().kvartaler[AR().kvartaler.length - 1])}.</p>
+              <div class="hs-pick-head">
+                <h2 id="hs-pick-title">Explore areas</h2>
+                <p>Select an area to see homes for sale.</p>
+              </div>
               <div class="hs-pick-list" id="hs-pick-list"></div>
+              <button type="button" class="hs-edit" id="hs-edit">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
+                Edit household
+              </button>
             </aside>
-            ${settingsHtml("map")}
+            <div class="hs-household">
+              <button type="button" class="hs-back" id="hs-back">← Back to areas</button>
+              ${settingsHtml("map")}
+            </div>
           </div>
         </div>
+        <div id="hs-map-source"></div>
       </div>`;
   }
 
-  /* ---------- The start screen: both postcodes ---------- */
+  /* ---------- The overview ---------- */
 
   // How many houses in postcode `code` the household could buy.
   function canBuyIn(code) {
@@ -756,42 +774,22 @@ window.Dash = window.Dash || {};
     return '<svg class="hs-pick-shape" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><path d="' + d + '"/></svg>';
   }
 
-  function pickListHtml() {
-    // Many areas: one short row each, so they all fit beside the map.
-    if (AREA_CODES.length > 4)
-      return AREA_CODES.map((c) => {
-        const R = AR(c),
-          L = R.listings.listings,
-          P = R.pris.realiseret_handelspris,
-          can = canBuyIn(c);
-        return (
-          '<button type="button" class="hs-pick-area is-row" data-code="' + c + '" aria-label="Fly to ' + esc(R.full) + '">' +
-          '<span class="hs-pick-line"><span class="hs-pick-title"><span class="hs-pick-code">' + esc(R.tag) + '</span><span class="hs-pick-name">' + esc(R.town) +
-          '</span></span><b class="hs-pick-price">' + num(P[P.length - 1]) + " <small>kr/m²</small></b></span>" +
-          '<span class="hs-pick-line hs-pick-small"><span>' + num(L.length) + " for sale</span>" +
-          '<span class="' + (can ? "hs-up" : "hs-down") + '">' + num(can) + " you could buy</span></span>" +
-          "</button>"
-        );
-      }).join("");
-    return AREA_CODES.map((c) => {
+  function pickListHtml(counts) {
+    return AREA_CODES.map((c, i) => {
       const R = AR(c),
-        L = R.listings.listings,
-        P = R.pris.realiseret_handelspris,
-        can = canBuyIn(c);
-      const fact = (label, value, cls) => '<span class="hs-pick-fact"><small>' + label + "</small><b" + (cls ? ' class="' + cls + '"' : "") + ">" + value + "</b></span>";
-      return (
-        '<button type="button" class="hs-pick-area" data-code="' + c + '" aria-label="Fly to ' + esc(R.full) + '">' +
-        '<span class="hs-pick-top"><span class="hs-pick-id"><span class="hs-pick-title"><span class="hs-pick-code">' + esc(R.tag) + '</span><span class="hs-pick-name">' + esc(R.town) +
-        ' <span class="hs-pick-arrow" aria-hidden="true">→</span></span></span>' +
-        '<span class="hs-pick-where">' + esc(cap(R.near)) + "</span></span>" + outlineSvg(c) + "</span>" +
-        '<span class="hs-pick-facts">' +
-        fact("For sale", num(L.length) + " " + things(R)) +
-        fact("Median asking", mio(median(L.map((l) => l.udbudspris)))) +
-        fact("Sold at", num(P[P.length - 1]) + " kr/m²") +
-        fact("You could buy", num(can) + " of " + num(L.length), can ? "hs-up" : "hs-down") +
-        "</span>" +
-        "</button>"
-      );
+        total = R.listings.listings.length,
+        price = R.pris.realiseret_handelspris.slice(-1)[0],
+        share = total ? (counts[i] / total) * 100 : 0;
+      return `<button type="button" class="hs-pick-area" data-code="${esc(c)}">
+        ${outlineSvg(c)}
+        <span class="hs-pick-details">
+          <span class="hs-pick-line"><b>${esc(R.town)}</b><span>${num(price)} kr/m²</span></span>
+          <span class="hs-pick-line"><span><strong>${num(counts[i])}</strong> of ${num(total)} within budget</span>
+            <span class="hs-pick-track" aria-hidden="true"><i style="width:${share}%"></i></span>
+          </span>
+        </span>
+        <span class="hs-pick-arrow" aria-hidden="true">→</span>
+      </button>`;
     }).join("");
   }
 
@@ -821,7 +819,7 @@ window.Dash = window.Dash || {};
     return dates.length > 1 ? new Date(dates[0] + "T12:00:00").getDate() + "–" + longDate(dates[dates.length - 1]) : longDate(dates[0]);
   }
 
-  function startKpis() {
+  function startKpis(can) {
     const areas = AREA_CODES.map((c) => AR(c));
     const n = (R) => R.listings.listings.length;
     const last = (R) => R.pris.realiseret_handelspris[R.pris.realiseret_handelspris.length - 1];
@@ -830,14 +828,12 @@ window.Dash = window.Dash || {};
     const hi = byPrice[0],
       lo = byPrice[byPrice.length - 1];
     const all = areas.reduce((t, R) => t + n(R), 0);
-    const can = areas.map((R) => canBuyIn(R.code));
     const canAll = can.reduce((t, x) => t + x, 0);
-    const when = startWhen();
     return [
-      { label: cap(allThings()) + " for sale", value: num(all), meta: (areas.length > 3 ? "in " + areas.length + " areas" : andList(areas.map((R) => num(n(R)) + " in " + R.short))) + ", " + when },
-      { label: "Dearest: " + hi.town, value: num(last(hi)) + " kr/m²", meta: nf1.format(last(hi) / last(lo)) + "× " + lo.town + ", average sale price " + q(hi) },
-      { label: "Cheapest: " + lo.town, value: num(last(lo)) + " kr/m²", meta: "average sale price in " + lo.short + ", " + q(lo) },
-      { label: "You could buy", value: num(canAll) + " of " + num(all), tone: canAll ? "is-up" : "is-down", meta: areas.length > 3 ? "for your household, " + andList(areas.map((R, i) => [R.town, can[i]]).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([t, k]) => num(k) + " in " + t)) : andList(areas.map((R, i) => can[i] + " in " + R.town)) + ", for your household" },
+      { label: cap(allThings()) + " for sale", value: num(all), meta: areas.length + " areas · " + startWhen() },
+      { label: "Within budget", value: num(canAll) + " of " + num(all), tone: canAll ? "is-up" : "is-down", meta: kr(incomeYear() / 12) + "/month before tax" },
+      { label: "Lowest average price", value: num(last(lo)) + " kr/m²", meta: lo.town + " · " + q(lo) },
+      { label: "Highest average price", value: num(last(hi)) + " kr/m²", meta: hi.town + " · " + q(hi) },
     ];
   }
 
@@ -856,11 +852,10 @@ window.Dash = window.Dash || {};
   }
   const STEP_COLOURS = ["--price-1", "--price-2", "--price-3", "--price-4", "--price-5"];
 
-  function houseColour(l, r) {
+  function houseColour(l, r, cuts) {
     if (state.colorBy === "price") {
       if (!l.m2) return color("--map-nodata");
       const kvm = l.udbudspris / l.m2;
-      const cuts = priceSteps();
       let i = 0;
       while (i < cuts.length && kvm >= cuts[i]) i++;
       return color(STEP_COLOURS[i]);
@@ -878,7 +873,7 @@ window.Dash = window.Dash || {};
       labels.push(k(cuts[cuts.length - 1]) + "+ kr/m²");
       return labels.map((t, i) => dot(t, color(STEP_COLOURS[i]))).join("");
     }
-    return dot("You could buy it", color("--up")) + dot("You couldn't", color("--down"));
+    return dot("Within budget", color("--up")) + dot("Over budget", color("--down"));
   }
 
   // Every house is the same size of dot (Erik, 9 December 2026).
@@ -887,6 +882,7 @@ window.Dash = window.Dash || {};
   function housesGeojson() {
     const r = compute();
     const L = LIST().filter((l) => l.lat != null && l.lon != null);
+    const cuts = state.colorBy === "price" ? priceSteps() : null;
     // delay: 0 in the middle of the houses to 0.7 at the edge, so they
     // appear as a ripple when the map flies in.
     const cx = avg(L.map((l) => l.lon)),
@@ -899,7 +895,7 @@ window.Dash = window.Dash || {};
       features: L.map((l, i) => ({
           type: "Feature",
           id: i + 1,
-          properties: { id: l.id, color: houseColour(l, r.get(l.id)), r: AR().dotR, sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0, delay: +((0.7 * dist(l)) / far).toFixed(3) },
+          properties: { id: l.id, color: houseColour(l, r.get(l.id), cuts), r: AR().dotR, sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0, delay: +((0.7 * dist(l)) / far).toFixed(3) },
           geometry: { type: "Point", coordinates: [l.lon, l.lat] },
         })),
     };
@@ -932,7 +928,7 @@ window.Dash = window.Dash || {};
     const box = $("map");
     const small = box && box.clientWidth < 600;
     // Room above for the postcodes' labels on the start screen.
-    return view === "start" ? (small ? { top: 70, bottom: 24, left: 24, right: 24 } : { top: 92, bottom: 48, left: 64, right: 64 }) : 28;
+    return view === "start" ? (small ? { top: 70, bottom: 44, left: 46, right: 84 } : { top: 84, bottom: 54, left: 90, right: 104 }) : 28;
   };
   const EMPTY = { type: "FeatureCollection", features: [] };
   const WORLD = [
@@ -949,12 +945,12 @@ window.Dash = window.Dash || {};
     geometry: { type: "MultiPolygon", coordinates: [[WORLD].concat(rings.map((r) => r.slice().reverse()))].concat((holes || []).map((h) => [h])) },
   });
   const lineGeo = (rings, holes) => ({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rings.concat(holes || []) } });
-  // Both postcodes as shapes, for the start screen's tint and hover.
+  // All areas as shapes, for the start screen's tint and hover.
   const areasGeo = () => ({
     type: "FeatureCollection",
     features: AREA_CODES.map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
   });
-  // Every house in both postcodes, as small grey dots on the start screen.
+  // Every house in all areas, as small grey dots on the start screen.
   const ghostsGeo = () => ({
     type: "FeatureCollection",
     features: AREA_CODES.flatMap((c) =>
@@ -975,11 +971,11 @@ window.Dash = window.Dash || {};
     return [x, y];
   }
   // The paint that changes between the start screen and one postcode.
-  const outsideAlpha = () => (parseFloat(color("--basemap-outside-alpha")) || 0.4) * (view === "start" ? 0.55 : 1);
-  const areasFill = () => (view === "start" ? ["case", ["boolean", ["feature-state", "hover"], false], 0.3, 0.12] : 0);
+  const outsideAlpha = () => view === "start" ? 0 : parseFloat(color("--basemap-outside-alpha"));
+  const areasFill = () => (view === "start" ? ["case", ["boolean", ["feature-state", "hover"], false], 0.48, 0.22] : 0);
   const houseRadius = () => ["case", ["boolean", ["feature-state", "hover"], false], ["+", ["get", "r"], 1.5], ["get", "r"]];
 
-  /* The street map's style: OpenFreeMap's streets drawn in the palette's greys. */
+  /* The street map's style: OpenFreeMap streets and regional labels. */
   function mapStyle() {
     const c = (n) => color("--basemap-" + n);
     const line = ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false];
@@ -992,6 +988,15 @@ window.Dash = window.Dash || {};
       glyphs: GLYPHS,
       sources: {
         omt: { type: "vector", url: TILES, attribution: ATTRIBUTION },
+        regions: { type: "geojson", data: {
+          type: "FeatureCollection",
+          features: [
+            ["Kattegat", 11.39, 56.89], ["Jutland", 9.16, 56.25], ["Zealand", 11.78, 55.55],
+            ["Sweden", 14.06, 56.83], ["Funen", 10.36, 55.28],
+          ].map(([label, lon, lat]) => ({
+            type: "Feature", properties: { label }, geometry: { type: "Point", coordinates: [lon, lat] },
+          })),
+        } },
         outside: { type: "geojson", data: view === "start" ? outsideGeo(startRings(), startHoles()) : outsideGeo(areaRings(), areaHoles()) },
         area: { type: "geojson", data: lineGeo(areaRings(), areaHoles()) },
         areas: { type: "geojson", data: areasGeo() },
@@ -1003,6 +1008,25 @@ window.Dash = window.Dash || {};
         { id: "park", type: "fill", source: "omt", "source-layer": "park", filter: poly, paint: { "fill-color": c("park") } },
         { id: "wood", type: "fill", source: "omt", "source-layer": "landcover", filter: ["all", poly, ["match", ["get", "class"], ["wood", "grass"], true, false]], paint: { "fill-color": c("park") } },
         { id: "water", type: "fill", source: "omt", "source-layer": "water", filter: ["all", poly, ["!=", ["get", "brunnel"], "tunnel"]], paint: { "fill-color": c("water") } },
+        { id: "coast", type: "line", source: "omt", "source-layer": "water", filter: poly, maxzoom: 11,
+          paint: { "line-color": c("coast"), "line-width": 0.85, "line-opacity": 0.65 } },
+        { id: "highways", type: "line", source: "omt", "source-layer": "transportation", filter: roads(["trunk", "motorway", "primary"]), maxzoom: 10,
+          paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.4, 10, 1.6] } },
+        { id: "cities", type: "symbol", source: "omt", "source-layer": "place", minzoom: 6, maxzoom: 11,
+          filter: ["all", ["==", ["get", "class"], "city"], ["!", ["in", ["get", "name"], ["literal", ["København", "Aalborg", "Aarhus", "Århus"]]]]],
+          layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-padding": 10, "text-letter-spacing": 0.04 },
+          paint: { "text-color": c("label"), "text-halo-color": c("land"), "text-halo-width": 1.5 } },
+        {
+          id: "regions",
+          type: "symbol",
+          source: "regions",
+          maxzoom: 9,
+          layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-transform": "uppercase", "text-size": 11, "text-letter-spacing": 0.28 },
+          paint: {
+            "text-color": ["case", ["==", ["get", "label"], "Kattegat"], c("sea-name"), c("place")],
+            "text-opacity": ["interpolate", ["linear"], ["zoom"], 7.5, 0.8, 9, 0],
+          },
+        },
         { id: "waterway", type: "line", source: "omt", "source-layer": "waterway", filter: line, paint: { "line-color": c("water"), "line-width": 1.2 } },
         {
           id: "building",
@@ -1082,13 +1106,13 @@ window.Dash = window.Dash || {};
         },
         // Everything outside the postcode is shaded dark, names too, so it
         // stands out as the only area in play; it gets a thin ink outline.
-        // On the start screen both postcodes are tinted green and outlined,
+        // On the start screen all areas are tinted green and outlined,
         // with every house as a small grey dot.
         { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": outsideAlpha(), "fill-opacity-transition": fade(1100) } },
         { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": color("--accent"), "fill-opacity": areasFill(), "fill-opacity-transition": fade(500) } },
         { id: "areas-line", type: "line", source: "areas", paint: { "line-color": color("--accent"), "line-width": 2, "line-opacity": view === "start" ? 1 : 0, "line-opacity-transition": fade(500) } },
-        { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--text"), "line-width": 1.5, "line-opacity": view === "start" ? 0 : 0.85, "line-opacity-transition": fade(900) } },
-        { id: "ghosts", type: "circle", source: "ghosts", paint: { "circle-radius": 3, "circle-color": color("--text"), "circle-opacity": view === "start" ? 0.55 : 0, "circle-opacity-transition": fade(600) } },
+        { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--accent"), "line-width": 1.8, "line-opacity": view === "start" ? 0 : 0.85, "line-opacity-transition": fade(900) } },
+        { id: "ghosts", type: "circle", source: "ghosts", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 1.3, 11, 3], "circle-color": color("--accent"), "circle-opacity": view === "start" ? 0.55 : 0, "circle-opacity-transition": fade(600) } },
         // The picked house: a ring in ink.
         {
           id: "house-ring",
@@ -1150,7 +1174,7 @@ window.Dash = window.Dash || {};
     if (mapState === "loading" || mapState === "ready") return;
     if (!hasWebGL()) {
       mapState = "failed";
-      mapNote("This browser can't draw the map (it needs WebGL). The homes are listed under the map.");
+      mapNote("This browser can't draw the map (it needs WebGL). Try a browser with WebGL enabled.");
       return;
     }
     mapState = "loading";
@@ -1176,6 +1200,7 @@ window.Dash = window.Dash || {};
         });
         map.touchZoomRotate.disableRotation();
         map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+        map.addControl(new maplibregl.ScaleControl({ maxWidth: 90 }), "bottom-right");
         mapMode = document.documentElement.dataset.mode || "";
         mapArea = state.area;
         wireMap();
@@ -1195,13 +1220,15 @@ window.Dash = window.Dash || {};
       .catch((err) => {
         if (gen !== mapGen) return;
         mapState = "failed";
-        mapNote("The map couldn't load (" + err.message + "). The homes are listed under the map.");
+        mapNote("The map couldn't load (" + err.message + "). Try a browser with WebGL enabled.");
       });
   }
 
   let hoverId = null;
   function wireMap() {
     const tip = $("tip");
+    const north = $("north");
+    map.on("rotate", () => { north.style.transform = "rotate(" + -map.getBearing() + "deg)"; });
     const setHover = (fid) => {
       if (hoverId != null) map.setFeatureState({ source: "houses", id: hoverId }, { hover: false });
       hoverId = fid;
@@ -1289,29 +1316,28 @@ window.Dash = window.Dash || {};
     const inc = incomeYear();
     const P = AR().pris.realiseret_handelspris;
     return [
-      { label: "You could buy", value: num(ok) + " of " + num(all.length), tone: ok ? "is-up" : "is-down", meta: ok === all.length ? "every " + thing() + " for sale passes the bank's three tests" : things() + " pass the bank's three tests" },
-      { label: "Typical " + thing() + " needs", value: med ? kr(med / 12) : "–", meta: "a month before tax (the median " + thing() + "); you earn " + kr(inc / 12) },
-      { label: "Your income", value: pctTxt(M().percentil(inc, A())).replace(" percentile", ""), meta: "percentile among Danish families (" + A().indkomstfordeling.aar + ")" },
-      { label: "Sold at", value: num(P[P.length - 1]) + " kr/m²", meta: "average sale price in " + MR().short + (AR().parent && !AR().own ? " as a whole (no figures by postcode)" : "") + ", " + quarterName(AR().kvartaler.slice(-1)[0]) },
+      { label: "Within budget", value: num(ok) + " of " + num(all.length), tone: ok ? "is-up" : "is-down", meta: kr(inc / 12) + "/month before tax" },
+      { label: "Typical " + thing() + " needs", value: med ? kr(med / 12) : "–", meta: "Monthly income before tax" },
+      { label: "Your income", value: pctTxt(M().percentil(inc, A())).replace(" percentile", ""), meta: "Percentile among Danish families" },
+      { label: "Average sale price", value: num(P[P.length - 1]) + " kr/m²", meta: MR().short + (AR().parent && !AR().own ? " citywide" : "") + " · " + quarterName(AR().kvartaler.slice(-1)[0]) },
     ];
   }
   const quarterName = (q) => String(q).replace(/(\d{4})K(\d)/, "Q$2 $1");
 
-  function updateMapPage() {
+  function updateMapPage(changingArea = false) {
     const page = pages.map;
     if (!page) return;
     const start = view === "start";
     const R = AR();
     page.querySelector(".hs-map-page").classList.toggle("is-start", start);
-    page.querySelector(".hs-pick").inert = !start;
-    page.querySelector(".hs-settings").inert = start;
-    page.querySelector(".hs-colorby").inert = start;
+    if (!start || leftHousing) page.querySelector(".hs-map-page").classList.remove("is-editing");
     // The switch is drawn again: Copenhagen brings its postcode row with it.
     const row = page.querySelector(".hs-area-row"),
       had = row.contains(document.activeElement) && document.activeElement.dataset.value;
     row.innerHTML = areaSwitchHtml("map").replace(/^<div class="hs-area-row">|<\/div>$/g, "");
     if (had) (row.querySelector('button[data-value="' + had + '"]') || row.querySelector('button[aria-pressed="true"]') || {}).focus?.({ preventScroll: true });
-    page.querySelector('[data-kpis="map"]').innerHTML = (start ? startKpis() : mapKpis()).map(kpiHtml).join("");
+    const counts = start && AREA_CODES.map(canBuyIn);
+    page.querySelector('[data-kpis="map"]').innerHTML = (start ? startKpis(counts) : mapKpis()).map(kpiHtml).join("");
     const fit = $("map-fit"),
       fitLabel = start ? "Show all areas" : "Show all of " + R.short;
     fit.setAttribute("aria-label", fitLabel);
@@ -1320,29 +1346,24 @@ window.Dash = window.Dash || {};
     if (start) {
       const n = AREA_CODES.reduce((t, c) => t + AR(c).listings.listings.length, 0);
       const areas = AREA_CODES.map((c) => AR(c));
-      $("map-title").textContent = (["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"][areas.length] || areas.length) + " places to look";
-      $("map-sub").textContent =
-        areas.length > 4
-          ? "From " + areas[0].town + " in the north to " + areas[areas.length - 1].town + " in the south: " + andList(areas.map((R) => R.full)) + ". Pick one to fly in."
-          : andList(areas.map((R) => R.full + " " + R.near)) + ". Pick one to fly in.";
-      $("map-legend").innerHTML = dot("A " + allThings().replace(/s$/, "") + " for sale", color("--text")) + dot("The area", color("--accent"), true);
+      $("map-title").textContent = "Homes for sale in Denmark";
+      $("map-sub").textContent = num(n) + " listings across " + areas.length + " areas · " + startWhen();
+      $("map-legend").innerHTML = dot("Home for sale", color("--accent")) + dot("Area", color("--accent"), true);
       $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " " + allThings() + " for sale");
-      $("pick-list").innerHTML = pickListHtml();
-      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Finans Danmark BM010/BM011", url: SRC.fd.url }, SRC.model], "", true);
+      $("pick-list").innerHTML = pickListHtml(counts);
+      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Average sale prices, " + quarterName(R.kvartaler.slice(-1)[0]) + " (Finans Danmark BM010/BM011)", url: SRC.fd.url }, SRC.model], "", true);
     } else {
       const n = LIST().length;
       const villas = LIST().filter((l) => /villa/i.test(l.type || "")).length;
-      $("map-title").textContent = cap(things()) + " for sale in " + R.full;
-      $("map-sub").textContent =
-        num(n) + " " + things() + " for sale" + (R.kind === "house" ? " (" + villas + " detached, " + (n - villas) + " terraced). " : ". ") +
-        (state.colorBy === "price" ? "Coloured by asking price per m². " : "Coloured by whether your household passes the bank's tests. ") +
-        "Click a" + (R.kind === "apartment" ? "n " : " ") + thing() + " for the whole calculation.";
+      $("map-title").textContent = R.full;
+      $("map-sub").textContent = num(n) + " " + things() + (R.kind === "house" ? " (" + villas + " detached, " + (n - villas) + " terraced)" : "") +
+        " · Select a home for the full calculation.";
       $("map-legend").innerHTML = legendHtml();
       $("map").setAttribute("aria-label", "Map of the " + n + " " + things() + " for sale in " + R.full);
       $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && R.boundary !== AR(R.parent).boundary ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
-      refreshMap();
       if (selectedId) renderHouse(selectedId);
     }
+    if (!changingArea) refreshMap();
   }
 
   /* ---------- Flying between the start screen and a postcode ---------- */
@@ -1357,7 +1378,7 @@ window.Dash = window.Dash || {};
       if (code) map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(code) + 1 }, { hover: true });
     }
     areaHover = code;
-    document.querySelectorAll(".hs-pick-area, .hs-pin, .hs-pin-btn").forEach((el) => el.dataset.code && el.classList.toggle("is-hover", el.dataset.code === code));
+    document.querySelectorAll(".hs-pick-area, .hs-pin-btn").forEach((el) => el.dataset.code && el.classList.toggle("is-hover", el.dataset.code === code));
   }
 
   // The postcodes' names on the start screen's map, as buttons.
@@ -1368,19 +1389,22 @@ window.Dash = window.Dash || {};
     markerKey = groups.map((g) => g.join("+")).join("|");
     markers = groups.map((g, i) => {
       const el = document.createElement("div");
-      el.className = "hs-pin" + (g.length > 1 ? " is-group" : "") + (quiet ? " is-quiet" : "");
-      if (g.length === 1) el.dataset.code = g[0];
+      el.className = "hs-pin" + (quiet ? " is-quiet" : "");
       el.style.setProperty("--i", i);
-      el.innerHTML = (g.length > 1 ? '<div class="hs-pin-stack">' : "") + g.map((c) => {
-        const R = AR(c);
-        return '<button type="button" class="hs-pin-btn" data-code="' + esc(c) + '" aria-label="Fly to ' + esc(R.full) + '"><b>' + esc(R.tag) + "</b><span>" + esc(R.town) + "</span></button>";
-      }).join("") + (g.length > 1 ? "</div>" : "");
+      el.innerHTML = '<div class="hs-pin-stack">' + g.map((c) => {
+        const R = AR(c), count = num(R.listings.listings.length);
+        return `<button type="button" class="hs-pin-btn" data-code="${esc(c)}" aria-label="${esc(R.full)}, ${count} ${things(R)} for sale">
+          <b>${esc(R.town)}</b><span>${count}</span></button>`;
+      }).join("") + "</div>";
       el.querySelectorAll(".hs-pin-btn").forEach((b) => {
         const c = b.dataset.code;
+        b.classList.toggle("is-hover", c === areaHover);
         b.addEventListener("click", (e) => {
           e.stopPropagation();
           goToArea(c);
         });
+        b.addEventListener("focus", () => setAreaHover(c));
+        b.addEventListener("blur", () => setAreaHover(null));
         b.addEventListener("mouseenter", () => setAreaHover(c));
         b.addEventListener("mouseleave", () => setAreaHover(null));
       });
@@ -1397,7 +1421,7 @@ window.Dash = window.Dash || {};
     const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
     for (let i = 0; i < pts.length; i++)
       for (let j = i + 1; j < pts.length; j++)
-        if (Math.abs(pts[i].x - pts[j].x) < 110 && Math.abs(pts[i].y - pts[j].y) < 70) up[find(j)] = find(i);
+        if (Math.abs(pts[i].x - pts[j].x) < 170 && Math.abs(pts[i].y - pts[j].y) < 82) up[find(j)] = find(i);
     const out = new Map();
     AREA_CODES.forEach((c, i) => {
       const r = find(i);
@@ -1465,7 +1489,7 @@ window.Dash = window.Dash || {};
         { opacity: 1, letterSpacing: "0.08em", transform: "none", offset: 0.7 },
         { opacity: 0, letterSpacing: "0.04em", transform: "translateY(-8px)" },
       ],
-      { duration: 2300, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+      { duration: 1150, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
     );
   }
 
@@ -1521,16 +1545,16 @@ window.Dash = window.Dash || {};
     setBloom(0);
     map.getSource("houses").setData(housesGeojson());
     stamp(R);
-    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, pitch: 52, bearing: R.bearing || -14, duration: 2000, curve: 1.42, essential: true });
+    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, pitch: 28, bearing: R.bearing || -14, duration: 1050, curve: 1.42, essential: true });
     map.once("moveend", () => {
       if (token !== flight) return;
-      map.easeTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1100, easing: easeInOut, essential: true });
+      map.easeTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 600, easing: easeInOut, essential: true });
       map.once("moveend", () => token === flight && (mapTouched = false));
     });
-    animateBloom(token, 1500, 1500, 0, 1, () => token === flight && endBloom());
+    animateBloom(token, 720, 880, 0, 1, () => token === flight && endBloom());
   }
 
-  // Back out to both postcodes: the houses shrink away and the camera rises.
+  // Back out to all areas: the houses shrink away and the camera rises.
   function flyToStart() {
     if (!map || !map.getSource("outside")) return;
     const token = ++flight;
@@ -1547,7 +1571,7 @@ window.Dash = window.Dash || {};
       return;
     }
     animateBloom(token, 0, 500, 1, 0, clear);
-    map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1700, curve: 1.3, essential: true });
+    map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1000, curve: 1.3, essential: true });
     map.once("moveend", () => {
       if (token !== flight) return;
       addMarkers();
@@ -1559,6 +1583,7 @@ window.Dash = window.Dash || {};
   function goToArea(code) {
     code = areaCode(code);
     if (view === "area" && code === state.area && mapArea === code) return;
+    const fromOverview = view === "start";
     closeHouseNow();
     view = "area";
     if (code !== state.area) {
@@ -1567,8 +1592,15 @@ window.Dash = window.Dash || {};
       resultsKey = "";
       dropAreaPages();
     }
+    updateMapPage(true);
+    // The map shares its height with the panel, which changes when an area opens.
+    if (map) map.resize();
     flyToArea();
-    updateMapPage();
+    if (fromOverview) {
+      pages.map.querySelector('.hs-area-row [aria-pressed="true"]').focus({ preventScroll: true });
+      const box = $("map-wrap").getBoundingClientRect();
+      if (box.top < 0 || box.bottom > innerHeight) $("map-wrap").scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
+    }
     swapIn();
   }
 
@@ -1576,8 +1608,10 @@ window.Dash = window.Dash || {};
     if (view === "start") return;
     closeHouseNow();
     view = "start";
+    updateMapPage(true);
+    if (map) map.resize();
+    pages.map.querySelector('.hs-pick-area[data-code="' + (AR().parent || AR().code) + '"]')?.focus({ preventScroll: true });
     flyToStart();
-    updateMapPage();
     swapIn();
   }
 
@@ -1841,12 +1875,17 @@ window.Dash = window.Dash || {};
       else fitArea();
     });
     const pick = page.querySelector(".hs-pick");
+    const edit = (on) => {
+      page.querySelector(".hs-map-page").classList.toggle("is-editing", on);
+      $(on ? "back" : "edit").focus({ preventScroll: true });
+    };
+    $("edit").addEventListener("click", () => edit(true));
+    $("back").addEventListener("click", () => edit(false));
+    pick.addEventListener("focusin", (e) => setAreaHover(e.target.closest(".hs-pick-area")?.dataset.code || null));
+    pick.addEventListener("focusout", () => setAreaHover(null));
     pick.addEventListener("click", (e) => {
       const b = e.target.closest(".hs-pick-area");
       if (!b) return;
-      // On narrow screens the cards sit under the map: bring the map into view first.
-      const box = $("map-wrap").getBoundingClientRect();
-      if (box.top < 0 || box.bottom > innerHeight) $("map-wrap").scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
       goToArea(b.dataset.code);
     });
     pick.addEventListener("mouseover", (e) => {
