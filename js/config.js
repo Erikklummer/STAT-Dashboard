@@ -478,7 +478,7 @@ Dash.TOPICS = [
     // the mortgage sums: js/housing-model.js.
     id: "housing",
     label: "Housing",
-    description: "Apartments for sale in Aalborg, Aarhus and Copenhagen, houses in Gentofte, 2730 Herlev and 2670 Greve, and which of them your household could borrow for",
+    description: "Explore homes for sale in Denmark and see what your household could afford.",
     sidebarDescription: "Home prices in Aalborg, Aarhus, Copenhagen, Gentofte, Herlev and Greve on a map",
     icon: "house",
     group: "Economy",

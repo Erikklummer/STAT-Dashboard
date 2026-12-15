@@ -31,12 +31,13 @@
      (ColorBrewer rule: lightness alone shows the order). */
   --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#5A2438; --map-5:#2B0F1C;
   --map-nodata:#CFCFCF; --map-nodata-bg:#EFEFED;
-  /* Street map under the Housing page (js/housing.js): quiet greys so the
+  /* Street map under the Housing page (js/housing.js): coastal colours so the
      coloured houses stand out. --basemap-outside (at --basemap-outside-alpha)
-     shades everything outside the postcode dark, as out of bounds. */
-  --basemap-land:#F3F3F1; --basemap-water:#D5DDE0; --basemap-park:#E4EAE3;
-  --basemap-building:#E7E7E4; --basemap-road:#FFFFFF; --basemap-road-edge:#DDDDDA;
-  --basemap-label:#8A8A86; --basemap-place:#4A4A47; --basemap-outside:#1F201E; --basemap-outside-alpha:0.42;
+     softens the detail outside the selected area. */
+  --basemap-land:#F6F5ED; --basemap-water:#C5DFE5; --basemap-park:#DAE7D7;
+  --basemap-coast:#81ADB5; --basemap-sea-name:#507E89;
+  --basemap-building:#E3E4DB; --basemap-road:#FFFFFF; --basemap-road-edge:#D3D3C7;
+  --basemap-label:#777D73; --basemap-place:#42564D; --basemap-outside:#405C58; --basemap-outside-alpha:0.21;
   /* Energy labels A (best) to G, the EU label's own colours. */
   --energy-a:#2E9E4F; --energy-b:#69B84A; --energy-c:#B5D34A; --energy-d:#E9D94A;
   --energy-e:#F2AE3D; --energy-f:#EC7A35; --energy-g:#DC402E; --energy-ink:#1A1A1A;
@@ -59,9 +60,10 @@
      brighter, light pink for 30% or more, so the biggest falls stand out. */
   --map-1:#5C4E3E; --map-2:#946050; --map-3:#BA7578; --map-4:#DA97A8; --map-5:#F5C2D6;
   --map-nodata:#3A403A; --map-nodata-bg:#1B1D1B;
-  --basemap-land:#1C1F1C; --basemap-water:#111517; --basemap-park:#1F2620;
-  --basemap-building:#232723; --basemap-road:#2B302B; --basemap-road-edge:#202420;
-  --basemap-label:#7E867E; --basemap-place:#B9C0B9; --basemap-outside:#000000; --basemap-outside-alpha:0.62;
+  --basemap-land:#272F2D; --basemap-water:#12232E; --basemap-park:#283B32;
+  --basemap-coast:#376272; --basemap-sea-name:#77A4B8;
+  --basemap-building:#32403B; --basemap-road:#404F49; --basemap-road-edge:#37423D;
+  --basemap-label:#99A99F; --basemap-place:#C0CCC7; --basemap-outside:#050F14; --basemap-outside-alpha:0.48;
   --energy-a:#3FAE5F; --energy-b:#78C25A; --energy-c:#BBD65A; --energy-d:#E3D35A;
   --energy-e:#EDAA4A; --energy-f:#E57F45; --energy-g:#D9513F; --energy-ink:#1A1A1A;
   --price-1:#F0D27A; --price-2:#E89A5A; --price-3:#D8685C; --price-4:#B9579A; --price-5:#9670E0;

@@ -3,7 +3,7 @@
  * The cards, numbers, switches and source lines reuse the Singularity, Work
  * time and settings classes; this file adds the map with its house drawer,
  * the household panel's fields and the bars. Uses only the palette's colour
- * names (the street map's greys are the --basemap-* names in themes.css).
+ * names (the street map's colours are the --basemap-* names in themes.css).
  */
 
 .hs-tab[hidden] {
@@ -59,380 +59,300 @@
   top: 18px;
 }
 
-/* ---------- The start screen: both postcodes (Map tab) ----------
-   The right-hand column holds "Pick an area" on the start screen and the
-   household panel once a postcode is open; the two swap with a fade. */
-
-.hs-side {
-  position: sticky;
-  top: 18px;
-  display: grid;
-  align-self: start;
-  min-width: 0;
+/* Map overview. The area list and the editable household share one column. */
+.hs-map-page {
+  --map-height: clamp(480px, calc(100vh - 318px), 830px);
 }
 
-.hs-side > .card {
-  grid-area: 1 / 1;
-  align-self: start;
-  min-width: 0;
-  transition: opacity 360ms var(--ease-out), transform 360ms var(--ease-out), visibility 0s linear 360ms;
+.hs-map-page .hs-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 390px);
+  gap: 0;
+  border: 1px solid var(--border);
+  background: var(--panel);
 }
 
-.hs-side .hs-settings {
-  position: static;
+.hs-map-page .hs-map-card,
+.hs-map-page .hs-side .card {
+  border: 0;
+  padding: 0;
 }
 
-/* Hidden: the pick panel once a postcode is open, the household on the start screen. */
+.hs-map-page .hs-map-card {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 0;
+}
+
+.hs-map-page .hs-map-wrap {
+  flex: 1 0 var(--map-height);
+  border: 0;
+}
+
+.hs-map-page .card-head {
+  align-items: center;
+  padding: 18px 22px 10px;
+}
+
+.hs-map-page .hs-legend {
+  margin: 0;
+  padding: 2px 22px 14px;
+}
+
+.hs-map-page .kpi-meta {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.hs-map-page.is-start .hs-area-row,
+.hs-map-page.is-start .hs-map-card .card-head,
+.hs-map-page.is-start .hs-legend,
+.hs-map-page.is-start:not(.is-editing) .hs-household,
+.hs-map-page:not(.is-start) .hs-back,
 .hs-map-page:not(.is-start) .hs-pick,
-.hs-map-page.is-start .hs-side .hs-settings {
-  opacity: 0;
-  transform: translateY(12px);
-  visibility: hidden;
-  pointer-events: none;
-}
-
-/* Shown: comes in after the other has gone. */
-.hs-map-page.is-start .hs-pick,
-.hs-map-page:not(.is-start) .hs-side .hs-settings {
-  transition: opacity 520ms var(--ease-out) 260ms, transform 520ms var(--ease-out) 260ms, visibility 0s linear 0s;
-}
-
-.hs-colorby {
-  transition: opacity 360ms var(--ease-out);
-}
-
-.hs-map-page.is-start .hs-colorby {
+.hs-map-page.is-editing .hs-pick {
   display: none;
 }
 
-.hs-pick-sub {
-  margin: -8px 0 0;
+.hs-side {
+  min-width: 0;
+  align-self: stretch;
+  border-left: 1px solid var(--border);
+  padding: 0 22px;
+}
+
+.hs-side .hs-settings {
+  display: flex;
+  flex-direction: column;
+  position: static;
+  margin: 20px 0;
+}
+
+.hs-side .hs-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  height: 100%;
+  min-height: var(--map-height);
+}
+
+.hs-pick-head {
+  padding: 20px 0 16px;
+}
+
+.hs-pick-head p {
+  margin: 4px 0 0;
   color: var(--muted);
   font-size: 0.8125rem;
-  line-height: 1.45;
 }
 
 .hs-pick-list {
   display: grid;
-  gap: 8px;
+  flex: 1;
+  grid-auto-rows: 1fr;
+  border-bottom: 1px solid var(--rule);
 }
 
 .hs-pick-area {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
+  display: flex;
+  align-items: center;
   text-align: left;
+  gap: 12px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  color: var(--text);
+  background: transparent;
   cursor: pointer;
-  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+  font: inherit;
+  transition: background-color 160ms ease;
 }
 
-.hs-pick-area:hover,
-.hs-pick-area.is-hover {
-  border-color: var(--text);
+.hs-pick-area:is(:hover, .is-hover, :focus-visible) {
   background: var(--tint);
 }
 
-.hs-pick-area:active {
-  transform: scale(0.985);
-}
-
-.hs-pick-area:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.hs-pick-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.hs-pick-id {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.hs-pick-title {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.hs-pick-code {
-  font-family: var(--font-number);
-  font-size: 1.375rem;
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.hs-pick-name {
-  font-family: var(--font-heading);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.hs-pick-arrow {
-  display: inline-block;
-  color: var(--accent);
-  transition: transform 200ms var(--ease-out);
-}
-
-.hs-pick-area:hover .hs-pick-arrow,
-.hs-pick-area.is-hover .hs-pick-arrow {
-  transform: translateX(4px);
-}
-
 .hs-pick-shape {
-  flex: none;
-  width: 56px;
+  width: 42px;
   height: 36px;
-  color: var(--accent);
-}
-
-.hs-pick-shape path {
-  fill: currentColor;
+  flex: none;
   fill-rule: evenodd;
-  fill-opacity: 0.14;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
+  fill: color-mix(in srgb, var(--accent) 22%, var(--panel));
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  transition: fill 180ms ease;
 }
 
-.hs-pick-where {
-  color: var(--muted);
-  font-size: 0.75rem;
+.hs-pick-area:is(:hover, .is-hover, :focus-visible) .hs-pick-shape {
+  fill: var(--accent);
 }
 
-/* Many areas: one short row each. */
-.hs-pick-area.is-row {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
-  padding: 9px 12px;
+.hs-pick-details {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .hs-pick-line {
   display: flex;
-  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-}
-
-.hs-pick-line > * {
-  min-width: 0;
-}
-
-.hs-pick-area.is-row .hs-pick-code {
-  font-size: 1.125rem;
-}
-
-.hs-pick-area.is-row .hs-pick-title {
-  flex: 1 1 auto;
-  overflow: hidden;
+  align-items: center;
   gap: 6px;
-}
-
-.hs-pick-area.is-row .hs-pick-name {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 0.8125rem;
-  text-overflow: ellipsis;
-}
-
-.hs-pick-price {
-  flex: none;
-  font-size: 0.875rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.hs-pick-price small {
-  color: var(--muted);
-  font-size: 0.6875rem;
-  font-weight: 400;
-}
-
-.hs-pick-small {
   color: var(--muted);
   font-size: 0.75rem;
   white-space: nowrap;
 }
 
-.hs-pick-small .hs-up,
-.hs-pick-small .hs-down {
+.hs-pick-line b {
+  font-size: 0.9375rem;
   font-weight: 600;
-  white-space: nowrap;
-}
-
-/* The facts as rows: name on the left, number on the right. */
-.hs-pick-facts {
-  display: grid;
-  gap: 2px;
-  margin-top: 4px;
-  padding-top: 7px;
-  border-top: 1px solid var(--rule, var(--border));
-}
-
-.hs-pick-fact {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-
-.hs-pick-fact small {
-  color: var(--muted);
-  font-family: var(--font-heading);
-  font-size: 0.625rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.hs-pick-fact b {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* The postcodes' names on the start screen's map: a label on a short stem. */
-.hs-pin {
-  cursor: pointer;
-}
-
-.hs-pin-btn {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  margin-bottom: 12px;
-  padding: 6px 12px 7px;
-  border: 1px solid var(--text);
-  background: var(--surface);
   color: var(--text);
-  font: inherit;
+}
+
+.hs-pick-line strong {
+  color: var(--up);
+  font-weight: 600;
+}
+
+.hs-pick-track {
+  width: 27%;
+  height: 5px;
+  background: var(--rule);
+}
+
+.hs-pick-track i {
+  display: block;
+  height: 100%;
+  background: var(--up);
+}
+
+.hs-pick-arrow {
+  color: var(--accent);
+  transition: transform 160ms ease;
+}
+
+.hs-pick-area:is(:hover, .is-hover) .hs-pick-arrow {
+  transform: translateX(3px);
+}
+
+.hs-edit,
+.hs-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  margin: 16px 0;
+  color: var(--fill);
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  font: 500 0.8125rem var(--font-body);
   cursor: pointer;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
-  transform-origin: 50% calc(100% + 12px);
-  animation: hs-pin-in 620ms var(--ease-out) calc(var(--i, 0) * 90ms) both;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
-.hs-pin-btn::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -12px;
-  width: 1px;
-  height: 11px;
-  background: var(--text);
+.hs-edit svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
 }
 
-.hs-pin-btn b {
-  font-family: var(--font-number);
-  font-size: 1.125rem;
-  line-height: 1.1;
+.hs-edit:hover,
+.hs-back:hover {
+  background: var(--tint);
 }
 
-.hs-pin-btn span {
-  color: var(--muted);
-  font-family: var(--font-heading);
-  font-size: 0.625rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hs-pin-btn:hover,
-.hs-pin.is-hover .hs-pin-btn {
-  background: var(--text);
-  color: var(--surface);
-}
-
-.hs-pin-btn:hover span,
-.hs-pin.is-hover .hs-pin-btn span {
-  color: inherit;
-}
-
+.hs-side button:focus-visible,
 .hs-pin-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* Areas too close to tell apart at this zoom share one stacked pin. */
+#hs-map-source .sg-source {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* Nearby areas share one stem until there's space to separate them. */
 .hs-pin-stack {
   position: relative;
   display: grid;
-  margin-bottom: 12px;
-  border: 1px solid var(--text);
-  background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
-  transform-origin: 50% calc(100% + 12px);
-  animation: hs-pin-in 620ms var(--ease-out) calc(var(--i, 0) * 90ms) both;
+  margin-bottom: 17px;
+  background: var(--fill);
+  border: 1px solid var(--surface);
+  transform-origin: 50% 100%;
+  animation: hs-pin-in 420ms var(--ease-out) calc(var(--i, 0) * 65ms) both;
 }
 
+.hs-pin-stack::before,
 .hs-pin-stack::after {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: -13px;
-  width: 1px;
-  height: 12px;
-  background: var(--text);
+  transform: translateX(-50%);
+  background: var(--fill);
+  pointer-events: none;
 }
 
-.hs-pin-stack .hs-pin-btn {
+.hs-pin-stack::before {
+  bottom: -16px;
+  width: 2px;
+  height: 16px;
+}
+
+.hs-pin-stack::after {
+  bottom: -21px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+
+.hs-pin-btn {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin: 0;
-  padding: 4px 10px 5px;
+  gap: 12px;
   border: 0;
-  box-shadow: none;
-  animation: none;
+  background: var(--fill);
+  color: var(--on-fill);
+  padding: 7px 10px;
+  font: 0.8125rem/1.35 var(--font-body);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
-.hs-pin-stack .hs-pin-btn + .hs-pin-btn {
-  border-top: 1px solid var(--border);
+.hs-pin-btn + .hs-pin-btn {
+  border-top: 1px solid color-mix(in srgb, var(--on-fill) 24%, transparent);
 }
 
-.hs-pin-stack .hs-pin-btn::after {
-  content: none;
+.hs-pin-btn b {
+  font-weight: 600;
 }
 
-.hs-pin-stack .hs-pin-btn b {
-  font-size: 0.9375rem;
+.hs-pin-btn span {
+  font: 500 0.75rem var(--font-number);
+  font-variant-numeric: tabular-nums;
 }
 
-.hs-pin-btn.is-hover {
-  background: var(--text);
-  color: var(--surface);
+.hs-pin-btn:is(:hover, .is-hover, :focus-visible) {
+  background: var(--surface);
+  color: var(--fill);
 }
 
-.hs-pin-btn.is-hover span {
-  color: inherit;
-}
-
-.hs-pin.is-quiet .hs-pin-btn,
 .hs-pin.is-quiet .hs-pin-stack {
   animation: none;
 }
 
-.hs-pin.is-leaving .hs-pin-stack {
-  animation: hs-pin-out 240ms ease both;
+.hs-pin.is-leaving {
+  pointer-events: none;
 }
 
-.hs-pin.is-leaving .hs-pin-btn {
+.hs-pin.is-leaving .hs-pin-stack {
   animation: hs-pin-out 240ms ease both;
 }
 
@@ -625,8 +545,15 @@
 
 /* ---------- The map ---------- */
 
-.hs-map-card .card-head {
-  align-items: flex-start;
+.hs-north {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  color: var(--basemap-place);
+  font: 600 11px var(--font-heading);
+  transform-origin: 50% 61%;
+  pointer-events: none;
 }
 
 .hs-legend {
@@ -635,9 +562,7 @@
 
 .hs-map-wrap {
   position: relative;
-  height: clamp(440px, 66vh, 760px);
   overflow: hidden;
-  border: 1px solid var(--rule, var(--border));
   background: var(--basemap-land);
 }
 
@@ -645,6 +570,16 @@
 .hs-map.maplibregl-map {
   position: absolute; /* MapLibre's own CSS would make it relative */
   inset: 0;
+}
+
+.hs-map .maplibregl-ctrl-scale {
+  font: 0.6875rem var(--font-heading);
+  text-align: center;
+  background: transparent;
+  color: var(--basemap-place);
+  border: solid currentColor;
+  border-width: 0 1px 2px;
+  text-shadow: 0 0 3px var(--basemap-land);
 }
 
 .hs-map canvas:focus-visible {
@@ -659,7 +594,7 @@
   left: 12px;
   z-index: 2;
   display: grid;
-  border: 1px solid var(--outline, var(--border));
+  border: 1px solid var(--border);
   background: var(--surface);
 }
 
@@ -1667,10 +1602,42 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Keep the map and all six rows together on laptop screens. */
+@container (min-width: 760px) and (max-width: 980px) {
+  [data-palette="juice"] .hs-map-page .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  [data-palette="juice"] .hs-map-page .kpi-value {
+    font-size: 1.45rem;
+  }
+
+  .hs-map-page .kpi-meta {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-height: 880px) {
+  .hs-pick-head {
+    padding: 12px 0;
+  }
+
+  .hs-pick-area {
+    padding: 6px 0;
+  }
+
+  .hs-edit {
+    margin: 10px 0;
+    padding: 8px;
+  }
+}
+
 /* ---------- Narrower screens ---------- */
 
 @media (max-width: 1100px) {
-  .hs-layout {
+  .hs-layout,
+  .hs-map-page .hs-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1679,7 +1646,17 @@
   }
 
   .hs-side {
-    position: static;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .hs-side .hs-pick {
+    min-height: 0;
+  }
+
+  .hs-pick-list {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    column-gap: 24px;
   }
 
   .hs-settings .setting-group {
@@ -1689,15 +1666,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hs-drawer,
-  .hs-side > *,
-  .hs-colorby {
+  .hs-pick-arrow,
+  .hs-pick-shape,
+  .hs-pick-area,
+  .hs-pin-btn {
     transition: none !important;
   }
 
-  .hs-pin-btn,
   .hs-pin-stack,
-  .hs-pin.is-leaving .hs-pin-stack,
-  .hs-pin.is-leaving .hs-pin-btn {
+  .hs-pin.is-leaving .hs-pin-stack {
     animation: none;
   }
 }
@@ -1712,8 +1689,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .hs-map-wrap {
-    height: clamp(560px, 70vh, 980px);
+  .hs-map-page {
+    --map-height: clamp(560px, 70vh, 980px);
   }
 
   .hs-layout {
