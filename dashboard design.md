@@ -355,12 +355,12 @@ badge, and the page ends with "How it is calculated", "Left out" and "Sources"
 as plain text under a 1px rule (headings in small grey capitals).
 The bar chart and the picked family's chart (income and house gain, before
 and after tax, one scale) sit **side by side** (two equal columns, 18px gap; the
-page lifts the 1600px app limit so they have room). The picked bar's numbers
-sit under both as a **bento grid** (Erik, Dec 2026):
-6 equal columns, each box spanning 1 or 2 (`--span`), 1px `--border` frame on
-`--panel`, 10px gaps; a small grey capital label, the number in the number font
-(22px; headline boxes 36px on `--tint`), a 13px muted line. Rows: who and the
-headline | income, mortgage, what's kept | the tax rates.
+page lifts the 1600px app limit so they have room). Under each sits the picked
+family as a **budget** (Erik, Dec 2026): a `--panel` box with a 1px `--border`
+frame; small grey capital title; lines of label (14px, grey 12px note under it)
+and kroner (number font, right-aligned); minus lines in `--text-secondary`;
+subtotals bold over a 1px rule; a 10px bar of kept (the series colour) vs tax
+(the same at 25%); the headline share in a `--tint` box (36px number).
 Clicking a bar moves a dashed `--muted` line just right of it, with the picked
 family's years written at its top, and fades every bar after it to 35%.
 
