@@ -520,6 +520,7 @@ Dash.TOPICS = [
     // js/data/housing-appreciation.js; sums: js/housing-appreciation-model.js.
     id: "housing-appreciation",
     label: "Housing appreciation",
+    aka: "house price gain equity wealth pension mortgage experimental",
     description: "Experimental: how much a family's house gained in value from buying to pension age, next to everything they earned, after inflation and the mortgage",
     sidebarDescription: "A house's gain vs a working life's income",
     icon: "house",
