@@ -503,9 +503,10 @@ the design.
 - No second accent colour: green is the only "selected" colour.
 - No phone layout and no small-screen `max-width` breakpoints: the site is desktop only. **(Erik, Dec 2026)**
 
-**One exception:** the Spain slide show has its own "Cartesian" style (stone
-paper, Playfair Display headlines, taupe greys, `css/spain-cartesian.css`). It
-still follows the square-corners and green-up / red-down rules.
+**One exception:** the Spain slide show has its own style in
+`css/spain-cartesian.css`. It pairs Playfair Display headlines with warm paper,
+petrol and terracotta from the Madrid cover. Chapter links stay visible under
+each slide. The square corners and green-up / red-down rules still apply.
 
 ## 13. Accessibility
 
