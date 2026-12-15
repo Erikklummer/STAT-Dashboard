@@ -9,6 +9,7 @@
  *   dst-*.csv      tables from Statistics Denmark's statbank (api.statbank.dk),
  *                  fetched 15 December 2026 (the file name is the table id)
  *   bis-denmark-house-prices.txt          BIS house price index for Denmark, 1970-1992
+ *   finansdanmark-bm010.csv               house prices per m² by municipality, 1992-2026
  *   nationalbank-mortgage-bond-yield.txt  mortgage bond yields 1960-2003
  *
  * What it writes, per year 1966-2025:
@@ -19,7 +20,8 @@
  *   areas[a].income    a couple's income before tax, by 5-year age group, kr
  *
  * How the long series are joined (also written on the page):
- *   House prices: DST from 1992 (EJEN88 average price, EJ67 index, by area).
+ *   House prices: DST from 1992 (EJEN88 average price, EJ67 index, by area);
+ *     for Gentofte, Herlev, Rødovre and Greve Finans Danmark BM010 (kr per m²).
  *     Before 1992 DST has no area figures, so the area's 1992 level is moved
  *     back with the BIS index for all of Denmark (annual average of quarters).
  *   Mortgage rate: 1966-2003 Nationalbanken (Abildgren 2005), 2004-2011 DST
@@ -44,7 +46,14 @@ const OUT = path.join(__dirname, "..", "js", "data", "housing-appreciation.js");
 const YEARS = [];
 for (let y = FIRST; y <= LAST; y++) YEARS.push(y);
 const AGES = ["25-29", "30-34", "35-39", "40-44", "45-49", "50-54", "55-59", "60-64", "65-69", "70-74"];
+// fd: the Finans Danmark code, for areas DST has no house prices for (single
+// municipalities). Their price per m² sets both the level (next to the
+// Copenhagen suburbs' average house) and the index.
 const AREAS = [
+  { key: "gentofte", dst: "Gentofte", fd: "157" },
+  { key: "herlev", dst: "Herlev", fd: "163" },
+  { key: "rodovre", dst: "Rødovre", fd: "175" },
+  { key: "greve", dst: "Greve", fd: "253" },
   { key: "omegn", dst: "Province Københavns omegn" },
   { key: "kbh", dst: "Province Byen København" },
   { key: "dk", dst: "All Denmark" },
@@ -125,6 +134,41 @@ function areaPrices(dstName) {
   return { price, index };
 }
 
+// Municipalities (Finans Danmark BM010, kr per m², annual mean of the quarters).
+// A house in the municipality = the Copenhagen suburbs' average house (DST
+// EJEN88) priced at the municipality's price per m² instead of the suburbs'.
+const bm010 = fs
+  .readFileSync(path.join(DIR, "finansdanmark-bm010.csv"), "utf8")
+  .split(/\r?\n/)
+  .filter((l) => l && !l.startsWith("#") && !l.startsWith("quarter"))
+  .map((l) => l.split(";"))
+  .filter((c) => c[3] !== "")
+  .map(([q, code, , v]) => ({ year: Number(q.slice(0, 4)), q: q.slice(5), code, value: Number(v) }));
+function perM2(code, y) {
+  const qs = bm010.filter((r) => r.code === code && r.year === y);
+  if (qs.length !== 4) throw new Error("BM010 " + code + " " + y + ": " + qs.length + " quarters");
+  return mean(qs.map((r) => r.value));
+}
+function municipalityPrices(code) {
+  const suburbs = areaPrices("Province Københavns omegn");
+  const price = [];
+  const index = [];
+  YEARS.forEach((y, i) => {
+    if (y < 1970) {
+      price.push(null);
+      index.push(null);
+    } else if (y < 1992) {
+      const f = bis.get(y) / bis.get(1992);
+      price.push(Math.round((suburbs.price[YEARS.indexOf(1992)] * (perM2(code, 1992) / perM2("02", 1992)) * f) / 1000) * 1000);
+      index.push(Math.round(perM2(code, 1992) * f));
+    } else {
+      price.push(Math.round((suburbs.price[i] * (perM2(code, y) / perM2("02", y))) / 1000) * 1000);
+      index.push(Math.round(perM2(code, y)));
+    }
+  });
+  return { price, index };
+}
+
 /* ---------- Income ---------- */
 const p105 = csv("dst-indkp105.csv");
 const p201 = csv("dst-indkp201.csv");
@@ -157,7 +201,7 @@ function areaIncome(dstName) {
 
 const areas = {};
 AREAS.forEach((a) => {
-  areas[a.key] = { ...areaPrices(a.dst), income: areaIncome(a.dst) };
+  areas[a.key] = { ...(a.fd ? municipalityPrices(a.fd) : areaPrices(a.dst)), income: areaIncome(a.dst) };
 });
 
 /* ---------- Write ---------- */
@@ -187,7 +231,8 @@ AREAS.forEach((a) => {
   js += `    ${a.key}: {
       // Average price of a one-family house sold that year, kr (null before 1970).
       price: ${arr(d.price)},
-      // House price index (follows the same house; DST EJ67, BIS before 1992).
+      // House price index (follows the same house; DST EJ67 or, for a municipality,
+      // Finans Danmark's kr per m²; BIS before 1992).
       index: ${arr(d.index)},
       // A couple's median income before tax, kr, by the age group of both partners.
       income: {
