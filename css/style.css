@@ -40,7 +40,6 @@
   --ease-move: cubic-bezier(0.2, 0, 0, 1);
 
   --sidebar-width: 264px;
-  --sidebar-collapsed: 76px;
 }
 
 :root[data-mode="dark"] {
@@ -169,10 +168,6 @@ input {
   min-height: 100dvh;
 }
 
-.app.is-collapsed {
-  grid-template-columns: var(--sidebar-collapsed) minmax(0, 1fr);
-}
-
 .sidebar {
   position: sticky;
   top: 0;
@@ -184,6 +179,11 @@ input {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* When the sidebar is taller than the window it scrolls; nothing in it gets squeezed. */
+.sidebar > * {
+  flex-shrink: 0;
 }
 
 .sidebar-head {
@@ -227,11 +227,6 @@ input {
   transform: scale(0.97);
 }
 
-.collapse-button .icon {
-  width: 18px;
-  height: 18px;
-}
-
 /* Search boxes: "Find a topic" and "Search countries" */
 .topic-search,
 .search-field {
@@ -269,14 +264,7 @@ input {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  flex: 1 0 auto; /* fills the sidebar, so the pre-made views can sit at the bottom */
-}
-
-/* "Pre-made": pinned to the bottom of the sidebar, with a thin line above. */
-.nav-group.is-premade {
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  flex: 1 0 auto; /* fills the sidebar, so View mode sits at the bottom */
 }
 
 .nav-group ul {
@@ -367,41 +355,6 @@ input {
   .topic-link:not([aria-current="page"]):hover {
     background: var(--surface-hover);
   }
-}
-
-/* Collapsed sidebar: icons only */
-.is-collapsed .sidebar {
-  padding-inline: 12px;
-}
-
-.is-collapsed .sidebar-head {
-  flex-direction: column;
-  padding-inline-start: 0;
-}
-
-.is-collapsed .collapse-button .icon {
-  transform: scaleX(-1);
-}
-
-.is-collapsed .brand-name,
-.is-collapsed .topic-text,
-.is-collapsed .nav-group-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.is-collapsed .topic-link {
-  grid-template-columns: 1fr;
-  justify-items: center;
-}
-
-.is-collapsed .nav-group + .nav-group {
-  border-top: 1px solid var(--border);
-  padding-top: 20px;
 }
 
 .content {
@@ -1645,9 +1598,8 @@ theme-switch:not(:defined) {
   }
 
   /* No highlight when nothing in the group is picked (or the picked topic is filtered out). */
-  /* (In the sidebar's categories: the open start page, or an open page in a
-     category whose pages are showing.) */
-  .topic-nav:not(:has(.cat-link[aria-current="page"], .nav-cat.is-open li:not([hidden]) > .topic-link[aria-current="page"]))::before,
+  /* (In the sidebar's categories: an open page in a category whose pages are showing.) */
+  .topic-nav:not(:has(.nav-cat.is-open li:not([hidden]) > .topic-link[aria-current="page"]))::before,
   .metric-tabs:not(:has(.tab[aria-pressed="true"]))::before,
   .segmented:not(:has(button[aria-pressed="true"]))::before {
     display: none;
@@ -5071,10 +5023,6 @@ h3,
 
 [data-palette="juice"] .export-wrap {
   margin-top: -4px;
-}
-
-[data-palette="juice"] .app.is-collapsed .export-wrap {
-  margin-right: 24px;
 }
 
 /* ---------- The download editor (js/export.js) ----------

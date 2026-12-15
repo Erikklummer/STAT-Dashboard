@@ -541,7 +541,7 @@ window.Dash = window.Dash || {};
       const intro = el("p", "ov-intro");
       intro.textContent = singlePage
         ? "Every tab of " + entries[0].label + " at a glance. Click a chart to open it."
-        : cards.length + " pages under " + head.label + ". Click a chart to open its page, or use the arrow beside " + head.label + " in the sidebar to jump straight to one.";
+        : cards.length + " pages under " + head.label + ". Click a chart to open its page, or pick one under " + head.label + " in the sidebar.";
       const grid = el("div", "ov-grid");
       cards.forEach((t, i) => grid.append(card(t, singlePage, family, opts)));
       root.append(intro, grid);

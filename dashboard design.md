@@ -201,7 +201,7 @@ There is no strict 4/8 grid; these are the values in use.
 | Thing | Value |
 | --- | --- |
 | Whole app max width | 1600px, centred (no max on ultrawide) |
-| Sidebar width | 260px open, 76px collapsed |
+| Sidebar width | 260px (no collapsed mode since Dec 2026) |
 | Settings column on chart pages | 272px |
 | Page padding (content) | 0 48px 48px 40px; 24px at ≤1100px |
 | Title block | 34px above the title, 18px under it before the rule |
@@ -232,11 +232,14 @@ There is no strict 4/8 grid; these are the values in use.
 **Sidebar.** A plain column of words on the page paper with a 1px rule on its
 right. Brand "STAT" in Roboto Mono 20px bold. The top level is a few
 **categories** (Economy, Population, Technology; Erik, Dec 2026), split by 1px
-rules. A category row is its **glyph (18px, `--muted`, darkens to `--text` in the
-category you're in)**, its name (15px, 500) and a small **chevron button** on the
-right (16px, points right when closed, turns down when open, 200ms). Clicking the
-name opens the category's **start page**; the chevron only folds its pages open
-or shut. The open category's pages fold out under it (240ms) on a 1px `--rule`
+rules. A category row is one button: its **glyph (18px, `--muted`, darkens to `--text` in the
+category you're in)**, its name (15px, 500) and a **chevron** on the right (16px,
+points right when closed, turns down when open, 200ms). Clicking the row only
+folds the category's list open or shut (one click, one job: NN/g, "Don't use
+split buttons for navigation"). Every category starts open; a closed one is
+remembered in the browser and opens again when you go to one of its pages. The
+list starts with **Overview** (the category's start page, in `--muted` until
+it's open), then the pages. The list folds out (240ms) on a 1px `--rule`
 line that starts under the middle of the glyph; a page is just its name (14px).
 The open page is **bold with a 2px green bar** (on the line for a page, left of
 the glyph for a start page). Going to another category opens it and folds the
@@ -505,7 +508,8 @@ the design.
 - No "Auto" theme option and no palette picker. **(Erik)**
 - No raw hex colours in component CSS. **(Erik)**
 - No flat, stretched charts (keep about 2:1 or taller). **(Erik)**
-- No icons next to page names in the wide sidebar; only the categories have glyphs. **(Erik, Dec 2026)**
+- No icons next to page names in the sidebar; only the categories have glyphs. **(Erik, Dec 2026)**
+- No icon-only collapsed sidebar, and no category name that is both a link and a fold button. Page names say what the page shows, not the source (e.g. "US wages and benefits", not "BLS"). **(Erik, Dec 2026, after NN/g's sidebar research)**
 - No rounded corners and no drop shadows on cards.
 - No second accent colour: green is the only "selected" colour.
 - No phone layout and no small-screen `max-width` breakpoints: the site is desktop only. **(Erik, Dec 2026)**
