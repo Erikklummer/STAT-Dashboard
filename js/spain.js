@@ -16,9 +16,8 @@
  *             (called again without animation when the window is resized)
  *   deck      the slide show itself: clicks, keys, transitions, progress
  *
- * To change a number: edit DATA. To add a slide: add an entry to SLIDES.
- * Colours come from the palette (css/themes.css): Spain is
- * always amber (--c2), rises are green (--up) and falls red (--down).
+ * Chapter buttons and contents are derived from SLIDES.
+ * The palette is scoped to the deck in css/spain-cartesian.css.
  * All motion is skipped when the computer asks for reduced motion.
  */
 window.Dash = window.Dash || {};
@@ -80,7 +79,7 @@ window.Dash = window.Dash || {};
     // 25–34-year-olds living with at least one parent, % (Eurostat ilc_lvps08, EU-SILC).
     homeYears: [2019, 2020, 2021, 2022, 2023, 2024, 2025],
     atHome: { ES: [46.4, 46.8, 46, 46.3, 45.7, 48.3, 50.2], DK: [4, 3.1, 4, 3.7, 3.4, 3.5, 3.9] },
-    // Age when half no longer live with their parents, 2025 (Eurostat yth_demo_030).
+    // Estimated average age of leaving the parental household, 2025 (Eurostat yth_demo_030).
     leaveHome: { ES: 30.2, DK: 21.8 },
 
     // Population change, Spain, 1960–2025 (Eurostat demo_gind): natural change (births − deaths)
@@ -148,7 +147,7 @@ window.Dash = window.Dash || {};
       { year: "1950", ratio: 10.94 },
       { year: "1970", ratio: 15.2 },
       { year: "2000", ratio: 24.1 },
-      { year: "2026", ratio: 32.6 },
+      { year: "2026", ratio: 32.6, projected: true },
       { year: "2050", ratio: 59.0, projected: true },
     ],
 
@@ -216,15 +215,11 @@ window.Dash = window.Dash || {};
     ],
   };
 
-  // The outline of mainland Spain and Mallorca (from js/data/world-shapes.js, Natural Earth), scaled up.
-  const SPAIN_PATH =
-    "M315,128L323,129L312,144L294,134L315,123ZM191,11L199,22L253,34L254,29L273,37L280,40L288,45L319,43L319,59L288,80L261,87L224,137L227,152L237,162L214,182L209,200L196,201L172,228L115,229L93,238L81,251L70,246L59,221L49,213L36,213L34,200L47,185L40,172L50,152L37,133L50,131L57,110L55,89L75,72L65,59L45,62L24,60L25,52L10,59L13,48L8,31L0,25L11,14L27,10L42,0L52,5L93,6L122,11L145,8L177,14Z";
-
   const SOURCES = [
-    ["Real BNP og BNP pr. indbygger", "Eurostat nama_10_gdp, namq_10_gdp, nama_10_pc; UK: ONS. 2026 er skøn ud fra 1.–3. kvartal."],
+    ["Realt BNP og BNP pr. indbygger", "Eurostat nama_10_gdp, namq_10_gdp, nama_10_pc; UK: ONS. 2026 er skøn ud fra 1.–3. kvartal."],
     ["Beskæftigelse", "Eurostat lfsi_emp_a og lfsi_emp_q (20–64 år); UK: ONS LF24 (16–64 år)."],
     ["Ungdomsarbejdsløshed", "Eurostat une_rt_m og une_rt_a, sæsonkorrigeret."],
-    ["Unge der bor hjemme", "Eurostat ilc_lvps08 (EU-SILC) og yth_demo_030. Brud i serien i 2021."],
+    ["Unge, der bor hjemme", "Eurostat ilc_lvps08 (EU-SILC) og yth_demo_030. Brud i serien i 2021."],
     ["Befolkningstilvækst", "Eurostat demo_gind (fødselsoverskud og nettoindvandring)."],
     ["Født i udlandet", "INE, Estadística Continua de Población, tabel 59588 (hele landet) og 59592 (provinser, 1. oktober 2026)."],
     ["Barcelona", "Ajuntament de Barcelona, Padró Municipal (1. januar 2019 og 2026). 2000: Oficina Municipal de Dades via Ara (20.9.2025)."],
@@ -349,23 +344,6 @@ window.Dash = window.Dash || {};
     requestAnimationFrame(tick);
   }
 
-  // Waits, then runs fn (only while the same slide is on screen).
-  function later(ms, fn) {
-    if (!live) return fn();
-    const job = { id: 0, cancel() { clearTimeout(this.id); fn(); } };
-    job.id = setTimeout(() => {
-      running = running.filter((j) => j !== job);
-      // The slide is still animating, so what fn draws animates too.
-      live = true;
-      try {
-        fn();
-      } finally {
-        live = false;
-      }
-    }, ms);
-    running.push(job);
-  }
-
   function stopAll() {
     const list = running;
     running = [];
@@ -384,7 +362,7 @@ window.Dash = window.Dash || {};
   // An SVG the size of `box`, with room around the plot for labels.
   function frame(box, pad) {
     const W = Math.max(120, Math.round(box.clientWidth));
-    const H = Math.max(80, Math.round(box.clientHeight));
+    const H = Math.max(40, Math.round(box.clientHeight));
     const svg = s("svg", { class: "sp-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
     box.replaceChildren(svg);
     const p = Object.assign({ l: 44, r: 16, t: 16, b: 30 }, pad);
@@ -501,103 +479,75 @@ window.Dash = window.Dash || {};
     return { el, run: () => countTo(num, value, { d: o.d, suffix: o.suffix, prefix: o.prefix || "", from: o.from || 0, delay: o.delay, duration: o.duration || 1500 }) };
   }
 
-  // A small rounded chip like "▲ 4,9 pp".
+  // Change in percentage points.
   const chip = (text, kind) => h("span", { class: "sp-chip sp-chip--" + (kind || "up") }, text);
 
   /* =====================================================================
    * SLIDES
    * ===================================================================== */
 
-  // ---------- Title ----------
+  // ---------- Cover and chapter contents ----------
+  function arrow() {
+    return s("svg", { width: 20, height: 20, viewBox: "0 0 24 24", "aria-hidden": "true" },
+      s("path", { d: "M3 12h17m-7-7 7 7-7 7", stroke: "currentColor", "stroke-width": 1.7, fill: "none" }));
+  }
+
   function titleSlide() {
-    const map = h("div", { class: "sp-title-map" });
-    const letters = "Spanien".split("").map((ch, i) => h("span", { class: "sp-letter", style: { "--i": i } }, ch));
-    const el = h(
-      "section",
-      { class: "sp-slide sp-slide--title" },
-      h(
-        "div",
-        { class: "sp-title-text" },
-        // Only the name: Spain's flag colours under it, and a small mouse that says "click".
-        h("h2", { class: "sp-hero" }, letters),
-        h("span", { class: "sp-flag-rule sp-a", style: { "--d": 7 }, "aria-hidden": "true" }),
-        h("span", { class: "sp-mouse sp-title-mouse sp-a", style: { "--d": 9 }, "aria-hidden": "true" }),
+    const el = h("section", { class: "sp-slide sp-slide--title" },
+      h("div", { class: "sp-title-text" },
+        h("p", { class: "sp-kicker" }, "Økonomi · November 2026"),
+        h("h2", { class: "sp-hero" }, "Spanien"),
+        h("p", { class: "sp-question" }, "Hvem får glæde af væksten?"),
+        h("p", { class: "sp-intro" }, "Spaniens økonomi vokser hurtigere end EU’s. Alligevel bor halvdelen af de 25–34-årige stadig hos deres forældre."),
+        h("button", { type: "button", class: "sp-open", onclick: next }, "Start præsentationen", arrow()),
       ),
-      map,
+      h("img", { class: "sp-cover", src: "media/spain/madrid.webp", alt: "Illustration af Gran Vía i Madrid" }),
     );
-    return { el, draw: (anim) => drawDotMap(map, anim) };
+    return { el, draw() {} };
   }
 
-  // Spain as dots, coloured like the flag (red, yellow, red), waving gently.
-  function drawDotMap(box, anim) {
-    const W = 330, H = 260, step = 9;
-    const svg = s("svg", { class: "sp-dotmap", viewBox: `-6 -6 ${W + 12} ${H + 12}`, "aria-hidden": "true" });
-    box.replaceChildren(svg);
-    const ctx = document.createElement("canvas").getContext("2d");
-    const shape = new Path2D(SPAIN_PATH);
-    const dots = [];
-    for (let y = 2; y < H; y += step) {
-      for (let x = 2; x < W; x += step) {
-        if (ctx.isPointInPath(shape, x, y)) dots.push([x, y]);
-      }
-    }
-    // The flag's stripes: a quarter red, a half yellow, a quarter red (of the shape's height).
-    const ys = dots.map((d) => d[1]);
-    const top = Math.min(...ys), bottom = Math.max(...ys);
-    dots.forEach(([x, y], i) => {
-      const t = (y - top) / (bottom - top || 1);
-      const cls = t < 0.25 || t > 0.75 ? "sp-dot sp-dot--red" : "sp-dot sp-dot--gold";
-      const c = s("circle", { cx: x, cy: y, r: 3.1, class: cls, style: { "--w": (x / W).toFixed(2) } });
-      svg.append(c);
-      play(c, [{ opacity: 0, transform: "scale(0.2)" }, { opacity: 1, transform: "scale(1)" }], {
-        duration: 700,
-        delay: 200 + Math.random() * 900 + (x / W) * 500,
-        easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
-      });
-    });
-    // Madrid
-    const madrid = s("g", { class: "sp-madrid" }, s("circle", { cx: 160, cy: 118, r: 6 }), s("circle", { cx: 160, cy: 118, r: 6, class: "sp-pulse" }));
-    svg.append(madrid);
-    play(madrid, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 1500 });
-    box.classList.toggle("is-waving", !reduced());
-  }
-
-  // ---------- Act cards ----------
-  function actSlide(n, title, sub) {
-    const el = h(
-      "section",
-      { class: "sp-slide sp-slide--act" },
-      h("span", { class: "sp-act-ghost", "aria-hidden": "true" }, String(n).padStart(2, "0")),
-      h(
-        "div",
-        { class: "sp-act-inner" },
-        rise("p", "sp-act-num", 0, "Del " + n),
-        h("span", { class: "sp-act-rule sp-a", style: { "--d": 1 } }),
-        rise("h2", "sp-act-title", 2, title),
-        rise("p", "sp-act-sub", 4, sub),
-      ),
-    );
-    return { el, draw() {}, act: true };
+  function chapter(label, title, sub) {
+    return {
+      label, chapter: true,
+      build() {
+        const number = chapters.findIndex(c => c.start === index) + 1;
+        const end = chapters[number]?.start ?? SLIDES.length;
+        const links = SLIDES.slice(index + 1, end).map((slide, i) => {
+          const page = index + i + 1;
+          return h("button", { type: "button", onclick: () => go(page) },
+            h("span", { class: "sp-page" }, String(page + 1).padStart(2, "0")), slide.label, arrow());
+        });
+        const el = h("section", { class: "sp-slide sp-slide--act" },
+          h("div", { class: "sp-act-inner" },
+            rise("p", "sp-kicker", 0, "Del " + number + " af " + chapters.length + " · " + label),
+            rise("h2", "sp-act-title", 1, title),
+            rise("p", "sp-act-sub", 2, sub),
+          ),
+          h("nav", { class: "sp-contents", "aria-label": "Gå direkte til et emne" }, links),
+        );
+        return { el, draw() {} };
+      },
+    };
   }
 
   // ---------- 1. GDP bar race ----------
   function gdpRaceSlide() {
     const year = h("span", { class: "sp-race-year" }, "2019");
     const o = {
-      kicker: "Real BNP · vækst siden 2019",
-      title: "Spaniens økonomi er vokset 12,9 % siden 2019",
-      sub: "Det er mere end EU-gennemsnittet og langt mere end Tyskland og Frankrig. Kun Danmark er vokset mere af landene her.",
+      kicker: "Realt BNP · 2019–2026 · skøn for 2026",
+      title: "Spaniens BNP er vokset knap 13 % siden 2019",
+      sub: "Fra 2019 til 2026 skønnes Spaniens BNP at stige med 12,9 % mod 9,0 % i EU. Kun Danmark ligger højere blandt de viste lande.",
       source: "Eurostat (nama_10_gdp, namq_10_gdp); UK: ONS. 2026* er et skøn ud fra 1.–3. kvartal.",
       draw: (box) => drawRace(box, year),
     };
     const slide = chartSlide(o);
-    slide.el.querySelector(".sp-body").prepend(h("div", { class: "sp-race-year-wrap sp-a", style: { "--d": 3 } }, year));
+    slide.el.querySelector(".sp-kicker").append(year);
     return slide;
   }
 
   function drawRace(box, yearEl) {
     const codes = COUNTRIES.map((c) => c.code);
-    const rowH = Math.max(30, Math.min(52, (box.clientHeight - 10) / codes.length));
+    const rowH = Math.min(68, (box.clientHeight - 10) / codes.length);
     const list = h("div", { class: "sp-race", style: { height: rowH * codes.length + "px" } });
     box.replaceChildren(list);
     const min = -12, max = 21;
@@ -640,17 +590,17 @@ window.Dash = window.Dash || {};
       const y = years[Math.min(years.length - 1, Math.round(t))];
       yearEl.textContent = y === 2026 ? "2026*" : String(y);
     };
-    tween(4200, (p) => show(p * (years.length - 1)), 700, (t) => t);
+    tween(3000, (p) => show(p * (years.length - 1)), 250);
   }
 
   // ---------- 2. Employment ----------
   function employmentSlide() {
     const stat = bigStat(72.9, { suffix: " %", from: 68, label: "af de 20–64-årige spaniere er i job", order: 3 });
-    const aside = h("div", { class: "sp-aside" }, stat.el, h("div", { class: "sp-a", style: { "--d": 4 } }, chip("▲ 4,9 procentpoint siden 2019"), " ", h("span", { class: "sp-note" }, "Den største stigning af landene. Men EU-gennemsnittet er 76,4 %.")));
+    const aside = h("div", { class: "sp-aside" }, stat.el, h("div", { class: "sp-a", style: { "--d": 4 } }, chip("▲ +4,9 procentpoint siden 2019"), " ", h("span", { class: "sp-note" }, "Spanien har den største stigning i sammenligningen, men ligger stadig under EU’s 76,4 %.")));
     const slide = chartSlide({
       kicker: "Beskæftigelse · 20–64-årige",
-      title: "Flere spaniere i arbejde end nogensinde",
-      sub: "Arbejdsløsheden falder, og andelen af spaniere i job er steget mere end i noget af de andre lande.",
+      title: "Flere spaniere er kommet i arbejde",
+      sub: "I 2019 havde 68 % af de 20–64-årige et job. I første halvår af 2026 var andelen steget til 72,9 %.",
       source: "Eurostat (lfsi_emp_a, lfsi_emp_q); UK: ONS (16–64 år). 2026* = gennemsnit af 1. og 2. kvartal.",
       aside,
       draw: (box) => {
@@ -662,7 +612,7 @@ window.Dash = window.Dash || {};
   }
 
   function drawSlope(box) {
-    const f = frame(box, { l: 18, r: 132, t: 26, b: 34 });
+    const f = frame(box, { l: 18, r: 150, t: 26, b: 34 });
     const y = linear(60, 84, f.b, f.t);
     const x0 = f.l + 30, x1 = f.r - 10;
     f.svg.append(
@@ -688,7 +638,7 @@ window.Dash = window.Dash || {};
     });
     spread(labels, 17, f.t, f.b);
     labels.forEach((l, i) => {
-      const t = s("text", { x: x1 + 12, y: l.y, class: "sp-end" + (l.spain ? " is-spain" : ""), "dominant-baseline": "middle" }, nameOf(l.code) + " " + nf(l.v, 1));
+      const t = s("text", { x: x1 + 12, y: l.y, class: "sp-end" + (l.spain ? " is-spain" : ""), "dominant-baseline": "middle" }, nameOf(l.code) + " " + nf(l.v, 1) + " %");
       f.svg.append(t);
       play(t, [{ opacity: 0, transform: "translateX(-8px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: 1400 + i * 60 });
     });
@@ -697,37 +647,17 @@ window.Dash = window.Dash || {};
   // ---------- 3. GDP per person ----------
   // Two dots per country: growth of the whole economy (ring) and per person (dot).
   // The line between them is what population change did to each person's share.
-  // First click shows Spain alone; the next click brings in the rest of Europe.
   function perCapitaSlide() {
-    const st = { all: false, reveal: false };
-    const slide = chartSlide({
-      kicker: "Real BNP · vækst 2019–2026*",
-      title: "Men pr. indbygger er Spanien ikke vokset mere end resten af EU",
-      sub: "Befolkningen voksede med 2,7 mio. mennesker. Deler man væksten ud på flere, er den kun 6,7 % pr. person – under EU-gennemsnittet.",
+    return chartSlide({
+      kicker: "Realt BNP · vækst 2019–2026*",
+      title: "Pr. indbygger ligger Spanien lige under EU",
+      sub: "Spanien har fået 2,7 mio. flere indbyggere. Fordelt på den større befolkning bliver væksten på 12,9 % til 6,7 % pr. person. I EU er den 7,2 %.",
       source: "Eurostat (nama_10_gdp, nama_10_pc, demo_gind); UK: ONS. 2026* er et skøn.",
-      draw: (box) => drawPerCapita(box, st),
+      draw: drawPerCapita,
     });
-    slide.step = () => {
-      if (st.all) return false;
-      stopAll();
-      st.all = true;
-      st.reveal = true;
-      live = !reduced();
-      try {
-        slide.draw();
-      } finally {
-        live = false;
-        st.reveal = false;
-      }
-      return true;
-    };
-    return slide;
   }
 
-  function drawPerCapita(box, st) {
-    // When the other countries arrive, everything already on screen is drawn still.
-    const animateAll = live;
-    if (st.reveal) live = false;
+  function drawPerCapita(box) {
     const small = box.clientWidth < 560;
     const f = frame(box, { l: small ? 92 : 130, r: small ? 62 : 214, t: 40, b: 26 });
     const rows = COUNTRIES.map((c) => ({
@@ -766,13 +696,7 @@ window.Dash = window.Dash || {};
     }
     play(legend, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 200 });
 
-    const order = rows.map((r, i) => [r, i]);
-    const spainFirst = order.filter(([r]) => r.code === "ES").concat(st.all ? order.filter(([r]) => r.code !== "ES") : []);
-    let k = 0;
-    spainFirst.forEach(([r, i]) => {
-      // Spain draws first; the others (on the second click) animate in after it.
-      if (r.code !== "ES" && st.reveal) live = animateAll;
-      const seq = r.code === "ES" ? 0 : st.reveal ? k++ : i;
+    rows.forEach((r, i) => {
       const y = yOf(i);
       const es = r.code === "ES" ? " is-spain" : "";
       const down = r.per < r.total;
@@ -787,38 +711,24 @@ window.Dash = window.Dash || {};
       g.append(...[line, ring, dot, small ? null : v1, v2].filter(Boolean));
       f.svg.append(g);
 
-      const t0 = (st.reveal ? 0 : 300) + seq * 90;
+      const t0 = 150 + i * 70;
       play(g, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: t0 });
       play(ring, [{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 500, delay: t0 + 150, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" });
       countTo(v1, r.total, { d: 1, prefix: "+", suffix: " %", delay: t0, duration: 900 });
       // Then each dot travels from the whole economy to "per person", drawing its line.
-      const t1 = (st.reveal ? 700 : 1500) + seq * 120;
+      const t1 = t0 + 500;
       drawLine(line, { delay: t1, duration: 900, easing: EASE });
       play(dot, [{ transform: `translateX(${(x(r.total) - x(r.per)).toFixed(1)}px)`, opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: "none", opacity: 1 }], { duration: 900, delay: t1 });
       countTo(v2, r.per, { from: r.total, d: 1, prefix: "+", suffix: " %", delay: t1, duration: 900 });
       play(v2, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: t1 });
 
-      // Spain: name the gap.
-      if (es) {
-        const mid = (x(r.total) + x(r.per)) / 2;
-        const note = s("text", { x: mid, y: y - 15, class: "sp-db-note", "text-anchor": "middle" }, "−" + nf(r.total - r.per, 1) + " point");
-        f.svg.append(note);
-        play(note, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: t1 + 900 });
-      }
     });
-    if (!st.all) {
-      // A quiet prompt for the next click.
-      const prompt = s("text", { x: f.r, y: f.b - 10, class: "sp-db-prompt", "text-anchor": "end" }, small ? "Klik: se resten af Europa →" : "Klik for at sammenligne med resten af Europa →");
-      f.svg.append(prompt);
-      play(prompt, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 2800 });
-    }
-    live = animateAll;
   }
 
   // ---------- 4. Youth unemployment ----------
   function youthSlide() {
     const stat = bigStat(2.2, { suffix: "×", from: 1, label: "så høj ledighed blandt unge som blandt alle", order: 3 });
-    const compare = h("div", { class: "sp-mini sp-a", style: { "--d": 4 } }, h("p", { class: "sp-mini-title" }, "Unge ledige 2026 (jan.–sep.)"));
+    const compare = h("div", { class: "sp-mini sp-a", style: { "--d": 4 } }, h("p", { class: "sp-mini-title" }, "Ungdomsledighed · gns. januar–september 2026"));
     const codes = ["ES", "FR", "IT", "EU", "DK", "DE"];
     codes.forEach((code) => {
       const v = DATA.youth2026[code];
@@ -835,8 +745,8 @@ window.Dash = window.Dash || {};
     const aside = h("div", { class: "sp-aside" }, stat.el, compare);
     return chartSlide({
       kicker: "Arbejdsløshed · Spanien · månedlige tal",
-      title: "Næsten hver fjerde unge spanier er arbejdsløs",
-      sub: "22,8 % af de unge under 25 år på arbejdsmarkedet er ledige. Gabet til resten er skrumpet siden corona, men de unge er stadig over dobbelt så hårdt ramt.",
+      title: "Ungdomsledigheden er faldet til 22,8 %",
+      sub: "I september 2026 var 22,8 % af de unge under 25 år på arbejdsmarkedet ledige. For hele arbejdsstyrken var tallet 10,3 %.",
       source: "Eurostat (une_rt_m), sæsonkorrigeret. Unge = under 25 år, alle = 15–74 år.",
       aside,
       draw: (box) => {
@@ -854,7 +764,7 @@ window.Dash = window.Dash || {};
     const y = linear(0, 45, f.b, f.t);
     yGrid(f, [0, 10, 20, 30, 40], y, (v) => v + " %");
     const years = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
-    xLabels(f, years.filter((yy, i) => !f.small || i % 2 === 0), (yy) => x((yy - 2019) * 12), String);
+    xLabels(f, years, (yy) => x((yy - 2019) * 12), String);
     const young = DATA.youth.map((v, i) => [x(i), y(v)]);
     const all = DATA.allUnemp.map((v, i) => [x(i), y(v)]);
     const gap = s("path", { d: pathOf(young) + pathOf(all.slice().reverse()).replace(/^M/, "L") + "Z", class: "sp-gap" });
@@ -867,7 +777,7 @@ window.Dash = window.Dash || {};
     drawLine(l2, { delay: 300 });
     // Corona peak
     const peak = DATA.youth.indexOf(Math.max(...DATA.youth));
-    const note = s("g", { class: "sp-note-g" }, s("circle", { cx: x(peak), cy: y(DATA.youth[peak]), r: 4 }), s("text", { x: x(peak) + 8, y: y(DATA.youth[peak]) - 8 }, "Corona-toppen 41,9 %"));
+    const note = s("g", { class: "sp-note-g" }, s("circle", { cx: x(peak), cy: y(DATA.youth[peak]), r: 4 }), s("text", { x: x(peak) + 8, y: y(DATA.youth[peak]) - 8 }, "Toppen i 2020 · 41,9 %"));
     f.svg.append(note);
     play(note, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 1300 });
     const ends = [
@@ -887,16 +797,16 @@ window.Dash = window.Dash || {};
     const ages = h(
       "div",
       { class: "sp-ages sp-a", style: { "--d": 5 } },
-      h("p", { class: "sp-mini-title" }, "Alder, når halvdelen er flyttet hjemmefra (2025)"),
+      h("p", { class: "sp-mini-title" }, "Gennemsnitlig alder ved fraflytning i 2025"),
       h("div", { class: "sp-ages-row" }, h("div", { class: "sp-age is-spain" }, h("b", { "data-n": DATA.leaveHome.ES }), h("span", null, "år i Spanien")), h("div", { class: "sp-age" }, h("b", { "data-n": DATA.leaveHome.DK }), h("span", null, "år i Danmark"))),
     );
     const el = h(
       "section",
       { class: "sp-slide sp-slide--chart" },
       head({
-        kicker: "Unge der bor hjemme · 25–34-årige",
-        title: "Halvdelen af de 25–34-årige spaniere bor stadig hos deres forældre",
-        sub: "I Danmark er det 4 %. Og i Spanien bliver det ikke bedre: andelen er steget fra 46 % i 2019 til 50 % i 2025.",
+        kicker: "Unge, der bor hjemme · 25–34-årige",
+        title: "Hver anden bor stadig hos sine forældre",
+        sub: "I Spanien steg andelen af hjemmeboende 25–34-årige fra 46 % i 2019 til 50 % i 2025. I Danmark var den 4 % i begge år.",
       }),
       h("div", { class: "sp-body sp-body--home" }, rowsEl, ages),
       source("Eurostat (ilc_lvps08, EU-SILC; yth_demo_030). Eurostat har brud i serien i 2021."),
@@ -925,8 +835,8 @@ window.Dash = window.Dash || {};
   function populationSlide() {
     return chartSlide({
       kicker: "Befolkningstilvækst · Spanien · 1960–2025 · tusinder om året",
-      title: "Siden 2017 er der døde flere spaniere, end der er født",
-      sub: "Al vækst i befolkningen kommer nu udefra: over 580.000 flere er flyttet til end fra Spanien hvert år siden 2022.",
+      title: "Indvandring driver befolkningsvæksten",
+      sub: "Siden 2017 er flere døde, end der er født i Spanien. Hvert år fra 2022 til 2025 flyttede over 580.000 flere til landet end fra det.",
       source: "Eurostat (demo_gind). Nettoindvandring inkl. Eurostats statistiske justering.",
       cls: "sp-slide--wide",
       draw: drawPopulation,
@@ -981,8 +891,8 @@ window.Dash = window.Dash || {};
     const notes = [
       { i: 4, v: 560000, text: "Babyboom" },
       { i: 47, v: 950000, text: "Indvandringsboom" },
-      { i: 53, v: -420000, text: "Finanskrise: flere rejser ud", below: true },
-      { i: 65, v: 950000, text: "Rekordindvandring" },
+      { i: 53, v: -420000, text: "Flere rejser ud end ind", below: true },
+      { i: 65, v: 950000, text: "Ny stigning fra 2022" },
     ];
     notes.forEach((nn, k) => {
       // Narrow charts only have room for the two biggest moments.
@@ -1030,8 +940,8 @@ window.Dash = window.Dash || {};
       { class: "sp-slide sp-slide--chart" },
       head({
         kicker: "Født i udlandet · andel af befolkningen",
-        title: "Hver femte indbygger i Spanien er nu født i udlandet",
-        sub: "Fra 2,3 mio. i 2002 til 10,4 mio. i 2026 – 1,7 gange hele Danmarks befolkning. Flest bor ved Middelhavet, i Madrid og på øerne. Færrest i Andalusiens indland og Extremadura.",
+        title: "Hver femte i Spanien er født i udlandet",
+        sub: "Antallet steg fra 2,3 mio. i 2002 til 10,4 mio. i oktober 2026. Andelen er særlig høj ved Middelhavet, i Madrid og på øerne.",
       }),
       h("div", { class: "sp-body sp-body--fb" }, grid, panel, mapCol),
       source("INE, Estadística Continua de Población (tabel 59588), 1. januar hvert år. 2026: 1. oktober (foreløbigt). Provinser: INE tabel 59592, 1. oktober 2026."),
@@ -1061,7 +971,7 @@ window.Dash = window.Dash || {};
         const filled = Math.round(share);
         fillOrder.forEach((c, j) => c.classList.toggle("is-on", j < filled));
       };
-      tween(5200, show, 900, (t) => t);
+      tween(2400, show, 300);
       drawSpark(spark);
       drawFbMap(mapBox);
     };
@@ -1093,7 +1003,7 @@ window.Dash = window.Dash || {};
     shapes
       .slice()
       .sort((a, b) => a.share - b.share)
-      .forEach((sh, i) => play(sh.node, [{ fillOpacity: 0 }, { fillOpacity: 1 }], { duration: 500, delay: 1300 + i * 75, easing: "ease-out" }));
+      .forEach((sh, i) => play(sh.node, [{ fillOpacity: 0 }, { fillOpacity: 1 }], { duration: 500, delay: 350 + i * 32, easing: "ease-out" }));
     // Name the highest and the lowest.
     const named = ["Alicante", "Balearerne", "Madrid", "Barcelona", "Córdoba"];
     const notes = s("g", { class: "sp-map-labels" });
@@ -1106,20 +1016,20 @@ window.Dash = window.Dash || {};
         const cy = b.y + b.height / 2 + (sh.p[0] === "Balearerne" ? 44 : 0);
         const t = s("text", { x: cx, y: cy, "text-anchor": "middle" }, s("tspan", { x: cx, dy: "-0.2em" }, sh.p[0]), s("tspan", { x: cx, dy: "1.15em", class: "is-num" }, nf(sh.share, 1) + " %"));
         notes.append(t);
-        play(t, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: 5600 + i * 120 });
+        play(t, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: 2300 + i * 120 });
       });
   }
 
   // ---------- 7b. Barcelona: born abroad, 2000 / 2019 / 2026 ----------
-  // One circle per year: grey is the whole city, purple the people born abroad
-  // (areas to scale), so the purple share of the circle is the share of the city.
+  // One circle per year: grey is the whole city, teal the people born abroad
+  // (areas to scale), so the teal share of the circle is the share of the city.
   function barcelonaSlide() {
     const b = DATA.barcelona;
     const times = Math.round((b[2].born / b[0].born) * 10) / 10;
     return chartSlide({
       kicker: "Barcelona by · født i udlandet · 2000, 2019 og 2026",
-      title: "I Barcelona er mere end hver tredje nu født i udlandet",
-      sub: `I 2000 boede der ${nf(Math.round(b[0].born / 1000), 0)}.000 mennesker født i udlandet i Barcelona – omkring hver 20. indbygger. I 2019 var det ${nf(Math.round(b[1].born / 1000), 0)}.000, og i dag er det ${nf(Math.round(b[2].born / 1000), 0)}.000: ${nf(times, 1)} gange så mange.`,
+      title: "Over hver tredje i Barcelona er født i udlandet",
+      sub: `I 2000 var omkring 5 % af byens indbyggere født i udlandet. I 2026 var andelen 36,2 %. Det svarer til ${nf(times, 1)} gange så mange personer som i 2000.`,
       source: "Ajuntament de Barcelona, Padró Municipal: 1. januar 2019 (pressemeddelelse 14.7.2019) og 1. januar 2026 (Oficina Municipal de Dades). 2000: Oficina Municipal de Dades via avisen Ara (20.9.2025), andel ca. 5 %.",
       draw: drawBarcelona,
     });
@@ -1181,7 +1091,7 @@ window.Dash = window.Dash || {};
   }
 
   function drawSpark(box) {
-    const f = frame(box, { l: 4, r: 30, t: 10, b: 18 });
+    const f = frame(box, { l: 4, r: 6, t: 8, b: 18 });
     const fb = DATA.foreignBorn;
     const x = linear(2002, 2026.75, f.l, f.r);
     const y = linear(0, 22, f.b, f.t);
@@ -1189,12 +1099,12 @@ window.Dash = window.Dash || {};
     const area = s("path", { d: pathOf(pts) + `L${pts[pts.length - 1][0]},${f.b}L${pts[0][0]},${f.b}Z`, class: "sp-spark-area" });
     const line = s("path", { d: pathOf(pts), class: "sp-spark-line" });
     f.svg.append(area, line, s("text", { x: f.l, y: f.b + 14, class: "sp-tick" }, "2002"), s("text", { x: f.r, y: f.b + 14, class: "sp-tick", "text-anchor": "end" }, "2026"));
-    drawLine(line, { delay: 900, duration: 5200, easing: "linear" });
-    play(area, [{ opacity: 0 }, { opacity: 1 }], { duration: 800, delay: 5600 });
+    drawLine(line, { delay: 300, duration: 2400, easing: "linear" });
+    play(area, [{ opacity: 0 }, { opacity: 1 }], { duration: 800, delay: 2300 });
   }
 
   // ---------- 8. New residents vs new homes ----------
-  // Two running totals that pull apart year by year; the space between them is the shortfall.
+  // Running totals for population growth and new homes.
   function homesSlide() {
     const people = sum(DATA.popGrowth), homes = sum(DATA.homesBuilt);
     return chartSlide({
@@ -1285,8 +1195,8 @@ window.Dash = window.Dash || {};
   function pricesSlide() {
     return chartSlide({
       kicker: "Boligpriser · indeks 2019 = 100",
-      title: "Boligpriserne er steget 45 % siden 2019",
-      sub: "Mere end i EU og alle de store lande. Og 2025 var det største hop: +12,7 % på bare ét år.",
+      title: "Boligpriserne steg 45 % fra 2019 til 2025",
+      sub: "I EU steg boligpriserne med 34 % i samme periode. Alene i 2025 steg de spanske priser med 12,7 %.",
       source: "Eurostat (prc_hpi_a), alle boliger. Omregnet så 2019 = 100.",
       draw: (box) => {
         const order = ["IT", "FR", "DE", "DK", "EU", "ES"];
@@ -1306,7 +1216,7 @@ window.Dash = window.Dash || {};
     });
   }
 
-  // Lines over years, one per country; Spain amber and thick, EU blue, the rest grey.
+  // Spain has the strongest line. The EU comparison is dashed.
   function drawLines(box, o) {
     const f = frame(box, { l: 40, r: f0(box) < 520 ? 104 : 140, t: 18, b: 30 });
     const x = linear(o.years[0], o.years[o.years.length - 1], f.l, f.r);
@@ -1339,8 +1249,8 @@ window.Dash = window.Dash || {};
   function pensionSlide() {
     return chartSlide({
       kicker: "Offentlige udgifter til pensioner · % af BNP",
-      title: "Pensionerne koster 13 % af BNP i dag – og 17 % i 2050",
-      sub: "I 2000 var det 9 %. Til sammenligning ventes pensionerne i EU at koste 11 % af BNP i 2050.",
+      title: "Pensioner kan koste 17 % af BNP i 2050",
+      sub: "Spanien brugte 9,4 % af BNP på pensioner i 2000 og 13,2 % i 2024. I 2050 ventes andelen at nå 17,3 % i Spanien mod 10,9 % i EU.",
       source: "Faktiske tal: Eurostat (spr_exp_pens, alle pensioner). 2030 og 2050: Europa-Kommissionen, 2024 Ageing Report, via OECD Pensions at a Glance 2025. De to måler lidt forskelligt (Ageing Report: 13,6 % i 2023–24).",
       draw: drawPensions,
     });
@@ -1382,9 +1292,9 @@ window.Dash = window.Dash || {};
       "section",
       { class: "sp-slide sp-slide--chart" },
       head({
-        kicker: "Personer i arbejdsalderen (15–64 år) pr. person over 65",
-        title: "I 1950 var der 9 i arbejdsalderen pr. ældre. I 2050 er der under 2",
-        sub: "Der bliver færre til at betale for hver pensionist – og efter 2050 vender det ikke: i 2100 ventes tallet stadig at være 1,6.",
+        kicker: "Antal 15–64-årige pr. person på 65 år eller derover",
+        title: "Færre i arbejdsalderen for hver ældre",
+        sub: "I 1950 var der ni i arbejdsalderen for hver person på 65 år eller derover. I 2050 ventes der at være færre end to.",
       }),
       h("div", { class: "sp-body" }, rows),
       source("1950: FN, World Population Prospects 2024 (via Our World in Data). 1970 og 2000: Eurostat (demo_pjanind). 2026 og 2050: Eurostats befolkningsfremskrivning EUROPOP2023 (proj_23ndbi)."),
@@ -1408,7 +1318,7 @@ window.Dash = window.Dash || {};
         play(row, [{ opacity: 0, transform: "translateX(-14px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay });
         countTo(num, per, { d: 1, from: 0, delay, duration: 900 });
       });
-      rows.append(h("p", { class: "sp-note" }, "* Fremskrivning. Hver lille figur er en person i arbejdsalderen, figuren med stok en person over 65."));
+      rows.append(h("p", { class: "sp-note" }, "* Fremskrivning. Hver lille figur er en person i arbejdsalderen, figuren med stok en person på mindst 65 år."));
     };
     return { el, draw };
   }
@@ -1417,8 +1327,8 @@ window.Dash = window.Dash || {};
   function budgetSlide() {
     return chartSlide({
       kicker: "Offentlige udgifter efter formål · 2024 · andel af alle udgifter",
-      title: "Næsten hver fjerde offentlige euro går til alderdom",
-      sub: "22,8 % går til ældre – mest pensioner. Det er mere end uddannelse, transport, politi, forsvar og boliger tilsammen.",
+      title: "Næsten hver fjerde offentlige euro går til ældre",
+      sub: "Udgifter til ældre, især pensioner, udgør 22,8 % af budgettet. Det er mere end uddannelse, transport, politi, forsvar og boliger tilsammen.",
       source: "Eurostat (gov_10a_exp, COFOG). Alderdom = udgifter til ældre (GF1002).",
       draw: drawBudget,
     });
@@ -1464,8 +1374,8 @@ window.Dash = window.Dash || {};
   function budgetTimeSlide() {
     return chartSlide({
       kicker: "Andel af de offentlige udgifter · 1995–2024",
-      title: "Siden finanskrisen er pensionerne løbet fra alt det andet",
-      sub: "Alderdom er gået fra 15 % til 23 % af udgifterne. Uddannelse, transport, politi, forsvar og boliger tilsammen er faldet fra 26 % til 19 %.",
+      title: "Udgifter til ældre overhalede fem andre områder",
+      sub: "Fra 1995 til 2024 steg de ældres andel af budgettet fra 15 % til 22,8 %. Uddannelse, transport, politi, forsvar og boliger faldt tilsammen fra 25,6 % til 18,5 %.",
       source: "Eurostat (gov_10a_exp, COFOG). Idé fra John Burn-Murdochs graf i Financial Times.",
       cls: "sp-slide--wide",
       draw: drawBudgetTime,
@@ -1473,51 +1383,41 @@ window.Dash = window.Dash || {};
   }
 
   function drawBudgetTime(box) {
-    const f = frame(box, { l: 40, r: f0(box) < 520 ? 12 : 150, t: 18, b: 30 });
+    const f = frame(box, { l: 40, r: 168, t: 18, b: 30 });
     const n = DATA.cofog.old.length;
     const x = linear(0, n - 1, f.l, f.r);
     const y = linear(0, 30, f.b, f.t);
     yGrid(f, [0, 10, 20, 30], y, (v) => v + " %");
     xLabels(f, [1995, 2000, 2005, 2010, 2015, 2020, 2024], (yy) => x(yy - DATA.cofogStart), String);
     const keys = ["edu", "transport", "police", "defence", "housing"];
-    const names = { edu: "Uddannelse", transport: "Transport", police: "Politi", defence: "Forsvar", housing: "Boliger" };
-    let base = new Array(n).fill(0);
-    keys.forEach((k, j) => {
-      const vals = DATA.cofog[k];
-      const top = base.map((b, i) => b + vals[i]);
-      const d = pathOf(top.map((v, i) => [x(i), y(v)])) + pathOf(base.map((v, i) => [x(i), y(v)]).reverse()).replace(/^M/, "L") + "Z";
-      const area = s("path", { d, class: "sp-area " + CAT_CLASS[k] });
-      f.svg.append(area);
-      play(area, [{ opacity: 0, transform: "translateY(20px)" }, { opacity: 1, transform: "none" }], { duration: 700, delay: 200 + j * 140 });
-      if (!f.small) {
-        const mid = (base[n - 1] + top[n - 1]) / 2;
-        const t = s("text", { x: f.r + 8, y: y(mid), class: "sp-area-label", "dominant-baseline": "middle" }, names[k]);
-        f.svg.append(t);
-        play(t, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 400 + j * 140 });
-      }
-      base = top;
+    // The breakdown is on the previous slide. Compare the two totals here.
+    const combined = DATA.cofog.old.map((_, i) => sum(keys.map(k => DATA.cofog[k][i])));
+    const lines = [
+      { values: combined, label: "De fem områder", cls: "is-work" },
+      { values: DATA.cofog.old, label: "Ældre", cls: "is-old" },
+    ];
+    lines.forEach(({ values, label, cls }, i) => {
+      const line = s("path", { d: pathOf(values.map((v, j) => [x(j), y(v)])), class: "sp-cline " + cls });
+      const last = values[n - 1];
+      const end = s("text", { x: f.r + 10, y: y(last), class: "sp-end " + cls, "dominant-baseline": "middle" }, label + " " + nf(last) + " %");
+      f.svg.append(line, end);
+      drawLine(line, { delay: 150 + i * 150, duration: 1200 });
+      play(end, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 1300 });
     });
-    const old = DATA.cofog.old.map((v, i) => [x(i), y(v)]);
-    const line = s("path", { d: pathOf(old), class: "sp-oldline" });
-    f.svg.append(line);
-    drawLine(line, { delay: 1100, duration: 1800 });
-    const endT = s("text", { x: f.small ? f.r - 4 : f.r + 8, y: y(DATA.cofog.old[n - 1]) - (f.small ? 12 : 0), class: "sp-end is-old", "text-anchor": f.small ? "end" : "start", "dominant-baseline": "middle" }, "Alderdom 22,8 %");
-    f.svg.append(endT);
-    play(endT, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 2800 });
     // Where old age overtakes the five together (2013).
     const cross = 2013 - DATA.cofogStart;
-    const mark = s("g", { class: "sp-note-g" }, s("circle", { cx: x(cross), cy: y(DATA.cofog.old[cross]), r: 5 }), s("text", { x: x(cross) - 8, y: y(DATA.cofog.old[cross]) - 14, "text-anchor": "end" }, f.small ? "2013" : "2013: alderdom overhaler de fem tilsammen"));
+    const mark = s("g", { class: "sp-note-g" }, s("circle", { cx: x(cross), cy: y(DATA.cofog.old[cross]), r: 5 }), s("text", { x: x(cross) - 8, y: y(DATA.cofog.old[cross]) - 14, "text-anchor": "end" }, "2013"));
     f.svg.append(mark);
     play(mark, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 500, delay: 2400 });
   }
 
   // ---------- 14. Income by age ----------
   function incomeSlide() {
-    const stat = bigStat(103, { d: 0, suffix: " %", from: 74, label: "Pensionisternes indkomst i forhold til de 18–64-åriges (74 % i 2005)", order: 3, cls: "is-old", delay: 1200, duration: 2200 });
+    const stat = bigStat(103, { d: 0, suffix: " %", from: 74, label: "Medianindkomst for 65 år og derover i forhold til de 18–64-åriges. I 2005 var det 74 %.", order: 3, cls: "is-old", delay: 1200, duration: 2200 });
     return chartSlide({
       kicker: "Disponibel indkomst efter alder · median · euro om året",
-      title: "Den typiske pensionist har nu højere indkomst end den typiske i arbejdsalderen",
-      sub: "I 2005 havde de over 65 år 26 % lavere indkomst end de 18–64-årige. I 2025 havde de 3 % mere – og de unge under 25 ligger lavest.",
+      title: "De ældre har overhalet de 18–64-årige i indkomst",
+      sub: "I 2005 lå medianindkomsten for personer på 65 år eller derover 26 % under de 18–64-åriges. I 2025 lå den 3 % over. De 18–24-årige lå lavest.",
       source: "Eurostat (ilc_di03, EU-SILC). Ækvivaleret disponibel indkomst pr. person, median. Året er undersøgelsesåret.",
       aside: h("div", { class: "sp-aside" }, stat.el),
       draw: (box) => {
@@ -1554,9 +1454,9 @@ window.Dash = window.Dash || {};
   // ---------- 15. Consumption by age (after FT's chart) ----------
   function consumptionSlide() {
     return chartSlide({
-      kicker: "Forbrug pr. person efter husstandens alder · alle husstande = 100",
-      title: "Og de over 60 bruger nu mere end alle andre",
-      sub: "I 1999 lå forbruget i husstande, hvor hovedpersonen er over 60, 15 % under gennemsnittet. I 2020 lå det over – som den eneste aldersgruppe.",
+      kicker: "Forbrug efter hovedpersonens alder · gennemsnit = 100",
+      title: "Ældre husstande har det højeste forbrug",
+      sub: "I 1999 lå forbruget i husstande med en hovedperson på mindst 60 år 15 % under gennemsnittet. I 2020 lå det 3 % over.",
       source: "Eurostat (hbs_exp_t135, Household Budget Survey), forbrug i købekraft pr. voksenækvivalent. Idé fra John Burn-Murdochs graf i Financial Times.",
       draw: (box) => {
         const yrs = DATA.hbsYears;
@@ -1600,10 +1500,11 @@ window.Dash = window.Dash || {};
   function votingSlide() {
     const legend = h("ul", { class: "sp-vlegend sp-a", style: { "--d": 3 } }, DATA.parties.map((p) => h("li", null, h("i", { class: "sp-party is-" + p.key }), p.label)));
     const slide = chartSlide({
-      kicker: "Stemmeintention efter fødeland · % af dem der nævner et parti",
-      title: "Hvem stemmer hvad?",
-      sub: "Indvandrere fra Marokko stemmer overvejende på socialdemokratiske PSOE. Venezuelanere og cubanere stemmer klart til højre – mere end de indfødte spaniere.",
-      source: "Grafik fra sociale medier; den oprindelige kilde er ikke angivet. Tallene er aflæst fra grafikken og afrundet.",
+      cls: "sp-slide--votes",
+      kicker: "Stemmeintention efter fødeland · kun svar med partivalg",
+      title: "Hvilket parti ville de vælge?",
+      sub: "I grafikken står PSOE stærkest blandt personer født i Marokko. Blandt dem født i Venezuela og Cuba får PP og Vox tilsammen flertal. Den oprindelige kilde er ukendt.",
+      source: "Grafik fra sociale medier. Tallene er aflæst og delvist anslået. De viser stemmeintentioner og kan ikke læses som valgresultater.",
       draw: drawVoting,
     });
     slide.el.querySelector(".sp-body").prepend(legend);
@@ -1620,7 +1521,7 @@ window.Dash = window.Dash || {};
       r.v.forEach((v, k) => {
         if (!v) return;
         const key = DATA.parties[k].key;
-        const seg = h("span", { class: "sp-vseg sp-party is-" + key, style: { width: (v / total) * 100 + "%" } }, v >= 9 ? h("span", null, v + " %") : null);
+        const seg = h("span", { class: "sp-vseg sp-party is-" + key, title: DATA.parties[k].label + " · " + v + " %", style: { width: (v / total) * 100 + "%" } }, v >= 9 ? h("span", null, v + " %") : null);
         bar.append(seg);
         play(seg, [{ transform: "scaleX(0)", opacity: 0.3 }, { transform: "scaleX(1)", opacity: 1 }], { duration: 500, delay: 250 + i * 120 + (start / total) * 500, easing: "ease-out" });
         start += v;
@@ -1643,9 +1544,9 @@ window.Dash = window.Dash || {};
       "section",
       { class: "sp-slide sp-slide--media" },
       head({
-        kicker: "Valget i Spanien – sådan lød det i dansk TV",
-        title: "Er dette ikke lidt vinklet?",
-        sub: "Spanierne har stemt om økonomi, boliger og indvandring. I dansk TV handler historien om Franco og \"den yderste højrefløj\".",
+        kicker: "Valget i Spanien · to udklip fra TV 2",
+        title: "Hvad får vi at vide om vælgernes hverdag?",
+        sub: "Begge udklip fra TV 2 fremhæver Franco og den yderste højrefløj. Hvor meget plads får job, boligpriser og indvandring i den fortælling?",
       }),
       h("div", { class: "sp-body" }, shots),
       source("Skærmbilleder fra TV 2."),
@@ -1665,9 +1566,9 @@ window.Dash = window.Dash || {};
       "section",
       { class: "sp-slide sp-slide--video" },
       head({
-        kicker: "Til sidst",
+        kicker: "Indvandring og stemmeret",
         title: "Irene Montero med egne ord",
-        sub: "Spaniens tidligere ligestillingsminister (Podemos) taler ved et partimøde om indvandrere, statsborgerskab og stemmeret. Tryk på afspil – og klik uden for videoen for at gå videre.",
+        sub: "Irene Montero fra Podemos, Spaniens tidligere ligestillingsminister, taler ved et partimøde om indvandring, statsborgerskab og stemmeret.",
       }),
       h("div", { class: "sp-body sp-body--video" }, h("div", { class: "sp-video-frame sp-a", style: { "--d": 3 } }, video)),
       source("Videoklip med engelske undertekster fra Visegrad24."),
@@ -1677,7 +1578,7 @@ window.Dash = window.Dash || {};
 
   // ---------- 19. The end ----------
   function endSlide() {
-    const restart = h("button", { type: "button", class: "button sp-restart" }, "Se det igen fra starten");
+    const restart = h("button", { type: "button", class: "button sp-restart" }, "Start forfra");
     const el = h(
       "section",
       { class: "sp-slide sp-slide--end" },
@@ -1685,45 +1586,45 @@ window.Dash = window.Dash || {};
         "div",
         { class: "sp-end-head" },
         rise("p", "sp-kicker", 0, "Spanien · november 2026"),
-        rise("h2", "sp-end-title", 1, "Udefra et vækstmirakel. Indefra en generation, der betaler."),
-        h("div", { class: "sp-a", style: { "--d": 2 } }, restart),
+        rise("h2", "sp-end-title", 1, "Spanien vokser. De unge betaler prisen."),
+        rise("p", "sp-sub", 2, "Væksten pr. indbygger ligger under EU’s. Unge står over for høj ledighed og dyre boliger, mens pensioner fylder stadig mere i budgettet."),
+        h("div", { class: "sp-a", style: { "--d": 3 } }, restart),
       ),
-      h("div", { class: "sp-sources sp-a", style: { "--d": 3 } }, h("h3", null, "Kilder"), h("dl", null, SOURCES.map(([k, v]) => [h("dt", null, k), h("dd", null, v)]))),
+      h("div", { class: "sp-sources sp-a", tabindex: "0", role: "region", "aria-label": "Kilder", style: { "--d": 3 } }, h("h3", null, "Kilder"), h("dl", null, SOURCES.map(([k, v]) => [h("dt", null, k), h("dd", null, v)]))),
     );
     return { el, draw() {}, restart };
   }
 
   const SLIDES = [
     { build: titleSlide, label: "Spanien" },
-    { build: () => actSlide(1, "Udefra ser det godt ud", "Spanien er Europas store vækstfortælling efter corona."), label: "Del 1" },
+    chapter("Vækst", "Spanien vokser hurtigere end EU", "Siden 2019 er både økonomien og andelen i arbejde vokset mere i Spanien end i EU som helhed."),
     { build: gdpRaceSlide, label: "BNP" },
     { build: employmentSlide, label: "Beskæftigelse" },
-    { build: () => actSlide(2, "Men kig under motorhjelmen", "Væksten er ikke nået ud til den enkelte – og slet ikke til de unge."), label: "Del 2" },
+    chapter("Unge", "Hvad er væksten værd for de unge?", "Pr. indbygger ligger væksten lige under EU’s. Samtidig har unge svært ved at finde arbejde og flytte hjemmefra."),
     { build: perCapitaSlide, label: "BNP pr. indbygger" },
     { build: youthSlide, label: "Ungdomsarbejdsløshed" },
-    { build: homeSlide, label: "Unge der bor hjemme" },
-    { build: () => actSlide(3, "Millioner af nye indbyggere – men ingen nye boliger", "Befolkningen vokser hurtigere end nogensinde. Boligbyggeriet gør ikke."), label: "Del 3" },
+    { build: homeSlide, label: "Unge, der bor hjemme" },
+    chapter("Boliger", "Boligbyggeriet følger ikke med", "Indvandring får befolkningen til at vokse. Fra 2019 til 2025 kom der fire nye indbyggere for hver ny bolig."),
     { build: populationSlide, label: "Befolkningstilvækst" },
     { build: foreignSlide, label: "Født i udlandet" },
     { build: barcelonaSlide, label: "Barcelona" },
     { build: homesSlide, label: "Nye boliger" },
     { build: pricesSlide, label: "Boligpriser" },
-    { build: () => actSlide(4, "Samtidig vokser pensionsregningen", "Flere ældre, færre i arbejdsalderen – og en stat, der bruger mere og mere på pensioner."), label: "Del 4" },
+    chapter("Pension", "Pensionsregningen vokser", "Pensionerne fylder mere i økonomien. Samtidig bliver der færre i arbejdsalderen for hver person på 65 år eller derover."),
     { build: pensionSlide, label: "Pensioner" },
-    { build: workersSlide, label: "Arbejdsalder pr. ældre" },
+    { build: workersSlide, label: "Forholdet mellem generationerne" },
     { build: budgetSlide, label: "Offentlige udgifter" },
     { build: budgetTimeSlide, label: "Udgifter over tid" },
     { build: incomeSlide, label: "Indkomst efter alder" },
     { build: consumptionSlide, label: "Forbrug efter alder" },
-    { build: () => actSlide(5, "Valget – og fortællingen om det", "Spanierne har netop stemt. Men hvordan bliver det fortalt herhjemme?"), label: "Del 5" },
-    { build: votingSlide, label: "Stemmer efter fødeland" },
-    { build: mediaSlide, label: "Dansk TV" },
+    chapter("Valg", "Hvilken historie fortæller vi om valget?", "Hvad sker der med debatten om vækst, boliger og indvandring, når danske medier ser valget gennem Spaniens fortid?"),
+    { build: votingSlide, label: "Partivalg efter fødeland" },
+    { build: mediaSlide, label: "TV 2’s valgdækning" },
     { build: videoSlide, label: "Irene Montero" },
-    { build: endSlide, label: "Kilder" },
+    { build: endSlide, label: "Konklusion og kilder" },
   ];
 
-  // Slide-to-slide movements, picked in turn (act cards always use the curtain).
-  const MOVES = ["rise", "zoom", "wipe", "slide"];
+  const chapters = SLIDES.flatMap((slide, start) => slide.chapter ? [{ start, label: slide.label }] : []);
 
   /* =====================================================================
    * The deck
@@ -1732,34 +1633,32 @@ window.Dash = window.Dash || {};
   let root = null;
   let index = 0; // the slide on screen (kept while you visit other topics)
   let current = null; // { el, draw, leave, ... }
-  let els = {};
-  let transitions = [];
+  const els = {};
   let resizeTimer = 0;
 
   function build(container) {
-    els.stage = h("div", { class: "sp-stage", "aria-live": "polite" });
+    els.stage = h("div", { class: "sp-stage" });
     els.bar = h("span", { class: "sp-progress-fill" });
-    els.curtain = h("div", { class: "sp-curtain", "aria-hidden": "true" });
-    els.deck = h(
-      "div",
-      { class: "sp-deck", tabindex: "0", role: "region", "aria-roledescription": "slideshow", "aria-label": "Spanien: slideshow. Klik eller brug piletasterne for at gå frem og tilbage." },
-      h("div", { class: "sp-progress", "aria-hidden": "true" }, els.bar),
-      els.stage,
-      els.curtain,
-    );
-    els.prev = h("button", { type: "button", class: "icon-button sp-btn", "aria-label": "Forrige slide", title: "Forrige (←)", html: Dash.icon("collapse") });
-    els.next = h("button", { type: "button", class: "icon-button sp-btn sp-btn--next", "aria-label": "Næste slide", title: "Næste (→)", html: Dash.icon("collapse") });
-    els.count = h("span", { class: "sp-count" });
-    els.label = h("span", { class: "sp-count-label" });
-    els.restart = h("button", { type: "button", class: "button sp-tool", title: "Start forfra (Home)" }, "Forfra");
-    els.full = h("button", { type: "button", class: "button sp-tool", title: "Fuld skærm (F)" }, "Fuld skærm");
-    els.controls = h(
-      "div",
-      { class: "sp-controls" },
-      h("div", { class: "sp-nav" }, els.prev, h("p", { class: "sp-pos", "aria-live": "polite" }, els.count, els.label), els.next),
-      h("div", { class: "sp-tools" }, els.restart, els.full),
-    );
-    root = h("div", { class: "sp-wrap" }, els.deck, els.controls);
+    els.deck = h("div", { class: "sp-deck", tabindex: "0", role: "region", "aria-label": "Spanien. Klik eller brug piletasterne for at gå frem og tilbage." },
+      els.stage, h("div", { class: "sp-progress", "aria-hidden": "true" }, els.bar));
+    const control = (label, key, icon, onclick) => h("button", {
+      type: "button", class: "sp-control", "aria-label": label, title: label + " (" + key + ")", onclick,
+    }, icon);
+    const symbol = d => s("svg", { width: 18, height: 18, viewBox: "0 0 24 24", "aria-hidden": "true" },
+      s("path", { d, stroke: "currentColor", "stroke-width": 1.7, fill: "none" }));
+    els.restart = control("Forside", "Home", symbol("M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"), () => go(0));
+    els.chapters = chapters.map(({ start, label }, i) =>
+      h("button", { type: "button", class: "sp-chapter", onclick: () => go(start) },
+        h("span", null, String(i + 1).padStart(2, "0")), label));
+    els.prev = control("Forrige side", "←", arrow(), () => go(index - 1));
+    els.prev.classList.add("sp-back");
+    els.next = control("Næste side", "→", arrow(), next);
+    els.count = h("span", { class: "sp-count", role: "status", "aria-atomic": "true" });
+    els.full = control("Fuld skærm", "F", symbol("M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"), toggleFull);
+    const controls = h("div", { class: "sp-controls" },
+      h("nav", { class: "sp-chapters", "aria-label": "Kapitler" }, els.restart, els.chapters),
+      h("div", { class: "sp-nav" }, els.prev, els.count, els.next, els.full));
+    root = h("div", { class: "sp-wrap", lang: "da" }, els.deck, controls);
     container.append(root);
 
     // Left click anywhere on the slide: next. Buttons, links and the video keep their own clicks.
@@ -1768,26 +1667,24 @@ window.Dash = window.Dash || {};
       if (e.target.closest("button, a, video, .sp-video-frame, .sp-sources")) return;
       next();
     });
-    els.prev.addEventListener("click", () => go(index - 1));
-    els.next.addEventListener("click", () => next());
-    els.restart.addEventListener("click", () => go(0));
-    els.full.addEventListener("click", toggleFull);
     document.addEventListener("keydown", onKey);
     document.addEventListener("fullscreenchange", () => {
       const on = document.fullscreenElement === root;
       root.classList.toggle("is-full", on);
-      els.full.textContent = on ? "Luk fuld skærm" : "Fuld skærm";
+      const label = on ? "Luk fuld skærm" : "Fuld skærm";
+      setAttrs(els.full, { "aria-label": label, title: label + " (F)" });
       redrawSoon();
     });
     if (window.ResizeObserver) new ResizeObserver(redrawSoon).observe(els.stage);
     else window.addEventListener("resize", redrawSoon);
   }
 
-  const visible = () => root && root.isConnected && !root.hidden && root.offsetParent !== null;
+  const visible = () => root && root.isConnected && !root.hidden && root.getClientRects().length > 0;
 
   function onKey(e) {
     if (!visible() || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.target.closest && e.target.closest("input, textarea, select, video, [contenteditable]")) return;
+    if (e.target.closest?.(".sp-sources") && !["ArrowLeft", "ArrowRight", "f", "F"].includes(e.key)) return;
     // Space and Enter on a button press the button, not the slide show.
     if ((e.key === " " || e.key === "Enter") && e.target.closest && e.target.closest("button, a")) return;
     const k = e.key;
@@ -1806,13 +1703,7 @@ window.Dash = window.Dash || {};
   }
 
   function next() {
-    // Some slides show their content in steps before moving on.
-    if (current && current.step && current.step()) return;
     if (index < SLIDES.length - 1) go(index + 1);
-    else if (current && current.el) {
-      // Already at the end: a small nudge says so.
-      play(current.el, [{ transform: "translateX(0)" }, { transform: "translateX(-8px)" }, { transform: "translateX(6px)" }, { transform: "translateX(0)" }], { duration: 350, fill: "none" });
-    }
   }
 
   // Shows slide `to`. `instant` skips the movement (first show, resize).
@@ -1823,65 +1714,33 @@ window.Dash = window.Dash || {};
     const old = current;
     // Finish anything still moving, so quick clicks feel snappy.
     stopAll();
-    transitions.forEach((a) => a.finish());
-    transitions = [];
+    if (old && old.el.contains(document.activeElement)) els.deck.focus({ preventScroll: true });
     if (old && old.leave) old.leave();
 
     index = to;
     const spec = SLIDES[to];
     const made = spec.build();
     current = made;
-    made.el.classList.add("sp-slide");
     made.el.setAttribute("aria-label", spec.label + " – slide " + (to + 1) + " af " + SLIDES.length);
     if (made.restart) made.restart.addEventListener("click", () => go(0));
 
-    const motion = !instant && !reduced();
-    const move = made.act || (old && old.act) ? "curtain" : MOVES[to % MOVES.length];
+    // Replace synchronously so rapid navigation cannot leave an older slide on top.
+    els.stage.replaceChildren(made.el);
+    live = !reduced() && !instant;
+    made.el.classList.add("is-live");
+    if (!live) made.el.classList.add("is-done");
+    made.draw(live);
+    play(made.el, [{ opacity: 0.4, transform: `translateX(${forward ? 14 : -14}px)` }, { opacity: 1, transform: "none" }], { duration: 300 });
+    live = false;
 
-    const show = () => {
-      els.stage.append(made.el);
-      live = !reduced() && !instant;
-      // Let the slide lay out before its charts measure it.
-      made.el.offsetWidth;
-      made.el.classList.add("is-live");
-      made.draw(live);
-      live = false;
-    };
-
-    if (!old || !motion) {
-      if (old) old.el.remove();
-      show();
-      if (!motion) made.el.classList.add("is-done");
-    } else if (move === "curtain") {
-      const dir = forward ? 1 : -1;
-      const inA = els.curtain.animate([{ transform: `translateX(${-101 * dir}%)` }, { transform: "translateX(0)" }], { duration: 420, easing: "cubic-bezier(0.7, 0, 0.84, 0)", fill: "forwards" });
-      transitions.push(inA);
-      inA.onfinish = () => {
-        old.el.remove();
-        show();
-        const outA = els.curtain.animate([{ transform: "translateX(0)" }, { transform: `translateX(${101 * dir}%)` }], { duration: 560, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" });
-        transitions.push(outA);
-      };
-    } else {
-      const frames = {
-        rise: [[{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-40px)" }], [{ opacity: 0, transform: "translateY(60px)" }, { opacity: 1, transform: "none" }]],
-        zoom: [[{ opacity: 1, transform: "none", filter: "blur(0)" }, { opacity: 0, transform: "scale(1.06)", filter: "blur(6px)" }], [{ opacity: 0, transform: "scale(0.94)" }, { opacity: 1, transform: "none" }]],
-        wipe: [[{ opacity: 1 }, { opacity: 0 }], [{ clipPath: forward ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)" }, { clipPath: "inset(0 0 0 0)" }]],
-        slide: [[{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${forward ? -80 : 80}px)` }], [{ opacity: 0, transform: `translateX(${forward ? 120 : -120}px)` }, { opacity: 1, transform: "none" }]],
-      }[move];
-      const outA = old.el.animate(frames[0], { duration: 380, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" });
-      transitions.push(outA);
-      old.el.classList.add("is-leaving");
-      outA.onfinish = () => old.el.remove();
-      show();
-      const inA = made.el.animate(frames[1], { duration: 760, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards", delay: 120 });
-      transitions.push(inA);
-    }
-
-    // Progress, counter and buttons
     els.bar.style.transform = `scaleX(${(to + 1) / SLIDES.length})`;
-    els.count.textContent = to + 1 + " / " + SLIDES.length;
-    els.label.textContent = spec.label;
+    els.count.textContent = (to + 1) + " / " + SLIDES.length;
+    els.count.setAttribute("aria-label", spec.label + ", side " + (to + 1) + " af " + SLIDES.length);
+    const active = chapters.findLastIndex(c => c.start <= to);
+    [els.restart, ...els.chapters].forEach((btn, i) => {
+      if (i === active + 1) btn.setAttribute("aria-current", "step");
+      else btn.removeAttribute("aria-current");
+    });
     els.prev.disabled = to === 0;
     els.next.disabled = to === SLIDES.length - 1;
     root.classList.toggle("is-first", to === 0);
