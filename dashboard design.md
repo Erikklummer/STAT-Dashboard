@@ -353,6 +353,12 @@ a 1px frame of `--estimate` at 35%, the "Experimental" badge (estimate colours)
 and one or two sentences, the first in bold. Its source lines use the same
 badge, and the page ends with "How it is calculated", "Left out" and "Sources"
 as plain text under a 1px rule (headings in small grey capitals).
+The picked bar's numbers sit beside the chart as a **bento grid** (Erik,
+Dec 2026): a column (25% wide, 260-380px) of square boxes in two columns, 1px
+`--border` frame on `--panel`, 10px gaps; a small grey capital label, the number
+in the number font (22px; the headline box 36px on `--tint`), a 13px muted line.
+Clicking a bar moves a dashed `--muted` line just right of it, with the picked
+family's years written at its top, and fades every bar after it to 35%.
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 
