@@ -259,7 +259,10 @@ function landTax(dstName, price) {
 }
 // The imputed rent / property value tax rules, one row per year (see the file).
 const rules = new Map(txt("svmn-home-tax-rules.txt").map((r) => [r[0], r]));
-const rule = (y) => rules.get(Math.min(2002, Math.max(1970, y)));
+// The row of the year, or the last row before it (rows start 1970).
+const rule = (y) => {
+  for (let t = Math.max(1970, y); t >= 1970; t--) if (rules.has(t)) return rules.get(t);
+};
 const homeTax = { lower: [], top: [], limit: [], deduct: [], taxValue: [] };
 YEARS.forEach((y) => {
   const [, lower, top, limit, deduct] = rule(y);
@@ -317,7 +320,8 @@ Dash.HOUSING_APPRECIATION_DATA = {
   // imputed rent of lower% of the valuation up to limit kr + top% above, minus a standard
   // deduction (1% of the valuation, at most deduct kr, at least 400 kr), taxed at taxValue
   // (the tax on that income ÷ the income, all owners, 1982-1999; 1982's before). From 2000
-  // the property value tax: lower% up to limit + top% above, frozen from 2002 (skattestop).
+  // the property value tax: lower% up to limit + top% above, frozen from 2002 (skattestop);
+  // from 2024 the new system (80% of the new valuation, a fixed rebate for existing owners).
   homeTax: {
     lower: ${arr(homeTax.lower)},
     top: ${arr(homeTax.top)},

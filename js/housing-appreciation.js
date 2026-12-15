@@ -9,8 +9,9 @@
  * the mortgage (at the interest rate of the year they bought) is counted too.
  *
  *   Chart 1  the gain as a share of income, one bar pair per purchase year
- *   Chart 2  (beside chart 1) the picked family year by year: income and house
- *            gain added up, before and after income tax and the taxes on the home
+ *   Charts 2+3 (beside chart 1) the picked family year by year: income added up
+ *            before and after income tax, and the house's gain before and after
+ *            the taxes on the home
  *   Bento    the picked purchase year in kroner, and the tax rates (under both)
  *   Chart 3  how the share grew year by year after buying, for a few years
  *   Chart 3  what goes in: house price vs income, mortgage rate vs inflation
@@ -110,9 +111,9 @@ window.Dash = window.Dash || {};
           ctx.font = "500 12px " + Dash.chartFont().family;
           ctx.textBaseline = "top";
           ctx.textAlign = "right";
-          // The text sits left of the line, or right of it when there's no room.
+          // The text sits left of the line, or right of it when there's more room there.
           const w = ctx.measureText(o.text).width + 12;
-          const left = px - a.left > w;
+          const left = px - a.left > w || px - a.left > a.right - px;
           ctx.textAlign = left ? "right" : "left";
           ctx.fillText(o.text, left ? px - 6 : px + 6, a.top + 4);
         }
@@ -173,7 +174,7 @@ window.Dash = window.Dash || {};
     const alpha = (c, col) => (c.buyYear <= state.pick ? col : Dash.withAlpha(col, 0.35));
     const picked = list.find((c) => c.buyYear === state.pick);
     const lineText = picked
-      ? "Bought " + picked.buyYear + " at " + picked.buyAge + " · pension age " + picked.retireAge + " in " + picked.endYear + (picked.complete ? "" : " (counted to " + picked.lastYear + ")")
+      ? "Bought " + picked.buyYear + " · pension age " + picked.retireAge + " in " + picked.endYear
       : "";
     const firstOpen = list.find((c) => !c.complete);
     return {
@@ -210,6 +211,8 @@ window.Dash = window.Dash || {};
           legend: { display: false },
           tooltip: {
             ...Dash.chartTooltipStyle(p),
+            footerColor: p.textSecondary,
+            footerFont: { ...Dash.chartFont(), weight: "400" },
             callbacks: {
               title: (items) => {
                 const c = list[items[0].dataIndex];
@@ -221,7 +224,7 @@ window.Dash = window.Dash || {};
                   ? " House gain: " + pct(c.share, 1) + " of income (" + kr(c.gain) + ")"
                   : " After the mortgage: " + pct(c.netShare, 1) + " (" + kr(c.netGain) + ")";
               },
-              footer: () => "Click to see this year in kroner",
+              footer: () => "Click to follow this family",
             },
           },
           haMarks: { band: String(state.pick), bandColor: p.tint, text: lineText, color: p.textSecondary },
@@ -230,20 +233,21 @@ window.Dash = window.Dash || {};
     };
   }
 
-  // The picked family, year by year (Erik, Dec 2026): everything they earned
-  // and the house's gain, added up since they bought, before and after tax.
-  // The shaded gap between a pale line and its solid line is the tax paid.
-  function keptChart(p, animate) {
+  // The picked family, year by year (Erik, Dec 2026), as two charts side by
+  // side: everything they earned, and the house's gain, each added up since
+  // they bought, before and after tax. Each has its own scale. The shaded gap
+  // between the pale line (before tax) and the solid line (after) is the tax paid.
+  function keptChart(p, which, animate) {
     const c = M().cohort(state.pick, options());
     const rows = [{ year: c.buyYear, income: 0, incomeAfterTax: 0, gain: 0, gainAfterTax: 0 }].concat(c.path);
-    const line = (name, col, key, solid, fill) => ({
+    const isIncome = which === "income";
+    const col = isIncome ? p.income : p.gain;
+    const line = (name, key, solid) => ({
       label: name,
-      haName: solid ? name : "",
-      haKey: key,
       data: rows.map((r) => ({ x: r.year, y: r[key] })),
       borderColor: solid ? col : Dash.withAlpha(col, 0.5),
-      backgroundColor: fill ? Dash.withAlpha(col, 0.14) : col,
-      fill: fill ? "-1" : false,
+      backgroundColor: solid ? Dash.withAlpha(col, 0.14) : col,
+      fill: solid ? "-1" : false,
       borderWidth: solid ? 2.5 : 1.5,
       pointRadius: 0,
       pointHoverRadius: 5,
@@ -251,55 +255,72 @@ window.Dash = window.Dash || {};
       pointHoverBorderColor: p.surface,
       cubicInterpolationMode: "monotone",
     });
+    const datasets = isIncome
+      ? [line("Income before tax", "income", false), line("Income after income tax", "incomeAfterTax", true)]
+      : [line("House gain before tax", "gain", false), line("House gain after taxes on the home", "gainAfterTax", true)];
+    const krAt = (v) => num(v / 1e6, v % 1e6 ? 1 : 0) + "M";
+    const footer = (items) => {
+      const i = items[0].dataIndex;
+      const r = rows[i];
+      if (!i) return "";
+      const prev = rows[i - 1];
+      if (isIncome) {
+        const inc = r.income - prev.income;
+        const tax = r.incomeTax - (prev.incomeTax || 0);
+        return "In " + (r.year - 1) + ": earned " + kr(inc) + ", " + pct(tax / inc) + " in income tax\nIncome tax so far: " + kr(r.incomeTax);
+      }
+      const t = r.taxYear;
+      return (
+        "Taxes on the home in " + (r.year - 1) + ": " + kr(t.land + t.valueTax) + "\n  land tax " + kr(t.land) + ", tax on its value " + kr(t.valueTax) +
+        "\n  " + (r.year - 1 <= 1999 ? "imputed rent" : "property value tax") + " worked out on " + num(Math.round(t.valuation / 1000) * 1000) + " kr (kr of that year)" +
+        "\nTaxes on the home so far: " + kr(r.propertyTax)
+      );
+    };
     return {
       type: "line",
-      data: {
-        datasets: [
-          line("Income before tax", p.income, "income", false, false),
-          line("Income, after tax", p.income, "incomeAfterTax", true, true),
-          line("House gain before tax", p.gain, "gain", false, false),
-          line("House gain, after tax", p.gain, "gainAfterTax", true, true),
-        ],
-      },
-      plugins: [endLabels],
+      data: { datasets },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
-        layout: { padding: { top: 8, right: 136 } },
+        layout: { padding: { top: 8, right: 12 } },
         interaction: { mode: "index", intersect: false },
         scales: {
-          x: xAxis(p, { type: "linear", min: c.buyYear, max: c.lastYear, title: axisTitle(p, "Year (bought " + c.buyYear + ", " + (c.complete ? "pension age " + c.endYear : "counted to " + c.lastYear) + ")"), ticks: { ...xAxis(p).ticks, stepSize: 5, callback: (v) => String(v) } }),
-          y: yAxis(p, "Added up since buying, today's kroner", (v) => (v === 0 ? "0" : (v < 0 ? "−" : "") + num(Math.abs(v) / 1e6, Math.abs(v) % 1e6 ? 1 : 0) + "M")),
+          x: xAxis(p, { type: "linear", min: c.buyYear, max: c.lastYear, title: axisTitle(p, "Bought " + c.buyYear + ", " + (c.complete ? "pension age " + c.endYear : "counted to " + c.lastYear)), ticks: { ...xAxis(p).ticks, stepSize: 5, maxTicksLimit: 8, callback: (v) => String(v) } }),
+          y: yAxis(p, (isIncome ? "Income" : "House gain") + " added up, today's kr", (v) => (v === 0 ? "0" : (v < 0 ? "−" : "") + krAt(Math.abs(v)))),
         },
         plugins: {
           legend: { display: false },
           tooltip: {
             ...Dash.chartTooltipStyle(p),
+            footerColor: p.textSecondary,
+            footerFont: { ...Dash.chartFont(), weight: "400" },
             callbacks: {
               title: (items) => (items.length ? "Start of " + items[0].raw.x + ", " + (items[0].raw.x - c.buyYear) + " years after buying" : ""),
               label: (item) => " " + item.dataset.label + ": " + kr(item.raw.y),
-              footer: (items) => {
-                const r = rows[items[0].dataIndex];
-                if (!r.income) return "";
-                return "Income tax paid: " + kr(r.income - r.incomeAfterTax) + "\nProperty tax paid: " + kr(r.gain - r.gainAfterTax);
-              },
+              footer,
             },
           },
-          endLabels: {},
         },
       },
     };
   }
 
-  function keptSub() {
+  function incomeSub() {
     const c = M().cohort(state.pick, options());
-    const span = c.buyYear + "–" + (c.lastYear - 1);
     return (
-      "The family that bought in " + c.buyYear + " (click a bar on the left to pick another year). Of the " + esc(kr(c.income)) +
-      " they earned " + span + ", <b>" + esc(kr(c.incomeTax)) + "</b> (" + pct(c.incomeTax / c.income) + ") went in income tax. " +
-      "Of the house's " + esc(kr(c.gain)) + " gain, <b>" + esc(kr(c.propertyTax)) + "</b> went in taxes on the home. " +
-      "After both, the gain is <b>" + pct(c.shareAfterTax, 1) + "</b> of the income they kept (" + pct(c.share, 1) + " before tax)."
+      "The family that bought in " + c.buyYear + ". They earned <b>" + esc(kr(c.income)) + "</b> in " + c.buyYear + "–" + (c.lastYear - 1) +
+      " and paid <b>" + esc(kr(c.incomeTax)) + "</b> (" + pct(c.incomeTax / c.income) + ") in income tax, so they kept " + esc(kr(c.incomeAfterTax)) + "."
+    );
+  }
+
+  function houseSub() {
+    const c = M().cohort(state.pick, options());
+    const land = c.path.reduce((s, r) => s + r.taxYear.land, 0);
+    return (
+      "The house gained <b>" + esc(kr(c.gain)) + "</b> after inflation. Taxes on the home took <b>" + esc(kr(c.propertyTax)) +
+      "</b>: " + esc(kr(land)) + " land tax and " + esc(kr(c.propertyTax - land)) + " tax on its value. After all taxes the gain is <b>" +
+      pct(c.shareAfterTax, 1) + "</b> of the income they kept (" + pct(c.share, 1) + " before tax)."
     );
   }
 
@@ -348,6 +369,8 @@ window.Dash = window.Dash || {};
           legend: { display: false },
           tooltip: {
             ...Dash.chartTooltipStyle(p),
+            footerColor: p.textSecondary,
+            footerFont: { ...Dash.chartFont(), weight: "400" },
             callbacks: {
               title: (items) => (items.length ? "Bought in " + items[0].dataset.label + ", after " + items[0].raw.x + " years" : ""),
               label: (item) => " " + pct(item.raw.y / 100, 1) + " of their income so far",
@@ -412,6 +435,8 @@ window.Dash = window.Dash || {};
           legend: { display: false },
           tooltip: {
             ...Dash.chartTooltipStyle(p),
+            footerColor: p.textSecondary,
+            footerFont: { ...Dash.chartFont(), weight: "400" },
             callbacks: {
               title: (items) => (items.length ? String(items[0].raw.x) : ""),
               label: (item) => " " + item.dataset.label + ": " + (which === "prices" ? kr(item.raw.y) : num(item.raw.y, 1) + "%"),
@@ -581,7 +606,7 @@ window.Dash = window.Dash || {};
           </div>
         </div>
         ${refiInfoHtml()}
-        <div class="ha-pair">
+        <div class="ha-trio">
         ${card(
           "bars",
           "The house's gain as a share of the family's income",
@@ -596,19 +621,35 @@ window.Dash = window.Dash || {};
           460
         )}
         ${card(
-          "kept",
-          "What the family kept, before and after tax",
-          keptSub(),
+          "income",
+          "Their income, before and after tax",
+          incomeSub(),
           '<p class="chart-legend wt-legend">' +
-            boxKey("Income, added up (pale: before tax)", p.income) +
-            boxKey("House gain, added up (pale: before tax)", p.gain) +
-            boxKey("Shaded: the tax paid", Dash.withAlpha(p.textSecondary, 0.3)) +
+            boxKey("After income tax", p.income) +
+            boxKey("Before tax", Dash.withAlpha(p.income, 0.5)) +
+            boxKey("Shaded: income tax", Dash.withAlpha(p.income, 0.14)) +
             "</p>",
-          ["inc", "tax", "na", "land", "lv", "evs", "lvrev", "ej", "fd", "bis", "cpi"],
+          ["inc", "tax", "na", "cpi"],
+          "the picked year to pension age (at most " + D().last + ")",
+          460
+        )}
+        ${card(
+          "house",
+          "The house's gain, before and after tax",
+          houseSub(),
+          '<p class="chart-legend wt-legend">' +
+            boxKey("After taxes on the home", p.gain) +
+            boxKey("Before tax", Dash.withAlpha(p.gain, 0.5)) +
+            boxKey("Shaded: land tax + tax on its value", Dash.withAlpha(p.gain, 0.14)) +
+            '</p><button type="button" class="ha-info-btn" id="ha-tax-info-btn" aria-expanded="false" aria-controls="ha-tax-info">' +
+            '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><circle cx="8" cy="4.9" r=".6" class="dot"/></svg>' +
+            "How taxes on the home have worked</button>",
+          ["land", "lv", "evs", "lvrev", "rabat", "ej", "fd", "bis", "cpi"],
           "the picked year to pension age (at most " + D().last + ")",
           460
         )}
         </div>
+        ${taxInfoHtml()}
         <section class="ha-bento" id="ha-bento" aria-live="polite" aria-label="The picked year in kroner (today's money) and its tax rates">${bento()}</section>
         ${card(
           "path",
@@ -658,6 +699,43 @@ window.Dash = window.Dash || {};
       </aside>`;
   }
 
+  // "How taxes on the home have worked" (Erik, Dec 2026): the valuation freeze
+  // and the 2024 rules, opened by the (i) button in the house chart's card.
+  function taxInfoHtml() {
+    const link = (key) => '<a href="' + SRC[key].url + '" target="_blank" rel="noopener">' + esc(SRC[key].text) + "</a>";
+    return `
+      <aside class="ha-info" id="ha-tax-info" hidden aria-labelledby="ha-tax-info-title">
+        <h2 id="ha-tax-info-title">How taxes on the home have worked</h2>
+        <dl>
+          <dt>Two taxes</dt>
+          <dd><i>Land tax</i> (grundskyld) to the municipality, on the land's value, and a tax on the home's value:
+            until 1999 the <i>imputed rent</i> (lejeværdi) added to taxable income, from 2000 the
+            <i>property value tax</i> (ejendomsværdiskat).</dd>
+          <dt>1970–1999</dt>
+          <dd>Imputed rent of 2–4% of the official valuation (more above a limit), minus a small deduction, taxed as
+            income: about 61% of it in tax until 1986, falling to 41% by 1999.</dd>
+          <dt>2002–2023: frozen</dt>
+          <dd>The <i>skattestop</i> froze the property value tax at the 2001 valuation + 5%: 1% of it (3% above
+            3.04 mio. kr), 0.92% in 2021–2023. So for 22 years the tax stayed the same in kroner while prices rose. On top,
+            new valuations stopped: the 2011 valuations were reused until new ones from 2020, and the land value used for
+            land tax could rise at most about 7% a year.</dd>
+          <dt>2024: new rules</dt>
+          <dd>New valuations close to market prices, taxed on 80% of them: property value tax 0.51% (1.4% above
+            9.2 mio. kr), and lower land tax rates (at most 30 per 1,000 kr). Owners who already owned the home keep a
+            fixed <i>tax rebate</i> (skatterabat), so 2024 cost them no more than 2023, but later rises are paid, and land tax
+            may rise up to 4.75% a year. New buyers pay the full new tax.</dd>
+          <dt>On this page</dt>
+          <dd>Land tax is what home-owning couples in the area actually paid (from 2010) per 1,000 kr of the average house
+            price. The tax on the home's value follows the rules above for the family's own house, with the valuation taken as
+            80% of its price before 2024. Hover the chart to see each year's taxes and the valuation they were worked out on.</dd>
+        </dl>
+        <p class="ha-info-src">Sources: ${link("lv")} · ${link("evs")} · ${link("rabat")} ·
+          <a href="https://www.bolius.dk/saadan-beregnes-din-ejendomsvaerdiskat-12612" target="_blank" rel="noopener">Bolius, Sådan beregnes din ejendomsværdiskat</a> ·
+          <a href="https://svmn.dk/media/Skatteministeriet/Dokumenter/PDF'er/Regnemetoder_-_kapitler_af_Skatte%C3%B8konomisk_Redeg%C3%B8relse/sr21-kap-6.pdf" target="_blank" rel="noopener">Skatteministeriet, Skatteøkonomisk Redegørelse 2021 kap. 6</a> ·
+          ${link("land")}.</p>
+      </aside>`;
+  }
+
   function methodHtml() {
     return `
       <section class="ha-method" aria-labelledby="ha-method-title">
@@ -694,9 +772,11 @@ window.Dash = window.Dash || {};
             <i>imputed rent</i> (lejeværdi, e.g. 2.5% of the valuation in 1982–1993, more above a limit) was added to
             taxable income, taxed at the average rate the ministry reports on it (61% in 1982 falling to 41% in 1999);
             from 2000 the <i>property value tax</i> (ejendomsværdiskat), 1% of the valuation and 3% above a limit
-            (3,040,000 kr from 2002), with the valuation frozen from 2002 (skattestop) at the 2001 level + 5%.
-            The 2024 rules give existing owners a tax rebate (skatterabat), so the family keeps paying the old amount.
-            The valuation is taken as 80% of the house's price, as official valuations sit below market prices.</li>
+            (3,040,000 kr from 2002; 0.92% in 2021–2023), with the valuation frozen from 2002 (skattestop) at the 2001 level + 5%.
+            Before 2024 the valuation is taken as 80% of the house's price, as official valuations sat below market prices.
+            From 2024 the new rules: 0.51% (1.4% above 9.2 mio. kr) of 80% of a new valuation close to the market price
+            (the valuation of two years before); a family that owned the house in 2023 keeps a fixed rebate equal to the rise
+            from 2023 to 2024, and pays later rises.</li>
           <li><b>After taxes.</b> House gain after property tax ÷ income after income tax.</li>
         </ol>
         <h2>Left out (so the real answer is different)</h2>
@@ -754,8 +834,10 @@ window.Dash = window.Dash || {};
     const list = M().cohorts(options()).filter((c) => c.lastYear - c.buyYear >= MIN_YEARS);
     if (!list.some((c) => c.buyYear === state.pick)) state.pick = list[0].buyYear;
     make("bars", barChart(p, list, animate));
-    make("kept", keptChart(p, animate));
-    $("kept-sub").innerHTML = keptSub();
+    make("income", keptChart(p, "income", animate));
+    make("house", keptChart(p, "house", animate));
+    $("income-sub").innerHTML = incomeSub();
+    $("house-sub").innerHTML = houseSub();
     make("path", pathChart(p, animate));
     make("prices", inputChart(p, "prices", animate));
     make("rates", inputChart(p, "rates", animate));
@@ -764,13 +846,16 @@ window.Dash = window.Dash || {};
   }
 
   function wireInfo() {
-    const btn = $("refi-info-btn");
-    const box = $("refi-info");
-    if (!btn || !box) return;
-    btn.addEventListener("click", () => {
-      const open = btn.getAttribute("aria-expanded") !== "true";
-      btn.setAttribute("aria-expanded", String(open));
-      box.hidden = !open;
+    ["refi", "tax"].forEach((id) => {
+      const btn = $(id + "-info-btn");
+      const box = $(id + "-info");
+      if (!btn || !box) return;
+      btn.addEventListener("click", () => {
+        const open = btn.getAttribute("aria-expanded") !== "true";
+        btn.setAttribute("aria-expanded", String(open));
+        box.hidden = !open;
+        if (open && id === "tax") box.scrollIntoView({ behavior: Dash.motion.reduced() ? "auto" : "smooth", block: "nearest" });
+      });
     });
   }
 
