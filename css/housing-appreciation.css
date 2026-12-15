@@ -1,0 +1,110 @@
+/*
+ * housing-appreciation.css — the experimental "Housing appreciation" page
+ * (js/housing-appreciation.js). The cards, charts, controls and source lines
+ * reuse the Singularity and Work time classes (css/singularity.css,
+ * css/worktime.css). Uses only the palette's colour names.
+ */
+
+/* "Experimental" note at the very top: the estimate colours, a 1px frame. */
+.ha-experimental {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--estimate, var(--text)) 35%, transparent);
+  background: var(--estimate-bg, var(--raised));
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ha-experimental p {
+  margin: 0;
+  max-width: 110ch;
+}
+
+.ha-controls {
+  gap: 12px 28px;
+}
+
+/* The numbers for the picked year sit right under the bar chart. */
+.ha-kpis {
+  margin-top: -6px;
+}
+
+.ha-kpis .kpi-meta {
+  align-items: flex-start;
+}
+
+.ha-kpis .kpi-meta b {
+  color: var(--text);
+}
+
+.ha-up {
+  color: var(--up);
+  font-weight: 600;
+}
+
+.ha-down {
+  color: var(--down);
+  font-weight: 600;
+}
+
+/* How it is calculated, what's left out, sources: plain text under the charts. */
+.ha-method {
+  display: grid;
+  gap: 10px;
+  max-width: 96ch;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule, var(--border));
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.ha-method h2 {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ha-method h2:first-child {
+  margin-top: 0;
+}
+
+.ha-method ol,
+.ha-method ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.ha-method b {
+  color: var(--text);
+}
+
+.ha-method a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 2px;
+}
+
+.ha-method a:hover {
+  color: var(--text);
+}
+
+/* Ultrawide screens (same test as css/juice.css): keep the four numbers in a
+   row under the bar chart instead of the side column other pages use. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  [data-palette="juice"] .ha-page .ha-kpis.kpis {
+    grid-area: auto;
+    align-self: auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

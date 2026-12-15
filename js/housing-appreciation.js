@@ -1,0 +1,596 @@
+/*
+ * housing-appreciation.js — the experimental "Housing appreciation" page
+ * (Economy, Erik's idea, Dec 2026).
+ *
+ * The question: a typical family buys a house at the typical first-time
+ * buyer's age (32) and lives there until the state pension age. How big is the
+ * house's gain in value next to everything the family earned in those years?
+ * All money is in today's kroner (inflation taken out), and the real cost of
+ * the mortgage (at the interest rate of the year they bought) is counted too.
+ *
+ *   Chart 1  the gain as a share of income, one bar pair per purchase year
+ *   KPIs     the picked purchase year, in kroner
+ *   Chart 2  how the share grew year by year after buying, for a few years
+ *   Chart 3  what goes in: house price vs income, mortgage rate vs inflation
+ *   Text     how it is calculated, sources, what's left out
+ *
+ * Sums: js/housing-appreciation-model.js. Numbers: js/data/housing-appreciation.js.
+ */
+window.Dash = window.Dash || {};
+
+(function () {
+  const D = () => Dash.HOUSING_APPRECIATION_DATA;
+  const M = () => Dash.housingAppreciationModel;
+
+  /* ---------- Small helpers ---------- */
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const num = (n, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const color = (name) => Dash.cssColor(name) || "#888";
+  // 1,234,567 kr -> "1.23M kr"; 456,000 -> "456k kr"
+  const kr = (v) => {
+    const a = Math.abs(v);
+    const s = a >= 1e6 ? num(a / 1e6, 2) + "M" : num(Math.round(a / 1000)) + "k";
+    return (v < 0 ? "−" : "") + s + " kr";
+  };
+  const pct = (v, d = 0) => (v < 0 ? "−" : "") + num(Math.abs(v * 100), d) + "%";
+  const signedPct = (v) => (v > 0 ? "+" : "") + pct(v);
+
+  const AREAS = [
+    { value: "omegn", label: "Copenhagen suburbs", long: "the Copenhagen suburbs (Københavns omegn)" },
+    { value: "kbh", label: "City of Copenhagen", long: "the City of Copenhagen (Byen København)" },
+    { value: "dk", label: "All Denmark", long: "all of Denmark" },
+  ];
+  const AGES = [28, 30, 32, 34, 36];
+  const PATH_YEARS = [1970, 1980, 1990, 2000, 2010];
+  const MIN_YEARS = 5; // the bar chart shows families that have owned their house this long
+
+  // What is picked, kept while the page is open.
+  const state = { area: "omegn", buyAge: 32, refinance: true, show: "share", pick: 1980 };
+  const options = () => ({ area: state.area, buyAge: state.buyAge, refinance: state.refinance });
+  const areaInfo = () => AREAS.find((a) => a.value === state.area);
+
+  function palette() {
+    const t = Dash.chartTheme();
+    return {
+      ...t,
+      gain: color("--c2"), // ochre: the price gain
+      net: color("--c3"), // blue: after the mortgage
+      up: color("--up"),
+      down: color("--down"),
+      tint: color("--tint"),
+      lines: [color("--c1"), color("--c2"), color("--c3"), color("--c5"), color("--series-6"), color("--series-7")],
+      pick: color("--text"),
+    };
+  }
+
+  /* ---------- Chart.js add-ons used here ---------- */
+
+  // A pale band behind the picked purchase year, and a dashed divider where the
+  // families that have reached pension age end: { band: label, divider: label, text }.
+  const marks = {
+    id: "haMarks",
+    beforeDatasetsDraw(chart, args, o) {
+      if (!o) return;
+      const { ctx, chartArea: a, scales } = chart;
+      const x = scales.x;
+      ctx.save();
+      if (o.band != null) {
+        const i = x.getLabels().indexOf(o.band);
+        if (i >= 0) {
+          const w = x.width / x.getLabels().length;
+          ctx.fillStyle = o.bandColor;
+          ctx.fillRect(x.getPixelForValue(i) - w / 2, a.top, w, a.bottom - a.top);
+        }
+      }
+      if (o.divider != null) {
+        const i = x.getLabels().indexOf(o.divider);
+        if (i > 0) {
+          const px = (x.getPixelForValue(i) + x.getPixelForValue(i - 1)) / 2;
+          ctx.strokeStyle = o.color;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(px, a.top);
+          ctx.lineTo(px, a.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = o.color;
+          ctx.font = "500 12px " + Dash.chartFont().family;
+          ctx.textBaseline = "top";
+          ctx.textAlign = "right";
+          ctx.fillText("Reached pension age  ", px, a.top + 4);
+          ctx.textAlign = "left";
+          ctx.fillText("  Still working (so far)", px, a.top + 4);
+        }
+      }
+      ctx.restore();
+    },
+  };
+
+  // Names written at the right end of each line (no legend box): { items: [{ text, color, y }] }.
+  const endLabels = {
+    id: "endLabels",
+    afterDatasetsDraw(chart, args, o) {
+      if (!o || o.display === false) return;
+      const { ctx } = chart;
+      const items = [];
+      chart.data.datasets.forEach((ds, i) => {
+        if (!ds.haName || !chart.isDatasetVisible(i)) return;
+        const meta = chart.getDatasetMeta(i);
+        const last = meta.data[meta.data.length - 1];
+        if (!last) return;
+        items.push({ text: ds.haName, color: ds.borderColor, x: last.x, y: last.y });
+      });
+      // Nudge names at least 15px apart, top to bottom.
+      items.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < items.length; i++) if (items[i].y - items[i - 1].y < 15) items[i].y = items[i - 1].y + 15;
+      ctx.save();
+      ctx.font = "600 12px " + Dash.chartFont().family;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      items.forEach((l) => {
+        ctx.fillStyle = l.color;
+        ctx.fillText(l.text, l.x + 8, l.y);
+      });
+      ctx.restore();
+    },
+  };
+
+  const axisTitle = (p, text) => ({ display: true, text, color: p.textSecondary, font: Dash.chartFont() });
+  const yAxis = (p, title, format, extra) => ({
+    grid: { color: (c) => (c.tick && c.tick.value === 0 ? p.textSecondary : p.grid), drawTicks: false },
+    border: { display: false },
+    title: axisTitle(p, title),
+    ticks: { color: p.textSecondary, font: Dash.chartNumberFont(), padding: 8, maxTicksLimit: 6, callback: format },
+    ...(extra || {}),
+  });
+  const xAxis = (p, extra) => ({
+    grid: { display: false },
+    border: { color: p.border },
+    ticks: { color: p.textSecondary, font: Dash.chartNumberFont(), maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+    ...(extra || {}),
+  });
+
+  /* ---------- The charts ---------- */
+
+  function barChart(p, list, animate) {
+    const labels = list.map((c) => String(c.buyYear));
+    const firstOpen = list.find((c) => !c.complete);
+    const alpha = (c, col) => (c.complete ? col : Dash.withAlpha(col, 0.35));
+    return {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { label: "House gain", data: list.map((c) => c.share * 100), backgroundColor: list.map((c) => alpha(c, p.gain)), haKey: "share" },
+          { label: "After the mortgage", data: list.map((c) => c.netShare * 100), backgroundColor: list.map((c) => alpha(c, p.net)), haKey: "netShare" },
+        ],
+      },
+      plugins: [marks],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
+        layout: { padding: { top: 24, right: 8 } },
+        datasets: { bar: { categoryPercentage: 0.82, barPercentage: 0.92 } },
+        interaction: { mode: "index", intersect: false },
+        onHover: (e, els, chart) => (chart.canvas.style.cursor = els.length ? "pointer" : "default"),
+        onClick: (e, els) => {
+          if (!els.length) return;
+          state.pick = list[els[0].index].buyYear;
+          // After Chart.js has finished handling the click.
+          requestAnimationFrame(() => update(false));
+        },
+        scales: {
+          x: xAxis(p, { title: axisTitle(p, "Year they bought (at age " + state.buyAge + ")") }),
+          y: yAxis(p, "Gain as a share of their income", (v) => v + "%"),
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...Dash.chartTooltipStyle(p),
+            callbacks: {
+              title: (items) => {
+                const c = list[items[0].dataIndex];
+                return "Bought in " + c.buyYear + (c.complete ? ", pension age in " + c.endYear : ", " + (c.lastYear - c.buyYear) + " years so far");
+              },
+              label: (item) => {
+                const c = list[item.dataIndex];
+                return item.datasetIndex === 0
+                  ? " House gain: " + pct(c.share, 1) + " of income (" + kr(c.gain) + ")"
+                  : " After the mortgage: " + pct(c.netShare, 1) + " (" + kr(c.netGain) + ")";
+              },
+              footer: () => "Click to see this year in kroner",
+            },
+          },
+          haMarks: { band: String(state.pick), bandColor: p.tint, divider: firstOpen ? String(firstOpen.buyYear) : null, color: p.textSecondary },
+        },
+      },
+    };
+  }
+
+  function pathChart(p, animate) {
+    const years = PATH_YEARS.slice();
+    if (!years.includes(state.pick)) years.push(state.pick);
+    const key = state.show === "share" ? "share" : "netShare";
+    const datasets = years
+      .map((y, i) => {
+        const c = M().cohort(y, options());
+        if (!c) return null;
+        const picked = y === state.pick;
+        const col = picked ? p.pick : p.lines[i % p.lines.length];
+        return {
+          label: String(y),
+          haName: String(y) + (picked ? " (picked)" : ""),
+          data: [{ x: 0, y: 0 }].concat(c.path.map((r) => ({ x: r.owned, y: r[key] * 100 }))),
+          borderColor: col,
+          backgroundColor: col,
+          borderWidth: picked ? 3 : 2,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          pointHoverBorderWidth: 2,
+          pointHoverBorderColor: p.surface,
+          tension: 0,
+          cubicInterpolationMode: "monotone",
+          haCohort: c,
+        };
+      })
+      .filter(Boolean);
+    return {
+      type: "line",
+      data: { datasets },
+      plugins: [endLabels],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
+        layout: { padding: { top: 8, right: 96 } },
+        interaction: { mode: "nearest", intersect: false },
+        scales: {
+          x: xAxis(p, { type: "linear", min: 0, title: axisTitle(p, "Years since they bought"), ticks: { ...xAxis(p).ticks, stepSize: 5 } }),
+          y: yAxis(p, (state.show === "share" ? "House gain" : "Gain after the mortgage") + " as a share of income so far", (v) => v + "%"),
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...Dash.chartTooltipStyle(p),
+            callbacks: {
+              title: (items) => (items.length ? "Bought in " + items[0].dataset.label + ", after " + items[0].raw.x + " years" : ""),
+              label: (item) => " " + pct(item.raw.y / 100, 1) + " of their income so far",
+            },
+          },
+          endLabels: {},
+        },
+      },
+    };
+  }
+
+  function inputChart(p, which, animate) {
+    const d = D();
+    const area = d.areas[state.area];
+    const years = [];
+    for (let y = 1970; y <= d.last; y++) years.push(y);
+    const at = (arr, y) => arr[y - d.first];
+    const line = (name, col, data, dash) => ({
+      label: name,
+      haName: name,
+      data,
+      borderColor: col,
+      backgroundColor: col,
+      borderWidth: 2,
+      borderDash: dash || [],
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHoverBorderWidth: 2,
+      pointHoverBorderColor: p.surface,
+      cubicInterpolationMode: "monotone",
+    });
+    let datasets;
+    let y;
+    let fmt;
+    if (which === "prices") {
+      datasets = [
+        line("House", p.gain, years.map((t) => ({ x: t, y: M().real(at(area.price, t), t) }))),
+        line("Couple's income", p.net, years.map((t) => ({ x: t, y: M().real(at(area.income["30-34"], t), t) }))),
+      ];
+      fmt = (v) => kr(v).replace(" kr", "");
+      y = yAxis(p, "Today's kroner", fmt, { min: 0 });
+    } else {
+      datasets = [
+        line("Mortgage rate", p.down, years.map((t) => ({ x: t, y: at(d.rate, t) }))),
+        line("Inflation", p.textSecondary, years.map((t) => ({ x: t, y: (at(d.cpi, t) / at(d.cpi, t - 1) - 1) * 100 })), [6, 4]),
+      ];
+      fmt = (v) => v + "%";
+      y = yAxis(p, "% a year", fmt);
+    }
+    return {
+      type: "line",
+      data: { datasets },
+      plugins: [endLabels],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
+        layout: { padding: { top: 8, right: 110 } },
+        interaction: { mode: "index", intersect: false },
+        scales: { x: xAxis(p, { type: "linear", min: 1970, max: d.last, ticks: { ...xAxis(p).ticks, stepSize: 10, callback: (v) => String(v) } }), y },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...Dash.chartTooltipStyle(p),
+            callbacks: {
+              title: (items) => (items.length ? String(items[0].raw.x) : ""),
+              label: (item) => " " + item.dataset.label + ": " + (which === "prices" ? kr(item.raw.y) : num(item.raw.y, 1) + "%"),
+            },
+          },
+          endLabels: {},
+        },
+      },
+    };
+  }
+
+  /* ---------- Page parts ---------- */
+
+  function segmentedHtml(id, label, opts, current) {
+    return (
+      '<div class="wt-control"><span class="wt-control-label" id="ha-' + id + '-label">' + esc(label) + "</span>" +
+      '<div class="segmented" role="group" aria-labelledby="ha-' + id + '-label" id="ha-' + id + '">' +
+      opts.map((o) => '<button type="button" data-value="' + esc(o.value) + '" aria-pressed="' + (String(o.value) === String(current)) + '">' + esc(o.label) + "</button>").join("") +
+      "</div></div>"
+    );
+  }
+
+  const kpiHtml = (k) =>
+    '<div class="kpi"><span class="kpi-label">' + esc(k.label) + '</span><span class="kpi-value">' + esc(k.value) +
+    '</span><p class="kpi-meta"><span>' + k.meta + "</span></p></div>";
+
+  function kpis() {
+    const c = M().cohort(state.pick, options());
+    if (!c) return "";
+    const years = c.lastYear - c.buyYear;
+    const end = c.complete ? "at pension age (" + c.endYear + ")" : "now (" + c.lastYear + ")";
+    const tone = (v) => '<span class="' + (v >= 0 ? "ha-up" : "ha-down") + '">' + (v >= 0 ? "▲ " : "▼ ") + kr(Math.abs(v)).replace("−", "") + "</span>";
+    const refi = c.refinances.length
+      ? ", moved to a cheaper loan in " + c.refinances.map((r) => r.year + " (" + num(r.rate, 1) + "%)").join(", ")
+      : "";
+    return [
+      {
+        label: "Paid in " + c.buyYear,
+        value: kr(c.price),
+        meta: "in today's money (" + kr(c.pricePaid) + " at the time), the average house in " + esc(state.area === "dk" ? "Denmark" : "the " + areaInfo().label),
+      },
+      {
+        label: "Worth " + end,
+        value: kr(c.value),
+        meta: tone(c.gain) + " real gain after " + years + " years",
+      },
+      {
+        label: "Their income, " + c.buyYear + "–" + (c.lastYear - 1),
+        value: kr(c.income),
+        meta: "a couple, both " + c.buyAge + " when buying, median income before tax, today's money",
+      },
+      {
+        label: "House gain ÷ income",
+        value: pct(c.share, 1),
+        meta:
+          "after the mortgage: <b>" + pct(c.netShare, 1) + "</b>. Loan at " + num(c.rate, 1) + "%" + esc(refi) +
+          "; real cost " + kr(c.mortgageCost),
+      },
+    ]
+      .map(kpiHtml)
+      .join("");
+  }
+
+  const SRC = {
+    ej: { text: "DST EJEN88 + EJ67 (house sales, 1992–2025)", url: "https://www.statbank.dk/EJ67" },
+    bis: { text: "BIS house prices for Denmark (1970–1992)", url: "https://fred.stlouisfed.org/series/QDKN628BIS" },
+    nb: { text: "Danmarks Nationalbank, Abildgren (2005), mortgage bond yields 1960–2003", url: "https://www.nationalbanken.dk/da/publikationer/Documents/2005/02/WP_24.pdf" },
+    rate: { text: "DST DNRENTA, MPK3, DNRNURI (2004–2025)", url: "https://www.statbank.dk/DNRNURI" },
+    inc: { text: "DST INDKP105 + INDKP201 (income by age and sex, 1987–2025)", url: "https://www.statbank.dk/INDKP105" },
+    na: { text: "DST NAHO3 + NABB10 (pay per employee, before 1987)", url: "https://www.statbank.dk/NAHO3" },
+    cpi: { text: "DST PRIS8 (consumer prices)", url: "https://www.statbank.dk/PRIS8" },
+    age: { text: "DST Analyse 2024:01, first-time buyers", url: "https://www.dst.dk/da/Statistik/udgivelser/analyser/52915-hver-anden-boligkoeber-er-foerstegangskoeber" },
+    pension: { text: "Pensionsloven § 1 a (pension age)", url: "https://danskelove.dk/pensionsloven/1a" },
+  };
+  function sourceHtml(keys, period) {
+    return (
+      '<p class="sg-source"><span class="sg-badge is-read" title="Experimental: the page joins several sources and makes assumptions (see below the charts)">Experimental</span><span><b>Source:</b> ' +
+      keys.map((k) => '<a href="' + esc(SRC[k].url) + '" target="_blank" rel="noopener">' + esc(SRC[k].text) + "</a>").join(" · ") +
+      ". <b>Period:</b> " + esc(period) + ".</span></p>"
+    );
+  }
+
+  function card(id, title, sub, body, keys, period, h) {
+    return `
+      <div class="card sg-card" id="ha-card-${id}">
+        <div class="card-head"><div class="card-title">
+          <h2 id="ha-${id}-title">${esc(title)}</h2>
+          <p class="card-sub" id="ha-${id}-sub">${sub}</p>
+        </div></div>
+        ${body || ""}
+        <div class="sg-chart" style="--sg-h:${h || 440}px"><canvas id="ha-${id}-canvas" role="img" aria-label="${esc(title)}"></canvas></div>
+        ${sourceHtml(keys, period)}
+      </div>`;
+  }
+
+  const boxKey = (label, c) => '<span><i class="wt-swatch" style="background:' + c + '"></i>' + esc(label) + "</span>";
+
+  function barSub() {
+    return (
+      "For each year a family bought a house in " + esc(areaInfo().long) + " at age " + state.buyAge +
+      ": how much the house rose in value (after inflation) until they reached pension age, as a share of everything the couple earned in those years. Click a bar to see that year in kroner."
+    );
+  }
+
+  function pageHtml() {
+    const p = palette();
+    return `
+      <div class="sg-page ha-page">
+        <div class="ha-experimental" role="note">
+          <span class="sg-badge is-read">Experimental</span>
+          <p><b>This is an experiment, not an official statistic.</b> It joins several sources and makes simple
+          assumptions about a "typical" family (listed at the bottom). Read the numbers as rough sizes, not exact answers.</p>
+        </div>
+        <p class="metric-description sg-intro">Did owning a house make families rich, or did they mostly work for their money?
+          Follow a typical family from the day they buy their first house to the day they reach the state pension age,
+          and compare the house's gain in value with everything they earned in the meantime. All money is in today's
+          kroner, so inflation doesn't flatter the old prices, and the mortgage is paid at the interest rate of the year they bought.</p>
+        <div class="wt-controls ha-controls">
+          ${segmentedHtml("area", "Area", AREAS, state.area)}
+          ${segmentedHtml("age", "Age when buying", AGES.map((a) => ({ value: a, label: String(a) })), state.buyAge)}
+          ${segmentedHtml("refi", "When rates fall", [{ value: "yes", label: "Refinance" }, { value: "no", label: "Keep the loan" }], state.refinance ? "yes" : "no")}
+        </div>
+        ${card(
+          "bars",
+          "The house's gain as a share of the family's income",
+          barSub(),
+          '<p class="chart-legend wt-legend">' +
+            boxKey("House gain (price rise after inflation)", p.gain) +
+            boxKey("After the real cost of the mortgage", p.net) +
+            boxKey("Pale: not at pension age yet, so far", Dash.withAlpha(p.textSecondary, 0.35)) +
+            "</p>",
+          ["ej", "bis", "inc", "na", "nb", "rate", "cpi"],
+          "bought 1970–" + (D().last - MIN_YEARS) + ", followed to " + D().last,
+          460
+        )}
+        <div class="kpis wt-kpis ha-kpis" id="ha-kpis" aria-live="polite">${kpis()}</div>
+        ${card(
+          "path",
+          "How the share grew, year by year",
+          "The same number for a few purchase years, counted after each year of owning the house: the gain so far divided by the income so far. The picked year is the thick line.",
+          '<div class="wt-controls">' + segmentedHtml("show", "Show", [{ value: "share", label: "House gain" }, { value: "net", label: "After the mortgage" }], state.show) + "</div>",
+          ["ej", "bis", "inc", "nb", "rate", "cpi"],
+          "1970–2025",
+          420
+        )}
+        <div class="sg-charts">
+          ${card("prices", "House price vs a couple's income", "The average house sold each year and a couple's yearly income (both 30–34, median, before tax), in today's kroner.", "", ["ej", "bis", "inc", "na", "cpi"], "1970–2025", 340)}
+          ${card("rates", "Mortgage rate vs inflation", "The interest on a new fixed-rate mortgage and the rise in consumer prices. When inflation is close to the rate, the debt melts away in real terms.", "", ["nb", "rate", "cpi"], "1970–2025", 340)}
+        </div>
+        ${methodHtml()}
+      </div>`;
+  }
+
+  function methodHtml() {
+    return `
+      <section class="ha-method" aria-labelledby="ha-method-title">
+        <h2 id="ha-method-title">How it is calculated</h2>
+        <ol>
+          <li><b>The family.</b> A couple who buy their first house at ${state.buyAge}. 32 is the median age of Danish
+            first-time buyers every year 2012–2022 (<a href="${SRC.age.url}" target="_blank" rel="noopener">DST Analyse 2024:01</a>).
+            Both partners are the same age.</li>
+          <li><b>The house.</b> The average price of a one-family house sold in the area that year. Its value later follows
+            the area's house price index, so it is the same house, not a bigger one.</li>
+          <li><b>The end.</b> The year they reach the state pension age, which depends on the year they were born
+            (67 for those born before 1939, 65 for 1939–1953, rising to 70 for those born from 1971). Families that are
+            not there yet are followed to ${D().last} and shown pale.</li>
+          <li><b>Income.</b> The couple's income before tax in each year from buying to the year before pension age:
+            the median man plus the median woman of their age, in their area.</li>
+          <li><b>The mortgage.</b> 80% of the price is borrowed as a 30-year fixed-rate loan at that year's mortgage
+            bond rate; 20% is their own money. With "Refinance" they take a new loan when rates fall 2 points below
+            theirs, as Danish loans allow. The real cost of the mortgage = every payment plus the debt still left,
+            each in today's kroner, minus the loan. High inflation makes it small, high interest makes it big.</li>
+          <li><b>The share.</b> House gain = value at the end − price paid, both in today's kroner.
+            The main number is house gain ÷ income; "after the mortgage" subtracts the mortgage's real cost first.</li>
+        </ol>
+        <h2>Left out (so the real answer is different)</h2>
+        <ul>
+          <li>The rent they did not pay by owning, and the upkeep, property tax and insurance they did pay.</li>
+          <li>The tax deduction on mortgage interest (rentefradrag). It was worth far more in the 1970s and 80s than
+            today, so it would make the mortgage cheaper, most of all for the early years.</li>
+          <li>Moving to a bigger house, divorces, and the loans of the 1970s that were partly from banks or the seller.
+            Mortgage administration fees (bidrag) are not counted.</li>
+          <li>Before 1992 Statistics Denmark has no house prices by area, so the area's 1992 price is moved back with
+            the price index for all of Denmark. Before 1987 incomes move with pay per employee in the national accounts,
+            which does not see that fewer women worked in the 1970s, so early incomes are probably too high.</li>
+          <li>Incomes and prices are averages turned into a typical family, not one real family's numbers.</li>
+        </ul>
+        <h2>Sources</h2>
+        <ul class="ha-sources">
+          ${Object.values(SRC).map((s) => '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.text) + "</a></li>").join("")}
+          <li>Mortgage rate: 1970–2003 the yield on 20–30 year mortgage bonds (Nationalbanken); 2004–2011 DST 20-year
+            annuity bonds (the same series); 2012 DST ordinary mortgage bonds; 2013–2025 the rate on new fixed-rate loans
+            to households, without the administration fee (DST DNRNURI).</li>
+        </ul>
+      </section>`;
+  }
+
+  /* ---------- Drawing ---------- */
+
+  let root = null;
+  let lastKey = "";
+  const charts = {};
+  const $ = (id) => root.querySelector("#ha-" + id);
+
+  // The first time a chart is made; after that it is updated in place, so its
+  // bars and lines glide to their new values instead of being redrawn.
+  function make(id, cfg) {
+    const c = charts[id];
+    if (c) {
+      c.data = cfg.data;
+      c.options = cfg.options;
+      c.update();
+      return;
+    }
+    charts[id] = new window.Chart($(id + "-canvas"), cfg);
+  }
+
+  // Draws every chart and number for the current picks.
+  function update(animate) {
+    const p = palette();
+    // Families that have owned their house at least 5 years: after 1 or 2 years
+    // the share swings wildly (a small income so far divides a year's price jump).
+    const list = M().cohorts(options()).filter((c) => c.lastYear - c.buyYear >= MIN_YEARS);
+    if (!list.some((c) => c.buyYear === state.pick)) state.pick = list[0].buyYear;
+    make("bars", barChart(p, list, animate));
+    make("path", pathChart(p, animate));
+    make("prices", inputChart(p, "prices", animate));
+    make("rates", inputChart(p, "rates", animate));
+    $("kpis").innerHTML = kpis();
+    $("bars-sub").innerHTML = barSub();
+  }
+
+  function wireControls() {
+    const wire = (id, apply) => {
+      const box = $(id);
+      if (!box) return;
+      box.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-value]");
+        if (!b) return;
+        box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        apply(b.dataset.value);
+        update(false);
+      });
+    };
+    wire("area", (v) => (state.area = v));
+    wire("age", (v) => (state.buyAge = Number(v)));
+    wire("refi", (v) => (state.refinance = v === "yes"));
+    wire("show", (v) => (state.show = v));
+  }
+
+  function render(container, topicId) {
+    root = container;
+    const mode = document.documentElement.dataset.mode || document.documentElement.dataset.theme || "";
+    const key = "ha|" + mode;
+    if (key === lastKey && charts.bars) return; // nothing changed
+    const animate = !Dash.motion.reduced() && !lastKey;
+    lastKey = key;
+    Object.keys(charts).forEach((id) => {
+      charts[id].destroy();
+      delete charts[id];
+    });
+    root.innerHTML = pageHtml();
+    wireControls();
+    update(animate);
+    if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
+  }
+
+  // The small chart on the Economy start page: the completed families, every 5 years.
+  function mini() {
+    const list = M().cohorts({ area: "omegn" }).filter((c) => c.complete && c.buyYear % 5 === 0);
+    return list.map((c) => ({ name: String(c.buyYear), value: c.share * 100 }));
+  }
+
+  Dash.housingAppreciation = { render, mini, state };
+})();

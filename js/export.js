@@ -318,6 +318,12 @@ window.Dash = window.Dash || {};
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
 
+  // Housing appreciation (js/housing-appreciation.js): one item per chart card.
+  PAGES["housing-appreciation"] = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='housing-appreciation'] .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+
   // Housing tabs (js/housing.js): on the Map tab the street map as it is on
   // screen (js/housing.js crops it to the picture's shape); on the other tabs
   // the cards with a chart, like Singularity's.
