@@ -398,6 +398,29 @@ Dash.HOUSING_DATA = {
    "nedre_kvartil": 293700,
    "oevre_kvartil": 877300
   },
+  "formue_percentiler": {
+  "tabel": "FORMUE16",
+  "titel": "Nettoformue (2020-definition) efter percentil, personer 18 år og derover, løbende priser",
+  "aar": 2025,
+  "kilde": "Danmarks Statistik, Statistikbanken tabel FORMUE16 (percentilgrænser), og FORMUE11 for pensionernes andel (gennemsnitlig pension CX 734.466 kr af gennemsnitlig nettoformue 2.361.631 kr, 18 år+, 2025). Hentet 2026-12-15.",
+  "url": "https://www.statistikbanken.dk/FORMUE16",
+  "dato": "2026-12-15",
+  "note": "Bruges af percentilvælgeren (Erik, 15. december 2026): husstandens friværdi/opsparing = 2 × personens nettoformue ved percentilen × (1 − pensionsandel), mindst 0. Nettoformuen omfatter bolig, bil, bankindestående, værdipapirer og pension minus gæld; pension kan ikke bruges til udbetaling og trækkes derfor fra som et gennemsnit (skøn). Der findes ingen percentiltabel for pars formue, så begge valg bruger personfordelingen.",
+  "percentiler": {
+   "10": 8656,
+   "20": 86833,
+   "30": 229193,
+   "40": 498264,
+   "50": 887251,
+   "60": 1383166,
+   "70": 2033674,
+   "80": 2994679,
+   "90": 4885190,
+   "95": 7310458,
+   "99": 19451049
+  },
+  "pension_andel": 0.311
+ },
   "indkomstfordeling_par": {
   "tabel": "INDKF122",
   "titel": "Parfamiliernes indkomst i alt (før skat) efter indkomstinterval, Hele landet, Par i alt",
