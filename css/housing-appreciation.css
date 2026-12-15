@@ -388,7 +388,7 @@
 }
 
 .ha-calc {
-  width: min(1320px, calc(100vw - 64px));
+  width: min(1560px, calc(100vw - 64px));
   max-height: calc(100vh - 64px);
   padding: 0;
   border: 1px solid var(--border);
@@ -489,7 +489,7 @@
 }
 
 .ha-calc-table td {
-  padding: 4px 8px;
+  padding: 4px 7px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   text-align: right;
   white-space: nowrap;
@@ -540,4 +540,152 @@
 .ha-calc-note {
   margin: 6px 0 0;
   color: var(--text-secondary);
+}
+
+/* The year table in groups (Income | Mortgage | House | Paid) with a sum
+   row, and the totals as three boxes: income, what they paid, what they get
+   back, then the total return both ways (Erik, Dec 2026). */
+.ha-calc-table thead tr.ha-calc-groups th {
+  top: 0;
+  padding-bottom: 2px;
+  border-bottom: 0;
+  color: var(--text);
+  text-align: left;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.6875rem;
+}
+
+.ha-calc-table thead tr + tr th {
+  top: 22px;
+}
+
+.ha-calc-table .is-start {
+  border-left: 1px solid var(--border);
+}
+
+.ha-calc-table .is-paid {
+  background: var(--tint);
+  font-weight: 600;
+}
+
+.ha-calc-table thead .is-paid {
+  background: var(--tint);
+}
+
+.ha-calc-table tfoot th,
+.ha-calc-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  padding: 6px 8px;
+  border-top: 1px solid var(--text-secondary);
+  background: var(--raised, var(--panel));
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ha-calc-table tfoot th {
+  text-align: left;
+}
+
+.ha-calc-groups-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.ha-calc-group {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ha-calc-group h4 {
+  margin: 0;
+  font-family: var(--font-heading, inherit);
+  font-size: 0.875rem;
+}
+
+.ha-calc-group p {
+  margin: 0 0 4px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.ha-calc-sum tr.is-total th,
+.ha-calc-sum tr.is-total td {
+  border-top: 1px solid var(--text-secondary);
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.ha-calc-sum tr.is-aside th,
+.ha-calc-sum tr.is-aside td {
+  border-bottom: 0;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.ha-calc-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 24px;
+  padding: 14px 16px;
+  background: var(--tint);
+}
+
+.ha-calc-result > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.ha-calc-result-label {
+  color: var(--text-secondary);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ha-calc-result-value {
+  font-family: var(--font-number, inherit);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ha-calc-result-how {
+  color: var(--text-secondary);
+  font-family: var(--font-number, inherit);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ha-calc-sum .ha-calc-how {
+  display: block;
+  color: var(--text-secondary);
+  font-family: var(--font-number, inherit);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.ha-calc-group .ha-calc-sum th {
+  white-space: normal;
+}
+
+.ha-calc-group .ha-calc-sum td:nth-child(2) {
+  color: var(--text);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ha-calc-group .ha-calc-sum td:nth-child(3) {
+  width: 1.5em;
+  text-align: left;
 }
