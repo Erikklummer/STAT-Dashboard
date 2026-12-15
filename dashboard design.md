@@ -347,6 +347,13 @@ household (the one typed in the panel) is a 2px `--c5` line whose tag, with a
 `--c5` border, sits on its own row above; when the two are the same household,
 one tag says "= you".
 
+**Experimental note** (Housing appreciation). A page whose numbers are an
+experiment opens with a full-width note above the intro: `--estimate-bg` paper,
+a 1px frame of `--estimate` at 35%, the "Experimental" badge (estimate colours)
+and one or two sentences, the first in bold. Its source lines use the same
+badge, and the page ends with "How it is calculated", "Left out" and "Sources"
+as plain text under a 1px rule (headings in small grey capitals).
+
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 
 ## 8. Charts

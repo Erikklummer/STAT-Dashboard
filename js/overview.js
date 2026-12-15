@@ -138,6 +138,17 @@ window.Dash = window.Dash || {};
       };
     },
 
+    // Housing appreciation (experimental): the house's real gain as a share of
+    // the family's income, for the families that have reached pension age.
+    "housing-appreciation"() {
+      return {
+        kind: "bars",
+        bars: Dash.housingAppreciation.mini(),
+        format: (v) => Math.round(v) + "%",
+        caption: "House gain from buying at 32 to pension age, as a share of the couple's income, Copenhagen suburbs, by year bought. Experimental. DST, Nationalbanken.",
+      };
+    },
+
     "oil-africa"() {
       const series = [{ name: "Brent crude", points: fromTable(Dash.OIL_DATA.brent) }];
       return {
