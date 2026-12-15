@@ -361,6 +361,11 @@ frame; small grey capital title; lines of label (14px, grey 12px note under it)
 and kroner (number font, right-aligned); minus lines in `--text-secondary`;
 subtotals bold over a 1px rule; a 10px bar of kept (the series colour) vs tax
 (the same at 25%); the headline share in a `--tint` box (36px number).
+A "Show the full calculation" button (1px frame on `--bg`, 13px, an icon)
+opens a native `<dialog>` (`--panel`, 1px frame, blurred backdrop, sticky
+title bar): what goes in, a year-by-year table in the number font (12px,
+sticky header, refinance rows on `--tint`) and the totals added up again with
+a green ✓ where they match the page (red ≠ if not).
 Clicking a bar moves a dashed `--muted` line just right of it, with the picked
 family's years written at its top, and fades every bar after it to 35%.
 

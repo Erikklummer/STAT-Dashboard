@@ -152,11 +152,15 @@ window.Dash = window.Dash || {};
     for (let y = buyYear; y < lastYear; y++) {
       // A Danish fixed-rate loan can be paid off at 100 when rates fall, so a
       // family takes a new loan at the lower rate for the years that are left.
+      let refinanced = false;
       if (o.refinance && y > buyYear && left > 0 && at(d.rate, y) / 100 <= rate - o.refinanceGap / 100) {
         rate = at(d.rate, y) / 100;
         payment = annuity(balance, rate, left);
         refinances.push({ year: y, rate: rate * 100 });
+        refinanced = true;
       }
+      const debtStart = balance;
+      const rateThisYear = rate;
       // This year's income: both partners at their age this year.
       const age = o.buyAge + (y - buyYear);
       const inc = at(area.income[ageGroup(age)], y);
@@ -168,14 +172,37 @@ window.Dash = window.Dash || {};
       propertyTaxReal += real(land + valueTax.tax, y);
       const taxYear = { land: real(land, y), valueTax: real(valueTax.tax, y), valuation: valueTax.base, valuationReal: real(valueTax.base, y) };
       // This year's mortgage payment.
+      let interest = 0;
+      let pay = 0;
       if (left > 0) {
-        const interest = balance * rate;
-        const pay = Math.min(payment, balance + interest);
+        interest = balance * rate;
+        pay = Math.min(payment, balance + interest);
         balance = balance + interest - pay;
         left--;
         paidReal += real(pay, y);
         interestReal += real(interest, y);
       }
+      // Every number of the year in kroner of that year, for "Show the calculation".
+      const detail = {
+        year: y,
+        age,
+        income: inc,
+        taxRate: at(area.incomeTax[ageGroup(age)], y),
+        incomeTax: inc * at(area.incomeTax[ageGroup(age)], y),
+        rate: rateThisYear * 100,
+        refinanced,
+        debtStart,
+        interest,
+        payment: pay,
+        principal: pay - interest,
+        debtEnd: balance,
+        value: valueIn(y),
+        landRate: at(area.landTax, y),
+        land,
+        valuation: valueTax.base,
+        valueTax: valueTax.tax,
+        toToday: real(1, y),
+      };
       // Where they stand at the start of next year.
       const t = y + 1;
       const value = (P * at(area.index, t)) / at(area.index, buyYear);
@@ -196,6 +223,7 @@ window.Dash = window.Dash || {};
         incomeTax: incomeTaxReal,
         propertyTax: propertyTaxReal,
         taxYear, // the taxes on the home in the year just ended (today's kr) and the valuation used
+        detail, // the year just ended, in kroner of that year
         incomeAfterTax: incomeReal - incomeTaxReal,
         gainAfterTax: gain - propertyTaxReal,
         shareAfterTax: (gain - propertyTaxReal) / (incomeReal - incomeTaxReal),
@@ -219,6 +247,13 @@ window.Dash = window.Dash || {};
       share: end.share,
       mortgageCost: end.mortgageCost,
       interest: interestReal,
+      paid: paidReal, // all mortgage payments (today's kr)
+      loan: loanReal, // the loan (today's kr)
+      debtLeft: end.mortgageCost - paidReal + loanReal, // debt still left at the end (today's kr)
+      paidOff: (() => { const r = path.find((x) => x.detail.debtEnd <= 0.5); return r ? r.detail.year : null; })(),
+      toTodayEnd: real(1, lastYear),
+      totalReturn: end.gain - propertyTaxReal - end.mortgageCost, // gain − taxes on the home − mortgage's real cost
+      area: o.area,
       netGain: end.gain - end.mortgageCost,
       netShare: end.netShare,
       incomeTax: end.incomeTax,
