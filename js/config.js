@@ -325,6 +325,7 @@ Dash.FIRST_YEAR = 1990;
  *                "tinder" the Tinder Inequality charts of "Tinder Experiments II" (js/tinder.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
+ *                "housing-parents" compares the income needed for the same home then and now,
  *                "housing-appreciation" a house's real gain from buying to pension age vs the family's income (js/housing-appreciation.js),
  *                "overview" a category's start page: small charts of every page
  *                in the category (js/overview.js)
@@ -510,6 +511,17 @@ Dash.TOPICS = [
     icon: "house",
     group: "Economy",
     view: "housing",
+    metrics: [],
+  },
+  {
+    id: "housing-parents",
+    family: "housing",
+    tab: "Me versus my parents",
+    label: "Housing: Me versus my parents",
+    description: "What would it take to buy your parents’ home today? Compare the price, down payment and income percentile across generations.",
+    icon: "house",
+    group: "Economy",
+    view: "housing-parents",
     metrics: [],
   },
   {

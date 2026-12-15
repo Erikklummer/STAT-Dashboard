@@ -1,0 +1,97 @@
+/* Housing → Me versus my parents */
+.hp {
+  width: 100%;
+  max-width: 1080px;
+  align-self: center;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.hp [hidden] { display: none; }
+.hp p, .hp h3 { margin: 0; }
+.hp p { color: var(--muted); line-height: 1.65; }
+.hp-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 26px;
+  list-style: none;
+}
+.hp-steps li, .hp-label {
+  font: 500 .72rem/1.5 var(--font-heading);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+}
+.hp-steps li { border-bottom: 2px solid var(--border); padding-bottom: 10px; }
+.hp-steps li span { margin-right: 5px; }
+.hp-steps .hp-done { border-color: var(--accent); }
+.hp-steps [aria-current] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.hp-questions {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(210px, 1fr);
+  gap: clamp(20px, 3vw, 48px);
+}
+.hp form { display: flex; flex-direction: column; min-height: 340px; }
+.hp fieldset { padding: 0; margin: 0 0 28px; border: 0; min-width: 0; }
+.hp h2 + p, .hp label + p, .hp-fields + p, .hp h3 + p { margin-top: 7px; }
+.hp aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(16px, 2vw, 32px);
+  background: var(--tint);
+  border-top: 1px solid var(--accent);
+}
+.hp aside svg { display: block; width: 100%; max-height: 158px; margin: 0 auto 18px; color: var(--accent); }
+.hp h3 { font: 500 1rem/1.45 var(--font-heading); }
+.hp aside p { font-size: .82rem; color: var(--text); }
+.hp-options, .hp-fields {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 24px;
+}
+.hp-options label, .hp select, .hp-field input, .hp button {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.hp-options label, .hp button { display: flex; gap: 10px; align-items: center; font-weight: 500; }
+.hp-options label { min-height: 54px; }
+.hp-options .icon { color: var(--accent); width: 21px; height: 21px; }
+.hp-options input { margin: 0 0 0 auto; accent-color: var(--accent); cursor: pointer; }
+.hp-options label:has(:checked) { background: var(--tint); border-color: var(--accent); }
+.hp-options + .hp-field { margin-top: 22px; }
+.hp-field { display: grid; gap: 7px; font-size: .8rem; font-weight: 600; min-width: 0; }
+.hp select, .hp-field input { width: 100%; height: 48px; font-size: .95rem; font-weight: 400; }
+.hp-field input { cursor: text; }
+.hp-actions { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
+.hp button { padding: 10px 18px; }
+.hp .hp-next { margin-left: auto; background: var(--fill); color: var(--on-fill); border-color: var(--fill); }
+@media (hover: hover) {
+  .hp-options label:hover, .hp button:hover, .hp select:hover { border-color: var(--accent); }
+  .hp .hp-next:hover { background: var(--accent); }
+}
+.hp-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 20px 0 14px; }
+.hp-column { padding: 18px clamp(16px, 2vw, 32px); background: var(--plot); border-top: 2px solid var(--muted); }
+.hp-today { background: var(--tint); border-top-color: var(--accent); }
+.hp-today h3, .hp-today strong { color: var(--accent); }
+.hp-label { margin-top: 18px; }
+.hp-price, .hp-rank { display: block; font: 500 clamp(1.45rem, 2.4vw, 2.2rem)/1.4 var(--font-number); overflow-wrap: anywhere; }
+.hp-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.hp-row b { font-weight: 600; }
+.hp-month { text-align: right; color: var(--muted); font-size: .8rem; }
+.hp-rank { font-size: 1.32rem; }
+.hp-track { height: 10px; margin-top: 10px; background: var(--border); position: relative; }
+.hp-track div { height: 100%; background: var(--muted); }
+.hp-today .hp-track div { background: var(--accent); }
+.hp-track::after { content: ""; position: absolute; inset: -2px 50% -2px auto; border-right: 1px solid var(--text); }
+.hp-scale { display: flex; justify-content: space-between; margin-top: 5px; color: var(--muted); font: .7rem var(--font-axis); }
+.hp-note, .hp details { font-size: .8rem; }
+.hp details { padding: 12px 0; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.hp summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.hp details p { margin-top: 10px; }
