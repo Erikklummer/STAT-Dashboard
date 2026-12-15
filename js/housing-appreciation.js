@@ -9,9 +9,9 @@
  * the mortgage (at the interest rate of the year they bought) is counted too.
  *
  *   Chart 1  the gain as a share of income, one bar pair per purchase year
- *   Bento    the picked purchase year, in kroner (beside chart 1)
- *   Chart 2  the picked family year by year: income and house gain added up,
- *            before and after income tax and the taxes on the home
+ *   Chart 2  (beside chart 1) the picked family year by year: income and house
+ *            gain added up, before and after income tax and the taxes on the home
+ *   Bento    the picked purchase year in kroner, and the tax rates (under both)
  *   Chart 3  how the share grew year by year after buying, for a few years
  *   Chart 3  what goes in: house price vs income, mortgage rate vs inflation
  *   Text     how it is calculated, sources, what's left out
@@ -202,7 +202,7 @@ window.Dash = window.Dash || {};
         },
         scales: {
           x: xAxis(p, {
-            title: axisTitle(p, "Year they bought (at age " + state.buyAge + ")" + (firstOpen ? ". From " + firstOpen.buyYear + " they haven't reached pension age yet: counted to " + D().last : "")),
+            title: axisTitle(p, "Year they bought (at " + state.buyAge + ")" + (firstOpen ? ". From " + firstOpen.buyYear + ": not at pension age yet" : "")),
           }),
           y: yAxis(p, "Gain as a share of their income", (v) => v + "%"),
         },
@@ -256,9 +256,9 @@ window.Dash = window.Dash || {};
       data: {
         datasets: [
           line("Income before tax", p.income, "income", false, false),
-          line("Income after tax", p.income, "incomeAfterTax", true, true),
+          line("Income, after tax", p.income, "incomeAfterTax", true, true),
           line("House gain before tax", p.gain, "gain", false, false),
-          line("House gain after property tax", p.gain, "gainAfterTax", true, true),
+          line("House gain, after tax", p.gain, "gainAfterTax", true, true),
         ],
       },
       plugins: [endLabels],
@@ -266,7 +266,7 @@ window.Dash = window.Dash || {};
         responsive: true,
         maintainAspectRatio: false,
         animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
-        layout: { padding: { top: 8, right: 190 } },
+        layout: { padding: { top: 8, right: 136 } },
         interaction: { mode: "index", intersect: false },
         scales: {
           x: xAxis(p, { type: "linear", min: c.buyYear, max: c.lastYear, title: axisTitle(p, "Year (bought " + c.buyYear + ", " + (c.complete ? "pension age " + c.endYear : "counted to " + c.lastYear) + ")"), ticks: { ...xAxis(p).ticks, stepSize: 5, callback: (v) => String(v) } }),
@@ -296,7 +296,7 @@ window.Dash = window.Dash || {};
     const c = M().cohort(state.pick, options());
     const span = c.buyYear + "–" + (c.lastYear - 1);
     return (
-      "The family that bought in " + c.buyYear + " (click a bar above to pick another year). Of the " + esc(kr(c.income)) +
+      "The family that bought in " + c.buyYear + " (click a bar on the left to pick another year). Of the " + esc(kr(c.income)) +
       " they earned " + span + ", <b>" + esc(kr(c.incomeTax)) + "</b> (" + pct(c.incomeTax / c.income) + ") went in income tax. " +
       "Of the house's " + esc(kr(c.gain)) + " gain, <b>" + esc(kr(c.propertyTax)) + "</b> went in taxes on the home. " +
       "After both, the gain is <b>" + pct(c.shareAfterTax, 1) + "</b> of the income they kept (" + pct(c.share, 1) + " before tax)."
@@ -436,8 +436,9 @@ window.Dash = window.Dash || {};
 
   // The picked year's numbers as a bento grid of boxes beside the bar chart
   // (Erik, Dec 2026). A box: { label, value, meta, wide, big }.
+  // Under the two charts the grid has 6 columns; span = how many a box takes.
   const tileHtml = (t) =>
-    '<div class="ha-tile' + (t.wide ? " is-wide" : "") + (t.big ? " is-big" : "") + '"><span class="ha-tile-label">' + esc(t.label) +
+    '<div class="ha-tile' + (t.big ? " is-big" : "") + '" style="--span:' + (t.span || 1) + '"><span class="ha-tile-label">' + esc(t.label) +
     '</span><span class="ha-tile-value">' + esc(t.value) + "</span>" + (t.meta ? '<p class="ha-tile-meta">' + t.meta + "</p>" : "") + "</div>";
 
   function bento() {
@@ -448,19 +449,24 @@ window.Dash = window.Dash || {};
     const refi = c.refinances.length
       ? "Cheaper loan in " + c.refinances.map((r) => r.year + " (" + num(r.rate, 1) + "%)").join(", ") + "."
       : state.refinance ? "Rates never fell enough to refinance." : "Kept the same loan.";
+    const gainTax = c.gain > 0
+      ? { value: pct(c.propertyTax / c.gain), meta: kr(c.propertyTax) + " of the " + kr(c.gain) + " gain went in land tax and the tax on the home's value" + (c.propertyTax > c.gain ? ": more than the gain" : "") }
+      : { value: "No gain", meta: "The house lost value, yet they paid " + kr(c.propertyTax) + " in taxes on it" };
+    const earned = c.income + Math.max(0, c.gain);
+    // Rows of 6: who and the headline | income, mortgage, what's left | the tax rates (Erik, Dec 2026).
     return [
       {
         label: "Bought in " + c.buyYear,
         value: "Pension age in " + c.endYear,
         meta: "Both " + c.buyAge + " when buying, " + c.retireAge + " at pension age. " +
           (c.complete ? years + " years in the house." : "Not there yet: counted to " + c.lastYear + ", " + years + " years."),
-        wide: true,
+        span: 2,
       },
       {
         label: "House gain ÷ income",
         value: pct(c.share, 1),
         meta: "After the mortgage: <b>" + pct(c.netShare, 1) + "</b> · after taxes: <b>" + pct(c.shareAfterTax, 1) + "</b>",
-        wide: true,
+        span: 2,
         big: true,
       },
       { label: "Paid", value: kr(c.price), meta: kr(c.pricePaid) + " at the time" },
@@ -469,13 +475,33 @@ window.Dash = window.Dash || {};
         label: "Their income, " + c.buyYear + "–" + (c.lastYear - 1),
         value: kr(c.income),
         meta: "The couple's median income before tax, all years added up",
-        wide: true,
+        span: 2,
       },
       {
         label: "Mortgage, real cost",
         value: kr(c.mortgageCost),
         meta: "80% loan at " + num(c.rate, 1) + "% in " + c.buyYear + ". " + esc(refi),
-        wide: true,
+        span: 2,
+      },
+      {
+        label: "Kept after tax",
+        value: kr(c.incomeAfterTax + c.gainAfterTax),
+        meta: kr(c.incomeAfterTax) + " from work " + (c.gainAfterTax >= 0 ? "+ " + kr(c.gainAfterTax) + " from the house" : "− " + kr(-c.gainAfterTax) + " lost on the house"),
+        span: 2,
+      },
+      {
+        label: "Tax rate on their work",
+        value: pct(c.incomeTax / c.income),
+        meta: kr(c.incomeTax) + " of " + kr(c.income) + " went in income tax",
+        span: 2,
+      },
+      { label: "Tax rate on the house gain", value: gainTax.value, meta: gainTax.meta, span: 2 },
+      {
+        label: "Tax rate on both",
+        value: pct((c.incomeTax + c.propertyTax) / earned),
+        meta: kr(c.incomeTax + c.propertyTax) + " of the " + kr(earned) + " they made from work and the house",
+        span: 2,
+        big: true,
       },
     ]
       .map(tileHtml)
@@ -526,7 +552,7 @@ window.Dash = window.Dash || {};
   function barSub() {
     return (
       "For each year a family bought a house in " + esc(areaInfo().long) + " at age " + state.buyAge +
-      ": how much the house rose in value (after inflation) until they reached pension age, as a share of everything the couple earned in those years. Click a bar to see that year in kroner on the right."
+      ": how much the house rose in value (after inflation) until they reached pension age, as a share of everything the couple earned in those years. Click a bar to follow that family in the chart beside it and the boxes below."
     );
   }
 
@@ -555,7 +581,7 @@ window.Dash = window.Dash || {};
           </div>
         </div>
         ${refiInfoHtml()}
-        <div class="ha-bars-row">
+        <div class="ha-pair">
         ${card(
           "bars",
           "The house's gain as a share of the family's income",
@@ -569,8 +595,6 @@ window.Dash = window.Dash || {};
           "bought 1970–" + (D().last - MIN_YEARS) + ", followed to " + D().last,
           460
         )}
-          <aside class="ha-bento" id="ha-bento" aria-live="polite" aria-label="The picked year in kroner (today's money)">${bento()}</aside>
-        </div>
         ${card(
           "kept",
           "What the family kept, before and after tax",
@@ -582,8 +606,10 @@ window.Dash = window.Dash || {};
             "</p>",
           ["inc", "tax", "na", "land", "lv", "evs", "lvrev", "ej", "fd", "bis", "cpi"],
           "the picked year to pension age (at most " + D().last + ")",
-          420
+          460
         )}
+        </div>
+        <section class="ha-bento" id="ha-bento" aria-live="polite" aria-label="The picked year in kroner (today's money) and its tax rates">${bento()}</section>
         ${card(
           "path",
           "How the share grew, year by year",
