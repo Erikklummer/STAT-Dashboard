@@ -745,9 +745,16 @@ window.Dash = window.Dash || {};
   /* ---------- The overview ---------- */
 
   // How many houses in postcode `code` the household could buy.
-  // Which houses in area `code` the household could buy: id -> true
-  // (within budget), false (over budget) or null (no price). Worked out
-  // again only when the household changes.
+  // A home's verdict for the household: "ok" (they could buy it), "cash"
+  // (the income is enough but their own money doesn't cover the 5% down
+  // payment) or "no" (the income is too low). null = no price.
+  const verdict = (res) => (!res ? null : res.ok ? "ok" : res.checks.gaeldsfaktor.ok && res.checks.raadighed.ok ? "cash" : "no");
+  const VERDICT_COLOUR = { ok: "--up", cash: "--energy-e", no: "--down" };
+  const verdictColour = (v) => color(v ? VERDICT_COLOUR[v] : "--map-nodata");
+  const CASH_LABEL = "Income enough, savings too low";
+
+  // Each home's verdict in area `code`: id -> "ok" / "cash" / "no" / null.
+  // Worked out again only when the household changes.
   const okCache = new Map();
   let okKey = "";
   function okIn(code) {
@@ -763,7 +770,7 @@ window.Dash = window.Dash || {};
         m = new Map();
       R.listings.listings.forEach((l) => {
         const r = M().evaluate(l, hh, o, R.assumptions);
-        m.set(l.id, r ? !!r.ok : null);
+        m.set(l.id, verdict(r));
       });
       okCache.set(code, m);
     }
@@ -772,7 +779,7 @@ window.Dash = window.Dash || {};
   function canBuyIn(code) {
     if (code === AR().code) return LIST().filter((l) => (compute().get(l.id) || {}).res && compute().get(l.id).res.ok).length;
     let n = 0;
-    okIn(code).forEach((ok) => ok && n++);
+    okIn(code).forEach((v) => v === "ok" && n++);
     return n;
   }
 
@@ -880,8 +887,7 @@ window.Dash = window.Dash || {};
       while (i < cuts.length && kvm >= cuts[i]) i++;
       return color(STEP_COLOURS[i]);
     }
-    if (!r || !r.res) return color("--map-nodata");
-    return color(r.res.ok ? "--up" : "--down");
+    return verdictColour(r && verdict(r.res));
   }
 
   function legendHtml() {
@@ -893,7 +899,7 @@ window.Dash = window.Dash || {};
       labels.push(k(cuts[cuts.length - 1]) + "+ kr/m²");
       return labels.map((t, i) => dot(t, color(STEP_COLOURS[i]))).join("");
     }
-    return dot("Within budget", color("--up")) + dot("Over budget", color("--down"));
+    return dot("Within budget", verdictColour("ok")) + dot(CASH_LABEL, verdictColour("cash")) + dot("Income too low", verdictColour("no"));
   }
 
   const GHOST_ALPHA = 0.8;
@@ -973,19 +979,19 @@ window.Dash = window.Dash || {};
     features: AREA_CODES.map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
   });
   // Every house in all areas, as small dots on the start screen: green if
-  // the household could buy it, red if not (Erik, 15 December 2026).
-  const ghostColour = (ok) => color(ok == null ? "--map-nodata" : ok ? "--up" : "--down");
+  // the household could buy it, amber if only the savings are short, red
+  // if the income is too low (Erik, 15 December 2026).
   const ghostsGeo = () => ({
     type: "FeatureCollection",
     features: AREA_CODES.flatMap((c) => {
       const ok = okIn(c),
-        cols = [ghostColour(true), ghostColour(false), ghostColour(null)];
+        cols = { ok: verdictColour("ok"), cash: verdictColour("cash"), no: verdictColour("no"), none: verdictColour(null) };
       return AR(c)
         .listings.listings.filter((l) => l.lat != null && l.lon != null)
         .map((l) => {
           const v = ok.get(l.id);
           // Over budget first, so the green ones are drawn on top.
-          return { type: "Feature", properties: { code: c, color: v == null ? cols[2] : v ? cols[0] : cols[1], z: v ? 1 : 0 }, geometry: { type: "Point", coordinates: [l.lon, l.lat] } };
+          return { type: "Feature", properties: { code: c, color: cols[v || "none"], z: v === "ok" ? 2 : v === "cash" ? 1 : 0 }, geometry: { type: "Point", coordinates: [l.lon, l.lat] } };
         });
     }),
   });
@@ -1331,7 +1337,9 @@ window.Dash = window.Dash || {};
   function tipHtml(l) {
     const r = compute().get(l.id);
     const res = r && r.res;
-    const status = res ? (res.ok ? '<span class="hs-up">You could buy it</span>' : '<span class="hs-down">You couldn\'t buy it</span>') : "";
+    const v = verdict(res);
+    const status = !v ? "" : v === "ok" ? '<span class="hs-up">You could buy it</span>' :
+      v === "cash" ? '<span class="hs-down">Your income is enough, but the down payment is ' + kr(res.checks.udbetaling.krav) + "</span>" : '<span class="hs-down">You couldn\'t buy it</span>';
     return (
       "<b>" + esc(l.adresse) + "</b>" +
       "<span>" + (res ? mio(res.price) + " expected" : "Price unknown") + (l.m2 ? " · " + l.m2 + " m²" : "") + "</span>" +
@@ -1381,7 +1389,7 @@ window.Dash = window.Dash || {};
       const areas = AREA_CODES.map((c) => AR(c));
       $("map-title").textContent = "Homes for sale in Denmark";
       $("map-sub").textContent = num(n) + " listings across " + areas.length + " areas · " + startWhen();
-      $("map-legend").innerHTML = dot("Within budget", color("--up")) + dot("Over budget", color("--down")) + dot("Area", color("--accent"), true);
+      $("map-legend").innerHTML = dot("Within budget", verdictColour("ok")) + dot(CASH_LABEL, verdictColour("cash")) + dot("Income too low", verdictColour("no")) + dot("Area", color("--accent"), true);
       $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " " + allThings() + " for sale");
       $("pick-list").innerHTML = pickListHtml(counts);
       $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Average sale prices, " + quarterName(R.kvartaler.slice(-1)[0]) + " (Finans Danmark BM010/BM011)", url: SRC.fd.url }, SRC.model], "", true);
@@ -2025,14 +2033,19 @@ window.Dash = window.Dash || {};
     const bySize = state.sortBy === "size";
     const rows = bySize ? ranked().filter((x) => x.l.m2).sort((a, b) => a.l.m2 - b.l.m2 || a.req - b.req) : ranked();
     const cur = incomeYear() / 12;
-    const up = color("--up"),
-      down = color("--down");
+    const colourOf = (x) => verdictColour(verdict(x.res));
     const can = rows.filter((x) => x.res.ok).length;
-    $("need-sub").textContent = bySize ? sizeSub(rows, cur, can) :
-      num(rows.length) + " " + things() + ", sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.";
+    // Homes the income is enough for, but the savings aren't.
+    const cash = rows.filter((x) => verdict(x.res) === "cash");
+    const cashTxt = cash.length
+      ? " Your income is enough for " + num(cash.length) + (can ? " more" : " of them") + ", the amber ones, but their 5% down payment (from " + kr(Math.ceil(Math.min(...cash.map((x) => x.res.checks.udbetaling.krav)) / 1000) * 1000) + ") is more than the " + kr(state.friv) + " you have."
+      : "";
+    $("need-sub").textContent = (bySize ? sizeSub(rows, cur, can) :
+      num(rows.length) + " " + things() + ", sorted by the income they need. With your household's " + kr(cur) + " a month you could buy " + can + " of them.") + cashTxt;
     $("need-legend").innerHTML =
-      '<span><i class="wt-swatch" style="background:' + up + '"></i>You could buy it</span>' +
-      '<span><i class="wt-swatch" style="background:' + down + '"></i>You couldn\'t</span>' +
+      '<span><i class="wt-swatch" style="background:' + verdictColour("ok") + '"></i>You could buy it</span>' +
+      '<span><i class="wt-swatch" style="background:' + verdictColour("cash") + '"></i>' + CASH_LABEL + "</span>" +
+      '<span><i class="wt-swatch" style="background:' + verdictColour("no") + '"></i>Income too low</span>' +
       (bySize ? "" : '<span><svg class="sg-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' + p.text + '" stroke-width="2"/></svg>Your income</span>');
     $("need-title").textContent = bySize ? "Floor area of each " + thing() : "Income each " + thing() + " needs";
     const canvas = $("need-canvas");
@@ -2074,8 +2087,8 @@ window.Dash = window.Dash || {};
           {
             label: bySize ? "Floor area" : "Income needed",
             data,
-            backgroundColor: rows.map((x) => (x.res.ok ? up : down)),
-            hoverBackgroundColor: rows.map((x) => Dash.withAlpha(x.res.ok ? up : down, 0.75)),
+            backgroundColor: rows.map(colourOf),
+            hoverBackgroundColor: rows.map((x) => Dash.withAlpha(colourOf(x), 0.75)),
             borderWidth: 0,
             categoryPercentage: 0.86,
             barPercentage: 0.92,
@@ -2120,7 +2133,7 @@ window.Dash = window.Dash || {};
               title: (items) => (items.length ? rows[items[0].dataIndex].l.adresse : ""),
               label: (item) => {
                 const r = rows[item.dataIndex];
-                return [" Needs " + kr(r.req / 12) + " a month (" + pctTxt(M().percentil(r.req, A())) + ")", " Expected price " + mio(r.res.price) + (r.l.m2 ? ", " + r.l.m2 + " m²" : ""), " " + (r.res.ok ? "You could buy it" : "You couldn't")];
+                return [" Needs " + kr(r.req / 12) + " a month (" + pctTxt(M().percentil(r.req, A())) + ")", " Expected price " + mio(r.res.price) + (r.l.m2 ? ", " + r.l.m2 + " m²" : ""), " " + (r.res.ok ? "You could buy it" : verdict(r.res) === "cash" ? "Income enough, but the down payment is " + kr(r.res.checks.udbetaling.krav) : "Your income is too low")];
               },
             },
           },
