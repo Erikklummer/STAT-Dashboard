@@ -9,9 +9,9 @@
  * the mortgage (at the interest rate of the year they bought) is counted too.
  *
  *   Chart 1  the gain as a share of income, one bar pair per purchase year
- *   Charts 2+3 (beside chart 1) the picked family year by year: income added up
- *            before and after income tax, and the house's gain before and after
- *            the taxes on the home
+ *   Chart 2  (beside chart 1) the picked family year by year: income and the
+ *            house's gain added up, before and after income tax and the taxes
+ *            on the home
  *   Bento    the picked purchase year in kroner, and the tax rates (under both)
  *   Chart 3  how the share grew year by year after buying, for a few years
  *   Chart 3  what goes in: house price vs income, mortgage rate vs inflation
@@ -111,11 +111,14 @@ window.Dash = window.Dash || {};
           ctx.font = "500 12px " + Dash.chartFont().family;
           ctx.textBaseline = "top";
           ctx.textAlign = "right";
-          // The text sits left of the line, or right of it when there's more room there.
-          const w = ctx.measureText(o.text).width + 12;
+          // The text sits left of the line, or right of it when there's more room
+          // there; the short text when the long one fits on neither side.
+          const room = Math.max(px - a.left, a.right - px);
+          const text = ctx.measureText(o.text).width + 12 > room && o.short ? o.short : o.text;
+          const w = ctx.measureText(text).width + 12;
           const left = px - a.left > w || px - a.left > a.right - px;
           ctx.textAlign = left ? "right" : "left";
-          ctx.fillText(o.text, left ? px - 6 : px + 6, a.top + 4);
+          ctx.fillText(text, left ? px - 6 : px + 6, a.top + 4);
         }
       }
       ctx.restore();
@@ -227,23 +230,24 @@ window.Dash = window.Dash || {};
               footer: () => "Click to follow this family",
             },
           },
-          haMarks: { band: String(state.pick), bandColor: p.tint, text: lineText, color: p.textSecondary },
+          haMarks: { band: String(state.pick), bandColor: p.tint, text: lineText, short: picked ? picked.buyYear + " → " + picked.endYear : "", color: p.textSecondary },
         },
       },
     };
   }
 
-  // The picked family, year by year (Erik, Dec 2026), as two charts side by
-  // side: everything they earned, and the house's gain, each added up since
-  // they bought, before and after tax. Each has its own scale. The shaded gap
-  // between the pale line (before tax) and the solid line (after) is the tax paid.
-  function keptChart(p, which, animate) {
+  // The picked family, year by year (Erik, Dec 2026), beside the bar chart:
+  // everything they earned and the house's gain, each added up since they
+  // bought, before and after tax, on one scale so the two compare fairly. The
+  // shaded gap between a pale line (before tax) and its solid line is the tax.
+  // Selling a home you live in is tax-free in Denmark, so "after tax" is also
+  // what the gain would be worth if they sold.
+  function keptChart(p, animate) {
     const c = M().cohort(state.pick, options());
-    const rows = [{ year: c.buyYear, income: 0, incomeAfterTax: 0, gain: 0, gainAfterTax: 0 }].concat(c.path);
-    const isIncome = which === "income";
-    const col = isIncome ? p.income : p.gain;
-    const line = (name, key, solid) => ({
+    const rows = [{ year: c.buyYear, income: 0, incomeAfterTax: 0, incomeTax: 0, gain: 0, gainAfterTax: 0, propertyTax: 0 }].concat(c.path);
+    const line = (name, col, key, solid) => ({
       label: name,
+      haName: solid ? name : "",
       data: rows.map((r) => ({ x: r.year, y: r[key] })),
       borderColor: solid ? col : Dash.withAlpha(col, 0.5),
       backgroundColor: solid ? Dash.withAlpha(col, 0.14) : col,
@@ -255,39 +259,42 @@ window.Dash = window.Dash || {};
       pointHoverBorderColor: p.surface,
       cubicInterpolationMode: "monotone",
     });
-    const datasets = isIncome
-      ? [line("Income before tax", "income", false), line("Income after income tax", "incomeAfterTax", true)]
-      : [line("House gain before tax", "gain", false), line("House gain after taxes on the home", "gainAfterTax", true)];
-    const krAt = (v) => num(v / 1e6, v % 1e6 ? 1 : 0) + "M";
+    const mkr = (v) => (v === 0 ? "0" : (v < 0 ? "−" : "") + num(Math.abs(v) / 1e6, Math.abs(v) % 1e6 ? 1 : 0) + "M");
     const footer = (items) => {
       const i = items[0].dataIndex;
-      const r = rows[i];
       if (!i) return "";
+      const r = rows[i];
       const prev = rows[i - 1];
-      if (isIncome) {
-        const inc = r.income - prev.income;
-        const tax = r.incomeTax - (prev.incomeTax || 0);
-        return "In " + (r.year - 1) + ": earned " + kr(inc) + ", " + pct(tax / inc) + " in income tax\nIncome tax so far: " + kr(r.incomeTax);
-      }
+      const y = r.year - 1;
+      const inc = r.income - prev.income;
       const t = r.taxYear;
       return (
-        "Taxes on the home in " + (r.year - 1) + ": " + kr(t.land + t.valueTax) + "\n  land tax " + kr(t.land) + ", tax on its value " + kr(t.valueTax) +
-        "\n  " + (r.year - 1 <= 1999 ? "imputed rent" : "property value tax") + " worked out on " + num(Math.round(t.valuation / 1000) * 1000) + " kr (kr of that year)" +
-        "\nTaxes on the home so far: " + kr(r.propertyTax)
+        "In " + y + ": earned " + kr(inc) + ", " + pct((r.incomeTax - prev.incomeTax) / inc) + " in income tax" +
+        "\nTaxes on the home in " + y + ": " + kr(t.land + t.valueTax) + " (land tax " + kr(t.land) + ", tax on its value " + kr(t.valueTax) + ")" +
+        "\n  " + (y <= 1999 ? "imputed rent" : "property value tax") + " worked out on a valuation of " + num(Math.round(t.valuation / 1000) * 1000) + " kr (kr of that year)" +
+        "\nSo far: " + kr(r.incomeTax) + " income tax, " + kr(r.propertyTax) + " taxes on the home"
       );
     };
     return {
       type: "line",
-      data: { datasets },
+      data: {
+        datasets: [
+          line("Income before tax", p.income, "income", false),
+          line("Income, after tax", p.income, "incomeAfterTax", true),
+          line("House gain before tax", p.gain, "gain", false),
+          line("House gain, after tax", p.gain, "gainAfterTax", true),
+        ],
+      },
+      plugins: [endLabels],
       options: {
         responsive: true,
         maintainAspectRatio: false,
         animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
-        layout: { padding: { top: 8, right: 12 } },
+        layout: { padding: { top: 8, right: 136 } },
         interaction: { mode: "index", intersect: false },
         scales: {
-          x: xAxis(p, { type: "linear", min: c.buyYear, max: c.lastYear, title: axisTitle(p, "Bought " + c.buyYear + ", " + (c.complete ? "pension age " + c.endYear : "counted to " + c.lastYear)), ticks: { ...xAxis(p).ticks, stepSize: 5, maxTicksLimit: 8, callback: (v) => String(v) } }),
-          y: yAxis(p, (isIncome ? "Income" : "House gain") + " added up, today's kr", (v) => (v === 0 ? "0" : (v < 0 ? "−" : "") + krAt(Math.abs(v)))),
+          x: xAxis(p, { type: "linear", min: c.buyYear, max: c.lastYear, title: axisTitle(p, "Year (bought " + c.buyYear + ", " + (c.complete ? "pension age " + c.endYear : "counted to " + c.lastYear) + ")"), ticks: { ...xAxis(p).ticks, stepSize: 5, callback: (v) => String(v) } }),
+          y: yAxis(p, "Added up since buying, today's kroner", mkr),
         },
         plugins: {
           legend: { display: false },
@@ -301,26 +308,21 @@ window.Dash = window.Dash || {};
               footer,
             },
           },
+          endLabels: {},
         },
       },
     };
   }
 
-  function incomeSub() {
-    const c = M().cohort(state.pick, options());
-    return (
-      "The family that bought in " + c.buyYear + ". They earned <b>" + esc(kr(c.income)) + "</b> in " + c.buyYear + "–" + (c.lastYear - 1) +
-      " and paid <b>" + esc(kr(c.incomeTax)) + "</b> (" + pct(c.incomeTax / c.income) + ") in income tax, so they kept " + esc(kr(c.incomeAfterTax)) + "."
-    );
-  }
-
-  function houseSub() {
+  function keptSub() {
     const c = M().cohort(state.pick, options());
     const land = c.path.reduce((s, r) => s + r.taxYear.land, 0);
     return (
-      "The house gained <b>" + esc(kr(c.gain)) + "</b> after inflation. Taxes on the home took <b>" + esc(kr(c.propertyTax)) +
-      "</b>: " + esc(kr(land)) + " land tax and " + esc(kr(c.propertyTax - land)) + " tax on its value. After all taxes the gain is <b>" +
-      pct(c.shareAfterTax, 1) + "</b> of the income they kept (" + pct(c.share, 1) + " before tax)."
+      "The family that bought in " + c.buyYear + ". They earned <b>" + esc(kr(c.income)) + "</b> in " + c.buyYear + "–" + (c.lastYear - 1) +
+      " and paid " + esc(kr(c.incomeTax)) + " (" + pct(c.incomeTax / c.income) + ") in income tax. The house gained <b>" + esc(kr(c.gain)) +
+      "</b> after inflation; taxes on the home took " + esc(kr(c.propertyTax)) + " (land tax " + esc(kr(land)) + ", tax on its value " +
+      esc(kr(c.propertyTax - land)) + "). Selling is tax-free, so if they sold they would keep <b>" + esc(kr(c.gainAfterTax)) +
+      "</b>: " + pct(c.shareAfterTax, 1) + " of the income they kept (" + pct(c.share, 1) + " before tax)."
     );
   }
 
@@ -606,7 +608,7 @@ window.Dash = window.Dash || {};
           </div>
         </div>
         ${refiInfoHtml()}
-        <div class="ha-trio">
+        <div class="ha-pair">
         ${card(
           "bars",
           "The house's gain as a share of the family's income",
@@ -621,30 +623,17 @@ window.Dash = window.Dash || {};
           460
         )}
         ${card(
-          "income",
-          "Their income, before and after tax",
-          incomeSub(),
+          "kept",
+          "What the family kept, before and after tax",
+          keptSub(),
           '<p class="chart-legend wt-legend">' +
-            boxKey("After income tax", p.income) +
-            boxKey("Before tax", Dash.withAlpha(p.income, 0.5)) +
-            boxKey("Shaded: income tax", Dash.withAlpha(p.income, 0.14)) +
-            "</p>",
-          ["inc", "tax", "na", "cpi"],
-          "the picked year to pension age (at most " + D().last + ")",
-          460
-        )}
-        ${card(
-          "house",
-          "The house's gain, before and after tax",
-          houseSub(),
-          '<p class="chart-legend wt-legend">' +
-            boxKey("After taxes on the home", p.gain) +
-            boxKey("Before tax", Dash.withAlpha(p.gain, 0.5)) +
-            boxKey("Shaded: land tax + tax on its value", Dash.withAlpha(p.gain, 0.14)) +
+            boxKey("Income, added up (pale: before tax)", p.income) +
+            boxKey("House gain, added up (pale: before tax)", p.gain) +
+            boxKey("Shaded: the tax paid", Dash.withAlpha(p.textSecondary, 0.3)) +
             '</p><button type="button" class="ha-info-btn" id="ha-tax-info-btn" aria-expanded="false" aria-controls="ha-tax-info">' +
             '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><circle cx="8" cy="4.9" r=".6" class="dot"/></svg>' +
             "How taxes on the home have worked</button>",
-          ["land", "lv", "evs", "lvrev", "rabat", "ej", "fd", "bis", "cpi"],
+          ["inc", "tax", "na", "land", "lv", "evs", "lvrev", "rabat", "ej", "fd", "bis", "cpi"],
           "the picked year to pension age (at most " + D().last + ")",
           460
         )}
@@ -834,10 +823,8 @@ window.Dash = window.Dash || {};
     const list = M().cohorts(options()).filter((c) => c.lastYear - c.buyYear >= MIN_YEARS);
     if (!list.some((c) => c.buyYear === state.pick)) state.pick = list[0].buyYear;
     make("bars", barChart(p, list, animate));
-    make("income", keptChart(p, "income", animate));
-    make("house", keptChart(p, "house", animate));
-    $("income-sub").innerHTML = incomeSub();
-    $("house-sub").innerHTML = houseSub();
+    make("kept", keptChart(p, animate));
+    $("kept-sub").innerHTML = keptSub();
     make("path", pathChart(p, animate));
     make("prices", inputChart(p, "prices", animate));
     make("rates", inputChart(p, "rates", animate));

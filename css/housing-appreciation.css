@@ -27,32 +27,17 @@
   gap: 12px 28px;
 }
 
-/* The bar chart, then the picked family's income and house gain as two
-   columns, all three side by side on a wide screen; the picked year's numbers
-   under them as a bento grid of boxes (Erik, Dec 2026). Narrower: the bar
-   chart on its own row, the two columns under it. Square boxes, 1px frames. */
-.ha-trio {
+/* The bar chart and the picked family's "before and after tax" chart side by
+   side, with the picked year's numbers under both as a bento grid of boxes
+   (Erik, Dec 2026). Square boxes, 1px frames, no shadows. */
+.ha-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   align-items: stretch;
 }
 
-.ha-trio > #ha-card-bars {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 1800px) {
-  .ha-trio {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .ha-trio > #ha-card-bars {
-    grid-column: auto;
-  }
-}
-
-.ha-trio .ha-info-btn {
+.ha-pair .ha-info-btn {
   margin-top: 8px;
 }
 
