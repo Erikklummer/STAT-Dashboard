@@ -482,8 +482,50 @@
 }
 
 .hs-split[hidden],
-.hs-total[hidden] {
+.hs-total[hidden],
+.hs-pct[hidden] {
   display: none;
+}
+
+/* Percentile picker: 11 buttons, six to a row. */
+.hs-pct {
+  display: grid;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.hs-pct-label {
+  font-size: 0.8125rem;
+  color: var(--text-secondary, var(--muted));
+}
+
+.hs-pct .segmented {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1px;
+  width: 100%;
+  justify-self: stretch;
+  background: var(--outline, var(--border));
+}
+
+.hs-pct .segmented button,
+.hs-pct .segmented button + button {
+  padding: 2px 0;
+  border: 0;
+  background: var(--raised);
+}
+
+.hs-pct .segmented button[aria-pressed="true"] {
+  background: var(--bg);
+}
+
+/* 11 boxes in rows of six: the last one fills the gap. */
+.hs-pct .segmented button:last-child {
+  grid-column: span 2;
+}
+
+.hs-pct .hs-pct-hint {
+  margin: 0;
 }
 
 .hs-stepper {
