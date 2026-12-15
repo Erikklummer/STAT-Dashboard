@@ -9,8 +9,10 @@
  * the mortgage (at the interest rate of the year they bought) is counted too.
  *
  *   Chart 1  the gain as a share of income, one bar pair per purchase year
- *   KPIs     the picked purchase year, in kroner
- *   Chart 2  how the share grew year by year after buying, for a few years
+ *   Bento    the picked purchase year, in kroner (beside chart 1)
+ *   Chart 2  the picked family year by year: income and house gain added up,
+ *            before and after income tax and the taxes on the home
+ *   Chart 3  how the share grew year by year after buying, for a few years
  *   Chart 3  what goes in: house price vs income, mortgage rate vs inflation
  *   Text     how it is calculated, sources, what's left out
  *
@@ -61,6 +63,7 @@ window.Dash = window.Dash || {};
       ...t,
       gain: color("--c2"), // ochre: the price gain
       net: color("--c3"), // blue: after the mortgage
+      income: color("--c5"), // purple: the family's income
       up: color("--up"),
       down: color("--down"),
       tint: color("--tint"),
@@ -227,10 +230,83 @@ window.Dash = window.Dash || {};
     };
   }
 
+  // The picked family, year by year (Erik, Dec 2026): everything they earned
+  // and the house's gain, added up since they bought, before and after tax.
+  // The shaded gap between a pale line and its solid line is the tax paid.
+  function keptChart(p, animate) {
+    const c = M().cohort(state.pick, options());
+    const rows = [{ year: c.buyYear, income: 0, incomeAfterTax: 0, gain: 0, gainAfterTax: 0 }].concat(c.path);
+    const line = (name, col, key, solid, fill) => ({
+      label: name,
+      haName: solid ? name : "",
+      haKey: key,
+      data: rows.map((r) => ({ x: r.year, y: r[key] })),
+      borderColor: solid ? col : Dash.withAlpha(col, 0.5),
+      backgroundColor: fill ? Dash.withAlpha(col, 0.14) : col,
+      fill: fill ? "-1" : false,
+      borderWidth: solid ? 2.5 : 1.5,
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      pointHoverBorderWidth: 2,
+      pointHoverBorderColor: p.surface,
+      cubicInterpolationMode: "monotone",
+    });
+    return {
+      type: "line",
+      data: {
+        datasets: [
+          line("Income before tax", p.income, "income", false, false),
+          line("Income after tax", p.income, "incomeAfterTax", true, true),
+          line("House gain before tax", p.gain, "gain", false, false),
+          line("House gain after property tax", p.gain, "gainAfterTax", true, true),
+        ],
+      },
+      plugins: [endLabels],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
+        layout: { padding: { top: 8, right: 190 } },
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: xAxis(p, { type: "linear", min: c.buyYear, max: c.lastYear, title: axisTitle(p, "Year (bought " + c.buyYear + ", " + (c.complete ? "pension age " + c.endYear : "counted to " + c.lastYear) + ")"), ticks: { ...xAxis(p).ticks, stepSize: 5, callback: (v) => String(v) } }),
+          y: yAxis(p, "Added up since buying, today's kroner", (v) => (v === 0 ? "0" : (v < 0 ? "−" : "") + num(Math.abs(v) / 1e6, Math.abs(v) % 1e6 ? 1 : 0) + "M")),
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...Dash.chartTooltipStyle(p),
+            callbacks: {
+              title: (items) => (items.length ? "Start of " + items[0].raw.x + ", " + (items[0].raw.x - c.buyYear) + " years after buying" : ""),
+              label: (item) => " " + item.dataset.label + ": " + kr(item.raw.y),
+              footer: (items) => {
+                const r = rows[items[0].dataIndex];
+                if (!r.income) return "";
+                return "Income tax paid: " + kr(r.income - r.incomeAfterTax) + "\nProperty tax paid: " + kr(r.gain - r.gainAfterTax);
+              },
+            },
+          },
+          endLabels: {},
+        },
+      },
+    };
+  }
+
+  function keptSub() {
+    const c = M().cohort(state.pick, options());
+    const span = c.buyYear + "–" + (c.lastYear - 1);
+    return (
+      "The family that bought in " + c.buyYear + " (click a bar above to pick another year). Of the " + esc(kr(c.income)) +
+      " they earned " + span + ", <b>" + esc(kr(c.incomeTax)) + "</b> (" + pct(c.incomeTax / c.income) + ") went in income tax. " +
+      "Of the house's " + esc(kr(c.gain)) + " gain, <b>" + esc(kr(c.propertyTax)) + "</b> went in taxes on the home. " +
+      "After both, the gain is <b>" + pct(c.shareAfterTax, 1) + "</b> of the income they kept (" + pct(c.share, 1) + " before tax)."
+    );
+  }
+
   function pathChart(p, animate) {
     const years = PATH_YEARS.slice();
     if (!years.includes(state.pick)) years.push(state.pick);
-    const key = state.show === "share" ? "share" : "netShare";
+    const key = { share: "share", net: "netShare", tax: "shareAfterTax" }[state.show];
     const datasets = years
       .map((y, i) => {
         const c = M().cohort(y, options());
@@ -266,7 +342,7 @@ window.Dash = window.Dash || {};
         interaction: { mode: "nearest", intersect: false },
         scales: {
           x: xAxis(p, { type: "linear", min: 0, title: axisTitle(p, "Years since they bought"), ticks: { ...xAxis(p).ticks, stepSize: 5 } }),
-          y: yAxis(p, (state.show === "share" ? "House gain" : "Gain after the mortgage") + " as a share of income so far", (v) => v + "%"),
+          y: yAxis(p, { share: "House gain as a share of income so far", net: "Gain after the mortgage as a share of income so far", tax: "Gain after property tax ÷ income after tax, so far" }[state.show], (v) => v + "%"),
         },
         plugins: {
           legend: { display: false },
@@ -383,7 +459,7 @@ window.Dash = window.Dash || {};
       {
         label: "House gain ÷ income",
         value: pct(c.share, 1),
-        meta: "After the mortgage: <b>" + pct(c.netShare, 1) + "</b>",
+        meta: "After the mortgage: <b>" + pct(c.netShare, 1) + "</b> · after taxes: <b>" + pct(c.shareAfterTax, 1) + "</b>",
         wide: true,
         big: true,
       },
@@ -417,6 +493,12 @@ window.Dash = window.Dash || {};
     cpi: { text: "DST PRIS8 (consumer prices)", url: "https://www.statbank.dk/PRIS8" },
     age: { text: "DST Analyse 2024:01, first-time buyers", url: "https://www.dst.dk/da/Statistik/udgivelser/analyser/52915-hver-anden-boligkoeber-er-foerstegangskoeber" },
     pension: { text: "Pensionsloven § 1 a (pension age)", url: "https://danskelove.dk/pensionsloven/1a" },
+    tax: { text: "DST INDKP201 + INDKP101 (income tax by age, sex and area, 1987–2025), SKAT (tax revenue)", url: "https://www.statbank.dk/INDKP201" },
+    land: { text: "DST INDKF111 (land tax paid by home-owning couples, 2010–2025)", url: "https://www.statbank.dk/INDKF111" },
+    lv: { text: "Skatteministeriet, imputed rent rules 1970–1999", url: "https://svmn.dk/tal-og-metode/statistik/arkiv/lejevaerdiregler-en-historisk-oversigt" },
+    evs: { text: "Skatteministeriet, property value tax rules from 2000", url: "https://svmn.dk/tal-og-metode/satser/skattehistorik/ejendomsvaerdiskatteregler-en-historisk-oversigt" },
+    lvrev: { text: "Skatteministeriet, imputed rent tax revenue 1982–2011", url: "https://svmn.dk/tal-og-metode/statistik/arkiv/lejevaerdiskat-og-ejendomsvaerdiskat-1982-2011" },
+    rabat: { text: "Skatteministeriet, tax rebate under the 2024 rules", url: "https://www.skm.dk/media/Skatteministeriet/Presse/Faktaark/BF17-lovforslag_januar_2023/skatterabat-forhindrer-stigninger-ved-overgang-til-nye-ejendomsskattereg-ler.pdf" },
   };
   function sourceHtml(keys, period) {
     return (
@@ -490,10 +572,23 @@ window.Dash = window.Dash || {};
           <aside class="ha-bento" id="ha-bento" aria-live="polite" aria-label="The picked year in kroner (today's money)">${bento()}</aside>
         </div>
         ${card(
+          "kept",
+          "What the family kept, before and after tax",
+          keptSub(),
+          '<p class="chart-legend wt-legend">' +
+            boxKey("Income, added up (pale: before tax)", p.income) +
+            boxKey("House gain, added up (pale: before tax)", p.gain) +
+            boxKey("Shaded: the tax paid", Dash.withAlpha(p.textSecondary, 0.3)) +
+            "</p>",
+          ["inc", "tax", "na", "land", "lv", "evs", "lvrev", "ej", "fd", "bis", "cpi"],
+          "the picked year to pension age (at most " + D().last + ")",
+          420
+        )}
+        ${card(
           "path",
           "How the share grew, year by year",
           "The same number for a few purchase years, counted after each year of owning the house: the gain so far divided by the income so far. The picked year is the thick line.",
-          '<div class="wt-controls">' + segmentedHtml("show", "Show", [{ value: "share", label: "House gain" }, { value: "net", label: "After the mortgage" }], state.show) + "</div>",
+          '<div class="wt-controls">' + segmentedHtml("show", "Show", [{ value: "share", label: "House gain" }, { value: "net", label: "After the mortgage" }, { value: "tax", label: "After taxes" }], state.show) + "</div>",
           ["ej", "fd", "bis", "inc", "nb", "rate", "cpi"],
           "1970–2025",
           420
@@ -560,12 +655,34 @@ window.Dash = window.Dash || {};
             each in today's kroner, minus the loan. High inflation makes it small, high interest makes it big.</li>
           <li><b>The share.</b> House gain = value at the end − price paid, both in today's kroner.
             The main number is house gain ÷ income; "after the mortgage" subtracts the mortgage's real cost first.</li>
+          <li><b>Income tax.</b> Each year the couple pays the share of income that the median man and woman of
+            their age paid in tax (income tax and labour market contribution: median tax ÷ median income, DST INDKP201,
+            from 1996), adjusted for the area's tax level next to Denmark's (INDKP101, from 1987). 1987–1995 follow
+            Denmark's average tax rate, and before 1987 the tax revenue from people's income next to all pay in the
+            national accounts. The property value tax, which is paid with income tax, is taken out and counted below.</li>
+          <li><b>Taxes on the home.</b> Two taxes, each year, on the same house as above:
+            <i>land tax</i> (grundskyld): what home-owning couples in the area paid on average from 2010 (DST INDKF111),
+            per 1,000 kr of the area's average house price, so about 3–5 kr per 1,000 kr of the house's value a year;
+            before 2010 this rate moves with Denmark's land tax revenue next to house prices.
+            And the tax on the home's value, using the law of each year (Skatteministeriet): until 1999 the
+            <i>imputed rent</i> (lejeværdi, e.g. 2.5% of the valuation in 1982–1993, more above a limit) was added to
+            taxable income, taxed at the average rate the ministry reports on it (61% in 1982 falling to 41% in 1999);
+            from 2000 the <i>property value tax</i> (ejendomsværdiskat), 1% of the valuation and 3% above a limit
+            (3,040,000 kr from 2002), with the valuation frozen from 2002 (skattestop) at the 2001 level + 5%.
+            The 2024 rules give existing owners a tax rebate (skatterabat), so the family keeps paying the old amount.
+            The valuation is taken as 80% of the house's price, as official valuations sit below market prices.</li>
+          <li><b>After taxes.</b> House gain after property tax ÷ income after income tax.</li>
         </ol>
         <h2>Left out (so the real answer is different)</h2>
         <ul>
-          <li>The rent they did not pay by owning, and the upkeep, property tax and insurance they did pay.</li>
+          <li>The rent they did not pay by owning, and the upkeep and insurance they did pay. Property taxes are
+            counted only in "after taxes".</li>
           <li>The tax deduction on mortgage interest (rentefradrag). It was worth far more in the 1970s and 80s than
-            today, so it would make the mortgage cheaper, most of all for the early years.</li>
+            today, so it would make the mortgage cheaper, most of all for the early years. The income tax uses the median
+            person's tax rate, owner or not.</li>
+          <li>Property tax details: the yearly limits on how fast the tax could rise, the discounts for pensioners and
+            for homes bought before July 1998, and the exact land value of one house. A tax on the gain when selling is
+            not counted: Danish homes are sold tax-free (parcelhusreglen).</li>
           <li>Moving to a bigger house, divorces, and the loans of the 1970s that were partly from banks or the seller.
             Mortgage administration fees (bidrag) are not counted.</li>
           <li>Before 1992 Statistics Denmark has no house prices by area, so the area's 1992 price is moved back with
@@ -611,6 +728,8 @@ window.Dash = window.Dash || {};
     const list = M().cohorts(options()).filter((c) => c.lastYear - c.buyYear >= MIN_YEARS);
     if (!list.some((c) => c.buyYear === state.pick)) state.pick = list[0].buyYear;
     make("bars", barChart(p, list, animate));
+    make("kept", keptChart(p, animate));
+    $("kept-sub").innerHTML = keptSub();
     make("path", pathChart(p, animate));
     make("prices", inputChart(p, "prices", animate));
     make("rates", inputChart(p, "rates", animate));

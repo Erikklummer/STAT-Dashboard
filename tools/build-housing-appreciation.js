@@ -11,6 +11,8 @@
  *   bis-denmark-house-prices.txt          BIS house price index for Denmark, 1970-1992
  *   finansdanmark-bm010.csv               house prices per m² by municipality, 1992-2026
  *   nationalbank-mortgage-bond-yield.txt  mortgage bond yields 1960-2003
+ *   svmn-home-tax-rules.txt               Skatteministeriet's history of the tax on
+ *                                         owner-occupied homes (lejeværdi, ejendomsværdiskat)
  *
  * What it writes, per year 1966-2025:
  *   cpi                consumer prices (PRIS8)
@@ -18,6 +20,9 @@
  *   areas[a].price     the average price of a one-family house sold that year, kr
  *   areas[a].index     a price index of one-family houses (follows the same house)
  *   areas[a].income    a couple's income before tax, by 5-year age group, kr
+ *   areas[a].incomeTax the share of that income paid in income tax, by age group
+ *   areas[a].landTax   land tax a year, kr per 1,000 kr of the house's price
+ *   homeTax            the imputed rent / property value tax rules of each year
  *
  * How the long series are joined (also written on the page):
  *   House prices: DST from 1992 (EJEN88 average price, EJ67 index, by area);
@@ -182,13 +187,14 @@ function medianRatio(sex, age, y) {
 const d1 = csv("dst-naho3.csv");
 const emp = csv("dst-nabb10.csv");
 const payPerEmployee = (y) => must(d1.find((r) => r.year === y).value, "D1 " + y) / must(emp.find((r) => r.year === y).value, "employees " + y);
+function personIncome(dstName, sex, age, y) {
+  const r = p105.find((x) => x.OMRÅDE === dstName && x.KOEN === sex && x.ALDER1 === age + " years" && x.year === y);
+  return must(r && r.value, "INDKP105 " + dstName + sex + age + y) * medianRatio(sex, age, y);
+}
 function areaIncome(dstName) {
   const out = {};
   AGES.forEach((age) => {
-    const person = (sex, y) => {
-      const r = p105.find((x) => x.OMRÅDE === dstName && x.KOEN === sex && x.ALDER1 === age + " years" && x.year === y);
-      return must(r && r.value, "INDKP105 " + dstName + sex + age + y) * medianRatio(sex, age, y);
-    };
+    const person = (sex, y) => personIncome(dstName, sex, age, y);
     out[age] = YEARS.map((y) => {
       const yy = Math.max(1987, y);
       const couple = person("Men", yy) + person("Women", yy);
@@ -199,9 +205,92 @@ function areaIncome(dstName) {
   return out;
 }
 
+/* ---------- Income tax ---------- */
+// The share of income paid in income tax (incl. labour market contribution),
+// for the median man and woman of each age (INDKP201: median tax ÷ median
+// income before tax, from 1996), moved to the area with the area's average
+// tax rate next to Denmark's (INDKP101, from 1987). 1987-1995 follow
+// Denmark's average tax rate; before 1987, personal income taxes ÷ pay in the
+// national accounts (SKAT 1.1 ÷ NAHO3 D.1). From 2000 the property value tax
+// is paid with income tax, so its share (SKAT 1.1.18 ÷ 1.1) is taken out:
+// the page counts it as a property tax.
+const t201 = csv("dst-indkp201-tax.csv");
+const t101 = csv("dst-indkp101.csv");
+const skat = csv("dst-skat.csv");
+const skatOf = (type, y) => {
+  const r = skat.find((x) => x.TYPE.startsWith(type + " ") && x.year === y);
+  return r && r.value != null ? r.value : 0;
+};
+function medianTaxRate(sex, age, y) {
+  const v = (type) =>
+    must((t201.find((r) => r.INDKOMSTTYPE.startsWith(type) && r.KOEN === sex && r.ALDER === age + " years" && r.ENHED.startsWith("Median") && r.year === y) || {}).value, "tax " + type + sex + age + y);
+  return v("32 Tax") / v("2 Pre-tax");
+}
+function meanTaxRate(dstName, y) {
+  const v = (type) => must((t101.find((r) => r.OMRÅDE === dstName && r.INDKOMSTTYPE.startsWith(type) && r.year === y) || {}).value, "INDKP101 " + type + dstName + y);
+  return v("32 Tax") / v("2 Pre-tax");
+}
+const taxToPay = (y) => skatOf("1.1.", y) / must(d1.find((r) => r.year === y).value, "D1 " + y);
+function taxRate(dstName, sex, age, y) {
+  const yy = Math.max(1987, y);
+  let r = yy >= 1996 ? medianTaxRate(sex, age, yy) : (medianTaxRate(sex, age, 1996) * meanTaxRate("All Denmark", yy)) / meanTaxRate("All Denmark", 1996);
+  r *= meanTaxRate(dstName, yy) / meanTaxRate("All Denmark", yy);
+  if (y < 1987) r *= taxToPay(y) / taxToPay(1987);
+  const ev = y >= 2000 ? skatOf("1.1.18.", y) / skatOf("1.1.", y) : 0;
+  return r * (1 - ev);
+}
+
+/* ---------- Taxes on the home ---------- */
+// Land tax (grundskyld): what home-owning couples in the area paid on average
+// (INDKF111, from 2010), per 1,000 kr of the area's average house price.
+// Before 2010 that rate moves with Denmark's land tax revenue per 1,000 kr of
+// the average house price (SKAT 4.4.1-4.4.3), held at the 1972 level before 1972.
+const f111 = csv("dst-indkf111.csv");
+const landRevenue = (y) => skatOf("4.4.1.", y) + skatOf("4.4.2.", y) + skatOf("4.4.3.", y);
+let landNational = null; // filled once the Denmark prices are known
+function landTax(dstName, price) {
+  const paid = (y) => (f111.find((r) => r.OMRÅDE === dstName && r.year === y) || {}).value;
+  const own = (y) => (paid(y) / price[YEARS.indexOf(y)]) * 1000;
+  return YEARS.map((y) => {
+    if (y < 1970) return null;
+    const v = y >= 2010 ? own(y) : (own(2010) * landNational(Math.max(1972, y))) / landNational(2010);
+    return Math.round(must(v, "land tax " + dstName + y) * 100) / 100;
+  });
+}
+// The imputed rent / property value tax rules, one row per year (see the file).
+const rules = new Map(txt("svmn-home-tax-rules.txt").map((r) => [r[0], r]));
+const rule = (y) => rules.get(Math.min(2002, Math.max(1970, y)));
+const homeTax = { lower: [], top: [], limit: [], deduct: [], taxValue: [] };
+YEARS.forEach((y) => {
+  const [, lower, top, limit, deduct] = rule(y);
+  const [, , , , , surplus, tax] = rule(y < 1982 ? 1982 : y);
+  homeTax.lower.push(lower);
+  homeTax.top.push(top);
+  homeTax.limit.push(limit);
+  homeTax.deduct.push(deduct);
+  homeTax.taxValue.push(y <= 1999 ? Math.round((tax / surplus) * 1000) / 1000 : 1);
+});
+
 const areas = {};
 AREAS.forEach((a) => {
   areas[a.key] = { ...(a.fd ? municipalityPrices(a.fd) : areaPrices(a.dst)), income: areaIncome(a.dst) };
+});
+const dkPrice = areas.dk.price;
+landNational = (y) => landRevenue(y) / dkPrice[YEARS.indexOf(y)];
+AREAS.forEach((a) => {
+  const d = areas[a.key];
+  d.landTax = landTax(a.dst, d.price);
+  // The couple's tax rate: the man's and the woman's, weighted by their income.
+  d.incomeTax = {};
+  AGES.forEach((age) => {
+    d.incomeTax[age] = YEARS.map((y) => {
+      const yy = Math.max(1987, y);
+      const m = personIncome(a.dst, "Men", age, yy);
+      const w = personIncome(a.dst, "Women", age, yy);
+      const r = (m * taxRate(a.dst, "Men", age, y) + w * taxRate(a.dst, "Women", age, y)) / (m + w);
+      return Math.round(r * 1000) / 1000;
+    });
+  });
 });
 
 /* ---------- Write ---------- */
@@ -224,6 +313,18 @@ Dash.HOUSING_APPRECIATION_DATA = {
   // Where each year's rate comes from: nb = Nationalbanken, dnrenta / mpk3 / dnrnuri = DST tables.
   rateSource: ${JSON.stringify(YEARS.map((y) => rateSource[y]))},
   ages: ${JSON.stringify(AGES)},
+  // Tax on the home's value (Skatteministeriet's history of the rules): until 1999 an
+  // imputed rent of lower% of the valuation up to limit kr + top% above, minus a standard
+  // deduction (1% of the valuation, at most deduct kr, at least 400 kr), taxed at taxValue
+  // (the tax on that income ÷ the income, all owners, 1982-1999; 1982's before). From 2000
+  // the property value tax: lower% up to limit + top% above, frozen from 2002 (skattestop).
+  homeTax: {
+    lower: ${arr(homeTax.lower)},
+    top: ${arr(homeTax.top)},
+    limit: ${arr(homeTax.limit)},
+    deduct: ${arr(homeTax.deduct)},
+    taxValue: ${arr(homeTax.taxValue)},
+  },
   areas: {
 `;
 AREAS.forEach((a) => {
@@ -238,6 +339,12 @@ AREAS.forEach((a) => {
       income: {
 ${AGES.map((age) => `        "${age}": ${arr(d.income[age])},`).join("\n")}
       },
+      // Share of that income paid in income tax (incl. labour market contribution), by age group.
+      incomeTax: {
+${AGES.map((age) => `        "${age}": ${arr(d.incomeTax[age])},`).join("\n")}
+      },
+      // Land tax (grundskyld) a year, kr per 1,000 kr of the house's price (null before 1970).
+      landTax: ${arr(d.landTax)},
     },
 `;
 });
