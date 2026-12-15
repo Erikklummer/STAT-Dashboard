@@ -494,12 +494,16 @@
   margin-top: 2px;
 }
 
+.hs-pct .segmented[data-key="pctOf"] {
+  justify-self: start;
+}
+
 .hs-pct-label {
   font-size: 0.8125rem;
   color: var(--text-secondary, var(--muted));
 }
 
-.hs-pct .segmented {
+.hs-pct .segmented[data-key="pct"] {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 1px;
@@ -508,19 +512,19 @@
   background: var(--outline, var(--border));
 }
 
-.hs-pct .segmented button,
-.hs-pct .segmented button + button {
+.hs-pct .segmented[data-key="pct"] button,
+.hs-pct .segmented[data-key="pct"] button + button {
   padding: 2px 0;
   border: 0;
   background: var(--raised);
 }
 
-.hs-pct .segmented button[aria-pressed="true"] {
+.hs-pct .segmented[data-key="pct"] button[aria-pressed="true"] {
   background: var(--bg);
 }
 
 /* 11 boxes in rows of six: the last one fills the gap. */
-.hs-pct .segmented button:last-child {
+.hs-pct .segmented[data-key="pct"] button:last-child {
   grid-column: span 2;
 }
 

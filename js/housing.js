@@ -371,7 +371,7 @@ window.Dash = window.Dash || {};
   // 250,000 kr of their own money. Age and family come from Danmarks
   // Statistik; income and savings are estimates. The chart's line is only
   // the household typed in the panel (no "Compare with", Erik 12 Dec 2026).
-  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "gentofte", sortBy: "need", pct: 50 };
+  const DEFAULTS = { mode: "split", lon1: 45000, lon2: 38000, lonT: 83000, kids: 1, friv: 250000, anden: 0, laanetype: "fast", loebetid: 30, colorBy: "afford", area: "gentofte", sortBy: "need", pct: 50, pctOf: "par" };
   // The income percentiles you can pick instead of typing an income (Erik, 15 December 2026).
   const PCTS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99];
   // That standard family, fixed: the quartile card always shows them, whatever is typed in the panel.
@@ -395,6 +395,7 @@ window.Dash = window.Dash || {};
   state.area = areaCode(state.area);
   if (!["split", "total", "pct"].includes(state.mode)) state.mode = "split";
   if (!PCTS.includes(state.pct)) state.pct = DEFAULTS.pct;
+  if (!["par", "pers"].includes(state.pctOf)) state.pctOf = DEFAULTS.pctOf;
   if (state.sortBy !== "size") state.sortBy = "need";
   const save = () => {
     try {
@@ -404,22 +405,28 @@ window.Dash = window.Dash || {};
     }
   };
 
-  // The yearly family income at percentile p of all Danish families
-  // (Danmarks Statistik INDKF122), the inverse of the model's percentil(),
-  // rounded to 100 kr a month.
+  // The household's yearly income at percentile p (Erik, 15 December 2026),
+  // the inverse of the model's percentil(), rounded to 100 kr a month:
+  //  "par"  = the couple at percentile p of Danish couples (INDKF122);
+  //  "pers" = two adults who each earn what the person at percentile p of
+  //           all Danes 15 and over earns (INDKP102).
   const pctCache = new Map();
-  function pctIncome(p) {
-    if (!pctCache.has(p)) {
+  function pctIncome(p, of) {
+    of = of || state.pctOf;
+    const key = of + p;
+    if (!pctCache.has(key)) {
+      const D = of === "pers" ? A().indkomstfordeling_personer : A().indkomstfordeling_par;
       let lo = 0,
-        hi = 1e8;
-      for (let i = 0; i < 60; i++) {
+        hi = 1e9;
+      for (let i = 0; i < 70; i++) {
         const mid = (lo + hi) / 2;
-        if (M().percentil(mid, A()) < p) lo = mid;
+        if (M().percentil(mid, A(), D) < p) lo = mid;
         else hi = mid;
       }
-      pctCache.set(p, Math.round(hi / 12 / 100) * 100 * 12);
+      const month = Math.round(hi / 12 / 100) * 100;
+      pctCache.set(key, (of === "pers" ? 2 : 1) * month * 12);
     }
-    return pctCache.get(p);
+    return pctCache.get(key);
   }
 
   const household = () => ({
@@ -570,7 +577,8 @@ window.Dash = window.Dash || {};
             <p class="setting-hint">Split 50/50 between two adults for the tax.</p>
           </div>
           <div class="hs-pct" hidden>
-            <span class="hs-pct-label">Income of Danish families, percentile</span>
+            ${seg("pctOf", [["pers", "Individuals"], ["par", "Couples"]])}
+            <span class="hs-pct-label">Percentile</span>
             ${seg("pct", PCTS.map((n) => [String(n), String(n)]))}
             <p class="setting-hint hs-pct-hint"></p>
           </div>
@@ -616,8 +624,11 @@ window.Dash = window.Dash || {};
     if (state.mode === "pct") {
       const y = pctIncome(state.pct);
       panel.querySelector(".hs-pct-hint").textContent =
-        "= " + kr(y / 12) + " a month, " + kr(y) + " a year: the family at the " + ordinal(state.pct) +
-        " percentile, so " + state.pct + "% of Danish families earn less (Danmarks Statistik INDKF122, 2025; all families, singles too). Split 50/50 between two adults for the tax.";
+        state.pctOf === "pers"
+          ? "= " + kr(y / 24) + " a month each, " + kr(y / 12) + " together: two adults who each earn what the person at the " + ordinal(state.pct) +
+            " percentile earns, so " + state.pct + "% of Danes earn less (Danmarks Statistik INDKP102, 2025; everyone 15 and over)."
+          : "= " + kr(y / 12) + " a month together, " + kr(y) + " a year: the couple at the " + ordinal(state.pct) +
+            " percentile, so " + state.pct + "% of Danish couples earn less (Danmarks Statistik INDKF122, 2025; couples only). Split 50/50 between the two for the tax.";
     }
     panel.querySelector(".hs-kids").textContent = state.kids;
     panel.querySelector('[data-step="-1"]').disabled = state.kids <= 0;

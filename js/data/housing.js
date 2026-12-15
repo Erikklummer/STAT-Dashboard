@@ -398,6 +398,168 @@ Dash.HOUSING_DATA = {
    "nedre_kvartil": 293700,
    "oevre_kvartil": 877300
   },
+  "indkomstfordeling_par": {
+  "tabel": "INDKF122",
+  "titel": "Parfamiliernes indkomst i alt (før skat) efter indkomstinterval, Hele landet, Par i alt",
+  "aar": 2025,
+  "kilde": "Danmarks Statistik, Statistikbanken tabel INDKF122, FAMTYP Par i alt (hentet 2026-12-15).",
+  "url": "https://www.statistikbanken.dk/INDKF122",
+  "dato": "2026-12-15",
+  "note": "Bruges af percentilvælgeren 'Couples' (Erik, 15. december 2026). Samme metode som indkomstfordeling: lineært inden for intervallerne, Pareto-hale over 1 mio. kr.",
+  "intervaller": [
+   {
+    "fra": 0,
+    "til": 200000,
+    "antal": 11545,
+    "gns": 31222
+   },
+   {
+    "fra": 200000,
+    "til": 300000,
+    "antal": 17629,
+    "gns": 259009
+   },
+   {
+    "fra": 300000,
+    "til": 400000,
+    "antal": 81105,
+    "gns": 359777
+   },
+   {
+    "fra": 400000,
+    "til": 500000,
+    "antal": 129124,
+    "gns": 448585
+   },
+   {
+    "fra": 500000,
+    "til": 600000,
+    "antal": 116004,
+    "gns": 549076
+   },
+   {
+    "fra": 600000,
+    "til": 700000,
+    "antal": 110524,
+    "gns": 650145
+   },
+   {
+    "fra": 700000,
+    "til": 800000,
+    "antal": 114572,
+    "gns": 750631
+   },
+   {
+    "fra": 800000,
+    "til": 900000,
+    "antal": 124739,
+    "gns": 850602
+   },
+   {
+    "fra": 900000,
+    "til": 1000000,
+    "antal": 125856,
+    "gns": 949665
+   },
+   {
+    "fra": 1000000,
+    "til": null,
+    "antal": 566657,
+    "gns": 1609735
+   }
+  ],
+  "i_alt": 1397755
+ },
+  "indkomstfordeling_personer": {
+  "tabel": "INDKP102",
+  "titel": "Personernes indkomst i alt (før skat) efter indkomstinterval, Hele landet, begge køn",
+  "aar": 2025,
+  "kilde": "Danmarks Statistik, Statistikbanken tabel INDKP102 (hentet 2026-12-15). Alle personer i indkomststatistikken (15 år og derover).",
+  "url": "https://www.statistikbanken.dk/INDKP102",
+  "dato": "2026-12-15",
+  "note": "Bruges af percentilvælgeren 'Individuals' (Erik, 15. december 2026): begge voksne får indkomsten ved percentilen. Lineært inden for intervallerne, Pareto-hale over 10 mio. kr.",
+  "intervaller": [
+   {
+    "fra": 0,
+    "til": 100000,
+    "antal": 522660,
+    "gns": 30103
+   },
+   {
+    "fra": 100000,
+    "til": 200000,
+    "antal": 551141,
+    "gns": 159560
+   },
+   {
+    "fra": 200000,
+    "til": 300000,
+    "antal": 1032059,
+    "gns": 251286
+   },
+   {
+    "fra": 300000,
+    "til": 400000,
+    "antal": 762331,
+    "gns": 348925
+   },
+   {
+    "fra": 400000,
+    "til": 500000,
+    "antal": 721302,
+    "gns": 448807
+   },
+   {
+    "fra": 500000,
+    "til": 750000,
+    "antal": 956004,
+    "gns": 599265
+   },
+   {
+    "fra": 750000,
+    "til": 1000000,
+    "antal": 267132,
+    "gns": 850772
+   },
+   {
+    "fra": 1000000,
+    "til": 2000000,
+    "antal": 161594,
+    "gns": 1286362
+   },
+   {
+    "fra": 2000000,
+    "til": 3000000,
+    "antal": 19997,
+    "gns": 2397390
+   },
+   {
+    "fra": 3000000,
+    "til": 4000000,
+    "antal": 7254,
+    "gns": 3435010
+   },
+   {
+    "fra": 4000000,
+    "til": 5000000,
+    "antal": 3566,
+    "gns": 4449580
+   },
+   {
+    "fra": 5000000,
+    "til": 10000000,
+    "antal": 5484,
+    "gns": 6787618
+   },
+   {
+    "fra": 10000000,
+    "til": null,
+    "antal": 2588,
+    "gns": 24294156
+   }
+  ],
+  "i_alt": 5013112
+ },
   "afslag": {
    "note": "Afslag = 1 − realiseret handelspris / nedtagningspris (sidste udbudspris), begge i gennemsnitlig kr/m² for de SAMME realiserede handler. Beregnet pr. kvartal for de seneste 4 kvartaler. Median og interkvartilt spænd er taget over kvartalerne, ikke over enkelthandler, fordi data kun findes som gennemsnit. Forventet købspris = udbudspris × (1 − median_pct/100).",
    "median_pct": 2.9,
