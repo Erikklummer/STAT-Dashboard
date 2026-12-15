@@ -27,24 +27,31 @@
   gap: 12px 28px;
 }
 
-/* The bar chart with the picked year's numbers beside it, as a bento grid of
-   boxes (Erik, Dec 2026). Square boxes, 1px frames, no shadows. */
-.ha-bars-row {
+/* The bar chart and the picked family's "before and after tax" chart side by
+   side, with the picked year's numbers under both as a bento grid of boxes
+   (Erik, Dec 2026). Square boxes, 1px frames, no shadows. */
+.ha-pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(260px, 25%, 380px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   align-items: stretch;
 }
 
+/* The page uses the whole window width, so the two charts have room. */
+[data-palette="juice"] .app:has(#custom-view:not([hidden]) > [data-view="housing-appreciation"]:not([hidden])) {
+  max-width: none;
+}
+
 .ha-bento {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-auto-rows: auto;
   align-content: start;
   gap: 10px;
 }
 
 .ha-tile {
+  grid-column: span var(--span, 1);
   display: grid;
   align-content: start;
   gap: 4px;
@@ -52,10 +59,6 @@
   padding: 12px 14px;
   border: 1px solid var(--border);
   background: var(--panel);
-}
-
-.ha-tile.is-wide {
-  grid-column: 1 / -1;
 }
 
 .ha-tile.is-big {
@@ -150,13 +153,6 @@
 
 .ha-method a:hover {
   color: var(--text);
-}
-
-/* Ultrawide screens (same test as css/juice.css): more room for the boxes. */
-@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
-  .ha-bars-row {
-    grid-template-columns: minmax(0, 1fr) clamp(380px, 24%, 480px);
-  }
 }
 
 /* "How refinancing works": a small (i) button beside the switch that opens a
