@@ -356,3 +356,188 @@
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-underline-offset: 2px;
 }
+
+/* "Show the full calculation" (Erik, Dec 2026): a button under each budget
+   opens a dialog with every year of the picked family and the totals added up
+   again, each with a ✓ when it matches the page. */
+.ha-calc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.ha-calc-btn:hover {
+  border-color: var(--text-secondary);
+}
+
+.ha-calc-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.ha-calc {
+  width: min(1320px, calc(100vw - 64px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.ha-calc::backdrop {
+  background: color-mix(in srgb, var(--bg) 20%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.ha-calc-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.ha-calc-head h2 {
+  margin: 0;
+  font-family: var(--font-heading, inherit);
+  font-size: 1.125rem;
+}
+
+.ha-calc-close {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ha-calc-body {
+  display: grid;
+  gap: 10px;
+  padding: 16px 24px 24px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ha-calc-body h3 {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ha-calc-body ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-secondary);
+}
+
+.ha-calc-body ul b {
+  color: var(--text);
+}
+
+.ha-calc-scroll {
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+}
+
+.ha-calc-table,
+.ha-calc-sum {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-number, inherit);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ha-calc-table th {
+  position: sticky;
+  top: 0;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--raised, var(--panel));
+  color: var(--text-secondary);
+  font-family: var(--font-heading, inherit);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ha-calc-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ha-calc-table i {
+  color: var(--text-secondary);
+  font-style: normal;
+}
+
+.ha-calc-table tr.is-refi td {
+  background: var(--tint);
+}
+
+.ha-calc-sum th,
+.ha-calc-sum td {
+  padding: 5px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  text-align: left;
+}
+
+.ha-calc-sum th {
+  color: var(--text);
+  font-family: var(--font-body, inherit);
+  font-weight: 500;
+  white-space: pre;
+}
+
+.ha-calc-sum td:nth-child(2) {
+  color: var(--text-secondary);
+}
+
+.ha-calc-sum td:nth-child(3) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ha-ok {
+  color: var(--up);
+  font-weight: 600;
+}
+
+.ha-bad {
+  color: var(--down);
+  font-weight: 600;
+}
+
+.ha-calc-note {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+}

@@ -468,7 +468,7 @@ window.Dash = window.Dash || {};
   // A row: [label, kr, kind] with kind "" | "minus" | "total"; meta is small grey text.
   const rowHtml = (label, value, kind, meta) =>
     '<div class="ha-row' + (kind ? " is-" + kind : "") + '"><dt>' + label + (meta ? '<span class="ha-row-meta">' + meta + "</span>" : "") +
-    "</dt><dd>" + (kind === "minus" ? "− " + kr(Math.abs(value)) : kr(value)) + "</dd></div>";
+    "</dt><dd>" + (kind === "minus" ? "− " + kr(Math.abs(value)) : kind === "plus" ? "+ " + kr(Math.abs(value)) : kr(value)) + "</dd></div>";
   // A thin bar split in what was kept and what went in tax.
   const splitHtml = (kept, tax, cls, keptText, taxText) => {
     const k = Math.max(0, kept);
@@ -494,6 +494,13 @@ window.Dash = window.Dash || {};
     const refi = c.refinances.length
       ? ", refinanced in " + c.refinances.map((r) => r.year + " (" + num(r.rate, 1) + "%)").join(", ")
       : "";
+    const calcBtn =
+      '<button type="button" class="ha-calc-btn" data-ha-calc>' +
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="1.5" width="10" height="13" rx="1"/><path d="M5.5 4.5h5M5.5 7.5h1M9.5 7.5h1M5.5 10h1M9.5 10h1M5.5 12.5h1M9.5 12.5h1"/></svg>' +
+      "Show the full calculation, year by year</button>";
+    // The mortgage's real cost: interest, minus what inflation took off the debt.
+    const shrink = c.interest - c.mortgageCost;
+    const paidOff = c.paidOff ? "paid off in " + c.paidOff : esc(kr(c.debtLeft)) + " still owed in " + c.lastYear;
     const income = `
       <h3 class="ha-budget-title">Their income, ${span}</h3>
       <p class="ha-budget-sub">${esc(who)}</p>
@@ -502,7 +509,8 @@ window.Dash = window.Dash || {};
         ${rowHtml("Income tax", c.incomeTax, "minus", pct(c.incomeTax / c.income) + " of it, incl. labour market contribution")}
         ${rowHtml("Kept after tax", c.incomeAfterTax, "total")}
       </dl>
-      ${splitHtml(c.incomeAfterTax, c.incomeTax, "is-income", "Kept " + pct(c.incomeAfterTax / c.income), "Tax " + pct(c.incomeTax / c.income))}`;
+      ${splitHtml(c.incomeAfterTax, c.incomeTax, "is-income", "Kept " + pct(c.incomeAfterTax / c.income), "Tax " + pct(c.incomeTax / c.income))}
+      ${calcBtn}`;
     const house = `
       <h3 class="ha-budget-title">Their house, ${c.buyYear}–${c.lastYear}</h3>
       <p class="ha-budget-sub">The same house all the way, in today's kroner. Selling a home you live in is tax-free.</p>
@@ -513,16 +521,119 @@ window.Dash = window.Dash || {};
         ${rowHtml("Land tax", land, "minus", "Grundskyld, all years")}
         ${rowHtml(c.buyYear < 2000 ? "Tax on its value" : "Property value tax", valueTax, "minus", c.buyYear < 2000 ? "Imputed rent tax to 1999, property value tax from 2000" : "Ejendomsværdiskat")}
         ${rowHtml("Gain after taxes", c.gainAfterTax, "total", rise && c.gain > 0 ? pct(c.propertyTax / c.gain) + " of the increase went in tax" : "")}
+        ${rowHtml("Mortgage, real cost", c.mortgageCost, c.mortgageCost >= 0 ? "minus" : "plus",
+          "80% loan at " + num(c.rate, 1) + "%" + esc(refi) + ", " + paidOff + ". Interest " + esc(kr(c.interest)) + ", minus " + esc(kr(shrink)) + " inflation took off the debt")}
+        ${rowHtml("Total return on the house", c.totalReturn, "total", "Gain − taxes on the home − the mortgage's real cost")}
       </dl>
       ${c.gain > 0 ? splitHtml(c.gainAfterTax, Math.min(c.propertyTax, c.gain), "is-house", "Kept " + pct(Math.max(0, c.gainAfterTax) / c.gain), "Tax " + pct(c.propertyTax / c.gain)) : ""}
       <div class="ha-budget-big">
         <span class="ha-big-label">The house's increase ÷ their income</span>
         <span class="ha-big-value">${pct(c.share, 1)}</span>
         <span class="ha-big-meta">After taxes on both: <b>${pct(c.shareAfterTax, 1)}</b> (gain after taxes ÷ income after tax)</span>
+        <span class="ha-big-meta">Total return ÷ income after tax: <b>${pct(c.totalReturn / c.incomeAfterTax, 1)}</b></span>
       </div>
-      <p class="ha-budget-note">Not in the budget: the mortgage. Its real cost was ${esc(kr(c.mortgageCost))} (80% loan at ${num(c.rate, 1)}% in ${c.buyYear}${esc(refi)});
-        after it the increase is ${pct(c.netShare, 1)} of their income.</p>`;
+      ${calcBtn}`;
     return { income, house };
+  }
+
+  /* ---------- "Show the full calculation" (Erik, Dec 2026) ----------
+     Every year of the picked family in kroner of that year, then the totals
+     added up again here from those rows, each next to the number the page
+     shows, so anyone can check that they match. */
+  function calcHtml() {
+    const c = M().cohort(state.pick, options());
+    if (!c) return "";
+    const d = D();
+    const area = d.areas[c.area];
+    const rows = c.path.map((r) => r.detail);
+    const k0 = (v) => num(Math.round(v));
+    const sum = (f) => rows.reduce((t, r) => t + f(r), 0);
+    const P = c.pricePaid;
+    const r0 = d.rate[c.buyYear - d.first] / 100;
+    const loan = 0.8 * P;
+    const pay0 = rows[0].payment;
+    const idxBuy = area.index[c.buyYear - d.first];
+    const idxEnd = area.index[c.lastYear - d.first];
+    const endFactor = c.toTodayEnd;
+    const valueEndNom = (P * idxEnd) / idxBuy;
+    const debtEndNom = rows[rows.length - 1].debtEnd;
+    // The totals, worked out again from the rows.
+    const t = {
+      income: sum((r) => r.income * r.toToday),
+      incomeTax: sum((r) => r.incomeTax * r.toToday),
+      price: P * rows[0].toToday,
+      value: valueEndNom * endFactor,
+      land: sum((r) => r.land * r.toToday),
+      valueTax: sum((r) => r.valueTax * r.toToday),
+      paid: sum((r) => r.payment * r.toToday),
+      interest: sum((r) => r.interest * r.toToday),
+      debtLeft: debtEndNom * endFactor,
+      loan: loan * rows[0].toToday,
+    };
+    t.gain = t.value - t.price;
+    t.taxes = t.land + t.valueTax;
+    t.mortgage = t.paid + t.debtLeft - t.loan;
+    t.total = t.gain - t.taxes - t.mortgage;
+    const ok = (a, b) => (Math.abs(a - b) < 1 ? '<span class="ha-ok" title="Matches the page">✓</span>' : '<span class="ha-bad">≠ ' + k0(b) + "</span>");
+    const line = (label, how, v, shown) =>
+      "<tr><th scope=\"row\">" + label + "</th><td>" + how + "</td><td>" + k0(v) + "</td><td>" + (shown == null ? "" : ok(v, shown)) + "</td></tr>";
+    const yearRows = rows
+      .map((r) =>
+        "<tr" + (r.refinanced ? ' class="is-refi"' : "") + "><td>" + r.year + "</td><td>" + r.age + "</td><td>" + k0(r.income) + "</td><td>" + k0(r.incomeTax) +
+        " <i>" + num(r.taxRate * 100, 1) + "%</i></td><td>" + num(r.rate, 2) + "%" + (r.refinanced ? " ↻" : "") + "</td><td>" + k0(r.debtStart) + "</td><td>" + k0(r.interest) +
+        "</td><td>" + k0(r.payment) + "</td><td>" + k0(r.debtEnd) + "</td><td>" + k0(r.value) + "</td><td>" + k0(r.land) + " <i>" + num(r.landRate, 2) + "‰</i></td><td>" +
+        k0(r.valueTax) + " <i>" + (r.year <= 1999 ? "lejeværdi" : "evs") + " on " + k0(r.valuation) + "</i></td><td>" + num(r.toToday, 3) + "</td></tr>")
+      .join("");
+    return `
+      <div class="ha-calc-head">
+        <h2 id="ha-calc-title">The full calculation: bought in ${c.buyYear}, ${esc(AREAS.find((a) => a.value === c.area).label)}</h2>
+        <button type="button" class="ha-calc-close" data-ha-calc-close aria-label="Close">×</button>
+      </div>
+      <div class="ha-calc-body">
+        <h3>What goes in</h3>
+        <ul>
+          <li><b>House:</b> ${k0(P)} kr, the area's average house price in ${c.buyYear}. Its value later = price × the area's price index
+            (${num(idxBuy)} in ${c.buyYear} → ${num(idxEnd)} in ${c.lastYear}) = ${k0(valueEndNom)} kr in ${c.lastYear}.</li>
+          <li><b>Loan:</b> 80% = ${k0(loan)} kr at ${num(r0 * 100, 2)}%, 30 years, one payment a year:
+            loan × r ÷ (1 − (1 + r)<sup>−30</sup>) = ${k0(pay0)} kr a year. ${c.refinances.length ? "New loans (↻) at " + c.refinances.map((x) => num(x.rate, 2) + "% in " + x.year).join(", ") + ": same debt and years left, lower payment." : "No refinancing."}
+            Each year: interest = debt × rate; debt at end = debt + interest − payment. ${c.paidOff ? "Paid off in " + c.paidOff + "." : "Debt left in " + c.lastYear + ": " + k0(debtEndNom) + " kr."}</li>
+          <li><b>Years:</b> ${c.buyYear} to ${c.lastYear - 1} (${rows.length} years), age ${c.buyAge} to ${c.buyAge + rows.length - 1}; pension age ${c.retireAge} in ${c.endYear}${c.complete ? "" : ", counted to " + c.lastYear}.</li>
+          <li><b>Today's kroner:</b> each year's kroner × consumer prices ${d.last} ÷ consumer prices that year (DST PRIS8), the last column.</li>
+        </ul>
+        <h3>Year by year (kroner of that year)</h3>
+        <div class="ha-calc-scroll">
+          <table class="ha-calc-table">
+            <thead><tr><th>Year</th><th>Age</th><th>Income</th><th>Income tax</th><th>Rate</th><th>Debt at start</th><th>Interest</th><th>Payment</th><th>Debt at end</th><th>House value</th><th>Land tax</th><th>Tax on its value</th><th>× to today</th></tr></thead>
+            <tbody>${yearRows}</tbody>
+          </table>
+        </div>
+        <h3>Adding it up (today's kroner, ✓ = the same as the page shows)</h3>
+        <table class="ha-calc-sum">
+          <tbody>
+            ${line("Income", "Σ income × to today", t.income, c.income)}
+            ${line("Income tax", "Σ income tax × to today", t.incomeTax, c.incomeTax)}
+            ${line("Kept after tax", "income − income tax", t.income - t.incomeTax, c.incomeAfterTax)}
+            ${line("Paid for the house", k0(P) + " × " + num(rows[0].toToday, 3), t.price, c.price)}
+            ${line("Worth in " + c.lastYear, k0(valueEndNom) + " × " + num(endFactor, 3), t.value, c.value)}
+            ${line("Price increase", "worth − paid", t.gain, c.gain)}
+            ${line("Land tax", "Σ land tax × to today", t.land, null)}
+            ${line("Tax on its value", "Σ tax on its value × to today", t.valueTax, null)}
+            ${line("Taxes on the home", "land tax + tax on its value", t.taxes, c.propertyTax)}
+            ${line("Gain after taxes", "increase − taxes on the home", t.gain - t.taxes, c.gainAfterTax)}
+            ${line("Mortgage payments", "Σ payment × to today", t.paid, c.paid)}
+            ${line("Debt left in " + c.lastYear, k0(debtEndNom) + " × " + num(endFactor, 3), t.debtLeft, c.debtLeft)}
+            ${line("The loan", k0(loan) + " × " + num(rows[0].toToday, 3), t.loan, c.loan)}
+            ${line("Mortgage, real cost", "payments + debt left − loan", t.mortgage, c.mortgageCost)}
+            ${line("  of which interest", "Σ interest × to today", t.interest, c.interest)}
+            ${line("Total return on the house", "gain − taxes on the home − mortgage's real cost", t.total, c.totalReturn)}
+            <tr><th scope="row">Increase ÷ income</th><td>${k0(t.gain)} ÷ ${k0(t.income)}</td><td>${pct(t.gain / t.income, 1)}</td><td>${ok(t.gain / t.income * 1e6, c.share * 1e6)}</td></tr>
+            <tr><th scope="row">After taxes</th><td>${k0(t.gain - t.taxes)} ÷ ${k0(t.income - t.incomeTax)}</td><td>${pct((t.gain - t.taxes) / (t.income - t.incomeTax), 1)}</td><td>${ok(((t.gain - t.taxes) / (t.income - t.incomeTax)) * 1e6, c.shareAfterTax * 1e6)}</td></tr>
+          </tbody>
+        </table>
+        <p class="ha-calc-note">Why "payments + debt left − loan": the family got the loan in ${c.buyYear} kroner and paid it back in later, cheaper kroner.
+          Counting all three in today's kroner gives what the loan really cost them: the interest, minus what inflation took off the debt.
+          The income tax rate, land tax per 1,000 kr and the tax rules are explained under "How it is calculated" and "How taxes on the home have worked".</p>
+      </div>`;
   }
 
   const SRC = {
@@ -631,6 +742,7 @@ window.Dash = window.Dash || {};
           <section class="ha-budget" id="ha-budget-house" aria-live="polite">${budgets().house}</section>
         </div>
         ${taxInfoHtml()}
+        <dialog class="ha-calc" id="ha-calc" aria-labelledby="ha-calc-title"></dialog>
         ${card(
           "path",
           "How the share grew, year by year",
@@ -839,6 +951,22 @@ window.Dash = window.Dash || {};
     });
   }
 
+  // "Show the full calculation" buttons sit in the budgets, which are redrawn
+  // on every pick, so one listener on the page opens the dialog.
+  function wireCalc() {
+    const dlg = $("calc");
+    if (!dlg) return;
+    root.querySelector(".ha-page").addEventListener("click", (e) => {
+      if (!e.target.closest("[data-ha-calc]")) return;
+      dlg.innerHTML = calcHtml();
+      dlg.showModal();
+    });
+    dlg.addEventListener("click", (e) => {
+      // A click on the close button or on the dark backdrop (the dialog itself) closes it.
+      if (e.target.closest("[data-ha-calc-close]") || e.target === dlg) dlg.close();
+    });
+  }
+
   function wireControls() {
     const wire = (id, apply) => {
       const box = $(id);
@@ -871,6 +999,7 @@ window.Dash = window.Dash || {};
     root.innerHTML = pageHtml();
     wireControls();
     wireInfo();
+    wireCalc();
     update(animate);
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
