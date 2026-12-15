@@ -297,8 +297,8 @@ Dash.FIRST_YEAR = 1990;
  *   group:       the category the topic is listed under in the sidebar (Economy,
  *                Population, Technology). Topics with the same group sit together.
  *                A category's first topic is its start page (view: "overview"):
- *                clicking the category opens it, and the small arrow beside the
- *                category shows its pages without opening the start page.
+ *                it is the first item, "Overview", in the category's list.
+ *                Clicking a category's name only shows or hides its list.
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
@@ -306,6 +306,8 @@ Dash.FIRST_YEAR = 1990;
  *                topic is in the sidebar; its pages show as tabs under the
  *                page title (e.g. every fertility page is under "Fertility")
  *   tab:         the tab's name, when the topic is in a family
+ *   aka:         (optional) older or technical names that the sidebar's
+ *                search should still find (e.g. "BLS" for US wages and benefits)
  *   sidebarDescription: (optional) the line under the name in the sidebar,
  *                when it should differ from description (a family's first page)
  *   view:        (optional) a page of its own instead of the charts: "map" shows the
@@ -515,9 +517,10 @@ Dash.TOPICS = [
     // the only office with prices of single services and productivity of single
     // industries this far back. Numbers and sources: js/data/baumol.js.
     id: "baumol",
-    label: "Baumol's cost disease",
-    description: "Why services like hospitals, college and childcare keep getting pricier while TVs, toys and computers get cheaper",
-    sidebarDescription: "Why services get pricier and goods cheaper",
+    label: "Why services get pricier",
+    aka: "Baumol's cost disease",
+    description: "Baumol's cost disease: why services like hospitals, college and childcare keep getting pricier while TVs, toys and computers get cheaper",
+    sidebarDescription: "Baumol's cost disease: services up, goods down",
     icon: "tag",
     group: "Economy",
     family: "baumol",
@@ -529,7 +532,7 @@ Dash.TOPICS = [
     id: "baumol-why",
     family: "baumol",
     tab: "Why it happens",
-    label: "Baumol's cost disease: why it happens",
+    label: "Why services get pricier: why it happens",
     description: "Output per hour, prices and pay in 33 US industries, 2000 to 2023",
     icon: "tag",
     group: "Economy",
@@ -540,7 +543,7 @@ Dash.TOPICS = [
     id: "baumol-feel",
     family: "baumol",
     tab: "Feels vs facts",
-    label: "Baumol's cost disease: feels vs facts",
+    label: "Why services get pricier: feels vs facts",
     description: "How Americans feel about prices, next to what an hour of pay actually buys",
     icon: "tag",
     group: "Economy",
@@ -590,7 +593,8 @@ Dash.TOPICS = [
     // article "50 years of the Employment Cost Index" (Erik, Dec 2026), one
     // per tab. Numbers: js/data/bls.js.
     id: "bls",
-    label: "BLS",
+    label: "US wages and benefits",
+    aka: "BLS ECI Employment Cost Index Bureau of Labor Statistics",
     description: "50 years of the Employment Cost Index: what US employers pay their workers, from the article's 8 charts",
     sidebarDescription: "Wages and benefits: 50 years of the ECI",
     icon: "briefcase",
@@ -603,7 +607,7 @@ Dash.TOPICS = [
   {
     id: "bls-inflation",
     family: "bls",
-    label: "BLS: wages vs inflation",
+    label: "US wages and benefits: wages vs inflation",
     description: "Private wages before and after inflation, 1975 to 1985",
     icon: "briefcase",
     group: "Economy",
@@ -614,7 +618,7 @@ Dash.TOPICS = [
   {
     id: "bls-benefits",
     family: "bls",
-    label: "BLS: wages and benefits",
+    label: "US wages and benefits: wages and benefits",
     description: "Total compensation, wages and benefits in private industry, 1975 to 1985",
     icon: "briefcase",
     group: "Economy",
@@ -625,7 +629,7 @@ Dash.TOPICS = [
   {
     id: "bls-government",
     family: "bls",
-    label: "BLS: private vs government",
+    label: "US wages and benefits: private vs government",
     description: "Wages and benefits in private industry and in state and local government, 1982 to 2000",
     icon: "briefcase",
     group: "Economy",
@@ -636,7 +640,7 @@ Dash.TOPICS = [
   {
     id: "bls-seasonal",
     family: "bls",
-    label: "BLS: seasonal swings",
+    label: "US wages and benefits: seasonal swings",
     description: "Benefit costs with and without seasonal adjustment, 1990 to 1995",
     icon: "briefcase",
     group: "Economy",
@@ -647,7 +651,7 @@ Dash.TOPICS = [
   {
     id: "bls-health",
     family: "bls",
-    label: "BLS: health insurance",
+    label: "US wages and benefits: health insurance",
     description: "Wages, benefits and health insurance costs, 1995 to 2015",
     icon: "briefcase",
     group: "Economy",
@@ -658,7 +662,7 @@ Dash.TOPICS = [
   {
     id: "bls-industry",
     family: "bls",
-    label: "BLS: wages by industry",
+    label: "US wages and benefits: wages by industry",
     description: "Wages in construction, finance, healthcare and leisure and hospitality, 1995 to 2015",
     icon: "briefcase",
     group: "Economy",
@@ -669,7 +673,7 @@ Dash.TOPICS = [
   {
     id: "bls-union",
     family: "bls",
-    label: "BLS: union vs nonunion",
+    label: "US wages and benefits: union vs nonunion",
     description: "Compensation of union and nonunion workers, 2001 to 2025",
     icon: "briefcase",
     group: "Economy",
@@ -682,7 +686,7 @@ Dash.TOPICS = [
     // economy now and ahead, made from Erik's outline. The slides are in Danish.
     // Listed under Economy (it was under "Countries" until Dec 2026).
     id: "spain",
-    label: "Spain",
+    label: "Spain's economy",
     description: "Spain's economy now and ahead: a slide show",
     icon: "slides",
     group: "Economy",
@@ -789,8 +793,9 @@ Dash.TOPICS = [
     // Its own page (js/normal.js) instead of the World Bank charts: type in a
     // height and see it on the bell curves of four countries.
     id: "normal",
-    label: "Normal distribution",
-    description: "Height and grip strength on bell curves",
+    label: "Height and grip strength",
+    aka: "Normal distribution bell curve",
+    description: "How you compare with people in four countries, on bell curves (normal distributions)",
     icon: "bell",
     group: "Population",
     view: "normal",
@@ -803,7 +808,8 @@ Dash.TOPICS = [
     // page to scroll (the four tabs were combined at Erik's ask; their old
     // links open it, see TOPIC_ALIASES). Numbers: js/data/tinder.js.
     id: "tinder",
-    label: "Tinder Inequality",
+    label: "Dating app inequality",
+    aka: "Tinder Inequality Gini Lorenz",
     description: "How unequally Tinder \"likes\" are shared between men, measured like income inequality, from a 2015 blog experiment",
     sidebarDescription: "Likes shared like income: Lorenz curve and Gini",
     icon: "heart",
@@ -829,7 +835,8 @@ Dash.TOPICS = [
     // numbers and their sources are in js/data/singularity.js. Its pages are
     // tabs, like Fertility's; all use view "singularity".
     id: "singularity",
-    label: "Singularity",
+    label: "AI progress",
+    aka: "Singularity",
     description: "Curves that bent upward as AI sped up: the web, games, math, cyber attacks",
     sidebarDescription: "AI speeding things up: the web, games, math, security",
     icon: "curve",
@@ -843,7 +850,7 @@ Dash.TOPICS = [
     id: "singularity-web",
     family: "singularity",
     tab: "The web",
-    label: "Singularity: the web",
+    label: "AI progress: the web",
     description: "AI-written webpages and articles, and bot traffic",
     icon: "curve",
     group: "Technology",
@@ -854,7 +861,7 @@ Dash.TOPICS = [
     id: "singularity-games",
     family: "singularity",
     tab: "Games & apps",
-    label: "Singularity: games and apps",
+    label: "AI progress: games and apps",
     description: "New Steam games, games disclosing AI, and new iOS apps",
     icon: "curve",
     group: "Technology",
@@ -865,7 +872,7 @@ Dash.TOPICS = [
     id: "singularity-math",
     family: "singularity",
     tab: "Mathematics",
-    label: "Singularity: mathematics",
+    label: "AI progress: mathematics",
     description: "Famous problems solved since 2000, and open problems solved by AI in 2026",
     icon: "curve",
     group: "Technology",
@@ -876,7 +883,7 @@ Dash.TOPICS = [
     id: "singularity-agents",
     family: "singularity",
     tab: "Security & agents",
-    label: "Singularity: security and agents",
+    label: "AI progress: security and agents",
     description: "Cyber incidents and attacks, and how much AI agents use AI",
     icon: "curve",
     group: "Technology",

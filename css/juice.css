@@ -226,90 +226,84 @@
   }
 }
 
-[data-palette="juice"] .nav-group.is-premade {
-  border-top-color: var(--rule);
-}
-
 /* ---------- Sidebar categories (Dec 2026, Erik's ask) ----------
  * The sidebar's top level is a few categories (Economy, Population,
- * Technology), each with its glyph. Clicking a category opens its start page
- * (js/overview.js) and shows its pages under it, on a thin line. The small
- * arrow on the right shows or hides the pages without opening the start page. */
+ * Technology), each with its glyph. Clicking a category's name (a button)
+ * only shows or hides its list; the chevron on the right turns to say which.
+ * The list starts with "Overview", the category's start page (js/overview.js),
+ * then its pages, on a thin line. All categories start open (Dec 15 2026,
+ * after NN/g's sidebar and accordion research). */
 
 [data-palette="juice"] .nav-cat + .nav-cat {
   margin-top: 8px;
   padding-top: 8px;
 }
 
-[data-palette="juice"] .cat-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-[data-palette="juice"] .cat-row .nav-group-label {
-  flex: 1;
-  padding: 0;
-}
-
-[data-palette="juice"] .cat-link {
-  flex: 1;
-  min-width: 0;
-  grid-template-columns: 18px minmax(0, 1fr);
+[data-palette="juice"] .cat-heading {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 16px;
   align-items: center;
   gap: 10px;
-  padding: 6px 0 6px 10px;
+  width: calc(100% + 12px);
+  margin-left: -12px;
+  padding: 6px 6px 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-[data-palette="juice"] .topic-link.cat-link[aria-current="page"] {
-  padding: 6px 0 6px 10px;
-}
-
-[data-palette="juice"] .cat-link .topic-icon {
+[data-palette="juice"] .cat-heading .topic-icon {
   display: grid;
   height: 18px;
   color: var(--muted);
   transition: color 150ms ease;
 }
 
-[data-palette="juice"] .cat-link .topic-icon .icon {
+[data-palette="juice"] .cat-heading .topic-icon .icon {
   width: 18px;
   height: 18px;
 }
 
-[data-palette="juice"] .cat-link .topic-label {
+[data-palette="juice"] .cat-name {
   font-size: 0.9375rem;
   font-weight: 500;
+}
+
+/* The category you're in: its glyph darkens. */
+[data-palette="juice"] .nav-cat.has-current .cat-heading .topic-icon {
   color: var(--text);
 }
 
-/* The category you're in: its glyph darkens; on its start page it's bold too. */
-[data-palette="juice"] .nav-cat.has-current .cat-link .topic-icon {
-  color: var(--text);
-}
-
-[data-palette="juice"] .cat-toggle {
-  flex: none;
-  width: 28px;
-  height: 28px;
+[data-palette="juice"] .cat-chevron {
+  display: grid;
   color: var(--muted);
+  transition: color 150ms ease;
 }
 
-[data-palette="juice"] .cat-toggle .icon {
+[data-palette="juice"] .cat-chevron .icon {
   width: 16px;
   height: 16px;
   transform: rotate(-90deg);
   transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-[data-palette="juice"] .nav-cat.is-open .cat-toggle .icon {
+[data-palette="juice"] .nav-cat.is-open .cat-chevron .icon {
   transform: none;
 }
 
 @media (hover: hover) {
-  [data-palette="juice"] .cat-toggle:hover {
+  [data-palette="juice"] .cat-heading:hover .topic-icon,
+  [data-palette="juice"] .cat-heading:hover .cat-chevron {
     color: var(--text);
   }
+}
+
+[data-palette="juice"] .cat-heading:focus-visible {
+  outline: 2px solid var(--fill);
+  outline-offset: -2px;
 }
 
 /* The pages, folding open under the category. */
@@ -348,10 +342,15 @@
   padding: 4px 0 4px 18px;
 }
 
+/* "Overview" reads as the list's own start, a touch quieter than the pages. */
+[data-palette="juice"] .cat-list .topic-link.is-overview:not([aria-current="page"]) .topic-label {
+  color: var(--muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-palette="juice"] .cat-body,
   [data-palette="juice"] .nav-cat.is-open .cat-body,
-  [data-palette="juice"] .cat-toggle .icon {
+  [data-palette="juice"] .cat-chevron .icon {
     transition: none;
   }
 }
@@ -400,55 +399,10 @@
   white-space: nowrap;
 }
 
-/* With the sidebar open, the switch lives in it; the corner one is for the
-   narrow sidebar. */
-[data-palette="juice"] .app:not(.is-collapsed) .theme-corner {
+/* The light / dark switch lives in the sidebar ("View mode"); the corner one
+   stays hidden (js/theme.js still uses it behind the scenes). */
+[data-palette="juice"] .theme-corner {
   display: none;
-}
-[data-palette="juice"] .is-collapsed .view-mode,
-[data-palette="juice"] .is-collapsed .sidebar-foot {
-  display: none;
-}
-/* Narrow sidebar: icons only, the open one with its green bar. */
-[data-palette="juice"] .is-collapsed .sidebar {
-  padding-inline: 12px;
-}
-[data-palette="juice"] .is-collapsed .topic-link {
-  grid-template-columns: 1fr;
-  margin-left: 0;
-  padding: 8px 0;
-}
-[data-palette="juice"] .is-collapsed .topic-icon {
-  display: grid;
-  color: var(--muted);
-}
-[data-palette="juice"] .is-collapsed .topic-link[aria-current="page"] .topic-icon {
-  color: var(--text);
-}
-[data-palette="juice"] .is-collapsed .nav-group + .nav-group {
-  border-top-color: var(--rule);
-}
-/* Categories: only their glyphs, and the open one's pages as smaller glyphs. */
-[data-palette="juice"] .is-collapsed .cat-toggle {
-  display: none;
-}
-[data-palette="juice"] .is-collapsed .cat-link,
-[data-palette="juice"] .is-collapsed .topic-link.cat-link[aria-current="page"] {
-  padding: 8px 0;
-}
-[data-palette="juice"] .is-collapsed .cat-body {
-  margin-left: 0;
-}
-[data-palette="juice"] .is-collapsed .cat-list {
-  background: none;
-}
-[data-palette="juice"] .is-collapsed .cat-list .topic-link,
-[data-palette="juice"] .is-collapsed .cat-list .topic-link[aria-current="page"] {
-  padding: 6px 0;
-}
-[data-palette="juice"] .is-collapsed .cat-list .topic-icon .icon {
-  width: 16px;
-  height: 16px;
 }
 
 /* ---------- The page: a serif title over a rule, then the content ---------- */

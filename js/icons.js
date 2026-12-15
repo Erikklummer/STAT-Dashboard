@@ -66,7 +66,6 @@ window.Dash = window.Dash || {};
 
     // Interface icons
     logo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 15.5v-3M12 15.5v-7M16 15.5v-5"/>',
-    collapse: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
     close: '<path d="M7 7l10 10M17 7 7 17"/>',
     plus: '<path d="M12 6v12M6 12h12"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
