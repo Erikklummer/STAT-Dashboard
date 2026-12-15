@@ -745,15 +745,35 @@ window.Dash = window.Dash || {};
   /* ---------- The overview ---------- */
 
   // How many houses in postcode `code` the household could buy.
+  // Which houses in area `code` the household could buy: id -> true
+  // (within budget), false (over budget) or null (no price). Worked out
+  // again only when the household changes.
+  const okCache = new Map();
+  let okKey = "";
+  function okIn(code) {
+    const key = JSON.stringify([household(), loanOpts()]);
+    if (key !== okKey) {
+      okKey = key;
+      okCache.clear();
+    }
+    if (!okCache.has(code)) {
+      const R = AR(code),
+        hh = household(),
+        o = loanOpts(),
+        m = new Map();
+      R.listings.listings.forEach((l) => {
+        const r = M().evaluate(l, hh, o, R.assumptions);
+        m.set(l.id, r ? !!r.ok : null);
+      });
+      okCache.set(code, m);
+    }
+    return okCache.get(code);
+  }
   function canBuyIn(code) {
     if (code === AR().code) return LIST().filter((l) => (compute().get(l.id) || {}).res && compute().get(l.id).res.ok).length;
-    const R = AR(code),
-      hh = household(),
-      o = loanOpts();
-    return R.listings.listings.filter((l) => {
-      const r = M().evaluate(l, hh, o, R.assumptions);
-      return r && r.ok;
-    }).length;
+    let n = 0;
+    okIn(code).forEach((ok) => ok && n++);
+    return n;
   }
 
   // A small drawing of the postcode's outline for its card.
@@ -876,6 +896,8 @@ window.Dash = window.Dash || {};
     return dot("Within budget", color("--up")) + dot("Over budget", color("--down"));
   }
 
+  const GHOST_ALPHA = 0.8;
+
   // Every house is the same size of dot (Erik, 9 December 2026).
   const DOT_R = 7;
 
@@ -950,14 +972,22 @@ window.Dash = window.Dash || {};
     type: "FeatureCollection",
     features: AREA_CODES.map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
   });
-  // Every house in all areas, as small grey dots on the start screen.
+  // Every house in all areas, as small dots on the start screen: green if
+  // the household could buy it, red if not (Erik, 15 December 2026).
+  const ghostColour = (ok) => color(ok == null ? "--map-nodata" : ok ? "--up" : "--down");
   const ghostsGeo = () => ({
     type: "FeatureCollection",
-    features: AREA_CODES.flatMap((c) =>
-      AR(c)
+    features: AREA_CODES.flatMap((c) => {
+      const ok = okIn(c),
+        cols = [ghostColour(true), ghostColour(false), ghostColour(null)];
+      return AR(c)
         .listings.listings.filter((l) => l.lat != null && l.lon != null)
-        .map((l) => ({ type: "Feature", properties: { code: c }, geometry: { type: "Point", coordinates: [l.lon, l.lat] } }))
-    ),
+        .map((l) => {
+          const v = ok.get(l.id);
+          // Over budget first, so the green ones are drawn on top.
+          return { type: "Feature", properties: { code: c, color: v == null ? cols[2] : v ? cols[0] : cols[1], z: v ? 1 : 0 }, geometry: { type: "Point", coordinates: [l.lon, l.lat] } };
+        });
+    }),
   });
   // Where a postcode's name sits on the start screen: on the top edge of
   // its outline, above the middle of its houses.
@@ -1112,7 +1142,7 @@ window.Dash = window.Dash || {};
         { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": color("--accent"), "fill-opacity": areasFill(), "fill-opacity-transition": fade(500) } },
         { id: "areas-line", type: "line", source: "areas", paint: { "line-color": color("--accent"), "line-width": 2, "line-opacity": view === "start" ? 1 : 0, "line-opacity-transition": fade(500) } },
         { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--accent"), "line-width": 1.8, "line-opacity": view === "start" ? 0 : 0.85, "line-opacity-transition": fade(900) } },
-        { id: "ghosts", type: "circle", source: "ghosts", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 1.3, 11, 3], "circle-color": color("--accent"), "circle-opacity": view === "start" ? 0.55 : 0, "circle-opacity-transition": fade(600) } },
+        { id: "ghosts", type: "circle", source: "ghosts", layout: { "circle-sort-key": ["get", "z"] }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 2, 9, 2.6, 12, 3.6], "circle-color": ["get", "color"], "circle-opacity": view === "start" ? GHOST_ALPHA : 0, "circle-opacity-transition": fade(600) } },
         // The picked house: a ring in ink.
         {
           id: "house-ring",
@@ -1289,6 +1319,9 @@ window.Dash = window.Dash || {};
     }
     const src = map.getSource("houses");
     if (src) src.setData(view === "start" ? EMPTY : housesGeojson());
+    // The start screen's dots follow the household too.
+    const g = map.getSource("ghosts");
+    if (g && view === "start") g.setData(ghostsGeo());
   }
 
   function fitArea() {
@@ -1348,7 +1381,7 @@ window.Dash = window.Dash || {};
       const areas = AREA_CODES.map((c) => AR(c));
       $("map-title").textContent = "Homes for sale in Denmark";
       $("map-sub").textContent = num(n) + " listings across " + areas.length + " areas · " + startWhen();
-      $("map-legend").innerHTML = dot("Home for sale", color("--accent")) + dot("Area", color("--accent"), true);
+      $("map-legend").innerHTML = dot("Within budget", color("--up")) + dot("Over budget", color("--down")) + dot("Area", color("--accent"), true);
       $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " " + allThings() + " for sale");
       $("pick-list").innerHTML = pickListHtml(counts);
       $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Average sale prices, " + quarterName(R.kvartaler.slice(-1)[0]) + " (Finans Danmark BM010/BM011)", url: SRC.fd.url }, SRC.model], "", true);
@@ -1451,7 +1484,7 @@ window.Dash = window.Dash || {};
     map.setPaintProperty("areas-fill", "fill-opacity", areasFill());
     map.setPaintProperty("areas-line", "line-opacity", s ? 1 : 0);
     map.setPaintProperty("area-line", "line-opacity", s ? 0 : 0.85);
-    map.setPaintProperty("ghosts", "circle-opacity", s ? 0.55 : 0);
+    map.setPaintProperty("ghosts", "circle-opacity", s ? GHOST_ALPHA : 0);
   }
 
   // The houses grow from nothing, the middle ones first (b from 0 to 1).
@@ -1510,6 +1543,7 @@ window.Dash = window.Dash || {};
     map.stop();
     mapArea = state.area;
     map.getSource("outside").setData(view === "start" ? outsideGeo(startRings(), startHoles()) : outsideGeo(areaRings(), areaHoles()));
+    if (view === "start") map.getSource("ghosts").setData(ghostsGeo());
     map.getSource("area").setData(lineGeo(areaRings(), areaHoles()));
     map.getSource("houses").setData(view === "start" ? EMPTY : housesGeojson());
     endBloom();
@@ -1560,6 +1594,7 @@ window.Dash = window.Dash || {};
     const token = ++flight;
     map.stop();
     map.getSource("outside").setData(outsideGeo(startRings(), startHoles()));
+    map.getSource("ghosts").setData(ghostsGeo());
     setPaints();
     const cam = map.cameraForBounds(startBounds(), { padding: viewPadding(), bearing: 0 });
     const clear = () => token === flight && (map.getSource("houses").setData(EMPTY), endBloom());
