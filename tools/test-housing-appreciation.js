@@ -1,0 +1,58 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+global.window = global;
+require("../js/data/housing-appreciation.js");
+require("../js/housing-appreciation-model.js");
+require("../js/housing-appreciation.js");
+const model = Dash.housingAppreciationModel;
+
+test("Gentofte 2002 defaults to constant prices and can switch to original amounts", () => {
+  const real = model.cohort(2002);
+  const nominal = model.cohort(2002, { basis: "nominal" });
+  assert.equal(Math.round(real.price), 3799572);
+  assert.equal(Math.round(real.income), 37929449);
+  assert.equal((real.share * 100).toFixed(1), "14.4");
+  assert.equal(nominal.price, 2508000);
+  assert.equal(nominal.income, 31156400);
+  assert.equal((nominal.share * 100).toFixed(1), "21.7");
+  assert.equal(nominal.value, real.value);
+  assert.deepEqual(nominal.refinances, real.refinances);
+});
+
+test("in both modes the sale proceeds less all outlays match the return", () => {
+  const close = (x, y) => assert(Math.abs(x - y) < 0.01, x + " vs " + y);
+  for (const area of Object.keys(Dash.HOUSING_APPRECIATION_DATA.areas)) {
+    for (const basis of ["real", "nominal"]) {
+      for (const refinance of [true, false]) {
+        for (const c of model.cohorts({ basis, area, refinance })) {
+          const convert = (v, y) => basis === "real" ? model.real(v, y) : v;
+          const rows = c.path.map((r) => r.detail);
+          const sum = (fn) => rows.reduce((total, r) => total + convert(fn(r), r.year), 0);
+          const deposit = convert(c.pricePaid - rows[0].debtStart, c.buyYear);
+          const debt = convert(rows.at(-1).debtEnd, c.lastYear);
+          const outlays = deposit + sum((r) => r.payment + r.land + r.valueTax);
+          close(c.debtLeft, debt);
+          close(c.totalReturn, c.value - debt - outlays);
+          close(c.income, sum((r) => r.income));
+          close(c.incomeAfterTax, sum((r) => r.income - r.incomeTax));
+          if (basis === "nominal") close(c.mortgageCost, c.interest);
+        }
+      }
+    }
+  }
+});
+
+test("shared links restore the price basis and family, old links use real kroner", () => {
+  const page = Dash.housingAppreciation;
+  const read = (hash) => page.readParams(new URLSearchParams(hash));
+  read("basis=nominal&bought=2002&area=herlev&age=36&refi=no&gain=tax");
+  const shared = page.hashOptions();
+  read("topic=housing-appreciation");
+  assert.equal(page.state.basis, "real");
+  assert.equal(page.hashOptions(), "");
+  read(shared);
+  assert.deepEqual(page.state, {
+    area: "herlev", pick: 2002, buyAge: 36, refinance: false, show: "tax", basis: "nominal",
+  });
+});

@@ -6,11 +6,8 @@
  *   them until they reach the state pension age. How much did the house gain
  *   in value, compared with everything the family earned in those years?
  *
- * Everything is in real kroner (today's prices, using consumer prices), so
- * inflation doesn't make old prices look small. The mortgage is counted too:
- * a fixed-rate loan taken at that year's interest rate, paid back over 30
- * years. With high inflation the debt shrinks in real terms, with high
- * interest it costs more; both are in the "real cost of the mortgage".
+ * Calculate the loan and taxes in the kroner of each year. Convert each
+ * amount once, before adding it up, only when using constant prices.
  *
  * The numbers are in js/data/housing-appreciation.js. No page code here, so
  * the sums can be tested on their own (node).
@@ -22,6 +19,7 @@ window.Dash = window.Dash || {};
 
   // The settings the page starts with (the page can change them).
   const DEFAULTS = {
+    basis: "real", // "nominal" keeps amounts in the kroner of their year
     area: "gentofte", // Gentofte Municipality (the page's first area)
     buyAge: 32, // median age of first-time buyers (DST Analyse 2024:01)
     loanShare: 0.8, // mortgage loan, share of the price (the rest is their own money)
@@ -45,6 +43,7 @@ window.Dash = window.Dash || {};
   const at = (arr, year) => arr[year - D().first];
   // Kroner of `year` in kroner of the last year (today's prices).
   const real = (kr, year) => (kr * at(D().cpi, D().last)) / at(D().cpi, year);
+  const money = (kr, year, basis) => basis === "nominal" ? kr : real(kr, year);
   // The 5-year age group a person of `age` is in ("30-34").
   function ageGroup(age) {
     const g = D().ages.find((a) => {
@@ -105,16 +104,17 @@ window.Dash = window.Dash || {};
   /*
    * One family that bought in `buyYear`. Returns null when there is no price
    * for that year or they haven't owned the house a full year yet.
-   *   price, value       what they paid, what the house is worth at the end (today's kr)
+   * Amounts use the selected price basis except pricePaid and raw detail rows.
+   *   price, value       what they paid, what the house is worth at the end
    *   gain               value − price
-   *   income             the couple's income before tax from buying to the end (today's kr)
+   *   income             the couple's income before tax from buying to the end
    *   share              gain / income (the page's main number)
-   *   mortgageCost       the real cost of the mortgage (today's kr): all payments and
-   *                      the debt still left at the end, in today's kr, minus the loan
+   *   mortgageCost       the cost of the mortgage: all payments and
+   *                      the debt still left at the end, minus the loan
    *   netGain, netShare  the same after the mortgage cost
-   *   incomeTax          income tax paid on that income (today's kr)
+   *   incomeTax          income tax paid on that income
    *   propertyTax        tax on the home paid in those years: land tax + imputed rent tax /
-   *                      property value tax (today's kr)
+   *                      property value tax
    *   incomeAfterTax, gainAfterTax, shareAfterTax   the same after those taxes
    *   complete           true when they have reached pension age by the last year
    *   path               the same numbers for each year since buying
@@ -123,6 +123,7 @@ window.Dash = window.Dash || {};
     const o = { ...DEFAULTS, ...(options || {}) };
     const d = D();
     const area = d.areas[o.area];
+    const convert = (kr, year) => money(kr, year, o.basis);
     const P = at(area.price, buyYear);
     if (P == null || buyYear >= d.last) return null;
     const born = buyYear - o.buyAge;
@@ -138,13 +139,13 @@ window.Dash = window.Dash || {};
     let payment = annuity(balance, rate, left);
     const refinances = [];
 
-    const priceReal = real(P, buyYear);
-    const loanReal = real(P * o.loanShare, buyYear);
-    let incomeReal = 0;
-    let paidReal = 0;
-    let interestReal = 0;
-    let incomeTaxReal = 0;
-    let propertyTaxReal = 0;
+    const priceAmount = convert(P, buyYear);
+    const loanAmount = convert(P * o.loanShare, buyYear);
+    let totalIncome = 0;
+    let totalPaid = 0;
+    let totalInterest = 0;
+    let totalIncomeTax = 0;
+    let totalPropertyTax = 0;
     const path = [];
     // The house's value in kr of year y (the same house, following the area's index).
     const valueIn = (y) => (P * at(area.index, y)) / at(area.index, buyYear);
@@ -164,13 +165,13 @@ window.Dash = window.Dash || {};
       // This year's income: both partners at their age this year.
       const age = o.buyAge + (y - buyYear);
       const inc = at(area.income[ageGroup(age)], y);
-      incomeReal += real(inc, y);
-      incomeTaxReal += real(inc * at(area.incomeTax[ageGroup(age)], y), y);
+      totalIncome += convert(inc, y);
+      totalIncomeTax += convert(inc * at(area.incomeTax[ageGroup(age)], y), y);
       // This year's taxes on the home: land tax and the tax on its value.
       const land = (valueIn(y) * at(area.landTax, y)) / 1000;
       const valueTax = homeValueTax(y, valueIn, buyYear);
-      propertyTaxReal += real(land + valueTax.tax, y);
-      const taxYear = { land: real(land, y), valueTax: real(valueTax.tax, y), valuation: valueTax.base, valuationReal: real(valueTax.base, y) };
+      totalPropertyTax += convert(land + valueTax.tax, y);
+      const taxYear = { land: convert(land, y), valueTax: convert(valueTax.tax, y), valuation: valueTax.base, valuationReal: real(valueTax.base, y) };
       // This year's mortgage payment.
       let interest = 0;
       let pay = 0;
@@ -179,8 +180,8 @@ window.Dash = window.Dash || {};
         pay = Math.min(payment, balance + interest);
         balance = balance + interest - pay;
         left--;
-        paidReal += real(pay, y);
-        interestReal += real(interest, y);
+        totalPaid += convert(pay, y);
+        totalInterest += convert(interest, y);
       }
       // Every number of the year in kroner of that year, for "Show the calculation".
       const detail = {
@@ -201,32 +202,32 @@ window.Dash = window.Dash || {};
         land,
         valuation: valueTax.base,
         valueTax: valueTax.tax,
-        toToday: real(1, y),
+        factor: convert(1, y),
       };
       // Where they stand at the start of next year.
       const t = y + 1;
       const value = (P * at(area.index, t)) / at(area.index, buyYear);
-      const valueReal = real(value, t);
-      const debtReal = real(balance, t);
-      const gain = valueReal - priceReal;
-      const mortgageCost = paidReal + debtReal - loanReal;
+      const valueAmount = convert(value, t);
+      const debtAmount = convert(balance, t);
+      const gain = valueAmount - priceAmount;
+      const mortgageCost = totalPaid + debtAmount - loanAmount;
       path.push({
         year: t,
         owned: t - buyYear,
         age: o.buyAge + (t - buyYear),
-        value: valueReal,
+        value: valueAmount,
         gain,
-        income: incomeReal,
-        share: gain / incomeReal,
+        income: totalIncome,
+        share: gain / totalIncome,
         mortgageCost,
-        netShare: (gain - mortgageCost) / incomeReal,
-        incomeTax: incomeTaxReal,
-        propertyTax: propertyTaxReal,
-        taxYear, // the taxes on the home in the year just ended (today's kr) and the valuation used
+        netShare: (gain - mortgageCost) / totalIncome,
+        incomeTax: totalIncomeTax,
+        propertyTax: totalPropertyTax,
+        taxYear, // the taxes on the home in the year just ended and the valuation used
         detail, // the year just ended, in kroner of that year
-        incomeAfterTax: incomeReal - incomeTaxReal,
-        gainAfterTax: gain - propertyTaxReal,
-        shareAfterTax: (gain - propertyTaxReal) / (incomeReal - incomeTaxReal),
+        incomeAfterTax: totalIncome - totalIncomeTax,
+        gainAfterTax: gain - totalPropertyTax,
+        shareAfterTax: (gain - totalPropertyTax) / (totalIncome - totalIncomeTax),
       });
     }
     const end = path[path.length - 1];
@@ -240,19 +241,19 @@ window.Dash = window.Dash || {};
       lastYear,
       complete: endYear <= d.last,
       pricePaid: P, // kr of the year they bought
-      price: priceReal,
+      price: priceAmount,
       value: end.value,
       gain: end.gain,
       income: end.income,
       share: end.share,
       mortgageCost: end.mortgageCost,
-      interest: interestReal,
-      paid: paidReal, // all mortgage payments (today's kr)
-      loan: loanReal, // the loan (today's kr)
-      debtLeft: end.mortgageCost - paidReal + loanReal, // debt still left at the end (today's kr)
+      interest: totalInterest,
+      paid: totalPaid, // all mortgage payments
+      loan: loanAmount, // the loan
+      debtLeft: end.mortgageCost - totalPaid + loanAmount, // debt still left at the end
       paidOff: (() => { const r = path.find((x) => x.detail.debtEnd <= 0.5); return r ? r.detail.year : null; })(),
-      toTodayEnd: real(1, lastYear),
-      totalReturn: end.gain - propertyTaxReal - end.mortgageCost, // gain − taxes on the home − mortgage's real cost
+      endFactor: convert(1, lastYear),
+      totalReturn: end.gain - totalPropertyTax - end.mortgageCost, // gain − taxes on the home − mortgage cost
       area: o.area,
       netGain: end.gain - end.mortgageCost,
       netShare: end.netShare,
@@ -277,5 +278,5 @@ window.Dash = window.Dash || {};
     return out;
   }
 
-  Dash.housingAppreciationModel = { DEFAULTS, pensionAge, cohort, cohorts, real, homeValueTax };
+  Dash.housingAppreciationModel = { DEFAULTS, pensionAge, cohort, cohorts, real, money, homeValueTax };
 })();
