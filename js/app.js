@@ -220,6 +220,7 @@
     // The Immigration page's view and country (#kind=asylum&dest=DEU).
     if (params.has("kind")) Dash.immigration.setKind(params.get("kind"));
     if (params.has("dest")) Dash.immigration.setDest(params.get("dest"));
+    if (topic().view === "housing-appreciation") Dash.housingAppreciation.readParams(params);
   }
 
   function hashFor(topicId, metricId) {
@@ -248,6 +249,7 @@
     if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "") + (Dash.fertilityMap.rank === "lowest" ? "&list=lowest" : "");
     // The Immigration page: which view and which country (#kind=asylum&dest=DEU).
     if (topic().view === "immigration") hash += "&kind=" + Dash.immigration.kind + "&dest=" + Dash.immigration.dest;
+    if (topic().view === "housing-appreciation") hash += Dash.housingAppreciation.hashOptions();
     if (location.hash === hash) return;
     // A new page (another topic, tab or statistic) gets its own step in the
     // browser's history, so the Back button (or the mouse's back button)
@@ -1970,6 +1972,7 @@
   Dash.fertilityMap.onChange = writeHash;
   Dash.milestones.onChange = writeHash;
   Dash.immigration.onChange = writeHash;
+  Dash.housingAppreciation.onChange = writeHash;
   // The Singularity overview's cards open their tab with the same slide as the tabs.
   Dash.goToTopic = selectTopic;
   // Follow the address when it changes under us: the Back and Forward

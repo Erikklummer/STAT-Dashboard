@@ -5,8 +5,7 @@
  * The question: a typical family buys a house at the typical first-time
  * buyer's age (32) and lives there until the state pension age. How big is the
  * house's gain in value next to everything the family earned in those years?
- * All money is in today's kroner (inflation taken out), and the real cost of
- * the mortgage (at the interest rate of the year they bought) is counted too.
+ * Compare the same cash flows in nominal kroner or constant prices.
  *
  *   Chart 1  the gain as a share of income, one bar pair per purchase year
  *   Chart 2  (beside chart 1) the picked family year by year: income and the
@@ -55,8 +54,39 @@ window.Dash = window.Dash || {};
   const MIN_YEARS = 5; // the bar chart shows families that have owned their house this long
 
   // What is picked, kept while the page is open.
-  const state = { area: "gentofte", buyAge: 32, refinance: true, show: "share", pick: 1980 };
-  const options = () => ({ area: state.area, buyAge: state.buyAge, refinance: state.refinance });
+  const { area, buyAge, refinance, basis } = M().DEFAULTS;
+  const defaults = { area, buyAge, refinance, basis, show: "share", pick: 1980 };
+  const state = { ...defaults };
+  const options = () => ({ area: state.area, buyAge: state.buyAge, refinance: state.refinance, basis: state.basis });
+  const nominal = () => state.basis === "nominal";
+  const units = () => nominal() ? "nominal kroner" : D().last + " kroner";
+  const mortgageLabel = () => nominal() ? "mortgage interest" : "real mortgage cost";
+
+  // Keep the selected family and price basis together when a chart is shared.
+  function readParams(params) {
+    Object.assign(state, defaults);
+    const age = Number(params.get("age"));
+    const year = Number(params.get("bought"));
+    if (AREAS.some((a) => a.value === params.get("area"))) state.area = params.get("area");
+    if (AGES.includes(age)) state.buyAge = age;
+    if (Number.isInteger(year) && year >= 1970 && year <= D().last - MIN_YEARS) state.pick = year;
+    if (params.get("basis") === "nominal") state.basis = "nominal";
+    if (params.get("refi") === "no") state.refinance = false;
+    if (["net", "tax"].includes(params.get("gain"))) state.show = params.get("gain");
+    lastKey = "";
+  }
+
+  function hashOptions() {
+    const params = new URLSearchParams();
+    if (nominal()) params.set("basis", state.basis);
+    if (state.pick !== defaults.pick) params.set("bought", state.pick);
+    if (state.area !== defaults.area) params.set("area", state.area);
+    if (state.buyAge !== defaults.buyAge) params.set("age", state.buyAge);
+    if (!state.refinance) params.set("refi", "no");
+    if (state.show !== defaults.show) params.set("gain", state.show);
+    const query = params.toString();
+    return query ? "&" + query : "";
+  }
   const areaInfo = () => AREAS.find((a) => a.value === state.area);
 
   function palette() {
@@ -203,7 +233,7 @@ window.Dash = window.Dash || {};
           if (!els.length) return;
           state.pick = list[els[0].index].buyYear;
           // After Chart.js has finished handling the click.
-          requestAnimationFrame(() => update(false));
+          requestAnimationFrame(selectionChanged);
         },
         scales: {
           x: xAxis(p, {
@@ -295,7 +325,7 @@ window.Dash = window.Dash || {};
         interaction: { mode: "index", intersect: false },
         scales: {
           x: xAxis(p, { type: "linear", min: c.buyYear, max: c.lastYear, title: axisTitle(p, "Year (bought " + c.buyYear + ", " + (c.complete ? "pension age " + c.endYear : "counted to " + c.lastYear) + ")"), ticks: { ...xAxis(p).ticks, stepSize: 5, callback: (v) => String(v) } }),
-          y: yAxis(p, "Added up since buying, today's kroner", mkr),
+          y: yAxis(p, "Added up since buying, " + units(), mkr),
         },
         plugins: {
           legend: { display: false },
@@ -321,7 +351,7 @@ window.Dash = window.Dash || {};
     return (
       "The family that bought in " + c.buyYear + ". They earned <b>" + esc(kr(c.income)) + "</b> in " + c.buyYear + "–" + (c.lastYear - 1) +
       " and paid " + esc(kr(c.incomeTax)) + " (" + pct(c.incomeTax / c.income) + ") in income tax. The house gained <b>" + esc(kr(c.gain)) +
-      "</b> after inflation; taxes on the home took " + esc(kr(c.propertyTax)) + " (land tax " + esc(kr(land)) + ", tax on its value " +
+      "</b> in " + units() + ". Taxes on the home took " + esc(kr(c.propertyTax)) + " (land tax " + esc(kr(land)) + ", tax on its value " +
       esc(kr(c.propertyTax - land)) + "). Selling is tax-free, so if they sold they would keep <b>" + esc(kr(c.gainAfterTax)) +
       "</b>: " + pct(c.shareAfterTax, 1) + " of the income they kept (" + pct(c.share, 1) + " before tax)."
     );
@@ -410,11 +440,11 @@ window.Dash = window.Dash || {};
     let fmt;
     if (which === "prices") {
       datasets = [
-        line("House", p.gain, years.map((t) => ({ x: t, y: M().real(at(area.price, t), t) }))),
-        line("Couple's income", p.net, years.map((t) => ({ x: t, y: M().real(at(area.income["30-34"], t), t) }))),
+        line("House", p.gain, years.map((t) => ({ x: t, y: M().money(at(area.price, t), t, state.basis) }))),
+        line("Couple's income", p.net, years.map((t) => ({ x: t, y: M().money(at(area.income["30-34"], t), t, state.basis) }))),
       ];
       fmt = (v) => kr(v).replace(" kr", "");
-      y = yAxis(p, "Today's kroner", fmt, { min: 0 });
+      y = yAxis(p, units(), fmt, { min: 0 });
     } else {
       datasets = [
         line("Mortgage rate", p.down, years.map((t) => ({ x: t, y: at(d.rate, t) }))),
@@ -487,7 +517,7 @@ window.Dash = window.Dash || {};
     const span = c.buyYear + "–" + (c.lastYear - 1);
     const years = c.lastYear - c.buyYear;
     const who = "Bought in " + c.buyYear + " at " + c.buyAge + ", pension age " + c.retireAge + " in " + c.endYear +
-      (c.complete ? "" : " (counted to " + c.lastYear + ")") + ". Today's kroner.";
+      (c.complete ? "" : " (counted to " + c.lastYear + ")") + ". Amounts in " + units() + ".";
     const land = c.path.reduce((t, r) => t + r.taxYear.land, 0);
     const valueTax = c.propertyTax - land;
     const rise = c.gain >= 0;
@@ -501,43 +531,46 @@ window.Dash = window.Dash || {};
     // The mortgage's real cost: interest, minus what inflation took off the debt.
     const shrink = c.interest - c.mortgageCost;
     const paidOff = c.paidOff ? "paid off in " + c.paidOff : esc(kr(c.debtLeft)) + " still owed in " + c.lastYear;
-    // Inflation, shown in both budgets (Erik, Dec 2026): each year's money is
-    // turned into today's kroner with the consumer price index of that year,
-    // then added up. The "not adjusted" sums show what that changes.
+    // Keep the original amounts available for comparison in real mode.
     const det = c.path.map((r) => r.detail);
     const incomeNominal = det.reduce((t, r) => t + r.income, 0);
-    const buyFactor = det[0].toToday;
-    const endFactor = c.toTodayEnd;
+    const buyFactor = det[0].factor;
+    const endFactor = c.endFactor;
     const today = D().last;
     const valueNominal = c.value / endFactor;
     const x = (f) => "×" + num(f, 2);
+    const mortgageNote = "80% loan at " + num(c.rate, 1) + "%" + esc(refi) + ", " + paidOff + ". " +
+      (nominal() ? "Only interest counts as a cost. Principal payments reduce the debt." :
+        "Interest " + esc(kr(c.interest)) + ", minus " + esc(kr(shrink)) + " in debt relief from inflation.");
     const income = `
       <h3 class="ha-budget-title">Their income, ${span}</h3>
       <p class="ha-budget-sub">${esc(who)}</p>
       <dl class="ha-rows">
-        ${rowHtml("Income before tax", c.income, "", "The couple's median income, " + years + " years, each year in " + today + " kroner, then added up")}
+        ${rowHtml("Income before tax", c.income, "", "Estimated income over " + years + " years in " + units())}
         ${rowHtml("Income tax", c.incomeTax, "minus", pct(c.incomeTax / c.income) + " of it, incl. labour market contribution")}
         ${rowHtml("Kept after tax", c.incomeAfterTax, "total")}
       </dl>
       ${splitHtml(c.incomeAfterTax, c.incomeTax, "is-income", "Kept " + pct(c.incomeAfterTax / c.income), "Tax " + pct(c.incomeTax / c.income))}
-      <p class="ha-budget-note"><b>Inflation:</b> prices rose ${x(buyFactor)} from ${c.buyYear} to ${today} (consumer price index).
-        So each year's pay is multiplied by how much prices have risen since that year, from ${x(buyFactor)} for ${c.buyYear}
-        down to ${x(det[det.length - 1].toToday)} for ${c.lastYear - 1}, before it is added up. Without that, in the kroner of each year,
-        their income was ${esc(kr(incomeNominal))}.</p>
+      <p class="ha-budget-note">${nominal()
+        ? "Each year's income and taxes are added up as paid, without adjusting for inflation."
+        : `Each year's income and taxes are converted to ${today} kroner before adding them up. The multiplier is ${x(buyFactor)} for ${c.buyYear} and ${x(det[det.length - 1].factor)} for ${c.lastYear - 1}. In nominal kroner, income before tax totalled ${esc(kr(incomeNominal))}.`}</p>
       ${calcBtn}`;
     const house = `
       <h3 class="ha-budget-title">Their house, ${c.buyYear}–${c.lastYear}</h3>
-      <p class="ha-budget-sub">The same house all the way, in today's kroner. Selling a home you live in is tax-free.</p>
+      <p class="ha-budget-sub">The same house throughout, in ${units()}. The model assumes a tax-free sale.</p>
       <dl class="ha-rows">
-        ${rowHtml("Paid for the house", c.price, "", esc(kr(c.pricePaid)) + " in " + c.buyYear + " kroner " + x(buyFactor) + " inflation to " + today)}
-        ${rowHtml("Worth in " + c.lastYear, c.value, "", c.lastYear < today ? esc(kr(valueNominal)) + " in " + c.lastYear + " kroner " + x(endFactor) + " inflation to " + today : "In " + today + " kroner")}
-        ${rowHtml(rise ? "Price increase" : "Price fall", c.gain, "total", "Worth − paid, both in " + today + " kroner. Without taking out inflation it would look like " + esc(kr(valueNominal - c.pricePaid)))}
+        ${rowHtml("Paid for the house", c.price, "", nominal() ? "Purchase price in " + c.buyYear :
+          esc(kr(c.pricePaid)) + " in " + c.buyYear + " kroner " + x(buyFactor) + " to adjust for inflation")}
+        ${rowHtml("Worth in " + c.lastYear, c.value, "", !nominal() && c.lastYear < today ?
+          esc(kr(valueNominal)) + " in " + c.lastYear + " kroner " + x(endFactor) + " to adjust for inflation" : "In " + c.lastYear + " kroner")}
+        ${rowHtml(rise ? "Price increase" : "Price fall", c.gain, "total", nominal() ?
+          "Final value minus the original purchase price, including inflation" :
+          "Both prices in " + today + " kroner. Nominal change of " + esc(kr(valueNominal - c.pricePaid)))}
         ${rowHtml("Land tax", land, "minus", "Grundskyld, all years")}
         ${rowHtml(c.buyYear < 2000 ? "Tax on its value" : "Property value tax", valueTax, "minus", c.buyYear < 2000 ? "Imputed rent tax to 1999, property value tax from 2000" : "Ejendomsværdiskat")}
         ${rowHtml("Gain after taxes", c.gainAfterTax, "total", rise && c.gain > 0 ? pct(c.propertyTax / c.gain) + " of the increase went in tax" : "")}
-        ${rowHtml("Mortgage, real cost", c.mortgageCost, c.mortgageCost >= 0 ? "minus" : "plus",
-          "80% loan at " + num(c.rate, 1) + "%" + esc(refi) + ", " + paidOff + ". Interest " + esc(kr(c.interest)) + ", minus " + esc(kr(shrink)) + " inflation took off the debt")}
-        ${rowHtml("Total return on the house", c.totalReturn, "total", "Gain − taxes on the home − the mortgage's real cost")}
+        ${rowHtml(nominal() ? "Mortgage interest" : "Mortgage, real cost", c.mortgageCost, c.mortgageCost >= 0 ? "minus" : "plus", mortgageNote)}
+        ${rowHtml("Total return on the house", c.totalReturn, "total", "Gain − taxes on the home − " + mortgageLabel())}
       </dl>
       ${c.gain > 0 ? splitHtml(c.gainAfterTax, Math.min(c.propertyTax, c.gain), "is-house", "Kept " + pct(Math.max(0, c.gainAfterTax) / c.gain), "Tax " + pct(c.propertyTax / c.gain)) : ""}
       <div class="ha-budget-big">
@@ -568,21 +601,21 @@ window.Dash = window.Dash || {};
     const pay0 = rows[0].payment;
     const idxBuy = area.index[c.buyYear - d.first];
     const idxEnd = area.index[c.lastYear - d.first];
-    const endFactor = c.toTodayEnd;
+    const endFactor = c.endFactor;
     const valueEndNom = (P * idxEnd) / idxBuy;
     const debtEndNom = rows[rows.length - 1].debtEnd;
-    const f0 = rows[0].toToday;
+    const f0 = rows[0].factor;
     // The totals, worked out again from the rows.
     const t = {
-      income: sum((r) => r.income * r.toToday),
-      incomeTax: sum((r) => r.incomeTax * r.toToday),
+      income: sum((r) => r.income * r.factor),
+      incomeTax: sum((r) => r.incomeTax * r.factor),
       price: P * f0,
       value: valueEndNom * endFactor,
-      land: sum((r) => r.land * r.toToday),
-      valueTax: sum((r) => r.valueTax * r.toToday),
-      paid: sum((r) => r.payment * r.toToday),
-      interest: sum((r) => r.interest * r.toToday),
-      paidOff: sum((r) => (r.payment - r.interest) * r.toToday),
+      land: sum((r) => r.land * r.factor),
+      valueTax: sum((r) => r.valueTax * r.factor),
+      paid: sum((r) => r.payment * r.factor),
+      interest: sum((r) => r.interest * r.factor),
+      paidOff: sum((r) => (r.payment - r.interest) * r.factor),
       debtLeft: debtEndNom * endFactor,
       loan: loan * f0,
       down: (P - loan) * f0,
@@ -603,6 +636,9 @@ window.Dash = window.Dash || {};
       (kind === "minus" ? "− " : "") + k0(kind === "minus" ? Math.abs(v) : v) + "</td><td>" + (shown == null ? "" : ok(v, shown)) + "</td></tr>";
     const group = (title, sub, body) =>
       '<section class="ha-calc-group"><h4>' + title + "</h4>" + (sub ? "<p>" + sub + "</p>" : "") + '<table class="ha-calc-sum"><tbody>' + body + "</tbody></table></section>";
+    const factorColumn = (html) => nominal() ? "" : html;
+    const adjustment = nominal() ? "" : " × yearly CPI factor";
+    const multiplier = (f) => nominal() ? "" : " × " + num(f, 3);
     const yearRows = rows
       .map((r) =>
         "<tr" + (r.refinanced ? ' class="is-refi"' : "") + "><td>" + r.year + "</td><td>" + r.age + "</td><td>" + k0(r.income) + "</td><td>" + k0(r.incomeTax) +
@@ -611,15 +647,15 @@ window.Dash = window.Dash || {};
         "</td><td>" + k0(r.payment - r.interest) + "</td><td>" + k0(r.payment) + "</td><td>" + k0(r.debtEnd) + "</td>" +
         '<td class="is-start">' + k0(r.value) + "</td><td>" + k0(r.land) + " <i>" + num(r.landRate, 2) + "‰</i></td><td>" +
         k0(r.valueTax) + " <i>on " + num(r.valuation / 1e6, 2) + "M</i></td>" +
-        '<td class="is-start is-paid">' + k0(r.payment + r.land + r.valueTax) + "</td><td>" + num(r.toToday, 3) + "</td></tr>")
+        '<td class="is-start is-paid">' + k0(r.payment + r.land + r.valueTax) + "</td>" + factorColumn("<td>" + num(r.factor, 3) + "</td>") + "</tr>")
       .join("");
     const sumRow =
-      '<tr><th scope="row" colspan="2">Sum, today\'s kroner</th><td>' + k0(t.income) + "</td><td>" + k0(t.incomeTax) + '</td><td class="is-start"></td><td></td><td>' +
+      '<tr><th scope="row" colspan="2">Sum, ' + units() + '</th><td>' + k0(t.income) + "</td><td>" + k0(t.incomeTax) + '</td><td class="is-start"></td><td></td><td>' +
       k0(t.interest) + "</td><td>" + k0(t.paidOff) + "</td><td>" + k0(t.paid) + '</td><td></td><td class="is-start"></td><td>' + k0(t.land) + "</td><td>" + k0(t.valueTax) +
-      '</td><td class="is-start is-paid">' + k0(t.paid + t.taxes) + "</td><td></td></tr>";
+      '</td><td class="is-start is-paid">' + k0(t.paid + t.taxes) + "</td>" + factorColumn("<td></td>") + "</tr>";
     const shrinkText = t.shrink >= 0
       ? "inflation took " + k0(t.shrink) + " kr off the debt"
-      : "the debt grew " + k0(-t.shrink) + " kr in today's money, because prices fell";
+      : "the debt grew " + k0(-t.shrink) + " kr in purchasing power because prices fell";
     return `
       <div class="ha-calc-head">
         <h2 id="ha-calc-title">The full calculation: bought in ${c.buyYear}, ${esc(AREAS.find((a) => a.value === c.area).label)}</h2>
@@ -635,36 +671,38 @@ window.Dash = window.Dash || {};
             Each year: interest = debt × rate; the rest of the payment pays off debt; debt at end = debt at start − paid off. ${c.paidOff ? "Paid off in " + c.paidOff + "." : "Debt left in " + c.lastYear + ": " + k0(debtEndNom) + " kr."}</li>
           <li><b>Their own money:</b> the other 20% = ${k0(P - loan)} kr, paid when they bought.</li>
           <li><b>Years:</b> ${c.buyYear} to ${c.lastYear - 1} (${rows.length} years), age ${c.buyAge} to ${c.buyAge + rows.length - 1}; pension age ${c.retireAge} in ${c.endYear}${c.complete ? "" : ", counted to " + c.lastYear}.</li>
-          <li><b>Today's kroner:</b> each year's kroner × consumer prices ${d.last} ÷ consumer prices that year (DST PRIS8), the last column.</li>
+          <li><b>${nominal() ? "Nominal kroner" : "Real kroner"}.</b> ${nominal()
+            ? "Totals use the original amounts in each row, with no inflation adjustment."
+            : `Multiply each amount by the factor in the last column to get ${d.last} kroner. The factor is the consumer price index in ${d.last} divided by the index in that year (DST PRIS8).`}</li>
         </ul>
         <h3>Year by year (kroner of that year)</h3>
         <div class="ha-calc-scroll">
           <table class="ha-calc-table">
             <thead>
-              <tr class="ha-calc-groups"><th colspan="2"></th><th colspan="2">Income</th><th colspan="6" class="is-start">Mortgage</th><th colspan="3" class="is-start">House</th><th class="is-start is-paid">Paid</th><th></th></tr>
-              <tr><th>Year</th><th>Age</th><th>Income</th><th>Income tax</th><th class="is-start">Rate</th><th>Debt at start</th><th>Interest</th><th>Paid off debt</th><th>Payment</th><th>Debt at end</th><th class="is-start">Value</th><th>Land tax</th><th title="Imputed rent tax (lejeværdi) to 1999, property value tax (ejendomsværdiskat) from 2000, and the valuation it is paid on">Tax on its value</th><th class="is-start is-paid">Payment + taxes</th><th>× to today</th></tr>
+              <tr class="ha-calc-groups"><th colspan="2"></th><th colspan="2">Income</th><th colspan="6" class="is-start">Mortgage</th><th colspan="3" class="is-start">House</th><th class="is-start is-paid">Paid</th>${factorColumn("<th></th>")}</tr>
+              <tr><th>Year</th><th>Age</th><th>Income</th><th>Income tax</th><th class="is-start">Rate</th><th>Debt at start</th><th>Interest</th><th>Paid off debt</th><th>Payment</th><th>Debt at end</th><th class="is-start">Value</th><th>Land tax</th><th title="Imputed rent tax (lejeværdi) to 1999, property value tax (ejendomsværdiskat) from 2000, and the valuation it is paid on">Tax on its value</th><th class="is-start is-paid">Payment + taxes</th>${factorColumn("<th>× to " + d.last + "</th>")}</tr>
             </thead>
             <tbody>${yearRows}</tbody>
             <tfoot>${sumRow}</tfoot>
           </table>
         </div>
-        <h3>Adding it up (today's kroner, ✓ = the same as the page shows)</h3>
+        <h3>Adding it up (${units()}, ✓ = the same as the page shows)</h3>
         <div class="ha-calc-groups-grid">
           ${group("1 · Their income", "", 
-            line("Income before tax", "Σ income × to today", t.income, c.income) +
-            line("Income tax", "Σ income tax × to today", -t.incomeTax, -c.incomeTax, "minus") +
+            line("Income before tax", "Σ income" + adjustment, t.income, c.income) +
+            line("Income tax", "Σ income tax" + adjustment, -t.incomeTax, -c.incomeTax, "minus") +
             line("Kept after tax", "income − income tax", t.income - t.incomeTax, c.incomeAfterTax, "total"))}
           ${group("2 · What they paid for the home", "Everything that left their pocket, " + c.buyYear + "–" + (c.lastYear - 1) + ".",
-            line("Their own money", "20% of the price, " + k0(P - loan) + " × " + num(f0, 3), t.down, null) +
-            line("Interest", "Σ interest × to today", t.interest, c.interest) +
-            line("Paid off the debt", "Σ (payment − interest) × to today. Comes back when they sell, see 3", t.paidOff, null) +
-            line("Land tax", "Σ land tax × to today", t.land, null) +
-            line("Tax on its value", "Σ tax on its value × to today", t.valueTax, null) +
+            line("Their own money", "20% of the price, " + k0(P - loan) + multiplier(f0), t.down, null) +
+            line("Interest", "Σ interest" + adjustment, t.interest, c.interest) +
+            line("Paid off the debt", "Σ (payment − interest)" + adjustment + ". Recovered at sale, see 3", t.paidOff, null) +
+            line("Land tax", "Σ land tax" + adjustment, t.land, null) +
+            line("Tax on its value", "Σ tax on its value" + adjustment, t.valueTax, null) +
             line("Paid in total", "the five above", t.out, null, "total") +
             line("Mortgage payments in it", "interest + paid off the debt", t.paid, c.paid, "aside"))}
           ${group("3 · What they get back if they sell in " + c.lastYear, "Selling a home you live in is tax-free. The bank gets what is still owed.",
-            line("The house is worth", k0(valueEndNom) + " × " + num(endFactor, 3), t.value, c.value) +
-            line("Debt still owed", k0(debtEndNom) + " × " + num(endFactor, 3), -t.debtLeft, -c.debtLeft, "minus") +
+            line("The house is worth", k0(valueEndNom) + multiplier(endFactor), t.value, c.value) +
+            line("Debt still owed", k0(debtEndNom) + multiplier(endFactor), -t.debtLeft, -c.debtLeft, "minus") +
             line("Cash from the sale", "worth − debt still owed", t.back, null, "total"))}
         </div>
         <div class="ha-calc-result">
@@ -677,7 +715,7 @@ window.Dash = window.Dash || {};
             <span class="ha-calc-result-label">The same, the way the budget counts it</span>
             <span class="ha-calc-result-how">price increase ${k0(t.gain)} ${ok(t.gain, c.gain)}
               − taxes on the home ${k0(t.taxes)} ${ok(t.taxes, c.propertyTax)}
-              − the mortgage's real cost ${k0(t.mortgage)} ${ok(t.mortgage, c.mortgageCost)}
+              − ${mortgageLabel()} ${k0(t.mortgage)} ${ok(t.mortgage, c.mortgageCost)}
               = ${k0(t.total)} ${ok(t.total, c.totalReturn)}</span>
             <span class="ha-calc-result-how">Increase ÷ income ${pct(t.gain / t.income, 1)} ${ok(t.gain / t.income * 1e6, c.share * 1e6)} ·
               after taxes ${pct((t.gain - t.taxes) / (t.income - t.incomeTax), 1)} ${ok(((t.gain - t.taxes) / (t.income - t.incomeTax)) * 1e6, c.shareAfterTax * 1e6)} ·
@@ -687,9 +725,10 @@ window.Dash = window.Dash || {};
         <h3>Where does the paid-off debt go?</h3>
         <p class="ha-calc-note">Paying off the debt is money out every year (${k0(t.paidOff)} kr in all), but it is not lost: every krone paid off
           is a krone less owed when they sell, so it comes back in "Cash from the sale". That is why it is in both places and cancels out.
-          What it does cost is inflation's work on the loan, in the family's favour: they borrowed ${k0(t.loan)} kr in today's money,
-          paid off ${k0(t.paidOff)} and still owe ${k0(t.debtLeft)}, so ${shrinkText}.
-          That is why the mortgage's real cost (${k0(t.mortgage)}) is the interest (${k0(t.interest)}) ${t.shrink >= 0 ? "minus" : "plus"} ${k0(Math.abs(t.shrink))}.
+          ${nominal()
+            ? `The original loan of ${k0(t.loan)} kr equals principal repaid plus remaining debt. The mortgage therefore cost ${k0(t.interest)} kr in interest.`
+            : `In ${d.last} kroner they borrowed ${k0(t.loan)}, repaid ${k0(t.paidOff)} in principal and still owe ${k0(t.debtLeft)}. In real terms, ${shrinkText}.
+              The real mortgage cost (${k0(t.mortgage)}) is interest (${k0(t.interest)}) ${t.shrink >= 0 ? "minus" : "plus"} ${k0(Math.abs(t.shrink))}.`}
           The income tax rate, land tax per 1,000 kr and the tax rules are explained under "How it is calculated" and "How taxes on the home have worked".</p>
       </div>`;
   }
@@ -738,8 +777,17 @@ window.Dash = window.Dash || {};
   function barSub() {
     return (
       "For each year a family bought a house in " + esc(areaInfo().long) + " at age " + state.buyAge +
-      ": how much the house rose in value (after inflation) until they reached pension age, as a share of everything the couple earned in those years. Click a bar to follow that family in the chart beside it and the budgets below."
+      ", the bars compare the house's gain with the couple's income in " + units() +
+      " up to pension age or " + D().last + ", whichever came first. Click a bar to see that family's charts and budgets."
     );
+  }
+
+  function pathSub() {
+    return "Gain so far divided by income so far, both in " + units() + ". The thick line shows the selected purchase year.";
+  }
+
+  function priceSub() {
+    return "Average house price and estimated annual income before tax for a couple aged 30–34, in " + units() + ".";
   }
 
   function pageHtml() {
@@ -751,11 +799,10 @@ window.Dash = window.Dash || {};
           <p><b>This is an experiment, not an official statistic.</b> It joins several sources and makes simple
           assumptions about a "typical" family (listed at the bottom). Read the numbers as rough sizes, not exact answers.</p>
         </div>
-        <p class="metric-description sg-intro">Did owning a house make families rich, or did they mostly work for their money?
-          Follow a typical family from the day they buy their first house to the day they reach the state pension age,
-          and compare the house's gain in value with everything they earned in the meantime. All money is in today's
-          kroner, so inflation doesn't flatter the old prices, and the mortgage is paid at the interest rate of the year they bought.</p>
+        <p class="metric-description sg-intro"><b>Real</b> adjusts prices, income, taxes and loan payments to ${D().last} kroner.
+          <b>Nominal</b> uses the original amounts from each year.</p>
         <div class="wt-controls ha-controls">
+          ${segmentedHtml("basis", "Prices", [{ value: "real", label: "Real" }, { value: "nominal", label: "Nominal" }], state.basis)}
           ${segmentedHtml("area", "Area", AREAS, state.area)}
           ${segmentedHtml("age", "Age when buying", AGES.map((a) => ({ value: a, label: String(a) })), state.buyAge)}
           <div class="ha-refi">
@@ -773,8 +820,8 @@ window.Dash = window.Dash || {};
           "The house's gain as a share of the family's income",
           barSub(),
           '<p class="chart-legend wt-legend">' +
-            boxKey("House gain (price rise after inflation)", p.gain) +
-            boxKey("After the real cost of the mortgage", p.net) +
+            boxKey("House gain", p.gain) +
+            boxKey("After mortgage costs", p.net) +
             boxKey("Pale: bought after the year you picked", Dash.withAlpha(p.textSecondary, 0.35)) +
             "</p>",
           ["ej", "fd", "bis", "inc", "na", "nb", "rate", "cpi"],
@@ -804,14 +851,14 @@ window.Dash = window.Dash || {};
         ${card(
           "path",
           "How the share grew, year by year",
-          "The same number for a few purchase years, counted after each year of owning the house: the gain so far divided by the income so far. The picked year is the thick line.",
+          pathSub(),
           '<div class="wt-controls">' + segmentedHtml("show", "Show", [{ value: "share", label: "House gain" }, { value: "net", label: "After the mortgage" }, { value: "tax", label: "After taxes" }], state.show) + "</div>",
           ["ej", "fd", "bis", "inc", "nb", "rate", "cpi"],
           "1970–2025",
           420
         )}
         <div class="sg-charts">
-          ${card("prices", "House price vs a couple's income", "The average house sold each year and a couple's yearly income (both 30–34, median, before tax), in today's kroner.", "", ["ej", "fd", "bis", "inc", "na", "cpi"], "1970–2025", 340)}
+          ${card("prices", "House price vs a couple's income", priceSub(), "", ["ej", "fd", "bis", "inc", "na", "cpi"], "1970–2025", 340)}
           ${card("rates", "Mortgage rate vs inflation", "The interest on a new fixed-rate mortgage and the rise in consumer prices. When inflation is close to the rate, the debt melts away in real terms.", "", ["nb", "rate", "cpi"], "1970–2025", 340)}
         </div>
         ${methodHtml()}
@@ -891,7 +938,7 @@ window.Dash = window.Dash || {};
       <section class="ha-method" aria-labelledby="ha-method-title">
         <h2 id="ha-method-title">How it is calculated</h2>
         <ol>
-          <li><b>The family.</b> A couple who buy their first house at ${state.buyAge}. 32 is the median age of Danish
+          <li><b>The family.</b> The couple buy their first house at <span id="ha-method-age">${state.buyAge}</span>. 32 is the median age of Danish
             first-time buyers every year 2012–2022 (<a href="${SRC.age.url}" target="_blank" rel="noopener">DST Analyse 2024:01</a>).
             Both partners are the same age.</li>
           <li><b>The house.</b> The average price of a one-family house sold in the area that year. Its value later follows
@@ -902,19 +949,18 @@ window.Dash = window.Dash || {};
             (67 for those born before 1939, 65 for 1939–1953, rising to 70 for those born from 1971). Families that are
             not there yet are followed to ${D().last} and shown pale.</li>
           <li><b>Income.</b> The couple's income before tax in each year from buying to the year before pension age:
-            the median man plus the median woman of their age, in their area.</li>
+            two estimated individual medians, one for each partner. The model adjusts local averages using national
+            median-to-mean ratios for each age group and sex.</li>
           <li><b>The mortgage.</b> 80% of the price is borrowed as a 30-year fixed-rate loan at that year's mortgage
             bond rate; 20% is their own money. With "Refinance" they take a new loan when rates fall 2 points below
-            theirs, as Danish loans allow. The real cost of the mortgage = every payment plus the debt still left,
-            each in today's kroner, minus the loan. High inflation makes it small, high interest makes it big.</li>
-          <li><b>Inflation.</b> Every kroner is turned into ${D().last} kroner with the consumer price index (DST PRIS8)
-            of the year it was paid or earned: kroner × prices in ${D().last} ÷ prices that year. That is done before
-            anything is added up, for the income year by year, for the price paid in the year of buying and for the value
-            in the last year. It is how real house prices are usually measured (the OECD and the Dallas Fed divide by
-            consumer prices too). Adding up kroner from different years without it would count a 1980 krone the same
-            as a ${D().last} krone and make every gain look several times bigger.</li>
-          <li><b>The share.</b> House gain = value at the end − price paid, both in today's kroner.
-            The main number is house gain ÷ income; "after the mortgage" subtracts the mortgage's real cost first.</li>
+            theirs, as Danish loans allow. Mortgage cost equals payments plus outstanding debt minus the original loan.
+            In nominal kroner this equals interest paid. In real kroner it also reflects changes in the purchasing power of the debt.</li>
+          <li><b>Real.</b> Convert each amount to ${D().last} kroner before adding or subtracting. Multiply by the consumer
+            price index in ${D().last} divided by the index in the year of the transaction (DST PRIS8).</li>
+          <li><b>Nominal.</b> Use the kroner of each year. The gain includes increases due to inflation and the income
+            total adds up the amounts earned each year without adjusting for changes in purchasing power.</li>
+          <li><b>The share.</b> Divide the change in house value by total income before tax, using the same price basis
+            for both. The second bar deducts the mortgage cost from the gain first.</li>
           <li><b>Income tax.</b> Each year the couple pays the share of income that the median man and woman of
             their age paid in tax (income tax and labour market contribution: median tax ÷ median income, DST INDKP201,
             from 1996), adjusted for the area's tax level next to Denmark's (INDKP101, from 1987). 1987–1995 follow
@@ -999,6 +1045,9 @@ window.Dash = window.Dash || {};
     $("budget-income").innerHTML = b.income;
     $("budget-house").innerHTML = b.house;
     $("bars-sub").innerHTML = barSub();
+    $("prices-sub").textContent = priceSub();
+    $("path-sub").textContent = pathSub();
+    $("method-age").textContent = state.buyAge;
   }
 
   function wireInfo() {
@@ -1031,6 +1080,11 @@ window.Dash = window.Dash || {};
     });
   }
 
+  function selectionChanged() {
+    update(false);
+    if (Dash.housingAppreciation.onChange) Dash.housingAppreciation.onChange();
+  }
+
   function wireControls() {
     const wire = (id, apply) => {
       const box = $(id);
@@ -1040,9 +1094,10 @@ window.Dash = window.Dash || {};
         if (!b) return;
         box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
         apply(b.dataset.value);
-        update(false);
+        selectionChanged();
       });
     };
+    wire("basis", (v) => (state.basis = v));
     wire("area", (v) => (state.area = v));
     wire("age", (v) => (state.buyAge = Number(v)));
     wire("refi", (v) => (state.refinance = v === "yes"));
@@ -1074,5 +1129,5 @@ window.Dash = window.Dash || {};
     return list.map((c) => ({ name: String(c.buyYear), value: c.share * 100 }));
   }
 
-  Dash.housingAppreciation = { render, mini, state };
+  Dash.housingAppreciation = { render, mini, state, readParams, hashOptions };
 })();

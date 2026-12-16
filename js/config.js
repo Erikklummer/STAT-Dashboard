@@ -326,7 +326,7 @@ Dash.FIRST_YEAR = 1990;
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
  *                "housing-parents" compares the income needed for the same home then and now,
- *                "housing-appreciation" a house's real gain from buying to pension age vs the family's income (js/housing-appreciation.js),
+ *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
  *                "overview" a category's start page: small charts of every page
  *                in the category (js/overview.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
@@ -527,13 +527,13 @@ Dash.TOPICS = [
   {
     // Its own page (js/housing-appreciation.js), EXPERIMENTAL (Erik, Dec 2026):
     // a family buys a house at 32 and keeps it until the pension age; how big
-    // is the house's real gain next to everything they earned? Copenhagen
+    // is the house's gain next to everything they earned? Copenhagen
     // suburbs first, City of Copenhagen and all Denmark to compare. Numbers:
     // js/data/housing-appreciation.js; sums: js/housing-appreciation-model.js.
     id: "housing-appreciation",
     label: "Housing appreciation",
     aka: "house price gain equity wealth pension mortgage experimental",
-    description: "Experimental: how much a family's house gained in value from buying to pension age, next to everything they earned, after inflation and the mortgage",
+    description: "Experimental: compare a home's gain in value with the family's income, with or without adjusting for inflation",
     sidebarDescription: "A house's gain vs a working life's income",
     icon: "house",
     group: "Economy",
