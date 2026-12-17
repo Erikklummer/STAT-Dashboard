@@ -246,6 +246,26 @@ window.Dash = window.Dash || {};
       };
     },
 
+    // Subcontinent immigration: growth since 2019, subcontinent vs everyone else.
+    subcontinent() {
+      const p = Dash.SUBCONTINENT_DATA.population;
+      const from = p.quarters.indexOf("2017 Q1");
+      const b = p.quarters.indexOf(p.base);
+      const x = (q) => Number(q.slice(0, 4)) + (Number(q.slice(-1)) - 1) / 4;
+      const line = (name, s) => ({
+        name,
+        points: p.quarters.slice(from).map((q, i) => [x(q), Math.round((s[from + i] / s[b]) * 1000) / 10]),
+      });
+      const series = [line("Subcontinent", p.all.SUB), line("All other origins", p.all.REST)];
+      series.forEach((s) => (s.value = "+" + Math.round(s.points[s.points.length - 1][1] - 100) + "%"));
+      return {
+        kind: "lines",
+        series,
+        format: F.whole,
+        caption: "People of each origin in Denmark, 1 January 2019 = 100. Statistics Denmark.",
+      };
+    },
+
     "europe-great-powers"() {
       const d = Dash.EUROPE_POPULATION;
       const codes = ["RUS", "DEU", "GBR", "FRA", "ITA", "ESP"];
