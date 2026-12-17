@@ -820,9 +820,25 @@ Dash.TOPICS = [
     // Numbers: js/data/subcontinent.js (Statistics Denmark).
     id: "subcontinent",
     label: "Subcontinent immigration",
+    family: "subcontinent",
+    tab: "Immigration",
     aka: "South Asia India Pakistan Nepal Bangladesh Sri Lanka immigrants Denmark students work permits pay",
     description: "People from India, Pakistan, Nepal, Bangladesh and Sri Lanka moving to Denmark since 2019: why they came, their jobs and pay",
     sidebarDescription: "India, Pakistan, Nepal, Bangladesh, Sri Lanka in Denmark",
+    icon: "globe",
+    group: "Population",
+    view: "subcontinent",
+    metrics: [],
+  },
+  {
+    // A tab of Subcontinent immigration (Erik, Dec 2026): Wolt's food delivery
+    // couriers, how many there are and how many are foreign. Numbers: js/data/wolt.js.
+    id: "subcontinent-wolt",
+    family: "subcontinent",
+    tab: "Wolt couriers",
+    label: "Subcontinent immigration: Wolt couriers",
+    aka: "Wolt bude kurerer food delivery gig",
+    description: "Wolt's food delivery couriers in Denmark: how many there are, and how many are foreign",
     icon: "globe",
     group: "Population",
     view: "subcontinent",
