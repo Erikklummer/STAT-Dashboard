@@ -540,6 +540,133 @@ window.Dash = window.Dash || {};
     };
   }
 
+  /* ---------- The Wolt tab: food delivery couriers ---------- */
+
+  const W = () => Dash.WOLT_DATA;
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // "2019-10" + i months -> "Oct 2019".
+  function monthLabels() {
+    const pr = W().payroll;
+    let [y, m] = pr.first.split("-").map(Number);
+    return pr.people.map(() => {
+      const label = MONTHS[m - 1] + " " + y;
+      m += 1;
+      if (m > 12) (m = 1), (y += 1);
+      return label;
+    });
+  }
+  const NAT = {
+    dk: { name: "Danish", c: "--series-8" },
+    eu: { name: "Other EU/EEA country", c: "--c3" },
+    non: { name: "Outside the EU/EEA", c: "--c2" },
+    other: { name: "Other countries (not split by the survey)", c: "--tick-off" },
+    unknown: { name: "Don't know / missing", c: "--rule" },
+  };
+  const SUB_NAMES = { Pakistan: "PAK", Bangladesh: "BGD", India: "IND", Nepal: "NEP", "Sri Lanka": "SRI" };
+
+  function woltKpis() {
+    const pr = W().payroll;
+    const labels = monthLabels();
+    const l = pr.people.length - 1;
+    const jan23 = labels.indexOf("Jan 2023");
+    const hours = (37 * pr.fte[l]) / pr.people[l];
+    const st = W().study;
+    return [
+      { label: "On Wolt's payroll, " + labels[l], value: num(pr.people[l]), meta: "people, mostly couriers (Wolt's office has about 400 staff); " + num(pr.people[jan23]) + " in Jan 2023, the first month couriers were counted (" + plus(growth(pr.people[jan23], pr.people[l])) + ")" },
+      { label: "Full-time equivalents", value: num(pr.fte[l]), meta: "about " + num(hours) + " hours a week per person on average: for most it is a side job" },
+      { label: "Regular couriers, 2022", value: "≈" + st.regulars2022.couriers + "%", meta: "of couriers worked close to full-time and did ≈" + st.regulars2022.hours + "% of all hours (≈" + st.regularsEarly.couriers + "% and " + st.regularsEarly.hours + "% in the first years)" },
+      { label: "Regulars with a foreign nationality", value: pct(100 - st.regularsNationality.dk), meta: "of the couriers who work close to full-time (2017 to 2022); in 2021 " + W().survey2021.rows[0][1] + "% of all couriers said they were Danish" },
+    ];
+  }
+
+  function payrollChart(p, animate) {
+    const pr = W().payroll;
+    const labels = monthLabels();
+    const o = base(p, animate);
+    o.interaction = { mode: "index", intersect: false };
+    o.plugins.tooltip = { ...o.plugins.tooltip, callbacks: { label: (c) => " " + c.dataset.label + ": " + num(c.parsed.y) } };
+    o.plugins.scMarker = { color: p.textSecondary, items: [{ at: "Jan 2023", text: "Jan 2023: couriers counted as employees for tax", align: "right" }] };
+    o.scales = {
+      x: { type: "category", grid: { display: false }, border: { color: p.grid }, ticks: ticks(p, { autoSkip: false, maxRotation: 0, callback: (v, i) => (labels[i].startsWith("Jan") ? labels[i].slice(4) : "") }) },
+      y: { min: 0, grid: { color: p.grid, drawTicks: false }, border: { display: false }, ticks: ticks(p, { callback: (v) => num(v) }), title: axisTitle(p, "People / full-time equivalents") },
+    };
+    const line = (label, data, col, width) => ({ label, data, borderColor: col, backgroundColor: col, borderWidth: width, pointRadius: 0, pointHoverRadius: 4, stepped: false, tension: 0 });
+    return {
+      type: "line",
+      data: { labels, datasets: [line("People on the payroll", pr.people, p.col.SUB, 2.75), line("Full-time equivalents (årsværk)", pr.fte, p.col.NW, 2)] },
+      options: o,
+    };
+  }
+
+  function nationalityChart(p, animate) {
+    const rows = W().survey2021.rows;
+    const o = base(p, animate);
+    o.indexAxis = "y";
+    o.layout.padding.right = 50;
+    o.plugins.tooltip = { ...o.plugins.tooltip, callbacks: { label: (c) => " " + c.parsed.x + "% of the couriers asked" } };
+    o.plugins.scBarEnds = { color: p.text, format: (i) => rows[i][1] + "%" };
+    o.scales = {
+      x: { min: 0, grid: { color: p.grid, drawTicks: false }, border: { display: false }, ticks: ticks(p, { callback: (v) => v + "%" }), title: axisTitle(p, "Share of " + num(W().survey2021.respondents) + " couriers asked, 2021") },
+      y: { grid: { display: false }, border: { color: p.grid }, ticks: { color: p.text, autoSkip: false, font: (c) => ({ ...Dash.chartFont(), weight: rows[c.index] && SUB_NAMES[rows[c.index][0]] ? "700" : "400" }) } },
+    };
+    const col = (r) => (SUB_NAMES[r[0]] ? p.col[SUB_NAMES[r[0]]] : Dash.withAlpha(color(NAT[r[2]].c), r[2] === "dk" ? 0.9 : 0.55));
+    return {
+      type: "bar",
+      data: { labels: rows.map((r) => r[0]), datasets: [{ data: rows.map((r) => r[1]), backgroundColor: rows.map(col), borderWidth: 0, borderRadius: 2, barPercentage: 0.8 }] },
+      options: o,
+    };
+  }
+
+  function shiftChart(p, animate) {
+    const s = W().survey2021.rows;
+    const all = { dk: 0, eu: 0, non: 0, other: 0, unknown: 0 };
+    s.forEach((r) => (all[r[2]] += r[1]));
+    const reg = W().study.regularsNationality;
+    const regular = { dk: reg.dk, eu: reg.eu, non: reg.non, other: 0, unknown: Math.round((100 - reg.dk - reg.eu - reg.non) * 10) / 10 };
+    const groups = [
+      ["All couriers, 2021 (survey)", all],
+      ["Regular couriers, 2017–2022 (Wolt's data)", regular],
+    ];
+    const o = base(p, animate);
+    o.indexAxis = "y";
+    o.plugins.tooltip = { ...o.plugins.tooltip, filter: (c) => c.parsed.x > 0, callbacks: { label: (c) => " " + c.dataset.label + ": " + num(c.parsed.x, 1) + "%" } };
+    o.scales = {
+      x: { stacked: true, min: 0, max: 100, grid: { color: p.grid, drawTicks: false }, border: { display: false }, ticks: ticks(p, { stepSize: 20, callback: (v) => v + "%" }) },
+      y: { stacked: true, grid: { display: false }, border: { color: p.grid }, ticks: { color: p.text, font: Dash.chartFont() } },
+    };
+    return {
+      type: "bar",
+      data: {
+        labels: groups.map((g) => g[0]),
+        datasets: Object.keys(NAT).map((k) => ({ label: NAT[k].name, data: groups.map((g) => g[1][k]), backgroundColor: color(NAT[k].c), borderWidth: 0, barPercentage: 0.6 })),
+      },
+      options: o,
+    };
+  }
+
+  function segmentChart(p, animate) {
+    const seg = W().study.segments;
+    const o = base(p, animate);
+    o.indexAxis = "y";
+    o.layout.padding.right = 50;
+    o.plugins.tooltip = { ...o.plugins.tooltip, callbacks: { label: (c) => " " + c.dataset.label + ": " + num(c.parsed.x, 1) + "%", footer: (items) => (items.length ? num(seg[items[0].dataIndex].n) + " couriers, " + num(seg[items[0].dataIndex].weekly, 1) + " hours a week on average" : "") } };
+    o.scales = {
+      x: { min: 0, max: 60, grid: { color: p.grid, drawTicks: false }, border: { display: false }, ticks: ticks(p, { callback: (v) => v + "%" }) },
+      y: { grid: { display: false }, border: { color: p.grid }, ticks: { color: p.text, font: Dash.chartFont() } },
+    };
+    return {
+      type: "bar",
+      data: {
+        labels: seg.map((s) => s.name),
+        datasets: [
+          { label: "Share of couriers", data: seg.map((s) => s.couriers), backgroundColor: Dash.withAlpha(p.textSecondary, 0.4), borderWidth: 0, barPercentage: 0.85, categoryPercentage: 0.75 },
+          { label: "Share of all hours worked", data: seg.map((s) => s.hours), backgroundColor: p.col.IND, borderWidth: 0, barPercentage: 0.85, categoryPercentage: 0.75 },
+        ],
+      },
+      options: o,
+    };
+  }
+
   /* ---------- The cards ---------- */
 
   const exact = '<span class="sg-badge is-exact" title="Copied from the source\'s own numbers">Exact numbers</span>';
@@ -626,6 +753,47 @@ window.Dash = window.Dash || {};
       chart: levelPayChart,
       source: () => src(exact, "<b>Source:</b> Statistics Denmark, " + table("LONS20") + " (standardised monthly earnings incl. pension, all sectors). <b>Period:</b> 2025. Basic level = occupation groups 4 to 8, weighted by how many work in each."),
     },
+    payroll: {
+      title: () => "People on Wolt's payroll in Denmark",
+      sub: () => "Wolt Danmark ApS, each month: people paid and full-time equivalents (årsværk). Before 2023 the couriers were freelancers and are not counted; from January 2023 they are.",
+      height: 420,
+      chart: payrollChart,
+      legend: (p) => [lineKey("People on the payroll", p.col.SUB), lineKey("Full-time equivalents (årsværk)", p.col.NW)],
+      source: () =>
+        src(exact, '<b>Source:</b> the Danish business register (CVR) for Wolt Danmark ApS, CVR 37540447, as shown by <a href="' + W().payroll.source + '" target="_blank" rel="noopener">ownr.dk</a>. <b>Period:</b> October 2019 to September 2026. The jump in January 2023 is when couriers were added, after the Tax Agency classed them as employees for tax; Wolt itself says close to ' + num(W().wolt.couriers2025) + " people made at least one delivery in 2025."),
+    },
+    segments: {
+      title: () => "A small group of regular couriers does half the work",
+      sub: () => "All " + num(W().study.couriers) + " couriers active on Wolt in Denmark 2017 to 2022, in three groups by how they worked: share of couriers and share of all hours online.",
+      height: 300,
+      chart: segmentChart,
+      legend: (p) => [boxKey("Share of couriers", Dash.withAlpha(p.textSecondary, 0.4)), boxKey("Share of all hours worked", p.col.IND)],
+      source: () =>
+        src(exact, '<b>Source:</b> Haldrup, Ilsøe, Larsen, Kristiansen and Demant (University of Copenhagen and VIVE), <a href="' + W().study.source + '" target="_blank" rel="noopener">"Segmentation of Working Time in the Gig Economy"</a>, Nordic Journal of Working Life Studies, August 2025, table 4, from Wolt\'s own data. <b>Period:</b> 2017 to 2022. Online hours include waiting for orders.'),
+    },
+    shift: {
+      title: () => "From half Danish to mostly foreign",
+      sub: () => "Nationality of all couriers in a 2021 survey, next to the couriers who work close to full-time (2017 to 2022). Two different sources and groups: no newer figures by nationality are published.",
+      height: 240,
+      chart: shiftChart,
+      legend: () => Object.keys(NAT).map((k) => boxKey(NAT[k].name, color(NAT[k].c))),
+      source: () =>
+        src(
+          '<span class="sg-badge is-read" title="The 2021 survey figures were given by Erik; the PDF could not be opened from the build server to check them">2021 figures not checked</span>',
+          '<b>Source:</b> <a href="' + W().survey2021.source + '" target="_blank" rel="noopener">Voxmeter for Wolt, survey of ' + num(W().survey2021.respondents) + " courier partners</a>, August 2021, page 9; regular couriers: Haldrup et al. (2025), table 5 (N = 1,449). <b>Period:</b> 2021 and 2017 to 2022. The study had too little nationality data for the other two groups. Nationality is not the same as country of birth or origin.",
+        ),
+    },
+    nationality: {
+      title: () => "Wolt couriers' nationality, 2021",
+      sub: () => "What " + num(W().survey2021.respondents) + " courier partners in Denmark answered. The subcontinent's countries in colour.",
+      height: 440,
+      chart: nationalityChart,
+      source: () =>
+        src(
+          '<span class="sg-badge is-read" title="The figures were given by Erik; the PDF could not be opened from the build server to check them">Not checked</span>',
+          '<b>Source:</b> <a href="' + W().survey2021.source + '" target="_blank" rel="noopener">Voxmeter for Wolt, "Undersøgelse blandt kurerpartnere"</a>, August 2021, page 9. <b>Period:</b> 2021. The newest survey of couriers by country found; 19% named a country not listed.',
+        ),
+    },
   };
 
   const PARTS = [
@@ -666,6 +834,36 @@ window.Dash = window.Dash || {};
         Statistics Denmark's own figure for men of Indian origin confirms the top: the highest income of any origin.`,
       kpis: payKpis,
       cards: ["pay", "levelPay"],
+    },
+  ];
+
+  // The Wolt tab (topic "subcontinent-wolt").
+  const WOLT_PARTS = [
+    {
+      id: "wolt-growth",
+      name: "How many couriers",
+      intro: () => {
+        const pr = W().payroll;
+        const labels = monthLabels();
+        const l = pr.people.length - 1;
+        return `Food delivery in Denmark has exploded. Wolt's Danish company has paid its couriers as employees since January 2023: then ${num(pr.people[labels.indexOf("Jan 2023")])} people,
+        in ${labels[l]} <b>${num(pr.people[l])}</b>. Wolt says close to ${num(W().wolt.couriers2025)} people made at least one delivery in 2025. Most deliver a few hours a week
+        (Wolt: ${W().wolt.hoursPerWeek} hours on average, ${W().wolt.students}% students), but a growing core lives off it.`;
+      },
+      kpis: woltKpis,
+      cards: ["payroll", "segments"],
+    },
+    {
+      id: "wolt-who",
+      name: "Who the couriers are",
+      intro: () => {
+        const st = W().study;
+        return `In a 2021 survey for Wolt, about half of all couriers said they were Danish. Among the couriers who work close to full-time, the ones doing most of the deliveries, <b>${pct(100 - st.regularsNationality.dk)} have a foreign
+        nationality</b>: ${pct(st.regularsNationality.eu)} from another EU country and ${pct(st.regularsNationality.non)} from outside the EU. No newer survey by nationality has been published, so how foreign the couriers are in 2026 is not known.
+        From the subcontinent, Pakistan, Bangladesh and India were each 1% of the couriers in 2021, before the wave of students from Nepal and Bangladesh. Since May 2025, students from outside the EU at private colleges may not work at all.`;
+      },
+      kpis: null,
+      cards: ["shift", "nationality"],
     },
   ];
 
@@ -710,7 +908,7 @@ window.Dash = window.Dash || {};
       <section class="td-section sc-section" id="sc-sec-${part.id}" aria-labelledby="sc-sec-${part.id}-name">
         <p class="td-step wt-control-label" id="sc-sec-${part.id}-name">${i + 1} · ${esc(part.name)}</p>
         <p class="metric-description sg-intro" id="sc-${part.id}-intro">${part.intro()}</p>
-        <div class="kpis wt-kpis" id="sc-${part.id}-kpis">${part.kpis().map(kpiHtml).join("")}</div>
+        ${part.kpis ? '<div class="kpis wt-kpis" id="sc-' + part.id + '-kpis">' + part.kpis().map(kpiHtml).join("") + "</div>" : ""}
         ${part.cards.map(cardHtml).join("")}
       </section>`;
   }
@@ -718,15 +916,19 @@ window.Dash = window.Dash || {};
   const pageIntro = () => `Since 2019 the number of people from India, Pakistan, Nepal, Bangladesh and Sri Lanka living in Denmark has grown much faster than
     immigration from the rest of the world. Who are they, why did they come, what work do they do and what does it pay? All numbers are from Statistics Denmark.`;
 
-  function pageHtml() {
+  const woltIntro = () => `Wolt's couriers on bikes and mopeds have become a common sight in Danish cities. How many are there, who are they, and how many
+    come from abroad? The numbers come from the business register, a research study of Wolt's own data and a survey of the couriers.`;
+
+  function pageHtml(page) {
+    const parts = page === "wolt" ? WOLT_PARTS : PARTS;
     return `
-      <div class="sg-page wt-page td-page sc-page">
-        <p class="metric-description sg-intro">${pageIntro()}</p>
+      <div class="sg-page wt-page td-page sc-page" data-page="${page}">
+        <p class="metric-description sg-intro">${page === "wolt" ? woltIntro() : pageIntro()}</p>
         <nav class="td-toc" aria-label="On this page">
           <span class="wt-control-label">On this page</span>
-          ${PARTS.map((part, i) => '<a href="#" data-jump="' + part.id + '">' + (i + 1) + " · " + esc(part.name) + "</a>").join("")}
+          ${parts.map((part, i) => '<a href="#" data-jump="' + part.id + '">' + (i + 1) + " · " + esc(part.name) + "</a>").join("")}
         </nav>
-        ${PARTS.map(partHtml).join("")}
+        ${parts.map(partHtml).join("")}
       </div>`;
   }
 
@@ -772,7 +974,7 @@ window.Dash = window.Dash || {};
 
   function drawPart(part, animate) {
     $(part.id + "-intro").innerHTML = part.intro();
-    $(part.id + "-kpis").innerHTML = part.kpis().map(kpiHtml).join("");
+    if (part.kpis) $(part.id + "-kpis").innerHTML = part.kpis().map(kpiHtml).join("");
     part.cards.forEach((id) => drawCard(id, animate));
   }
 
@@ -819,19 +1021,28 @@ window.Dash = window.Dash || {};
     });
   }
 
+  // `topicId` is "subcontinent" (the immigration page) or "subcontinent-wolt" (Wolt couriers).
   function render(container, topicId) {
     root = container;
+    const page = topicId === "subcontinent-wolt" ? "wolt" : "main";
     const mode = document.documentElement.dataset.mode || document.documentElement.dataset.theme || "";
-    const key = "subcontinent|" + mode;
-    if (key === lastKey && charts.growth) return; // nothing changed
-    const animate = !Dash.motion.reduced() && !lastKey;
-    const fresh = !root.querySelector(".sc-page");
+    const key = page + "|" + mode;
+    const shown = root.querySelector(".sc-page");
+    if (key === lastKey && shown && shown.dataset.page === page) return; // nothing changed
+    const animate = !Dash.motion.reduced() && !lastKey.startsWith(page + "|");
     lastKey = key;
-    if (fresh) {
-      root.innerHTML = pageHtml();
+    if (!shown || shown.dataset.page !== page) {
+      Object.keys(charts).forEach((id) => {
+        charts[id].destroy();
+        delete charts[id];
+      });
+      root.innerHTML = pageHtml(page);
+    }
+    if (!root.dataset.scWired) {
+      root.dataset.scWired = "1";
       wire();
     }
-    PARTS.forEach((part) => drawPart(part, animate));
+    (page === "wolt" ? WOLT_PARTS : PARTS).forEach((part) => drawPart(part, animate));
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
 
