@@ -323,6 +323,7 @@ Dash.FIRST_YEAR = 1990;
  *                "oil" oil prices and African GDP (js/oil.js),
  *                "bls" the BLS article "50 years of the Employment Cost Index" (js/bls.js),
  *                "tinder" the Tinder Inequality charts of "Tinder Experiments II" (js/tinder.js),
+ *                "subcontinent" immigration from India, Pakistan, Nepal, Bangladesh, Sri Lanka (js/subcontinent.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
  *                "housing-parents" compares the income needed for the same home then and now,
@@ -810,6 +811,21 @@ Dash.TOPICS = [
     icon: "flow",
     group: "Population",
     view: "immigration",
+    metrics: [],
+  },
+  {
+    // Its own page (js/subcontinent.js, Erik, Dec 2026): immigration to
+    // Denmark from India, Pakistan, Nepal, Bangladesh and Sri Lanka since
+    // 2019, why they came, the jobs they hold and what those jobs pay.
+    // Numbers: js/data/subcontinent.js (Statistics Denmark).
+    id: "subcontinent",
+    label: "Subcontinent immigration",
+    aka: "South Asia India Pakistan Nepal Bangladesh Sri Lanka immigrants Denmark students work permits pay",
+    description: "People from India, Pakistan, Nepal, Bangladesh and Sri Lanka moving to Denmark since 2019: why they came, their jobs and pay",
+    sidebarDescription: "India, Pakistan, Nepal, Bangladesh, Sri Lanka in Denmark",
+    icon: "globe",
+    group: "Population",
+    view: "subcontinent",
     metrics: [],
   },
   {

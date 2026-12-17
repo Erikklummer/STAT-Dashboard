@@ -318,6 +318,12 @@ window.Dash = window.Dash || {};
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
 
+  // Subcontinent immigration (js/subcontinent.js): one item per chart card.
+  PAGES.subcontinent = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='subcontinent'] .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+
   // Housing appreciation (js/housing-appreciation.js): one item per chart card.
   PAGES["housing-appreciation"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='housing-appreciation'] .sg-card"))
