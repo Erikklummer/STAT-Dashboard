@@ -324,9 +324,13 @@ An area that is not a postcode gets a short tag instead of a number (Copenhagen
 like the rest of the outside. A big area can be split further (Copenhagen and
 Gentofte by postcode): a second "Postcode" switch under the Area switch, each box
 the postcode in the number font with its name and count in small muted text
-under it, "All" first. Picking a district shades everything outside the
-district's own outline (official postcode outlines, clipped to the city), just
-like the outside of an area. The pick cards list their facts as rows (name
+under it, "All" first. Inside an area, land outside every area is shaded
+dark, while the other areas (and, in a district, the other districts of the
+same city) get a lighter shade (`--basemap-outside` at 55% of its alpha, 25%
+under the pointer), a thin `--accent` outline at 35% and their homes as small
+dots at 45%; pointing at one shows its name, clicking it flies there, so you
+can pan over and switch without going back to "All areas" (official postcode
+outlines, clipped to the city). The pick cards list their facts as rows (name
 left, number right) so four fit beside the map; with more than four areas each
 card shrinks to two lines (tag, name and sale price; how many for sale and how
 many you could buy). Areas whose name tags would overlap at the current zoom
