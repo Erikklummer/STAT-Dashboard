@@ -218,6 +218,7 @@
     // The list under the map: biggest falls or lowest fertility (#list=lowest).
     Dash.fertilityMap.setRank(params.get("list") === "lowest" ? "lowest" : "fall");
     // The Immigration page's view and country (#kind=asylum&dest=DEU).
+    if (topicParam === "housing-times-income") Dash.housingTimes.restore(params);
     if (params.has("kind")) Dash.immigration.setKind(params.get("kind"));
     if (params.has("dest")) Dash.immigration.setDest(params.get("dest"));
     if (topic().view === "housing-appreciation") Dash.housingAppreciation.readParams(params);
@@ -250,6 +251,7 @@
     // The Immigration page: which view and which country (#kind=asylum&dest=DEU).
     if (topic().view === "immigration") hash += "&kind=" + Dash.immigration.kind + "&dest=" + Dash.immigration.dest;
     if (topic().view === "housing-appreciation") hash += Dash.housingAppreciation.hashOptions();
+    if (state.topicId === "housing-times-income") hash += Dash.housingTimes.hash();
     if (location.hash === hash) return;
     // A new page (another topic, tab or statistic) gets its own step in the
     // browser's history, so the Back button (or the mouse's back button)
@@ -1973,6 +1975,7 @@
   Dash.milestones.onChange = writeHash;
   Dash.immigration.onChange = writeHash;
   Dash.housingAppreciation.onChange = writeHash;
+  Dash.housingTimes.onChange = writeHash;
   // The Singularity overview's cards open their tab with the same slide as the tabs.
   Dash.goToTopic = selectTopic;
   // Follow the address when it changes under us: the Back and Forward
