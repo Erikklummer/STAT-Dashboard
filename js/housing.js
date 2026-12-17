@@ -13,6 +13,7 @@
  *                      price per m²). Click a house for the full calculation.
  *   Who can buy        the income each house needs, how few Danish families
  *                      earn that, and the same sum for the year 2000
+ *   Housing Times Income  international city price-to-income maps (housing-times.js)
  *   Prices and market  price per m² in the postcode against nearby areas and
  *                      Denmark, the discount off the asking price, how fast
  *                      houses sell, and what the houses on the map are like
@@ -320,7 +321,7 @@ window.Dash = window.Dash || {};
     '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · ' +
     '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · ' +
     '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
-  const TABS = { map: "housing", income: "housing-income", market: "housing-market" };
+  const TABS = { map: "housing", income: "housing-income", market: "housing-market", times: "housing-times-income" };
 
   /* ---------- Small helpers ---------- */
 
@@ -2637,6 +2638,12 @@ window.Dash = window.Dash || {};
     const el = document.createElement("div");
     el.className = "hs-tab";
     el.dataset.tab = tab;
+    if (tab === "times") {
+      root.append(el);
+      pages[tab] = el;
+      Dash.housingTimes.mount(el, segmentedHtml);
+      return el;
+    }
     el.innerHTML = tab === "map" ? mapPageHtml() : tab === "income" ? incomePageHtml() : marketPageHtml();
     root.append(el);
     pages[tab] = el;
@@ -2697,7 +2704,7 @@ window.Dash = window.Dash || {};
       watch(container.parentElement);
     }
     currentTopic = topicId;
-    const tab = topicId === TABS.income ? "income" : topicId === TABS.market ? "market" : "map";
+    const tab = Object.keys(TABS).find(key => TABS[key] === topicId) || "map";
     const mode = document.documentElement.dataset.mode || "";
     const key = topicId + "|" + mode;
     const animate = !(Dash.motion && Dash.motion.reduced()) && key.split("|")[0] !== lastKey.split("|")[0];
@@ -2715,6 +2722,7 @@ window.Dash = window.Dash || {};
       startMap();
       if (selectedId && view === "area") openHouse(selectedId, { fly: true });
     } else if (tab === "income") updateIncomePage(animate);
+    else if (tab === "times") Dash.housingTimes.render();
     else updateMarketPage(animate);
     leftHousing = false;
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
@@ -2742,6 +2750,7 @@ window.Dash = window.Dash || {};
   }
 
   function exportItems() {
+    if (currentTopic === TABS.times) return Dash.housingTimes.exportItems();
     if (currentTopic === TABS.map) {
       if (!map || mapState !== "ready" || !pages.map || pages.map.hidden) return [];
       return [
