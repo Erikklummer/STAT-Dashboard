@@ -969,6 +969,7 @@ window.Dash = window.Dash || {};
   }
 
   const GHOST_ALPHA = 0.8;
+  const OTHER_GHOST_ALPHA = 0.45;
 
   // Every house is the same size of dot (Erik, 9 December 2026).
   const DOT_R = 7;
@@ -1018,6 +1019,24 @@ window.Dash = window.Dash || {};
   const areaHoles = () => holesOf(state.area);
   const startHoles = () => AREA_CODES.flatMap((c) => holesOf(c));
   const viewBounds = () => (view === "start" ? boundsOf(startRings()) : areaBounds());
+  // Inside one area, the other areas stay on the map, a little dimmed, so
+  // you can pan over and click one (Erik, 17 December 2026). In a postcode
+  // that includes the other postcodes of the same municipality.
+  const topOf = (code) => AR(code).parent || code;
+  function otherCodes() {
+    const top = topOf(state.area);
+    const sibs = AR().parent ? districts(top).map((d) => d.code).filter((c) => c !== state.area) : [];
+    return AREA_CODES.filter((c) => c !== top).concat(sibs);
+  }
+  const othersGeo = () =>
+    view === "start"
+      ? EMPTY
+      : {
+          type: "FeatureCollection",
+          features: otherCodes().map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
+        };
+  // Everything outside every area: the dark shade.
+  const outsideNow = () => outsideGeo(startRings(), startHoles());
   const viewPadding = () => {
     const box = $("map");
     const small = box && box.clientWidth < 600;
@@ -1073,6 +1092,9 @@ window.Dash = window.Dash || {};
   }
   // The paint that changes between the start screen and one postcode.
   const outsideAlpha = () => view === "start" ? 0 : parseFloat(color("--basemap-outside-alpha"));
+  // The other areas: dimmed about half as much as the land outside them,
+  // and less again under the pointer.
+  const othersAlpha = () => (view === "start" ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.25, 0.55]);
   const areasFill = () => (view === "start" ? ["case", ["boolean", ["feature-state", "hover"], false], 0.48, 0.22] : 0);
   const houseRadius = () => ["case", ["boolean", ["feature-state", "hover"], false], ["+", ["get", "r"], 1.5], ["get", "r"]];
 
@@ -1098,7 +1120,8 @@ window.Dash = window.Dash || {};
             type: "Feature", properties: { label }, geometry: { type: "Point", coordinates: [lon, lat] },
           })),
         } },
-        outside: { type: "geojson", data: view === "start" ? outsideGeo(startRings(), startHoles()) : outsideGeo(areaRings(), areaHoles()) },
+        outside: { type: "geojson", data: outsideNow() },
+        others: { type: "geojson", data: othersGeo() },
         area: { type: "geojson", data: lineGeo(areaRings(), areaHoles()) },
         areas: { type: "geojson", data: areasGeo() },
         ghosts: { type: "geojson", data: ghostsGeo() },
@@ -1210,10 +1233,12 @@ window.Dash = window.Dash || {};
         // On the start screen all areas are tinted green and outlined,
         // with every house as a small grey dot.
         { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": outsideAlpha(), "fill-opacity-transition": fade(1100) } },
+        { id: "others-fill", type: "fill", source: "others", paint: { "fill-color": c("outside"), "fill-opacity": ["*", outsideAlpha(), othersAlpha()], "fill-opacity-transition": fade(600) } },
+        { id: "others-line", type: "line", source: "others", paint: { "line-color": color("--accent"), "line-width": 1, "line-opacity": view === "start" ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.9, 0.35], "line-opacity-transition": fade(600) } },
         { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": color("--accent"), "fill-opacity": areasFill(), "fill-opacity-transition": fade(500) } },
         { id: "areas-line", type: "line", source: "areas", paint: { "line-color": color("--accent"), "line-width": 2, "line-opacity": view === "start" ? 1 : 0, "line-opacity-transition": fade(500) } },
         { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--accent"), "line-width": 1.8, "line-opacity": view === "start" ? 0 : 0.85, "line-opacity-transition": fade(900) } },
-        { id: "ghosts", type: "circle", source: "ghosts", layout: { "circle-sort-key": ["get", "z"] }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 2, 9, 2.6, 12, 3.6], "circle-color": ["get", "color"], "circle-opacity": view === "start" ? GHOST_ALPHA : 0, "circle-opacity-transition": fade(600) } },
+        { id: "ghosts", type: "circle", source: "ghosts", ...(view === "start" ? {} : { filter: ["!=", ["get", "code"], state.area] }), layout: { "circle-sort-key": ["get", "z"] }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 2, 9, 2.6, 12, 3.6], "circle-color": ["get", "color"], "circle-opacity": view === "start" ? GHOST_ALPHA : OTHER_GHOST_ALPHA, "circle-opacity-transition": fade(600) } },
         // The picked house: a ring in ink.
         {
           id: "house-ring",
@@ -1374,6 +1399,34 @@ window.Dash = window.Dash || {};
       const f = e.features && e.features[0];
       if (view === "start" && f) goToArea(f.properties.code);
     });
+    // Inside an area: point at another area to light it up, click to go there.
+    map.on("mousemove", "others-fill", (e) => {
+      if (view !== "area") return;
+      if (map.queryRenderedFeatures(e.point, { layers: ["houses"] }).length) return;
+      const f = e.features && e.features[e.features.length - 1];
+      if (!f) return;
+      map.getCanvas().style.cursor = "pointer";
+      setOtherHover(f.id);
+      const R = AR(f.properties.code);
+      tip.innerHTML = "<b>" + esc(R.full) + "</b><span>" + num(R.listings.listings.length) + " " + things(R) + " for sale · click to open</span>";
+      tip.hidden = false;
+      const w = map.getContainer().clientWidth;
+      tip.style.left = Math.min(Math.max(8, e.point.x - tip.offsetWidth / 2), w - tip.offsetWidth - 8) + "px";
+      tip.style.top = (e.point.y - tip.offsetHeight - 16 < 4 ? e.point.y + 18 : e.point.y - tip.offsetHeight - 16) + "px";
+    });
+    map.on("mouseleave", "others-fill", () => {
+      if (view !== "area") return;
+      map.getCanvas().style.cursor = "";
+      setOtherHover(null);
+      tip.hidden = true;
+    });
+    map.on("click", "others-fill", (e) => {
+      if (view !== "area" || map.queryRenderedFeatures(e.point, { layers: ["houses"] }).length) return;
+      const f = e.features && e.features[e.features.length - 1];
+      if (!f) return;
+      tip.hidden = true;
+      goToArea(f.properties.code);
+    });
     map.on("error", (e) => {
       // Tiles that can't load (offline): the houses still show on plain paper.
       if (e && e.sourceId === "omt") mapNote("The street map couldn't load right now; the homes are still shown.");
@@ -1475,6 +1528,14 @@ window.Dash = window.Dash || {};
   const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const reduced = () => !!(Dash.motion && Dash.motion.reduced());
 
+  let otherHover = null;
+  function setOtherHover(id) {
+    if (otherHover === id || !map || !map.getSource("others")) return (otherHover = id);
+    if (otherHover != null) map.setFeatureState({ source: "others", id: otherHover }, { hover: false });
+    if (id != null) map.setFeatureState({ source: "others", id }, { hover: true });
+    otherHover = id;
+  }
+
   function setAreaHover(code) {
     if (areaHover === code) return;
     if (map && map.getSource("areas")) {
@@ -1555,7 +1616,13 @@ window.Dash = window.Dash || {};
     map.setPaintProperty("areas-fill", "fill-opacity", areasFill());
     map.setPaintProperty("areas-line", "line-opacity", s ? 1 : 0);
     map.setPaintProperty("area-line", "line-opacity", s ? 0 : 0.85);
-    map.setPaintProperty("ghosts", "circle-opacity", s ? GHOST_ALPHA : 0);
+    map.setPaintProperty("ghosts", "circle-opacity", s ? GHOST_ALPHA : OTHER_GHOST_ALPHA);
+    map.setPaintProperty("others-fill", "fill-opacity", ["*", outsideAlpha(), othersAlpha()]);
+    map.setPaintProperty("others-line", "line-opacity", s ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.9, 0.35]);
+    // Inside an area its own homes are the big dots; the small ones are the other areas'.
+    map.setFilter("ghosts", s ? null : ["!=", ["get", "code"], state.area]);
+    map.getSource("others").setData(othersGeo());
+    setOtherHover(null);
   }
 
   // The houses grow from nothing, the middle ones first (b from 0 to 1).
@@ -1613,8 +1680,8 @@ window.Dash = window.Dash || {};
     flight++;
     map.stop();
     mapArea = state.area;
-    map.getSource("outside").setData(view === "start" ? outsideGeo(startRings(), startHoles()) : outsideGeo(areaRings(), areaHoles()));
-    if (view === "start") map.getSource("ghosts").setData(ghostsGeo());
+    map.getSource("outside").setData(outsideNow());
+    map.getSource("ghosts").setData(ghostsGeo());
     map.getSource("area").setData(lineGeo(areaRings(), areaHoles()));
     map.getSource("houses").setData(view === "start" ? EMPTY : housesGeojson());
     endBloom();
@@ -1636,7 +1703,8 @@ window.Dash = window.Dash || {};
     mapArea = R.code;
     removeMarkers();
     setAreaHover(null);
-    map.getSource("outside").setData(outsideGeo(areaRings(), areaHoles()));
+    map.getSource("outside").setData(outsideNow());
+    map.getSource("ghosts").setData(ghostsGeo());
     map.getSource("area").setData(lineGeo(areaRings(), areaHoles()));
     setPaints();
     const cam = map.cameraForBounds(areaBounds(), { padding: viewPadding(), bearing: 0 });
@@ -1664,7 +1732,7 @@ window.Dash = window.Dash || {};
     if (!map || !map.getSource("outside")) return;
     const token = ++flight;
     map.stop();
-    map.getSource("outside").setData(outsideGeo(startRings(), startHoles()));
+    map.getSource("outside").setData(outsideNow());
     map.getSource("ghosts").setData(ghostsGeo());
     setPaints();
     const cam = map.cameraForBounds(startBounds(), { padding: viewPadding(), bearing: 0 });
