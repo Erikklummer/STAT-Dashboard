@@ -865,9 +865,9 @@ Dash.TOPICS = [
     // Its own page (js/normal.js) instead of the World Bank charts: type in a
     // height and see it on the bell curves of four countries.
     id: "normal",
-    label: "Height and grip strength",
-    aka: "Normal distribution bell curve",
-    description: "How you compare with people in four countries, on bell curves (normal distributions)",
+    label: "Normal distributions",
+    aka: "Height and grip strength bell curve normal distribution sex composition",
+    description: "Height and grip strength on bell curves: how you compare, and the share of men and women at each point of the curve",
     icon: "bell",
     group: "Population",
     view: "normal",
