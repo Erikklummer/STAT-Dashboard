@@ -5,24 +5,29 @@
  * See README for the source extracts and the index series used below.
  */
 (function () {
-  const dk = Dash.HOUSING_DATA;
-  const family = dk.assumptions.indkomstfordeling.median;
-  const dist = dk.area.aar2000.familieindkomst;
-  // Interpolate the 2000 median inside its INDKF122 income band.
-  const [first, second] = dist.intervaller;
-  const family2000 = Math.round(second.fra + (second.til - second.fra) * (dist.i_alt / 2 - first.antal) / second.antal);
-  function apartment(area) {
-    const median = key => {
-      const values = area.listings.listings.map(l => l[key]).sort((a, b) => a - b);
-      return (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2;
-    };
-    const prices = area.area.pris_2000_kr_m2.vaerdier;
-    const sqm = median("m2");
-    return {
-      today: [median("udbudspris"), family],
-      2000: [Math.round(sqm * prices.reduce((a, b) => a + b) / prices.length), family2000],
-      sqm,
-    };
+  // Denmark: every year uses the same yardstick, so the years compare fairly.
+  // Price = the city's median listed apartment size (Boligsiden, Dec 2026) x the
+  // mean realised sale price per m² for apartments over four quarters
+  // (Finans Danmark BM010: 2000K1-K4, 2010K1-K4 and the latest 2025K4-2026K3).
+  // Income = the municipality's median family income before tax, interpolated
+  // inside the INDKF122 income bands (families, singles included).
+  const BM010 = {
+    copenhagen: { 2000: [11657, 12329, 12528, 13035], 2010: [22321, 23326, 23164, 23252], today: [68169, 73077, 74986, 74372] },
+    aarhus: { 2000: [12006, 12926, 13072, 12491], 2010: [22478, 23516, 23282, 22786], today: [38803, 39851, 42373, 46564] },
+    odense: { 2000: [8582, 9131, 8873, 8531], 2010: [13597, 15415, 14384, 14731], today: [23924, 24307, 25814, 25862] },
+  };
+  const INDKF122 = {
+    copenhagen: { 2000: 210754, 2010: 286059, today: 458103 },
+    aarhus: { 2000: 239147, 2010: 307490, today: 429022 },
+    odense: { 2000: 238567, 2010: 306807, today: 433178 },
+  };
+  function medianSize(area) {
+    const values = area.listings.listings.map(l => l.m2).sort((a, b) => a - b);
+    return (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2;
+  }
+  function apartment(id, sqm) {
+    const pair = year => [Math.round(sqm * BM010[id][year].reduce((a, b) => a + b) / 4), INDKF122[id][year]];
+    return { today: pair("today"), 2010: pair(2010), 2000: pair(2000), sqm };
   }
   // Statistics Canada 11-10-0190 reports 2010 incomes in 2024 dollars.
   // Undo the CPI adjustment to match the nominal CREA price (World Bank FP.CPI.TOTL).
@@ -31,12 +36,13 @@
   const countries = {
     DNK: {
       name: "Denmark", currency: "DKK", priceYear: 2026, incomeYear: 2025,
-      price: "Median apartment asking price", income: "Median Danish family income before tax",
-      sources: [["Boligsiden", "https://www.boligsiden.dk/"], ["Finans Danmark · BM010", "https://rkr.statistikbank.dk/statbank5a/SelectVarVal/Define.asp?MainTable=BM010"], ["Statistics Denmark · INDKF201", "https://www.statistikbanken.dk/INDKF201"], ["INDKF122", "https://www.statistikbanken.dk/INDKF122"]],
+      price: "Median apartment size × mean sale price per m²", income: "Median family income before tax in the municipality",
+      sources: [["Boligsiden", "https://www.boligsiden.dk/"], ["Finans Danmark · BM010", "https://rkr.statistikbank.dk/statbank5a/SelectVarVal/Define.asp?MainTable=BM010"], ["Statistics Denmark · INDKF122", "https://www.statistikbanken.dk/INDKF122"]],
       cities: [
-        city("copenhagen", "Copenhagen", 12.57, 55.68, apartment(Dash.HOUSING_DATA_KBH)),
-        city("aarhus", "Aarhus", 10.2, 56.16, apartment(Dash.HOUSING_DATA_AARHUS)),
-        city("odense", "Odense", 10.39, 55.4, { today: [75 * Dash.HOUSING_DATA_AARHUS.area.sammenligning_realiseret_kr_m2.Odense.at(-1), family] }),
+        city("copenhagen", "Copenhagen", 12.57, 55.68, apartment("copenhagen", medianSize(Dash.HOUSING_DATA_KBH))),
+        city("aarhus", "Aarhus", 10.2, 56.16, apartment("aarhus", medianSize(Dash.HOUSING_DATA_AARHUS))),
+        // No Odense listings: 75 m², the median size of the Aarhus listings.
+        city("odense", "Odense", 10.39, 55.4, apartment("odense", 75)),
       ],
       indexYear: 2025, index: { 2000: 84.4, 2010: 100.4, today: 103.6 },
       longRun: { 1950: 1.724916, 1980: 1.261377, 2000: 1.369199 },
@@ -44,14 +50,15 @@
     SWE: {
       name: "Sweden", currency: "SEK", priceYear: 2025, incomeYear: 2024,
       price: "Mean house sale price", income: "Median gross earned income per adult (20+)",
-      sources: [["Statistics Sweden · FastprisSHRegionAr and SamForvInk1", "https://github.com/Maibra23/Swedish-Housing-Affordability-Indicator/tree/main/data/processed"]],
+      sources: [["Statistics Sweden · FastprisSHRegionAr", "https://www.statistikdatabasen.scb.se/pxweb/en/ssd/START__BO__BO0501__BO0501B/FastprisSHRegionAr/"], ["SamForvInk1", "https://www.statistikdatabasen.scb.se/pxweb/en/ssd/START__HE__HE0110__HE0110A/SamForvInk1/"]],
+      // Sold one- and two-dwelling houses, mean purchase price; incomes by municipality.
       cities: [
-        city("stockholm", "Stockholm", 18.07, 59.33, { today: [8850000, 413600] }),
-        city("gothenburg", "Gothenburg", 11.97, 57.71, { today: [7154000, 369000] }),
-        city("malmo", "Malmö", 13, 55.61, { today: [6284000, 336500] }),
+        city("stockholm", "Stockholm", 18.07, 59.33, { today: [8850000, 413600], 2010: [4501000, 261400], 2000: [2257000, 189300] }),
+        city("gothenburg", "Gothenburg", 11.97, 57.71, { today: [7154000, 369000], 2010: [3718000, 228900], 2000: [1650000, 169300] }),
+        city("malmo", "Malmö", 13, 55.61, { today: [6284000, 336500], 2010: [3444000, 197700], 2000: [1599000, 152700] }),
       ],
       indexYear: 2025, index: { 1980: 81.8, 2000: 63.5, 2010: 85.1, today: 92.1 },
-      longRun: { 1950: 2.434277, 1980: 1.03785 },
+      longRun: { 1950: 2.434277, 1980: 1.03785, 2000: 0.80742 },
     },
     GBR: {
       name: "United Kingdom", currency: "GBP", priceYear: 2025, incomeYear: 2025,
@@ -88,15 +95,15 @@
       index: { 1980: 66.2, 2000: 65.1, 2010: 91.8 },
     },
     ESP: {
-      name: "Spain", currency: "EUR", priceYear: 2026, incomeYear: 2023,
-      price: "75 m² at the mean appraised price per m²", income: "Mean net household income",
-      sources: [["MIVAU · 35103500", "https://apps.fomento.gob.es/boletinonline2/sedal/35103500.XLS"], ["INE · Household Income Atlas", "https://www.ine.es/jaxiT3/Tabla.htm?t=30824"]],
+      name: "Spain", currency: "EUR", priceYear: 2026, incomeYear: 2024,
+      price: "75 m² at the mean appraised price per m²", income: "Mean gross household income",
+      sources: [["MIVAU · 35103500", "https://apps.fomento.gob.es/boletinonline2/sedal/35103500.XLS"], ["INE · Household Income Atlas (tables 31097, 30896, 31250)", "https://www.ine.es/jaxiT3/Tabla.htm?t=31097"]],
       cities: [
-        city("madrid", "Madrid", -3.70, 40.42, { today: [75 * 5418.4, 49916] }),
-        city("barcelona", "Barcelona", 2.17, 41.39, { today: [75 * 4601.8, 47361] }),
-        city("valencia", "Valencia", -0.38, 39.47, { today: [75 * 2972.8, 40058] }),
+        city("madrid", "Madrid", -3.70, 40.42, { today: [75 * 5418.4, 69355] }),
+        city("barcelona", "Barcelona", 2.17, 41.39, { today: [75 * 4601.8, 66193] }),
+        city("valencia", "Valencia", -0.38, 39.47, { today: [75 * 2972.8, 53746] }),
       ],
-      indexYear: 2024, index: { 1980: 66.2, 2000: 80.6, 2010: 134.7, today: 115.6 },
+      indexYear: 2025, index: { 1980: 66.2, 2000: 80.6, 2010: 134.7, today: 125.9 },
     },
   };
 
@@ -106,9 +113,8 @@
     if (place[year]) {
       const [price, income] = place[year];
       let label = c.price;
-      if (code === "DNK" && !current) label = place.sqm + " m² at the mean sale price per m²";
-      if (place.id === "odense") label = "75 m² at the mean sale price per m²";
-      const medians = code === "GBR" || (current && (code === "USA" || (code === "DNK" && place.sqm != null)));
+      if (code === "DNK") label = place.sqm + " m² at the mean sale price per m²";
+      const medians = code === "GBR" || (current && code === "USA");
       return { ratio: price / income, price, income, label, medians,
         priceYear: current ? c.priceYear : year, incomeYear: current ? c.incomeYear : year };
     }
