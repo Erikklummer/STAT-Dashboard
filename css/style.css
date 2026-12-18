@@ -5416,3 +5416,25 @@ h3,
   background: var(--panel);
 }
 
+
+/* Sex composition along the curve (js/normal.js, both tabs): the share of
+   men and women at each point, everyone lined up from lowest to highest. */
+.nd-mix {
+  gap: 12px;
+}
+
+.nd-mix-headline {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 1rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.nd-mix-headline b {
+  font-weight: 600;
+}
+
+.nd-mix-note {
+  margin: 0;
+}
