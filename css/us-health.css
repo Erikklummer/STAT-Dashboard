@@ -1,0 +1,13 @@
+/*
+ * us-health.css — the "US Healthcare" pages (js/us-health.js).
+ * The cards, charts, switches and source lines reuse the Singularity, Work
+ * time and Baumol classes (css/singularity.css, css/worktime.css,
+ * css/baumol.css); this file only adds the ultrawide rule.
+ */
+
+/* Ultrawide: the switches span the page like the numbers do. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .uh-page > .bm-toolbar {
+    grid-column: 1 / -1;
+  }
+}

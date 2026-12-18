@@ -324,6 +324,12 @@ window.Dash = window.Dash || {};
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
 
+  // US Healthcare tabs (js/us-health.js): one item per chart card.
+  PAGES["us-health"] = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='us-health'] .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+
   // Housing appreciation (js/housing-appreciation.js): one item per chart card.
   PAGES["housing-appreciation"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='housing-appreciation'] .sg-card"))
