@@ -866,8 +866,8 @@ Dash.TOPICS = [
     // height and see it on the bell curves of four countries.
     id: "normal",
     label: "Normal distributions",
-    aka: "Height and grip strength bell curve normal distribution sex composition",
-    description: "Height and grip strength on bell curves: how you compare, and the share of men and women at each point of the curve",
+    aka: "Height and grip strength IQ bell curve normal distribution sex composition variability",
+    description: "Height, grip strength and IQ on bell curves: how you compare, and the share of men and women at each point of the curve",
     icon: "bell",
     group: "Population",
     view: "normal",
