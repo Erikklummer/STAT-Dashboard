@@ -1098,13 +1098,114 @@ window.Dash = window.Dash || {};
   const areasFill = () => (view === "start" ? ["case", ["boolean", ["feature-state", "hover"], false], 0.48, 0.22] : 0);
   const houseRadius = () => ["case", ["boolean", ["feature-state", "hover"], false], ["+", ["get", "r"], 1.5], ["get", "r"]];
 
-  /* The street map's style: OpenFreeMap streets and regional labels. */
-  function mapStyle() {
+  /* The street map's base layers (land, water, roads, names), shared with
+     the Housing Times Income map (js/housing-times.js). opts.hide = city
+     names drawn by the page itself; opts.extra = layers to put above the
+     city names (Housing's region names). */
+  function baseLayers(opts) {
+    opts = opts || {};
     const c = (n) => color("--basemap-" + n);
     const line = ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false];
     const poly = ["match", ["geometry-type"], ["MultiPolygon", "Polygon"], true, false];
     const roads = (classes) => ["all", line, ["match", ["get", "class"], classes, true, false]];
     const name = ["coalesce", ["get", "name:latin"], ["get", "name"]];
+    return [
+      { id: "land", type: "background", paint: { "background-color": c("land") } },
+      { id: "park", type: "fill", source: "omt", "source-layer": "park", filter: poly, paint: { "fill-color": c("park") } },
+      { id: "wood", type: "fill", source: "omt", "source-layer": "landcover", filter: ["all", poly, ["match", ["get", "class"], ["wood", "grass"], true, false]], paint: { "fill-color": c("park") } },
+      { id: "water", type: "fill", source: "omt", "source-layer": "water", filter: ["all", poly, ["!=", ["get", "brunnel"], "tunnel"]], paint: { "fill-color": c("water") } },
+      { id: "coast", type: "line", source: "omt", "source-layer": "water", filter: poly, maxzoom: 11,
+        paint: { "line-color": c("coast"), "line-width": 0.85, "line-opacity": 0.65 } },
+      { id: "highways", type: "line", source: "omt", "source-layer": "transportation", filter: roads(["trunk", "motorway", "primary"]), maxzoom: 10,
+        paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.4, 10, 1.6] } },
+      { id: "cities", type: "symbol", source: "omt", "source-layer": "place", minzoom: opts.cityMinZoom || 6, maxzoom: 11,
+        filter: ["all", ["==", ["get", "class"], "city"], ["!", ["in", ["get", "name"], ["literal", opts.hide || []]]]],
+        layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-padding": 10, "text-letter-spacing": 0.04 },
+        paint: { "text-color": c("label"), "text-halo-color": c("land"), "text-halo-width": 1.5 } },
+    ].concat(opts.extra || [], [
+      { id: "waterway", type: "line", source: "omt", "source-layer": "waterway", filter: line, paint: { "line-color": c("water"), "line-width": 1.2 } },
+      {
+        id: "building",
+        type: "fill",
+        source: "omt",
+        "source-layer": "building",
+        minzoom: 13,
+        paint: { "fill-color": c("building"), "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14.5, 1] },
+      },
+      {
+        id: "rail",
+        type: "line",
+        source: "omt",
+        "source-layer": "transportation",
+        minzoom: 12,
+        filter: ["all", line, ["==", ["get", "class"], "rail"], ["!", ["has", "service"]]],
+        paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 18, 3], "line-dasharray": [3, 2] },
+      },
+      {
+        id: "path",
+        type: "line",
+        source: "omt",
+        "source-layer": "transportation",
+        minzoom: 15,
+        filter: roads(["path"]),
+        paint: { "line-color": c("road-edge"), "line-width": 0.8, "line-dasharray": [2, 2] },
+      },
+      {
+        id: "road-minor",
+        type: "line",
+        source: "omt",
+        "source-layer": "transportation",
+        minzoom: 11,
+        filter: roads(["minor", "service", "track"]),
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.55], ["zoom"], 12, 0.6, 15, 3, 18, 12] },
+      },
+      {
+        id: "road-major-edge",
+        type: "line",
+        source: "omt",
+        "source-layer": "transportation",
+        minzoom: 10,
+        filter: roads(["primary", "secondary", "tertiary", "trunk", "motorway"]),
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 1.5, 15, 7, 18, 22] },
+      },
+      {
+        id: "road-major",
+        type: "line",
+        source: "omt",
+        "source-layer": "transportation",
+        minzoom: 10,
+        filter: roads(["primary", "secondary", "tertiary", "trunk", "motorway"]),
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 0.8, 15, 5, 18, 18] },
+      },
+      {
+        id: "road-names",
+        type: "symbol",
+        source: "omt",
+        "source-layer": "transportation_name",
+        minzoom: 14.5,
+        filter: ["all", line, ["match", ["get", "class"], ["primary", "secondary", "tertiary", "trunk", "minor"], true, false]],
+        layout: { "symbol-placement": "line", "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-letter-spacing": 0.02 },
+        paint: { "text-color": c("label"), "text-halo-color": c("land"), "text-halo-width": 1.4 },
+      },
+      {
+        id: "places",
+        type: "symbol",
+        source: "omt",
+        "source-layer": "place",
+        minzoom: 11,
+        filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town", "hamlet"], true, false],
+        layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.14, "text-max-width": 8 },
+        paint: { "text-color": c("place"), "text-halo-color": c("land"), "text-halo-width": 1.6, "text-opacity": 0.8 },
+      },
+    ]);
+  }
+
+  /* The street map's style: OpenFreeMap streets and regional labels. */
+  function mapStyle() {
+    const c = (n) => color("--basemap-" + n);
     const fade = (ms) => ({ duration: ms, delay: 0 });
     return {
       version: 8,
@@ -1128,18 +1229,7 @@ window.Dash = window.Dash || {};
         houses: { type: "geojson", data: view === "start" ? EMPTY : housesGeojson() },
       },
       layers: [
-        { id: "land", type: "background", paint: { "background-color": c("land") } },
-        { id: "park", type: "fill", source: "omt", "source-layer": "park", filter: poly, paint: { "fill-color": c("park") } },
-        { id: "wood", type: "fill", source: "omt", "source-layer": "landcover", filter: ["all", poly, ["match", ["get", "class"], ["wood", "grass"], true, false]], paint: { "fill-color": c("park") } },
-        { id: "water", type: "fill", source: "omt", "source-layer": "water", filter: ["all", poly, ["!=", ["get", "brunnel"], "tunnel"]], paint: { "fill-color": c("water") } },
-        { id: "coast", type: "line", source: "omt", "source-layer": "water", filter: poly, maxzoom: 11,
-          paint: { "line-color": c("coast"), "line-width": 0.85, "line-opacity": 0.65 } },
-        { id: "highways", type: "line", source: "omt", "source-layer": "transportation", filter: roads(["trunk", "motorway", "primary"]), maxzoom: 10,
-          paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.4, 10, 1.6] } },
-        { id: "cities", type: "symbol", source: "omt", "source-layer": "place", minzoom: 6, maxzoom: 11,
-          filter: ["all", ["==", ["get", "class"], "city"], ["!", ["in", ["get", "name"], ["literal", ["København", "Aalborg", "Aarhus", "Århus"]]]]],
-          layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-padding": 10, "text-letter-spacing": 0.04 },
-          paint: { "text-color": c("label"), "text-halo-color": c("land"), "text-halo-width": 1.5 } },
+        ...baseLayers({ hide: ["København", "Aalborg", "Aarhus", "Århus"], extra: [
         {
           id: "regions",
           type: "symbol",
@@ -1151,83 +1241,7 @@ window.Dash = window.Dash || {};
             "text-opacity": ["interpolate", ["linear"], ["zoom"], 7.5, 0.8, 9, 0],
           },
         },
-        { id: "waterway", type: "line", source: "omt", "source-layer": "waterway", filter: line, paint: { "line-color": c("water"), "line-width": 1.2 } },
-        {
-          id: "building",
-          type: "fill",
-          source: "omt",
-          "source-layer": "building",
-          minzoom: 13,
-          paint: { "fill-color": c("building"), "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14.5, 1] },
-        },
-        {
-          id: "rail",
-          type: "line",
-          source: "omt",
-          "source-layer": "transportation",
-          minzoom: 12,
-          filter: ["all", line, ["==", ["get", "class"], "rail"], ["!", ["has", "service"]]],
-          paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 18, 3], "line-dasharray": [3, 2] },
-        },
-        {
-          id: "path",
-          type: "line",
-          source: "omt",
-          "source-layer": "transportation",
-          minzoom: 15,
-          filter: roads(["path"]),
-          paint: { "line-color": c("road-edge"), "line-width": 0.8, "line-dasharray": [2, 2] },
-        },
-        {
-          id: "road-minor",
-          type: "line",
-          source: "omt",
-          "source-layer": "transportation",
-          minzoom: 11,
-          filter: roads(["minor", "service", "track"]),
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.55], ["zoom"], 12, 0.6, 15, 3, 18, 12] },
-        },
-        {
-          id: "road-major-edge",
-          type: "line",
-          source: "omt",
-          "source-layer": "transportation",
-          minzoom: 10,
-          filter: roads(["primary", "secondary", "tertiary", "trunk", "motorway"]),
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 1.5, 15, 7, 18, 22] },
-        },
-        {
-          id: "road-major",
-          type: "line",
-          source: "omt",
-          "source-layer": "transportation",
-          minzoom: 10,
-          filter: roads(["primary", "secondary", "tertiary", "trunk", "motorway"]),
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 0.8, 15, 5, 18, 18] },
-        },
-        {
-          id: "road-names",
-          type: "symbol",
-          source: "omt",
-          "source-layer": "transportation_name",
-          minzoom: 14.5,
-          filter: ["all", line, ["match", ["get", "class"], ["primary", "secondary", "tertiary", "trunk", "minor"], true, false]],
-          layout: { "symbol-placement": "line", "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-letter-spacing": 0.02 },
-          paint: { "text-color": c("label"), "text-halo-color": c("land"), "text-halo-width": 1.4 },
-        },
-        {
-          id: "places",
-          type: "symbol",
-          source: "omt",
-          "source-layer": "place",
-          minzoom: 11,
-          filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town", "hamlet"], true, false],
-          layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.14, "text-max-width": 8 },
-          paint: { "text-color": c("place"), "text-halo-color": c("land"), "text-halo-width": 1.6, "text-opacity": 0.8 },
-        },
+        ] }),
         // Everything outside the postcode is shaded dark, names too, so it
         // stands out as the only area in play; it gets a thin ink outline.
         // On the start screen all areas are tinted green and outlined,
@@ -2866,6 +2880,8 @@ window.Dash = window.Dash || {};
   Dash.housing = {
     // Draws the page for `topicId` (one of the Housing tabs) into `container`.
     render,
+    // The street map's pieces, for the Housing Times Income map.
+    mapKit: { loadLib, hasWebGL, baseLayers, TILES, GLYPHS, ATTRIBUTION },
     exportItems,
     mapPicture,
     mini,
