@@ -149,6 +149,16 @@ window.Dash = window.Dash || {};
       };
     },
 
+    // US Healthcare: health spending as a share of GDP, the US and some of Europe.
+    "us-health"() {
+      return {
+        kind: "bars",
+        bars: Dash.usHealth.mini(),
+        format: (v) => v.toFixed(1) + "%",
+        caption: "Health spending, % of GDP, " + Dash.US_HEALTH_DATA.spendingYear + ". OECD.",
+      };
+    },
+
     "oil-africa"() {
       const series = [{ name: "Brent crude", points: fromTable(Dash.OIL_DATA.brent) }];
       return {
