@@ -22,7 +22,8 @@
  * the right and kept in this browser only (localStorage "stat-housing").
  * The sums are Erik's mortgage model (js/housing-model.js); the numbers are
  * in js/data/housing.js (everything the areas share) and one file per area
- * (js/data/housing-gentofte.js, -2730, -kbh, -2670, -aarhus, -aalborg). The street map is MapLibre (lib/maplibre-gl.js,
+ * (js/data/housing-gentofte.js, -2730, -kbh, -2670, -aarhus, -aalborg,
+ * -frederiksberg, -rodovre, -odense). The street map is MapLibre (lib/maplibre-gl.js,
  * loaded the first time the map opens) with OpenFreeMap's free tiles, drawn
  * using the --basemap-* colours in css/themes.css.
  */
@@ -176,6 +177,80 @@ window.Dash = window.Dash || {};
         ["Odense", "Odense", "Odense"],
       ],
     },
+    // Erik, 18 December 2026: Frederiksberg (apartments, like Copenhagen
+    // around it), Rødovre (houses, like Herlev) and Odense (apartments, like
+    // the other big cities), each the whole municipality.
+    frederiksberg: {
+      code: "frederiksberg",
+      tag: "FRB",
+      short: "Frederiksberg",
+      label: "Frederiksberg",
+      town: "Frederiksberg",
+      full: "Frederiksberg Municipality",
+      unit: "municipality",
+      kind: "apartment",
+      dotR: 5,
+      where: "The city inside the city, ringed by Copenhagen",
+      near: "inside Copenhagen",
+      bearing: 12,
+      regionKey: "Region Hovedstaden",
+      region: "the Capital Region",
+      regionShort: "Capital Region",
+      priceTable: "BM010",
+      tables: "BM020/BM030",
+      compare: [
+        ["København", "Copenhagen", "Copenhagen"],
+        ["Gentofte", "Gentofte", "Gentofte"],
+        ["Gladsaxe", "Gladsaxe", "Gladsaxe"],
+      ],
+    },
+    rodovre: {
+      code: "rodovre",
+      tag: "RØD",
+      short: "Rødovre",
+      label: "Rødovre",
+      town: "Rødovre",
+      full: "Rødovre Municipality",
+      unit: "municipality",
+      dotR: 6,
+      where: "West of Copenhagen, along Roskildevej",
+      near: "west of Copenhagen",
+      bearing: -12,
+      regionKey: "Region Hovedstaden",
+      region: "the Capital Region",
+      regionShort: "Capital Region",
+      priceTable: "BM010",
+      tables: "BM020/BM030",
+      compare: [
+        ["Hvidovre", "Hvidovre", "Hvidovre"],
+        ["Herlev", "Herlev", "Herlev"],
+        ["Glostrup", "Glostrup", "Glostrup"],
+      ],
+    },
+    odense: {
+      code: "odense",
+      tag: "ODE",
+      short: "Odense",
+      label: "Odense",
+      town: "Odense",
+      full: "Odense Municipality",
+      unit: "municipality",
+      kind: "apartment",
+      dotR: 5,
+      where: "Denmark's third city, on Funen",
+      near: "on Funen",
+      bearing: 12,
+      regionKey: "Region Syddanmark",
+      region: "the Region of Southern Denmark",
+      regionShort: "Southern Denmark",
+      priceTable: "BM010",
+      tables: "BM020/BM030",
+      compare: [
+        ["København", "Copenhagen", "Copenhagen"],
+        ["Aarhus", "Aarhus", "Aarhus"],
+        ["Aalborg", "Aalborg", "Aalborg"],
+      ],
+    },
   };
   // What every area has unless it says otherwise: a postcode of houses.
   // tag: the big label on the map and cards; short: the name in running
@@ -188,9 +263,9 @@ window.Dash = window.Dash || {};
     a.dotR = a.dotR || 7;
   });
   // Each area's data file (js/data/housing.js holds what the areas share).
-  const AREA_FILES = { gentofte: "HOUSING_DATA_GENTOFTE", 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH", aarhus: "HOUSING_DATA_AARHUS", aalborg: "HOUSING_DATA_AALBORG" };
+  const AREA_FILES = { gentofte: "HOUSING_DATA_GENTOFTE", 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH", aarhus: "HOUSING_DATA_AARHUS", aalborg: "HOUSING_DATA_AALBORG", frederiksberg: "HOUSING_DATA_FREDERIKSBERG", rodovre: "HOUSING_DATA_RODOVRE", odense: "HOUSING_DATA_ODENSE" };
   // North to south. An area whose data file is missing is left out.
-  const AREA_CODES = ["aalborg", "aarhus", "gentofte", "2730", "kbh", "2670"].filter((c) => Dash[AREA_FILES[c]]);
+  const AREA_CODES = ["aalborg", "aarhus", "gentofte", "2730", "rodovre", "frederiksberg", "kbh", "2670", "odense"].filter((c) => Dash[AREA_FILES[c]]);
   // 2820 was an area of its own until it became one of Gentofte's postcodes.
   const areaCode = (c) => (c === "2820" ? "gentofte-2820" : AREA_CODES.includes(c) || districtInfo(c) ? c : AREA_CODES.includes("gentofte") ? "gentofte" : AREA_CODES[0]);
 
@@ -1015,9 +1090,28 @@ window.Dash = window.Dash || {};
   }
   const areaRings = () => ringsOf(state.area);
   const areaBounds = () => AR().bounds || boundsOf(areaRings());
-  const startRings = () => AREA_CODES.flatMap((c) => ringsOf(c));
   const areaHoles = () => holesOf(state.area);
-  const startHoles = () => AREA_CODES.flatMap((c) => holesOf(c));
+  // A hole that another area fills (Frederiksberg inside Copenhagen) is not
+  // outside.
+  const inRing = (pt, r) => {
+    let c = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i],
+        [xj, yj] = r[j];
+      if (yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const filled = (hole, code) => {
+    const mid = [avg(hole.map((p) => p[0])), avg(hole.map((p) => p[1]))];
+    return AREA_CODES.some((o) => o !== code && ringsOf(o).some((r) => inRing(mid, r)));
+  };
+  const startHoles = () => AREA_CODES.flatMap((c) => holesOf(c).filter((h) => !filled(h, c)));
+  // An outline inside another area's outline (Frederiksberg in Copenhagen's
+  // hole) is left out of the shade's cut-outs: a cut-out inside a cut-out
+  // breaks the shape.
+  const nested = (ring, code) => AREA_CODES.some((o) => o !== code && ringsOf(o).some((r) => ring.filter((q) => inRing(q, r)).length > 0.9 * ring.length));
+  const startRings = () => AREA_CODES.flatMap((c) => ringsOf(c).filter((r) => !nested(r, c)));
   const viewBounds = () => (view === "start" ? boundsOf(startRings()) : areaBounds());
   // Inside one area, the other areas stay on the map, a little dimmed, so
   // you can pan over and click one (Erik, 17 December 2026). In a postcode
