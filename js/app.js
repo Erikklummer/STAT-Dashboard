@@ -140,7 +140,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "videos", "housing", "housing-parents", "housing-appreciation", "overview"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "overview"];
   const topic = () => topicById[state.topicId];
   // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
@@ -1585,6 +1585,7 @@
     if (t.view === "housing") Dash.housing.render(viewBox("housing"), t.id);
     if (t.view === "housing-parents") Dash.housingParents.render(viewBox("housing-parents"));
     if (t.view === "housing-appreciation") Dash.housingAppreciation.render(viewBox("housing-appreciation"), t.id);
+    if (t.view === "intl-housing") Dash.intlHousing.render(viewBox("intl-housing"));
     if (t.view === "overview") Dash.overview.render(viewBox("overview-" + t.id), t.id, { go: selectTopic, href: (id) => hashFor(id) });
   }
 

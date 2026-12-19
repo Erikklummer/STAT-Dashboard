@@ -324,6 +324,12 @@ window.Dash = window.Dash || {};
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
 
+  // International Housing (js/intl-housing.js): one item per chart card.
+  PAGES["intl-housing"] = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='intl-housing'] .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+
   // Housing appreciation (js/housing-appreciation.js): one item per chart card.
   PAGES["housing-appreciation"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='housing-appreciation'] .sg-card"))
