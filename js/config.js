@@ -329,6 +329,7 @@ Dash.FIRST_YEAR = 1990;
  *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
  *                "housing-parents" compares the income needed for the same home then and now,
  *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
+ *                "intl-housing" homes completed and net migration in six countries (js/intl-housing.js),
  *                "overview" a category's start page: small charts of every page
  *                in the category (js/overview.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
@@ -551,6 +552,21 @@ Dash.TOPICS = [
     icon: "house",
     group: "Economy",
     view: "housing-appreciation",
+    metrics: [],
+  },
+  {
+    // Its own page (js/intl-housing.js), TEMPORARY ("midlertidig", Erik, Dec
+    // 2026): homes completed each year in Spain, Canada, the UK, Denmark, the
+    // US and Sweden, the financial crisis crash, and net migration on top.
+    // Numbers: js/data/intl-housing.js (tools/build-intl-housing.py).
+    id: "intl-housing",
+    label: "International Housing (midlertidig)",
+    aka: "house building completions construction financial crisis net migration immigration Spain Canada UK Sweden US",
+    description: "Homes completed each year in six Western countries, how the financial crisis crashed house building, and net migration on the same scale",
+    sidebarDescription: "Homes built vs net migration in six countries",
+    icon: "house",
+    group: "Economy",
+    view: "intl-housing",
     metrics: [],
   },
   {

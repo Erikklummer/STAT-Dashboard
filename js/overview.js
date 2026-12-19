@@ -256,6 +256,16 @@ window.Dash = window.Dash || {};
       };
     },
 
+    // International Housing: homes completed in 2025 against 2007.
+    "intl-housing"() {
+      return {
+        kind: "bars",
+        bars: Dash.intlHousing.mini(),
+        format: (v) => v + "%",
+        caption: "Homes completed in 2025 as a share of 2007. National statistics offices; Spain partly read from a chart.",
+      };
+    },
+
     // Subcontinent immigration: growth since 2019, subcontinent vs everyone else.
     subcontinent() {
       const p = Dash.SUBCONTINENT_DATA.population;
