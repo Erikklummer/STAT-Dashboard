@@ -5438,3 +5438,77 @@ h3,
 .nd-mix-note {
   margin: 0;
 }
+
+/* The IQ tab (js/normal.js): zoom buttons in a 3-wide grid of boxes, the
+   Top / Bottom switch above them, and two sliders for the model. */
+.segmented.nd-iq-seg {
+  display: flex;
+}
+
+.nd-iq-seg button {
+  flex: 1;
+}
+
+.segmented.nd-iq-zooms {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 8px;
+}
+
+[data-palette="juice"] .nd-iq-zooms button + button {
+  border-left: 0;
+}
+
+/* "Whole curve" fills the first row; the six slices make two rows of three. */
+[data-palette="juice"] .nd-iq-zooms button:nth-child(3n) ,
+[data-palette="juice"] .nd-iq-zooms button:nth-child(3n + 1):not(:first-child) {
+  border-left: 1px solid var(--outline);
+}
+
+[data-palette="juice"] .nd-iq-zooms button:not(:first-child) {
+  border-top: 1px solid var(--outline);
+}
+
+.nd-iq-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nd-iq-range input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--fill);
+}
+
+.nd-iq-range output {
+  min-width: 40px;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.nd-iq-reset {
+  align-self: flex-start;
+}
+
+.nd-iq-onein {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* Ultrawide: the chart-and-settings grids (Grip strength, IQ) have no
+   "people" rail, so they keep two columns. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  [data-palette="juice"] .nd-grid.nd-grip-grid {
+    grid-template-columns: minmax(0, 1fr) 272px;
+    grid-template-areas: "chart settings";
+  }
+}
+
+.nd-iq-zooms button:first-child {
+  grid-column: 1 / -1;
+}
