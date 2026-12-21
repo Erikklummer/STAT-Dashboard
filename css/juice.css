@@ -227,8 +227,8 @@
 }
 
 /* ---------- Sidebar categories (Dec 2026, Erik's ask) ----------
- * The sidebar's top level is a few categories (Economy, Population,
- * Technology), each with its glyph. Clicking a category's name (a button)
+ * The sidebar's top level is a few categories (Economy, Population, Niche),
+ * each with its glyph, and the standalone Singularity index. Clicking a category's name (a button)
  * only shows or hides its list; the chevron on the right turns to say which.
  * The list starts with "Overview", the category's start page (js/overview.js),
  * then its pages, on a thin line. All categories start open (Dec 15 2026,
@@ -304,6 +304,40 @@
 [data-palette="juice"] .cat-heading:focus-visible {
   outline: 2px solid var(--fill);
   outline-offset: -2px;
+}
+
+/* A page on its own (the Singularity index): sized like a category's name,
+   with its glyph, and marked like a page when it's open. */
+[data-palette="juice"] .topic-link.is-standalone,
+[data-palette="juice"] .topic-link.is-standalone[aria-current="page"] {
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 10px;
+}
+
+[data-palette="juice"] .topic-link.is-standalone .topic-icon {
+  display: grid;
+  height: 18px;
+  color: var(--muted);
+}
+
+[data-palette="juice"] .topic-link.is-standalone .topic-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
+[data-palette="juice"] .topic-link.is-standalone[aria-current="page"] .topic-icon {
+  color: var(--text);
+}
+
+[data-palette="juice"] .topic-link.is-standalone .topic-label {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+[data-palette="juice"] .topic-link.is-standalone[aria-current="page"] .topic-label {
+  font-weight: 700;
 }
 
 /* The pages, folding open under the category. */

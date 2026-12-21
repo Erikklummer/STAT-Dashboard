@@ -1,10 +1,9 @@
 /*
- * overview.js — a category's start page (Economy, Population, Technology).
+ * overview.js — a category's start page (Economy, Population, Niche).
  *
  * Clicking a category in the sidebar opens this page: one card per page in
  * the category, each with a small chart of that page's numbers, a line on
- * where they come from and links to the page's tabs. A category with only
- * one page (Technology: Singularity) gets one card per tab instead.
+ * where they come from and links to the page's tabs.
  *
  * The small charts are drawn here as plain SVG lines (no Chart.js), from the
  * numbers each page already has: most are stored with the dashboard
@@ -341,66 +340,6 @@ window.Dash = window.Dash || {};
         caption: "Share of all likes (or income) the bottom x% of men (or households) get. A 2015 blog experiment.",
       };
     },
-
-    // Technology has one page, Singularity, so its start page shows each tab.
-    singularity() {
-      const g = Dash.SINGULARITY_DATA.graphite;
-      const series = [
-        { name: "Written by AI", points: g.ai },
-        { name: "Written by people", points: g.human },
-      ];
-      return {
-        kind: "lines",
-        series,
-        format: F.pct,
-        zero: true,
-        caption: "Share of new English articles on the web, " + yearOf(firstX(series)) + " to " + yearOf(lastX(series)) + ". Graphite.",
-      };
-    },
-    "singularity-web"() {
-      const p = Dash.SINGULARITY_DATA.pew;
-      const names = { com: ".com", org: ".org", gov: ".gov", edu: ".edu" };
-      const series = Object.keys(names)
-        .filter((k) => p[k])
-        .map((k) => ({ name: names[k], points: p[k] }));
-      return {
-        kind: "lines",
-        series,
-        format: F.pct,
-        zero: true,
-        caption: "Share of new webpages written with AI, by kind of site, " + yearOf(firstX(series)) + " to " + yearOf(lastX(series)) + ".",
-      };
-    },
-    "singularity-games"() {
-      const series = [{ name: "New Steam games", points: Dash.SINGULARITY_DATA.steamAll }];
-      return {
-        kind: "lines",
-        series,
-        format: F.plain,
-        zero: true,
-        caption: "New games on Steam per month, " + yearOf(firstX(series)) + " to " + yearOf(lastX(series)) + ".",
-      };
-    },
-    "singularity-math"() {
-      const series = [{ name: "Problems solved", points: Dash.SINGULARITY_DATA.math }];
-      return {
-        kind: "lines",
-        series,
-        format: F.whole,
-        zero: true,
-        caption: "Famous math problems solved since 2000, added up, to " + yearOf(lastX(series)) + ".",
-      };
-    },
-    "singularity-agents"() {
-      const series = [{ name: "Cyber incidents", points: Dash.SINGULARITY_DATA.cyber }];
-      return {
-        kind: "lines",
-        series,
-        format: F.plain,
-        zero: true,
-        caption: "Cyber incidents a year (estimated), " + yearOf(firstX(series)) + " to " + yearOf(lastX(series)) + ".",
-      };
-    },
   };
 
   // ---------- Drawing ----------
@@ -571,19 +510,15 @@ window.Dash = window.Dash || {};
     const head = topics.find((t) => t.id === topicId);
     const family = (t) => (t.family && topics.some((x) => x.id === t.family) ? t.family : t.id);
     const inCategory = topics.filter((t) => t.group === head.group && t.id !== head.id);
-    const entries = inCategory.filter((t) => family(t) === t.id);
-    // One page in the category: show each of its tabs instead.
-    const singlePage = entries.length === 1;
-    const cards = singlePage ? inCategory.filter((t) => family(t) === entries[0].id) : entries;
+    const cards = inCategory.filter((t) => family(t) === t.id);
 
     if (!roots[topicId]) {
       const root = el("div", "ov");
       const intro = el("p", "ov-intro");
-      intro.textContent = singlePage
-        ? "Every tab of " + entries[0].label + " at a glance. Click a chart to open it."
-        : cards.length + " pages under " + head.label + ". Click a chart to open its page, or pick one under " + head.label + " in the sidebar.";
+      intro.textContent =
+        cards.length + " pages under " + head.label + ". Click a chart to open its page, or pick one under " + head.label + " in the sidebar.";
       const grid = el("div", "ov-grid");
-      cards.forEach((t, i) => grid.append(card(t, singlePage, family, opts)));
+      cards.forEach((t) => grid.append(card(t, family, opts)));
       root.append(intro, grid);
       roots[topicId] = root;
     }
@@ -593,26 +528,26 @@ window.Dash = window.Dash || {};
     roots[topicId].querySelectorAll("a[data-topic]").forEach((a) => (a.href = opts.href(a.dataset.topic)));
   }
 
-  function card(t, isTab, family, opts) {
+  function card(t, family, opts) {
     const art = el("article", "ov-card");
     const headRow = el("div", "ov-card-head");
     const icon = el("span", "ov-card-icon");
     icon.innerHTML = Dash.icon(t.icon);
     const title = el("h2", "ov-card-title");
-    const link = el("a", "ov-card-link", isTab ? t.tab || t.label : t.label);
+    const link = el("a", "ov-card-link", t.label);
     link.dataset.topic = t.id;
     title.append(link);
     const go = el("span", "ov-card-go");
     go.innerHTML = Dash.icon("arrowRight");
     headRow.append(icon, title, go);
 
-    const desc = el("p", "ov-card-desc", isTab ? t.description : t.sidebarDescription || t.description);
+    const desc = el("p", "ov-card-desc", t.sidebarDescription || t.description);
     const chart = el("div", "ov-chart is-loading");
     const caption = el("p", "ov-caption");
     art.append(headRow, desc, chart, caption);
 
     // A page with tabs lists them under its card, to jump straight to one.
-    const tabs = isTab ? [] : Dash.TOPICS.filter((x) => family(x) === t.id && x.id !== t.id);
+    const tabs = Dash.TOPICS.filter((x) => family(x) === t.id && x.id !== t.id);
     if (tabs.length) {
       const nav = el("nav", "ov-tabs");
       nav.setAttribute("aria-label", t.label + " pages");
