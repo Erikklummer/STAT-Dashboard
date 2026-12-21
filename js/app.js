@@ -140,7 +140,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "videos", "housing", "housing-appreciation", "overview"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "overview"];
   const topic = () => topicById[state.topicId];
   // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
@@ -218,8 +218,10 @@
     // The list under the map: biggest falls or lowest fertility (#list=lowest).
     Dash.fertilityMap.setRank(params.get("list") === "lowest" ? "lowest" : "fall");
     // The Immigration page's view and country (#kind=asylum&dest=DEU).
+    if (topicParam === "housing-times-income") Dash.housingTimes.restore(params);
     if (params.has("kind")) Dash.immigration.setKind(params.get("kind"));
     if (params.has("dest")) Dash.immigration.setDest(params.get("dest"));
+    if (topic().view === "housing-appreciation") Dash.housingAppreciation.readParams(params);
   }
 
   function hashFor(topicId, metricId) {
@@ -248,6 +250,8 @@
     if (topic().view === "map") hash += "&from=" + Dash.fertilityMap.year + (Dash.fertilityMap.above ? "&above=1" : "") + (Dash.fertilityMap.rank === "lowest" ? "&list=lowest" : "");
     // The Immigration page: which view and which country (#kind=asylum&dest=DEU).
     if (topic().view === "immigration") hash += "&kind=" + Dash.immigration.kind + "&dest=" + Dash.immigration.dest;
+    if (topic().view === "housing-appreciation") hash += Dash.housingAppreciation.hashOptions();
+    if (state.topicId === "housing-times-income") hash += Dash.housingTimes.hash();
     if (location.hash === hash) return;
     // A new page (another topic, tab or statistic) gets its own step in the
     // browser's history, so the Back button (or the mouse's back button)
@@ -1576,9 +1580,13 @@
     if (t.view === "oil") Dash.oil.render(viewBox("oil"), t.id);
     if (t.view === "bls") Dash.bls.render(viewBox("bls"), t.id);
     if (t.view === "tinder") Dash.tinder.render(viewBox("tinder"), t.id);
+    if (t.view === "subcontinent") Dash.subcontinent.render(viewBox("subcontinent"), t.id);
+    if (t.view === "us-health") Dash.usHealth.render(viewBox("us-health"), t.id);
     if (t.view === "videos") Dash.videos.render(viewBox("videos"), t.id);
     if (t.view === "housing") Dash.housing.render(viewBox("housing"), t.id);
+    if (t.view === "housing-parents") Dash.housingParents.render(viewBox("housing-parents"));
     if (t.view === "housing-appreciation") Dash.housingAppreciation.render(viewBox("housing-appreciation"), t.id);
+    if (t.view === "intl-housing") Dash.intlHousing.render(viewBox("intl-housing"));
     if (t.view === "overview") Dash.overview.render(viewBox("overview-" + t.id), t.id, { go: selectTopic, href: (id) => hashFor(id) });
   }
 
@@ -1969,6 +1977,8 @@
   Dash.fertilityMap.onChange = writeHash;
   Dash.milestones.onChange = writeHash;
   Dash.immigration.onChange = writeHash;
+  Dash.housingAppreciation.onChange = writeHash;
+  Dash.housingTimes.onChange = writeHash;
   // The Singularity overview's cards open their tab with the same slide as the tabs.
   Dash.goToTopic = selectTopic;
   // Follow the address when it changes under us: the Back and Forward

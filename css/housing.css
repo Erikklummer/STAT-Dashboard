@@ -1775,3 +1775,209 @@
   font-size: 0.6875rem;
   white-space: nowrap;
 }
+
+/* Housing Times Income */
+.ht-page .hs-area-row {
+  justify-content: space-between;
+}
+
+.ht-page .wt-control,
+.ht-page .segmented {
+  flex-wrap: wrap;
+}
+
+/* The map: the Housing map's street map, pins and buttons (see .hs-map-page). */
+.ht-page .ht-source {
+  margin: 0;
+  padding: 12px 22px 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.ht-page .hs-side .ht-detail {
+  margin: 20px 0;
+}
+
+/* Name tags: the picked city is filled, the others stay light; tags in
+   other countries are quieter still. The small square is the city's band. */
+.ht-pin .hs-pin-btn {
+  justify-content: flex-start;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.ht-pin .hs-pin-btn span {
+  margin-left: auto;
+  padding-left: 10px;
+}
+
+.ht-pin .hs-pin-btn + .hs-pin-btn {
+  border-top: 1px solid var(--rule, var(--border));
+}
+
+.ht-pin .hs-pin-btn.is-other {
+  color: var(--text-secondary);
+}
+
+.ht-pin .hs-pin-btn[aria-pressed="true"] {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.ht-pin .hs-pin-btn:is(:hover, :focus-visible):not([aria-pressed="true"]) {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.ht-pin-key {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  outline: 1px solid color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.ht-pin .hs-pin-stack {
+  border-color: var(--border);
+}
+
+.ht-page .ht-detail {
+  grid-area: auto;
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+
+.ht-detail h2,
+.ht-detail p,
+.ht-grid h3,
+.ht-grid p {
+  margin: 0;
+}
+
+.ht-sum {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.ht-multiple {
+  font: 500 2.75rem/1.1 var(--font-number);
+}
+
+.ht-amount {
+  font: 500 1.0625rem/1.4 var(--font-number);
+}
+
+.ht-amount small {
+  display: block;
+  color: var(--text-secondary);
+  font: 400 0.8125rem/1.45 var(--font-body);
+}
+
+.ht-history,
+.ht-method {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+}
+
+.ht-history h2,
+.ht-grid h3 {
+  margin-bottom: 8px;
+  font: 500 0.9375rem var(--font-heading);
+}
+
+.ht-history p,
+.ht-grid p {
+  margin-top: 8px;
+}
+
+.ht-bar {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 56px 1fr 62px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  color: var(--text);
+  font: 400 0.8125rem var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ht-bar[aria-pressed="true"] {
+  background: var(--tint);
+  box-shadow: inset 2px 0 var(--fill);
+}
+
+.ht-bar:hover {
+  background: var(--raised);
+}
+
+.ht-bar b {
+  text-align: right;
+  font: 500 0.875rem var(--font-number);
+}
+
+.ht-bar i {
+  height: 10px;
+  background: var(--bar);
+  transition: width 320ms var(--ease-out), background-color 200ms;
+}
+
+.ht-bar i.is-model {
+  background: repeating-linear-gradient(-45deg, var(--bar) 0 3px, transparent 3px 5px);
+}
+
+.ht-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  gap: 22px 26px;
+}
+
+.ht-grid .ht-bar {
+  grid-template-columns: 95px 1fr 62px;
+}
+
+.ht-method {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.ht-method summary,
+.ht-method a {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.ht-method p {
+  max-width: 90ch;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .ht-bar i {
+    transition: none;
+  }
+}
+
+.ht-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.ht-filter input {
+  margin: 0;
+  accent-color: var(--fill);
+}
+
+.ht-comparison .card-sub {
+  max-width: none;
+}

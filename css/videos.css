@@ -184,6 +184,44 @@
   font-size: 0.8125rem;
 }
 
+/* The originals have different aspect ratios. Match their heights side by side. */
+.vd-fertility {
+  container-type: inline-size;
+}
+
+.vd-figures {
+  display: grid;
+  grid-template-columns: 1.49fr 1fr;
+  gap: 18px;
+}
+
+.vd-figures figure {
+  min-width: 0;
+  margin: 0;
+}
+
+.vd-figures img {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: zoom-in;
+}
+
+.vd-figures figcaption {
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.vd-figures figcaption a {
+  white-space: nowrap;
+}
+
+@container (max-width: 900px) {
+  .vd-figures {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vd-big-play,
   .vd-button {

@@ -13,7 +13,7 @@
  * Drawn on a plain 2D canvas, no 3D library: every small square of the surface
  * is drawn from the far side to the near side, so near ones cover far ones.
  * Sums: js/housing-appreciation-model.js. Used by js/housing-appreciation.js:
- *   const s = Dash.housingSurface.create({ card, state, onPick }); s.update(); s.destroy();
+ *   const s = Dash.housingSurface.create({ card, state, view, onPick }); s.update(); s.destroy();
  */
 window.Dash = window.Dash || {};
 
@@ -91,7 +91,7 @@ window.Dash = window.Dash || {};
 
   /* ---------- One landscape ---------- */
 
-  function create({ card, state, onPick }) {
+  function create({ card, state, view, onPick }) {
     const $ = (sel) => card.querySelector(sel);
     const canvas = $("canvas");
     const stage = $(".hs3-stage");
@@ -101,7 +101,11 @@ window.Dash = window.Dash || {};
     const fontOf = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "sans-serif";
     const numberFont = fontOf("--font-axis") || fontOf("--font-heading");
     const bodyFont = fontOf("--font-body");
-    const s = state.surface;
+    const s = view; // the step, the camera and what the height shows
+    // The page can count in today's kroner or in the kroner of each year.
+    const nominal = () => state.basis === "nominal";
+    const units = () => (nominal() ? "nominal kroner" : "kroner of " + D().last);
+    const costs = () => (s.mortgage ? (nominal() ? "taxes and mortgage interest" : "taxes and the mortgage") : "taxes");
 
     let W = 0;
     let H = 0;
@@ -119,7 +123,7 @@ window.Dash = window.Dash || {};
 
     // Every family (year bought) and every year they owned the house.
     function build() {
-      const o = { area: state.area, buyAge: state.buyAge, refinance: state.refinance };
+      const o = { area: state.area, buyAge: state.buyAge, refinance: state.refinance, basis: state.basis };
       const list = [];
       for (let y = FIRST; y <= D().last - MIN_OWNED; y++) {
         const c = M().cohort(y, o);
@@ -364,7 +368,7 @@ window.Dash = window.Dash || {};
         ctx.textAlign = "left";
         ctx.font = "500 12px " + bodyFont;
         ctx.fillStyle = css(p.text);
-        ctx.fillText(s.mode === "share" ? "House gain ÷ income" : "Kroner of " + D().last, Math.max(8, top[0] - 62), Math.max(12, top[1] - 24));
+        ctx.fillText(s.mode === "share" ? "House gain ÷ income" : units().replace(/^./, (c) => c.toUpperCase()), Math.max(8, top[0] - 62), Math.max(12, top[1] - 24));
       }
     }
 
@@ -624,14 +628,13 @@ window.Dash = window.Dash || {};
         const ok = years.filter((b) => g.row(iOf(b), sold - b - MIN_OWNED));
         return ok[Math.floor(ok.length / 2)];
       };
-      const costs = s.mortgage ? "taxes and the mortgage" : "taxes";
       const sum = (v) => (v < 0 ? "a loss of " + pct(-v) : "a gain of " + pct(v));
       stepCache = [
         {
           title: "Every family since " + g.first,
           text:
             "Each thin line is a family that bought a house in one year. Follow the line and they own it for longer. The height is the house's gain after " +
-            costs + ", next to the income they kept after tax. <b class=\"is-up\">Blue</b>: the house gained. <b class=\"is-down\">Red</b>: it lost.",
+            costs() + ", next to the income they kept after tax. <b class=\"is-up\">Blue</b>: the house gained. <b class=\"is-down\">Red</b>: it lost.",
           view: VIEWS.turn,
           mode: "share",
           mark: [],
@@ -669,7 +672,7 @@ window.Dash = window.Dash || {};
         {
           title: "From above: where it paid to own",
           text:
-            "Seen from above it is a map. The house lost after " + costs + " in " + pct(lost / all) + " of all these combinations of buying year and years owned. Among those who stayed 25 years or more: " +
+            "Seen from above it is a map. The house lost after " + costs() + " in " + pct(lost / all) + " of all these combinations of buying year and years owned. Among those who stayed 25 years or more: " +
             pct(lostLate / late) + ".",
           view: VIEWS.top,
           button: "top",
@@ -714,7 +717,7 @@ window.Dash = window.Dash || {};
       $(".hs3-zero").hidden = zero < 12 || zero > 88;
       $(".hs3-lo").textContent = f(s.mode === "share" ? grid.valueLo : Math.round(grid.valueLo / 1e5) * 1e5);
       $(".hs3-hi").textContent = f(s.mode === "share" ? grid.valueHi : Math.round(grid.valueHi / 1e5) * 1e5);
-      $(".hs3-ramp-label").textContent = "House gain after " + (s.mortgage ? "taxes and the mortgage" : "taxes") + (s.mode === "share" ? ", share of income after tax" : ", kroner of " + D().last);
+      $(".hs3-ramp-label").textContent = "House gain after " + costs() + (s.mode === "share" ? ", share of income after tax" + (nominal() ? " (nominal)" : " (after inflation)") : ", " + units());
       $(".hs3-income-key").hidden = s.mode !== "both";
       canvas.setAttribute("aria-label", "3D landscape of the house's gain by year bought and years owned. " + st.title + ". " + $(".hs3-text").textContent);
     }
@@ -786,7 +789,7 @@ window.Dash = window.Dash || {};
       tip.innerHTML =
         "<b>Bought in " + c.buyYear + ", owned " + r.owned + " years</b><span>If they sold in " + r.year + ", at age " + r.age + "</span>" +
         "<dl><dt>Income, after tax</dt><dd>" + kr(r.incomeAfterTax) + "</dd><dt>House gain, after tax</dt><dd>" + kr(r.gainAfterTax) + "</dd>" +
-        (s.mortgage ? "<dt>Mortgage, real cost</dt><dd>" + kr(-r.mortgageCost) + "</dd>" : "") +
+        (s.mortgage ? "<dt>" + (nominal() ? "Mortgage interest" : "Mortgage, real cost") + "</dt><dd>" + kr(-r.mortgageCost) + "</dd>" : "") +
         "<dt>Gain ÷ income</dt><dd class=\"" + (gain < 0 ? "is-down" : "is-up") + "\">" + pct(grid.share(r), 1) + "</dd></dl><span>Click to follow this family below</span>";
       tip.hidden = false;
       const w = tip.offsetWidth;
@@ -948,7 +951,7 @@ window.Dash = window.Dash || {};
     return {
       // The page's area, age or loan changed, or another year was picked.
       update() {
-        const key = [state.area, state.buyAge, state.refinance].join("|");
+        const key = [state.area, state.buyAge, state.refinance, state.basis].join("|");
         if (key !== this.key) {
           this.key = key;
           rebuild();
@@ -971,6 +974,7 @@ window.Dash = window.Dash || {};
       },
       steps,
       grid: () => grid,
+      view: s,
       draw,
       picture,
       legend,
@@ -983,8 +987,8 @@ window.Dash = window.Dash || {};
     '<div class="wt-control"><span class="wt-control-label" id="hs3-' + attr + '-label">' + label + '</span><div class="segmented" role="group" aria-labelledby="hs3-' + attr +
     '-label" data-hs3-' + attr + ">" + options.map(([v, t]) => '<button type="button" data-value="' + v + '" aria-pressed="' + (v === current) + '">' + t + "</button>").join("") + "</div></div>";
 
-  function html({ areaControl, source, state }) {
-    const s = state.surface;
+  function html({ areaControl, source, view }) {
+    const s = view;
     return `
       <div class="card sg-card hs3-card" id="ha-card-surface">
         <div class="card-head"><div class="card-title">

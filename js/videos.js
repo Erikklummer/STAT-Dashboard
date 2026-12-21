@@ -114,6 +114,7 @@ window.Dash = window.Dash || {};
       panelTitle: "EUROPE'S GREAT POWERS",
       max: 150000,
       captions: captionsPowers,
+      figures: fertilityFigures,
       // Erik's own caption (Dec 2026); it replaces the general first line.
       lead:
         "France had a chronically lower fertility rate than the rest of Europe: from the late 1700s, for more than a century, French families had fewer children than families elsewhere in Europe.",
@@ -501,6 +502,40 @@ window.Dash = window.Dash || {};
   let resizeObs = null;
   const $ = (id) => root && root.querySelector("#vd-" + id);
 
+  function fertilityFigures() {
+    const chart = "media/europe-great-powers/france-fertility.jpg";
+    const map = "media/europe-great-powers/fertility-decline-map.jpg";
+    return `
+      <section class="card sg-card vd-fertility" aria-labelledby="vd-fertility-title">
+        <div class="card-title">
+          <h2 id="vd-fertility-title">When did fertility begin to fall in Europe?</h2>
+          <p class="card-sub">The chart tracks births per woman. The map shows when census data first recorded a 10% fall in marital fertility. Darker regions reached that point earlier.</p>
+        </div>
+        <div class="vd-figures">
+          <figure>
+            <a href="${chart}" target="_blank" rel="noopener" tabindex="-1">
+              <img src="${chart}" width="2048" height="1357" loading="lazy"
+                alt="Births per woman fell in France from the mid-1700s while rising in England and Wales until the 1820s. Both reached about three by the early 1920s." />
+            </a>
+            <figcaption class="sg-source">
+              <span>Guillaume Blanc (2022), based on public genealogies.</span>
+              <a href="${chart}" target="_blank" rel="noopener">Open full chart ↗</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <a href="${map}" target="_blank" rel="noopener" tabindex="-1">
+              <img src="${map}" width="892" height="880" loading="lazy"
+                alt="European regions by the first recorded 10% fall in marital fertility. Much of France had reached this threshold by 1830, decades before most of Europe." />
+            </a>
+            <figcaption class="sg-source">
+              <span>Coale and Watkins (1986). Map by Francesca Mauri and Sara Ferrini.</span>
+              <a href="${map}" target="_blank" rel="noopener">Open full map ↗</a>
+            </figcaption>
+          </figure>
+        </div>
+      </section>`;
+  }
+
   function pageHtml() {
     const last = LAST();
     return `
@@ -535,6 +570,7 @@ window.Dash = window.Dash || {};
             put in today's borders (Great Britain + Northern Ireland) with the Irish and Northern Irish census counts. Before 1800 there are numbers only
             for 1600 and every 10 years from 1700; the video moves in straight lines between them. Germany and Ukraine jump in the 1790s, where HYDE and Gapminder disagree.</span></p>
         </section>
+        ${video.figures ? video.figures() : ""}
       </div>`;
   }
 

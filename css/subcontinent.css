@@ -1,0 +1,21 @@
+/*
+ * subcontinent.css — the "Subcontinent immigration" page (js/subcontinent.js).
+ * The page reuses the Dating app inequality layout (css/tinder.css: parts with
+ * a step name, text, numbers and cards) and the Work time controls
+ * (css/worktime.css). Uses only the palette's colour names.
+ */
+
+/* The buttons above a chart (which country, per quarter or year …). */
+.sc-controls {
+  align-items: center;
+}
+
+.sc-controls .segmented {
+  flex-wrap: wrap;
+}
+
+/* Two cards in a part sit under each other, with the part's own gap. */
+.sc-section > .sg-card {
+  display: grid;
+  gap: 14px;
+}

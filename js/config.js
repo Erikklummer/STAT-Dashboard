@@ -323,9 +323,13 @@ Dash.FIRST_YEAR = 1990;
  *                "oil" oil prices and African GDP (js/oil.js),
  *                "bls" the BLS article "50 years of the Employment Cost Index" (js/bls.js),
  *                "tinder" the Tinder Inequality charts of "Tinder Experiments II" (js/tinder.js),
+ *                "subcontinent" immigration from India, Pakistan, Nepal, Bangladesh, Sri Lanka (js/subcontinent.js),
+ *                "us-health" US healthcare next to other rich countries: spending, doctor pay, company profits (js/us-health.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
- *                "housing-appreciation" a house's real gain from buying to pension age vs the family's income (js/housing-appreciation.js),
+ *                "housing-parents" compares the income needed for the same home then and now,
+ *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
+ *                "intl-housing" homes completed and net migration in six countries (js/intl-housing.js),
  *                "overview" a category's start page: small charts of every page
  *                in the category (js/overview.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
@@ -422,7 +426,7 @@ Dash.TOPICS = [
     id: "economy",
     label: "Economy",
     description: "What things cost, what people earn and how economies grow: a quick look at every page",
-    sidebarDescription: "GDP, prices, wages, oil and Spain",
+    sidebarDescription: "GDP, prices, wages, health, oil and Spain",
     icon: "coins",
     group: "Economy",
     view: "overview",
@@ -482,7 +486,7 @@ Dash.TOPICS = [
     id: "housing",
     label: "Housing",
     description: "Explore homes for sale in Denmark and see what your household could afford.",
-    sidebarDescription: "Home prices in Aalborg, Aarhus, Copenhagen, Gentofte, Herlev and Greve on a map",
+    sidebarDescription: "Danish homes for sale and home prices relative to income in six countries",
     icon: "house",
     group: "Economy",
     family: "housing",
@@ -513,19 +517,56 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
+    id: "housing-parents",
+    family: "housing",
+    tab: "Me versus my parents",
+    label: "Housing: Me versus my parents",
+    description: "What would it take to buy your parents’ home today? Compare the price, down payment and income percentile across generations.",
+    icon: "house",
+    group: "Economy",
+    view: "housing-parents",
+    metrics: [],
+  },
+  {
+    id: "housing-times-income",
+    family: "housing",
+    tab: "Housing Times Income",
+    label: "Housing Times Income",
+    description: "How many years of income would buy a home in each country’s three largest cities? Compare prices and incomes from 1950 to today.",
+    icon: "house",
+    group: "Economy",
+    view: "housing",
+    metrics: [],
+  },
+  {
     // Its own page (js/housing-appreciation.js), EXPERIMENTAL (Erik, Dec 2026):
     // a family buys a house at 32 and keeps it until the pension age; how big
-    // is the house's real gain next to everything they earned? Copenhagen
+    // is the house's gain next to everything they earned? Copenhagen
     // suburbs first, City of Copenhagen and all Denmark to compare. Numbers:
     // js/data/housing-appreciation.js; sums: js/housing-appreciation-model.js.
     id: "housing-appreciation",
     label: "Housing appreciation",
     aka: "house price gain equity wealth pension mortgage experimental",
-    description: "Experimental: how much a family's house gained in value from buying to pension age, next to everything they earned, after inflation and the mortgage",
+    description: "Experimental: compare a home's gain in value with the family's income, with or without adjusting for inflation",
     sidebarDescription: "A house's gain vs a working life's income",
     icon: "house",
     group: "Economy",
     view: "housing-appreciation",
+    metrics: [],
+  },
+  {
+    // Its own page (js/intl-housing.js), TEMPORARY ("midlertidig", Erik, Dec
+    // 2026): homes completed each year in Spain, Canada, the UK, Denmark, the
+    // US and Sweden, the financial crisis crash, and net migration on top.
+    // Numbers: js/data/intl-housing.js (tools/build-intl-housing.py).
+    id: "intl-housing",
+    label: "International Housing (midlertidig)",
+    aka: "house building completions construction financial crisis net migration immigration Spain Canada UK Sweden US",
+    description: "Homes completed each year in six Western countries, how the financial crisis crashed house building, and net migration on the same scale",
+    sidebarDescription: "Homes built vs net migration in six countries",
+    icon: "house",
+    group: "Economy",
+    view: "intl-housing",
     metrics: [],
   },
   {
@@ -699,6 +740,44 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
+    // Its own pages (js/us-health.js, Erik, Dec 2026): how the US health
+    // system compares with the EU and other rich countries, and who earns
+    // what in it. Numbers: js/data/us-health.js (OECD, BLS, SEC filings).
+    id: "us-health",
+    label: "US Healthcare",
+    family: "us-health",
+    tab: "Health spending",
+    aka: "health care healthcare spending public private OECD doctors physicians salaries insurers UnitedHealth profit margins PBM",
+    description: "Health spending in the US, the EU and other rich countries: share of GDP, dollars per person, public vs private",
+    sidebarDescription: "Spending, doctor pay and company profits",
+    icon: "health",
+    group: "Economy",
+    view: "us-health",
+    metrics: [],
+  },
+  {
+    id: "us-health-doctors",
+    family: "us-health",
+    tab: "Doctor pay",
+    label: "US Healthcare: doctor pay",
+    description: "What general practitioners and specialists earn in the US, the EU and other rich countries",
+    icon: "health",
+    group: "Economy",
+    view: "us-health",
+    metrics: [],
+  },
+  {
+    id: "us-health-profits",
+    family: "us-health",
+    tab: "Company profits",
+    label: "US Healthcare: company profits",
+    description: "Profit margins of US health insurers, drug middlemen, wholesalers, hospitals and drug makers, next to supermarkets",
+    icon: "health",
+    group: "Economy",
+    view: "us-health",
+    metrics: [],
+  },
+  {
     // Its own page (js/spain.js): a click-through slide show about Spain's
     // economy now and ahead, made from Erik's outline. The slides are in Danish.
     // Listed under Economy (it was under "Countries" until Dec 2026).
@@ -790,6 +869,37 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
+    // Its own page (js/subcontinent.js, Erik, Dec 2026): immigration to
+    // Denmark from India, Pakistan, Nepal, Bangladesh and Sri Lanka since
+    // 2019, why they came, the jobs they hold and what those jobs pay.
+    // Numbers: js/data/subcontinent.js (Statistics Denmark).
+    id: "subcontinent",
+    label: "Subcontinent immigration",
+    family: "subcontinent",
+    tab: "Immigration",
+    aka: "South Asia India Pakistan Nepal Bangladesh Sri Lanka immigrants Denmark students work permits pay",
+    description: "People from India, Pakistan, Nepal, Bangladesh and Sri Lanka moving to Denmark since 2019: why they came, their jobs and pay",
+    sidebarDescription: "India, Pakistan, Nepal, Bangladesh, Sri Lanka in Denmark",
+    icon: "globe",
+    group: "Population",
+    view: "subcontinent",
+    metrics: [],
+  },
+  {
+    // A tab of Subcontinent immigration (Erik, Dec 2026): Wolt's food delivery
+    // couriers, how many there are and how many are foreign. Numbers: js/data/wolt.js.
+    id: "subcontinent-wolt",
+    family: "subcontinent",
+    tab: "Wolt couriers",
+    label: "Subcontinent immigration: Wolt couriers",
+    aka: "Wolt bude kurerer food delivery gig",
+    description: "Wolt's food delivery couriers in Denmark: how many there are, and how many are foreign",
+    icon: "globe",
+    group: "Population",
+    view: "subcontinent",
+    metrics: [],
+  },
+  {
     // The "Videos" section (Erik, Dec 2026): his time-lapse videos, played in
     // the dashboard and saved as video files (js/videos.js). Each video is its
     // own entry. This one: Europe's population with the great powers in colour
@@ -810,9 +920,9 @@ Dash.TOPICS = [
     // Its own page (js/normal.js) instead of the World Bank charts: type in a
     // height and see it on the bell curves of four countries.
     id: "normal",
-    label: "Height and grip strength",
-    aka: "Normal distribution bell curve",
-    description: "How you compare with people in four countries, on bell curves (normal distributions)",
+    label: "Normal distributions",
+    aka: "Height and grip strength IQ bell curve normal distribution sex composition variability",
+    description: "Height, grip strength and IQ on bell curves: how you compare, and the share of men and women at each point of the curve",
     icon: "bell",
     group: "Population",
     view: "normal",

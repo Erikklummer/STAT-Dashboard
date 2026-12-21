@@ -1,6 +1,8 @@
 /*
- * normal.js — the "Normal distribution" topic: how tall are you compared
+ * normal.js — the "Normal distributions" topic: how tall are you compared
  * with men and women in Denmark, the Netherlands, the United States and Japan?
+ * (A second tab does the same for grip strength, and both tabs show the
+ * sex composition along the curve: the share of men and women at each point.)
  *
  * Type in one or more heights. Each one is placed on the bell curves
  * (normal distributions) of the countries you pick, with how far it is from
@@ -135,6 +137,22 @@ window.Dash = window.Dash || {};
   const MEASURES = [
     { key: "height", label: "Height" },
     { key: "grip", label: "Grip strength" },
+    { key: "iq", label: "IQ" },
+  ];
+  // The IQ tab's model and zoom levels (see "The IQ model" further down).
+  const IQ_DEFAULT = { ratio: 1.08, gap: 0 };
+  const IQ_ZOOMS = [
+    { key: "all", label: "Whole curve" },
+    { key: "0.1", label: "10%", t: 0.1 },
+    { key: "0.01", label: "1%", t: 0.01 },
+    { key: "0.001", label: "0.1%", t: 0.001 },
+    { key: "0.0001", label: "0.01%", t: 0.0001 },
+    { key: "0.00001", label: "0.001%", t: 0.00001 },
+    { key: "0.000001", label: "0.0001%", t: 0.000001 },
+  ];
+  const IQ_ENDS = [
+    { key: "top", label: "Top" },
+    { key: "bottom", label: "Bottom" },
   ];
 
   const SEXES = [
@@ -165,6 +183,11 @@ window.Dash = window.Dash || {};
     gripAge: "20–29", // the age group on the grip-strength page
     grip: null, // your own grip in kg (optional)
     home: "DNK", // "Where you'd stand": the country you compare from
+    mixCountry: "DNK", // "Men and women along the curve": the country on the height page
+    iqRatio: 1.08, // IQ tab: men's spread / women's spread
+    iqGap: 0, // ... men's average minus women's
+    iqZoom: "all", // ... "all" or the share at the end to zoom into ("0.00001" = 0.001%)
+    iqEnd: "top", // ... which end
     rankSex: "m", // ... and whether you compare with men or women
     sets: Object.fromEntries(HEIGHT_DATA.map((c) => [c.code, c.sets[0].id])), // or "custom"
     params: Object.fromEntries(HEIGHT_DATA.map((c) => [c.code, freshParams(c, c.sets[0].id)])),
@@ -181,6 +204,11 @@ window.Dash = window.Dash || {};
       state.next = saved.next || state.people.reduce((n, p) => Math.max(n, p.id + 1), 1);
       if (SEX_OPTIONS.some((o) => o.key === saved.sex)) state.sex = saved.sex;
       if (byCode[saved.home]) state.home = saved.home;
+      if (byCode[saved.mixCountry]) state.mixCountry = saved.mixCountry;
+      if (saved.iqRatio >= 1 && saved.iqRatio <= 1.2) state.iqRatio = saved.iqRatio;
+      if (saved.iqGap >= -6 && saved.iqGap <= 6) state.iqGap = saved.iqGap;
+      if (IQ_ZOOMS.some((z) => z.key === saved.iqZoom)) state.iqZoom = saved.iqZoom;
+      if (IQ_ENDS.some((z) => z.key === saved.iqEnd)) state.iqEnd = saved.iqEnd;
       if (MEASURES.some((x) => x.key === saved.measure)) state.measure = saved.measure;
       if (GRIP_DATA.some((g) => g.age === saved.gripAge)) state.gripAge = saved.gripAge;
       if (typeof saved.grip === "number") state.grip = saved.grip;
@@ -276,6 +304,7 @@ window.Dash = window.Dash || {};
         <div class="segmented nd-measure" id="nd-measure" role="group" aria-label="What to measure"></div>
       </div>
       <div class="nd-view" id="nd-grip-view" hidden></div>
+      <div class="nd-view" id="nd-iq-view" hidden></div>
       <div class="nd-view" id="nd-height-view">
       <p class="metric-description">Type in a height and see where it falls on the bell curve of men and women in four countries:
       how far it is from the average, its z-score, and the share of people who are shorter.</p>
@@ -325,6 +354,23 @@ window.Dash = window.Dash || {};
           <div class="setting-group" id="nd-sets"></div>
         </aside>
       </div>
+
+      <section class="card nd-chart nd-mix" aria-labelledby="nd-mix-height-title">
+        <div class="card-head">
+          <div class="card-title">
+            <h2 id="nd-mix-height-title">Sex composition across the height distribution</h2>
+            <p class="card-sub" id="nd-mix-height-sub"></p>
+          </div>
+          <div class="segmented nd-mix-countries" id="nd-mix-country" role="group" aria-label="Country"></div>
+        </div>
+        <p class="chart-legend nd-legend" id="nd-mix-height-legend"></p>
+        <p class="nd-mix-headline" id="nd-mix-height-headline"></p>
+        <div class="nd-chart-wrap" id="nd-mix-height-wrap">
+          <svg id="nd-mix-height-svg" role="img"></svg>
+          <div class="nd-tip" id="nd-mix-height-tip" hidden></div>
+        </div>
+        <p class="setting-hint nd-mix-note" id="nd-mix-height-note"></p>
+      </section>
 
       <section class="card nd-rank" aria-labelledby="nd-rank-title">
         <div class="card-head">
@@ -396,6 +442,22 @@ window.Dash = window.Dash || {};
       $("nd-measure").appendChild(b);
     });
     buildGrip();
+    buildMix("height");
+    buildMix("grip");
+    buildIq();
+
+    // The country on the height page's "sex composition" chart
+    HEIGHT_DATA.forEach((c) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = c.name;
+      b.dataset.key = c.code;
+      b.addEventListener("click", () => {
+        state.mixCountry = c.code;
+        update();
+      });
+      $("nd-mix-country").appendChild(b);
+    });
 
     // Men / Women / Both
     const sexBox = $("nd-sex");
@@ -1010,6 +1072,22 @@ window.Dash = window.Dash || {};
         </aside>
       </div>
 
+      <section class="card nd-chart nd-mix" aria-labelledby="nd-mix-grip-title">
+        <div class="card-head">
+          <div class="card-title">
+            <h2 id="nd-mix-grip-title">Sex composition across the grip strength distribution</h2>
+            <p class="card-sub" id="nd-mix-grip-sub"></p>
+          </div>
+        </div>
+        <p class="chart-legend nd-legend" id="nd-mix-grip-legend"></p>
+        <p class="nd-mix-headline" id="nd-mix-grip-headline"></p>
+        <div class="nd-chart-wrap" id="nd-mix-grip-wrap">
+          <svg id="nd-mix-grip-svg" role="img"></svg>
+          <div class="nd-tip" id="nd-mix-grip-tip" hidden></div>
+        </div>
+        <p class="setting-hint nd-mix-note" id="nd-mix-grip-note"></p>
+      </section>
+
       <section class="nd-result" aria-labelledby="nd-grip-kpi-title">
         <h2 class="setting-label nd-result-title" id="nd-grip-kpi-title"></h2>
         <div class="kpis" id="nd-grip-kpis"></div>
@@ -1244,15 +1322,555 @@ window.Dash = window.Dash || {};
       "</tbody>";
   }
 
+  /*
+   * Sex composition along the distribution (Erik's chart, Dec 2026).
+   * Everyone (equal numbers of men and women) is lined up from the lowest
+   * value to the highest. Left to right is the share of everyone below that
+   * point (the percentile), so each slice of the width is the same number of
+   * people. The height of the two coloured bands is the share of men and of
+   * women among the people right there. In the middle the two are close to
+   * 50/50; at the ends small differences in the average or the spread add up.
+   *
+   * The IQ tab can zoom into one end: "top 0.001%" lines up only the top
+   * 0.001% of everyone, from the top 0.001% to the top 0.000001%. Those tails
+   * are far too small for the rough cdf() above, so this part uses tail
+   * functions that stay accurate (relative error ~1e-7) however far out.
+   */
+  const MIX_P0 = 0.001; // the whole curve runs from the 0.1st to the 99.9th percentile
+  const MIX_P1 = 0.999;
+  const MIX_COLORS = { m: "var(--series-1)", w: "var(--series-2)" };
+  const mixGeo = {};
+
+  // The complementary error function (Numerical Recipes erfcc): relative error
+  // under 1.2e-7 everywhere, so it works deep in the tails.
+  function erfc(x) {
+    const z = Math.abs(x);
+    const t = 1 / (1 + 0.5 * z);
+    const r =
+      t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 +
+      t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const below = (x, n) => 0.5 * erfc((n.mu - x) / (n.sd * Math.SQRT2)); // share of one sex below x
+  const above = (x, n) => 0.5 * erfc((x - n.mu) / (n.sd * Math.SQRT2)); // ... and above x
+  // The share of everyone (half men, half women) below x, and above x.
+  const mixCdf = (x, m, w) => (below(x, m) + below(x, w)) / 2;
+  const mixAbove = (x, m, w) => (above(x, m) + above(x, w)) / 2;
+  // The value where f(x) (rising with x) reaches target.
+  function solve(f, target, m, w) {
+    let lo = Math.min(m.mu - 12 * m.sd, w.mu - 12 * w.sd);
+    let hi = Math.max(m.mu + 12 * m.sd, w.mu + 12 * w.sd);
+    for (let i = 0; i < 90; i++) {
+      const mid = (lo + hi) / 2;
+      if (f(mid) < target) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  // The value with a share p of everyone below it ...
+  const mixQuantile = (p, m, w) => solve((x) => mixCdf(x, m, w), p, m, w);
+  // ... or a share t of everyone above it.
+  const mixTopCut = (t, m, w) => solve((x) => -mixAbove(x, m, w), -t, m, w);
+  // The share of men among the people at exactly x.
+  function menShare(x, m, w) {
+    const fm = pdf(x, m.mu, m.sd);
+    const fw = pdf(x, w.mu, w.sd);
+    return fm + fw > 0 ? fm / (fm + fw) : x > (m.mu + w.mu) / 2 ? 1 : 0;
+  }
+  // The share of men among everyone above x, or below x.
+  const menAbove = (x, m, w) => above(x, m) / (above(x, m) + above(x, w));
+  const menBelow = (x, m, w) => below(x, m) / (below(x, m) + below(x, w));
+
+  // "0.0042%": a small share with two significant digits.
+  function tiny(t) {
+    const v = t * 100;
+    if (v >= 10) return fmt(v, 0) + "%";
+    const d = Math.min(12, Math.max(1, 1 - Math.floor(Math.log10(v))));
+    return v.toFixed(d).replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "") + "%";
+  }
+  // "1 in 24,000"
+  function oneIn(t) {
+    const n = 1 / t;
+    const digits = Math.max(0, Math.floor(Math.log10(n)) - 1);
+    const r = Math.round(n / 10 ** digits) * 10 ** digits;
+    return "1 in " + r.toLocaleString("en-US");
+  }
+  const perWoman = (s) => (s >= 0.5 ? fmt(s / (1 - s), s / (1 - s) < 10 ? 1 : 0) + " men per woman" : fmt((1 - s) / s, (1 - s) / s < 10 ? 1 : 0) + " women per man");
+  // A round step for about `n` ticks across the range.
+  function niceStep(range, n) {
+    const raw = range / n;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const f = raw / mag;
+    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 3.5 ? 2.5 : f < 7.5 ? 5 : 10) * mag;
+  }
+
+  /* ---------- The IQ model (Erik's chart) ---------- */
+
+  // Equal numbers of men and women, average 100, pooled spread (SD) 15, men's
+  // spread 8% larger than women's: the numbers in Erik's picture. The sliders
+  // change the ratio and the gap between the averages.
+  function iqModel() {
+    const r = state.iqRatio;
+    const sw = Math.sqrt(450 / (1 + r * r)); // (σm² + σw²) / 2 = 15²
+    return { m: { mu: 100 + state.iqGap / 2, sd: sw * r }, w: { mu: 100 - state.iqGap / 2, sd: sw } };
+  }
+
+  // What the chart shows on each tab. `side` is how the width is laid out:
+  // "all" = percentile from p0 to p1; "top" = the share above, from t0 down
+  // to t1; "bottom" = the share below, from t1 up to t0.
+  function mixSpec(k) {
+    if (k === "iq") {
+      const { m, w } = iqModel();
+      const z = IQ_ZOOMS.find((x) => x.key === state.iqZoom) || IQ_ZOOMS[0];
+      const base = {
+        m, w, unit: "IQ", step: 15, tickBase: 100, digits: 0, axis: "IQ score",
+        noun: "IQ", top: "smartest", bottom: "lowest-scoring", you: null,
+        who: "Illustrative model",
+      };
+      if (!z.t) return Object.assign(base, { side: "all", p0: mixCdf(55, m, w), p1: mixCdf(145, m, w) });
+      return Object.assign(base, { side: state.iqEnd, t0: z.t, t1: z.t / 1000, step: 0 });
+    }
+    if (k === "grip") {
+      const g = gripGroup();
+      return {
+        m: g.m, w: g.w, unit: "kg", step: 10, digits: 0, axis: "Grip strength (kg)",
+        noun: "grip", top: "strongest", bottom: "weakest", side: "all", p0: MIX_P0, p1: MIX_P1,
+        you: state.grip, youName: "You",
+        who: "Ages " + g.age + ", right hand",
+      };
+    }
+    const code = byCode[state.mixCountry] ? state.mixCountry : "DNK";
+    const c = byCode[code];
+    const p = state.params[code];
+    const person = state.people.find((x) => x.id === state.selected);
+    const set = c.sets.find((s) => s.id === state.sets[code]);
+    return {
+      m: p.m, w: p.w, unit: "cm", step: 10, digits: 0, axis: "Height (cm)",
+      noun: "height", top: "tallest", bottom: "shortest", side: "all", p0: MIX_P0, p1: MIX_P1,
+      you: person ? person.h : null, youName: person ? person.name || "Height" : "",
+      who: c.name + (set ? ", " + set.who.charAt(0).toLowerCase() + set.who.slice(1) : ", your own numbers"),
+    };
+  }
+
+  // Where a value sits across the width (0 = left edge, 1 = right edge), and back.
+  function mixFrac(sp, x) {
+    const { m, w } = sp;
+    if (sp.side === "top") return (sp.t0 - mixAbove(x, m, w)) / (sp.t0 - sp.t1);
+    if (sp.side === "bottom") return (mixCdf(x, m, w) - sp.t1) / (sp.t0 - sp.t1);
+    return (mixCdf(x, m, w) - sp.p0) / (sp.p1 - sp.p0);
+  }
+  function mixValueAt(sp, f) {
+    const { m, w } = sp;
+    if (sp.side === "top") return mixTopCut(sp.t0 - f * (sp.t0 - sp.t1), m, w);
+    if (sp.side === "bottom") return mixQuantile(sp.t1 + f * (sp.t0 - sp.t1), m, w);
+    return mixQuantile(sp.p0 + f * (sp.p1 - sp.p0), m, w);
+  }
+  // The grey label under a value: its percentile, or "top 0.004%" when zoomed in.
+  function mixWhere(sp, x) {
+    const { m, w } = sp;
+    if (sp.side === "top") return "top " + tiny(mixAbove(x, m, w));
+    if (sp.side === "bottom") return "bottom " + tiny(mixCdf(x, m, w));
+    const p = mixCdf(x, m, w);
+    return sp.noun === "IQ" ? fmt(p * 100, 1) + "%" : pct(p);
+  }
+
+  function buildMix(k) {
+    const svg = $("nd-mix-" + k + "-svg");
+    const tip = $("nd-mix-" + k + "-tip");
+    svg.addEventListener("pointermove", (e) => mixHover(k, e));
+    svg.addEventListener("pointerdown", (e) => mixHover(k, e));
+    svg.addEventListener("pointerleave", () => {
+      tip.hidden = true;
+      const line = svg.querySelector(".nd-mix-hover");
+      if (line) line.style.display = "none";
+    });
+    let timer;
+    new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => state.measure === k && root.offsetParent && drawMix(k), 60);
+    }).observe($("nd-mix-" + k + "-wrap"));
+  }
+
+  function renderMix(k) {
+    const sp = mixSpec(k);
+    const { m, w } = sp;
+    const box = (key, label) => '<span><span class="swatch" aria-hidden="true" style="background:' + MIX_COLORS[key] + '"></span>' + label + "</span>";
+    $("nd-mix-" + k + "-legend").innerHTML = box("m", "Men") + box("w", "Women");
+    if (k === "iq") {
+      renderIq(sp);
+      drawMix(k);
+      return;
+    }
+    if (k === "height") {
+      $("nd-mix-country")
+        .querySelectorAll("button")
+        .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === state.mixCountry)));
+    }
+    $("nd-mix-" + k + "-sub").textContent =
+      sp.who + ". Everyone lined up from " + (k === "grip" ? "weakest to strongest" : "shortest to tallest") +
+      ", so each slice of the width is the same number of people.";
+    // The ends: who the top and bottom 1% are.
+    const top = menAbove(mixTopCut(0.01, m, w), m, w);
+    const bottom = 1 - menBelow(mixQuantile(0.01, m, w), m, w);
+    $("nd-mix-" + k + "-headline").innerHTML =
+      "Among the " + sp.top + " 1%, <b>" + pct(top) + " are men</b>. Among the " + sp.bottom + " 1%, <b>" + pct(bottom) + " are women</b>.";
+    $("nd-mix-" + k + "-note").textContent =
+      "Model: equal numbers of men and women, each on a normal curve: men μ " + fmt(m.mu, 1) + " " + sp.unit + ", σ " + fmt(m.sd, 1) +
+      "; women μ " + fmt(w.mu, 1) + " " + sp.unit + ", σ " + fmt(w.sd, 1) + ". The chart runs from the 0.1st to the 99.9th percentile.";
+    drawMix(k);
+  }
+
+  function drawMix(k) {
+    const sp = mixSpec(k);
+    const { m, w } = sp;
+    const wrap = $("nd-mix-" + k + "-wrap");
+    const svg = $("nd-mix-" + k + "-svg");
+    const W = Math.max(280, wrap.clientWidth);
+    const H = chartHeight(W) + 40;
+    const mg = { t: sp.you != null ? 30 : 12, r: 14, b: 74, l: 46 };
+    const iw = W - mg.l - mg.r;
+    const ih = H - mg.t - mg.b;
+    const X = (f) => mg.l + f * iw;
+    const XV = (v) => X(mixFrac(sp, v));
+    const Y = (s) => mg.t + ih * (1 - s);
+    mixGeo[k] = { mg, iw, W };
+    const styles = getComputedStyle(document.documentElement);
+    const bodyFont = styles.getPropertyValue("--font-body").trim() || "sans-serif";
+    const numberFont = styles.getPropertyValue("--font-axis").trim() || styles.getPropertyValue("--font-number").trim() || bodyFont;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("height", H);
+
+    // The boundary between men (below) and women (above), one point per pixel or so.
+    const n = Math.max(200, Math.round(iw));
+    let edge = "";
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      edge += "L" + X(f).toFixed(1) + "," + Y(menShare(mixValueAt(sp, f), m, w)).toFixed(1);
+    }
+    const x0 = X(0);
+    const x1 = X(1);
+    let o = "";
+    o += `<path d="M${x0},${Y(0)}${edge}L${x1},${Y(0)}Z" style="fill:${MIX_COLORS.m}"/>`;
+    o += `<path d="M${x0},${Y(1)}${edge}L${x1},${Y(1)}Z" style="fill:${MIX_COLORS.w}"/>`;
+
+    // Value ticks, placed at their percentile: dotted lines across the bands.
+    const tickY = mg.t + ih + 18;
+    const lo = mixValueAt(sp, 0);
+    const hi = mixValueAt(sp, 1);
+    const step = sp.step || niceStep(hi - lo, Math.max(3, Math.round(iw / 160)));
+    const stepDigits = step % 1 ? 1 : 0;
+    let last = -Infinity;
+    const base = sp.tickBase || 0;
+    for (let v = base + Math.ceil((lo - base) / step - 1e-9) * step; v <= hi; v += step) {
+      const px = XV(v);
+      if (px - last < 64 || px - x0 < 14 || x1 - px < 14) continue;
+      last = px;
+      o += `<line x1="${px}" x2="${px}" y1="${mg.t}" y2="${mg.t + ih + 4}" style="stroke:var(--panel);opacity:.55" stroke-width="1" stroke-dasharray="2 3"/>`;
+      o += `<text x="${px}" y="${tickY}" text-anchor="middle" font-size="13" font-weight="600" style="fill:var(--text);font-family:${numberFont}">${fmt(v, stepDigits)}</text>`;
+      o += `<text x="${px}" y="${tickY + 15}" text-anchor="middle" font-size="11" style="fill:var(--muted);font-family:${numberFont}">${mixWhere(sp, v)}</text>`;
+    }
+    // The two ends, on a lower row.
+    [[x0, lo, "start"], [x1, hi, "end"]].forEach(([px, v, anchor]) => {
+      o += `<line x1="${px}" x2="${px}" y1="${mg.t + ih}" y2="${tickY + 22}" style="stroke:var(--muted)" stroke-width="1" stroke-dasharray="1.5 2.5"/>`;
+      o += `<text x="${px}" y="${tickY + 37}" text-anchor="${anchor}" font-size="13" font-weight="600" style="fill:var(--text);font-family:${numberFont}">${fmt(v, sp.side === "all" ? sp.digits : 1)}</text>`;
+      o += `<text x="${px}" y="${tickY + 52}" text-anchor="${anchor}" font-size="11" style="fill:var(--muted);font-family:${numberFont}">${mixWhere(sp, v).replace(/[<>] /, "")}</text>`;
+    });
+    const grey = sp.side === "top" ? "grey = share of everyone above" : sp.side === "bottom" ? "grey = share of everyone below" : "grey = population percentile";
+    const slice = sp.side === "all" ? "1% of people = 1% of the width" : "each slice of the width is the same number of people";
+    o += `<text x="${(x0 + x1) / 2}" y="${tickY + 46}" text-anchor="middle" font-size="12" style="fill:var(--muted);font-family:${bodyFont}">${sp.axis} · ${grey} · ${slice}</text>`;
+
+    // The share axis on the left, with the 50% line dashed.
+    [0, 0.25, 0.5, 0.75, 1].forEach((s) => {
+      o += `<text x="${mg.l - 8}" y="${Y(s) + 4}" text-anchor="end" font-size="12" style="fill:var(--muted);font-family:${numberFont}">${s * 100}%</text>`;
+    });
+    o += `<line x1="${x0}" x2="${x1}" y1="${Y(0.5)}" y2="${Y(0.5)}" style="stroke:var(--panel)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+    o += `<line x1="${x0}" x2="${x1}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--border-strong)" stroke-width="1"/>`;
+
+    // "Men" and "Women" inside their bands, where each band is thick enough,
+    // kept off the dashed 50% line (men below it, women above it).
+    const label = (f, key) => {
+      const s = menShare(mixValueAt(sp, f), m, w);
+      const band = key === "m" ? s : 1 - s;
+      if (band * ih < 28) return "";
+      const y = key === "m" ? Y(Math.min(s, 0.5) / 2) : Y((1 + Math.max(s, 0.5)) / 2);
+      return `<text x="${X(f)}" y="${y + 6}" text-anchor="middle" font-size="16" font-weight="700" style="fill:var(--panel);font-family:${bodyFont};pointer-events:none">${key === "m" ? "Men" : "Women"}</text>`;
+    };
+    // Each label where its own band is widest, but not at the very edge
+    // and not on the line of the picked height. Ties go to the middle.
+    const youX = sp.you != null ? X(Math.min(Math.max(mixFrac(sp, sp.you), 0), 1)) : -1e9;
+    const best = { m: 0.5, w: 0.5 };
+    const bandMax = { m: -1, w: -1 };
+    [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8, 0.15, 0.85].forEach((f) => {
+      if (Math.abs(X(f) - youX) < 50) return;
+      const s = menShare(mixValueAt(sp, f), m, w);
+      if (s > bandMax.m + 0.02) (bandMax.m = s), (best.m = f);
+      if (1 - s > bandMax.w + 0.02) (bandMax.w = 1 - s), (best.w = f);
+    });
+    o += label(best.m, "m") + label(best.w, "w");
+
+    // The picked height (or your grip).
+    if (sp.you != null) {
+      const px = X(Math.min(Math.max(mixFrac(sp, sp.you), 0), 1));
+      const s = menShare(sp.you, m, w);
+      o += `<line x1="${px}" x2="${px}" y1="${mg.t - 8}" y2="${Y(0)}" style="stroke:var(--text)" stroke-width="1.75"/>`;
+      o += `<circle cx="${px}" cy="${Y(s)}" r="4.5" style="fill:var(--text);stroke:var(--panel)" stroke-width="2"/>`;
+      const text = esc(sp.youName.slice(0, 14)) + " · " + fmt(sp.you, sp.you % 1 ? 1 : 0) + " " + sp.unit + " · " + pct(s) + " men here";
+      o += `<text x="${Math.min(Math.max(px, mg.l + 90), W - 90)}" y="${mg.t - 14}" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--text);stroke:var(--panel);font-family:${bodyFont}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${text}</text>`;
+    }
+    o += `<line class="nd-mix-hover" x1="0" x2="0" y1="${mg.t}" y2="${Y(0)}" style="stroke:var(--text);display:none;pointer-events:none" stroke-width="1"/>`;
+    svg.innerHTML = o;
+    svg.setAttribute(
+      "aria-label",
+      "Share of men and women at each point of the " + sp.noun + " distribution, " + sp.who + ". Among the " + sp.top + " 1%, " +
+        pct(menAbove(mixTopCut(0.01, m, w), m, w)) + " are men.",
+    );
+  }
+
+  function mixHover(k, e) {
+    const geo = mixGeo[k];
+    if (!geo) return;
+    const sp = mixSpec(k);
+    const svg = $("nd-mix-" + k + "-svg");
+    const tip = $("nd-mix-" + k + "-tip");
+    const r = svg.getBoundingClientRect();
+    const sx = (e.clientX - r.left) * (geo.W / r.width);
+    if (sx < geo.mg.l || sx > geo.mg.l + geo.iw) return;
+    const x = mixValueAt(sp, (sx - geo.mg.l) / geo.iw);
+    const s = menShare(x, sp.m, sp.w);
+    const line = svg.querySelector(".nd-mix-hover");
+    line.setAttribute("x1", sx);
+    line.setAttribute("x2", sx);
+    line.style.display = "";
+    const key = (c) => '<span class="swatch" aria-hidden="true" style="background:' + MIX_COLORS[c] + '"></span>';
+    let where;
+    if (sp.side === "all" && sp.noun !== "IQ") where = pct(mixCdf(x, sp.m, sp.w)) + " of everyone are below";
+    else {
+      const up = mixAbove(x, sp.m, sp.w);
+      const down = mixCdf(x, sp.m, sp.w);
+      where = up < down ? oneIn(up) + " score higher (top " + tiny(up) + ")" : oneIn(down) + " score lower (bottom " + tiny(down) + ")";
+    }
+    tip.innerHTML =
+      '<p class="nd-tip-title">' + (sp.unit === "IQ" ? "IQ " + fmt(x) : fmt(x) + " " + sp.unit) + "</p><ul>" +
+      "<li>" + key("m") + "<span>Men</span><b>" + pct(s) + "</b></li>" +
+      "<li>" + key("w") + "<span>Women</span><b>" + pct(1 - s) + "</b></li>" +
+      '</ul><p class="nd-tip-note">of the people at this ' + sp.noun + " · " + where + "</p>";
+    tip.hidden = false;
+    const px = (sx / geo.W) * r.width;
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, px + 14 + tw > r.width ? px - 14 - tw : px + 14) + "px";
+    tip.style.top = Math.max(0, e.clientY - r.top - tip.offsetHeight - 12) + "px";
+  }
+
+  /* ---------- The IQ tab ---------- */
+
+  function buildIq() {
+    const box = $("nd-iq-view");
+    box.innerHTML = `
+      <p class="metric-description">The same average for men and women, but a slightly wider spread for men. In the middle the
+      two are almost 50/50; at both ends men become the majority, and the further out you go, the bigger it gets. Zoom in to see
+      who is at the very top (or bottom).</p>
+
+      <div class="nd-grid nd-grip-grid">
+        <section class="card nd-chart nd-mix" aria-labelledby="nd-mix-iq-title">
+          <div class="card-head">
+            <div class="card-title">
+              <h2 id="nd-mix-iq-title">Sex composition across the IQ distribution</h2>
+              <p class="card-sub" id="nd-mix-iq-sub"></p>
+            </div>
+          </div>
+          <p class="chart-legend nd-legend" id="nd-mix-iq-legend"></p>
+          <p class="nd-mix-headline" id="nd-mix-iq-headline"></p>
+          <div class="nd-chart-wrap" id="nd-mix-iq-wrap">
+            <svg id="nd-mix-iq-svg" role="img"></svg>
+            <div class="nd-tip" id="nd-mix-iq-tip" hidden></div>
+          </div>
+          <p class="setting-hint nd-mix-note" id="nd-mix-iq-note"></p>
+        </section>
+
+        <aside class="card settings nd-settings" aria-labelledby="nd-iq-settings-title">
+          <h2 id="nd-iq-settings-title">Settings</h2>
+          <div class="setting-group">
+            <span class="setting-label" id="nd-iq-zoom-label">Zoom into the</span>
+            <div class="segmented nd-iq-seg" id="nd-iq-end" role="group" aria-label="Which end"></div>
+            <div class="segmented nd-iq-zooms" id="nd-iq-zoom" role="group" aria-labelledby="nd-iq-zoom-label"></div>
+          </div>
+          <div class="setting-group">
+            <label class="setting-label" for="nd-iq-ratio">Men's spread vs women's</label>
+            <div class="nd-iq-range"><input type="range" id="nd-iq-ratio" min="1" max="1.2" step="0.01" /><output id="nd-iq-ratio-out"></output></div>
+          </div>
+          <div class="setting-group">
+            <label class="setting-label" for="nd-iq-gap">Men's average minus women's</label>
+            <div class="nd-iq-range"><input type="range" id="nd-iq-gap" min="-6" max="6" step="0.5" /><output id="nd-iq-gap-out"></output></div>
+          </div>
+          <button type="button" class="nd-clear nd-iq-reset" id="nd-iq-reset">Back to the chart's model</button>
+          <p class="setting-hint">The model in the picture: average 100 for both, spread (SD) 15 overall, men's spread 8% wider.</p>
+        </aside>
+      </div>
+
+      <section class="card nd-table-card" aria-labelledby="nd-iq-table-title">
+        <div class="card-title">
+          <h2 id="nd-iq-table-title">Share of men at each end</h2>
+          <p class="card-sub">With the model above. Click a row to zoom into that slice.</p>
+        </div>
+        <div class="nd-table-wrap"><table class="nd-table nd-grip-table nd-iq-table" id="nd-iq-table"></table></div>
+      </section>
+
+      <section class="card nd-explain" aria-labelledby="nd-iq-evidence-title">
+        <h2 id="nd-iq-evidence-title">What the evidence says</h2>
+        <p><b>Wider spread for men is well documented.</b> The Scottish Mental Survey of 1932 tested almost every 11-year-old in
+        Scotland (over 80,000 children). Boys and girls had the same average, but boys were more spread out, and boys were
+        over-represented at both the low and the high extreme.</p>
+        <p><b>The top can be very lopsided, and it can change.</b> Among 12–13-year-olds scoring 700+ on the SAT math test (about the top
+        0.01% for their age), there were about 13 boys per girl in the early 1980s. That fell during the 1980s and has stayed at about
+        4 to 1 since 1995, which is too fast to be only biology. On verbal tests girls slightly outnumber boys at the top.</p>
+        <p><b>Who plays matters as much as how good they are.</b> In German chess (about 16 men for every woman), the gap between the
+        top 100 men and the top 100 women is 96% what you would expect from the number of players alone. In Scrabble, roughly half of
+        the players at the US national championship were women, but 86% of the top division was male; a study found the gap was fully
+        explained by how much the players practised.</p>
+        <p><b>Far out, the model is a guess.</b> IQ tests aren't normed beyond about 4 SD (IQ 40–160), so numbers for the top 0.001% come
+        from the bell curve, not from people who were measured. A small change in the spread changes the far tail a lot: try the slider.</p>
+        <ul class="nd-sources">
+          <li><span class="swatch" aria-hidden="true" style="background:var(--muted)"></span><span><b>Source:</b>
+          <a href="https://eprints.gla.ac.uk/35350" target="_blank" rel="noopener">Illustrative model; wider male spread as in Deary et al., Intelligence 2003 (Scottish Mental Survey 1932)</a>.</span></li>
+          <li><span class="swatch" aria-hidden="true" style="background:var(--muted)"></span><span><b>SAT math at 12–13:</b>
+          <a href="https://today.duke.edu/2010/07/TIPability.html" target="_blank" rel="noopener">Wai, Cacchio, Putallaz & Makel, Intelligence 2010 (Duke TIP)</a>.</span></li>
+          <li><span class="swatch" aria-hidden="true" style="background:var(--muted)"></span><span><b>Chess:</b>
+          <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2679077/" target="_blank" rel="noopener">Bilalić, Smallbone, McLeod & Gobet, Proceedings of the Royal Society B 2009</a>.</span></li>
+          <li><span class="swatch" aria-hidden="true" style="background:var(--muted)"></span><span><b>Scrabble:</b>
+          <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6647249/" target="_blank" rel="noopener">Moxley, Ericsson & Tuffiash, Psychological Research 2017</a>.</span></li>
+        </ul>
+      </section>`;
+
+    IQ_ENDS.forEach((o) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = o.label;
+      b.dataset.key = o.key;
+      b.addEventListener("click", () => {
+        state.iqEnd = o.key;
+        if (state.iqZoom === "all") state.iqZoom = "0.00001";
+        update();
+      });
+      $("nd-iq-end").appendChild(b);
+    });
+    IQ_ZOOMS.forEach((o) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "nd-iq-zoom";
+      b.textContent = o.label;
+      b.dataset.key = o.key;
+      b.addEventListener("click", () => {
+        state.iqZoom = o.key;
+        update();
+      });
+      $("nd-iq-zoom").appendChild(b);
+    });
+    const ratio = $("nd-iq-ratio");
+    const gap = $("nd-iq-gap");
+    ratio.addEventListener("input", () => {
+      state.iqRatio = Number(ratio.value);
+      update();
+    });
+    gap.addEventListener("input", () => {
+      state.iqGap = Number(gap.value);
+      update();
+    });
+    $("nd-iq-reset").addEventListener("click", () => {
+      state.iqRatio = IQ_DEFAULT.ratio;
+      state.iqGap = IQ_DEFAULT.gap;
+      update();
+    });
+    const pick = (e) => {
+      const row = e.target.closest("[data-zoom]");
+      if (!row) return;
+      const cell = e.target.closest("[data-end]");
+      state.iqZoom = row.dataset.zoom;
+      if (cell) state.iqEnd = cell.dataset.end;
+      update();
+    };
+    $("nd-iq-table").addEventListener("click", pick);
+    $("nd-iq-table").addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      pick(e);
+    });
+    buildMix("iq");
+  }
+
+  function renderIq(sp) {
+    const { m, w } = sp;
+    const z = IQ_ZOOMS.find((x) => x.key === state.iqZoom) || IQ_ZOOMS[0];
+    $("nd-iq-end")
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(z.t ? b.dataset.key === state.iqEnd : false)));
+    $("nd-iq-zoom")
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === z.key)));
+    $("nd-iq-ratio").value = state.iqRatio;
+    $("nd-iq-gap").value = state.iqGap;
+    $("nd-iq-ratio-out").textContent = "+" + fmt((state.iqRatio - 1) * 100, 0) + "%";
+    $("nd-iq-gap-out").textContent = signed(state.iqGap, state.iqGap % 1 ? 1 : 0);
+    $("nd-iq-reset").hidden = state.iqRatio === IQ_DEFAULT.ratio && state.iqGap === IQ_DEFAULT.gap;
+
+    const end = state.iqEnd === "bottom" ? "bottom" : "top";
+    if (!z.t) {
+      $("nd-mix-iq-sub").textContent = "Horizontal position = population percentile, so each slice is proportional to headcount (IQ 55–145).";
+      const top = menAbove(mixTopCut(0.01, m, w), m, w);
+      const bottom = menBelow(mixQuantile(0.01, m, w), m, w);
+      $("nd-mix-iq-headline").innerHTML =
+        "Among the top 1%, <b>" + pct(top) + " are men</b>. Among the bottom 1%, <b>" + pct(bottom) + " are men</b>. In the middle it's close to 50/50.";
+    } else {
+      const cut = end === "top" ? mixTopCut(z.t, m, w) : mixQuantile(z.t, m, w);
+      const s = end === "top" ? menAbove(cut, m, w) : menBelow(cut, m, w);
+      $("nd-mix-iq-sub").textContent =
+        "Zoomed into the " + end + " " + tiny(z.t) + " (" + oneIn(z.t) + " people, IQ " + (end === "top" ? "above " : "below ") + fmt(cut, 0) +
+        "), lined up so each slice of the width is the same number of people.";
+      $("nd-mix-iq-headline").innerHTML =
+        "Among the " + end + " " + tiny(z.t) + ", <b>" + pct(s) + " are men</b>: " + perWoman(s) + ".";
+    }
+    $("nd-mix-iq-note").textContent =
+      "Illustrative model: equal numbers of men and women, men μ " + fmt(m.mu, 1) + ", σ " + fmt(m.sd, 1) + "; women μ " + fmt(w.mu, 1) +
+      ", σ " + fmt(w.sd, 1) + " (pooled SD 15). " + (z.t ? "The chart runs from the " + end + " " + tiny(z.t) + " to the " + end + " " + tiny(z.t / 1000) + "." : "");
+
+    // The table: share of men in each slice at both ends.
+    const rows = IQ_ZOOMS.filter((x) => x.t);
+    $("nd-iq-table").innerHTML =
+      '<thead><tr><th scope="col">Slice</th><th scope="col" class="num">Top: IQ above</th><th scope="col" class="num">Men</th>' +
+      '<th scope="col" class="num">Men per woman</th><th scope="col" class="num">Bottom: IQ below</th><th scope="col" class="num">Men</th>' +
+      '<th scope="col" class="num">Men per woman</th></tr></thead><tbody>' +
+      rows
+        .map((x) => {
+          const top = mixTopCut(x.t, m, w);
+          const bot = mixQuantile(x.t, m, w);
+          const st = menAbove(top, m, w);
+          const sb = menBelow(bot, m, w);
+          const ratioTxt = (s) => fmt(s / (1 - s), 2);
+          const zoomable = IQ_ZOOMS.some((y) => y.key === x.key);
+          const sel = zoomable && x.key === z.key;
+          return (
+            '<tr class="nd-grip-row' + (sel ? " is-selected" : "") + '"' + (zoomable ? ' data-zoom="' + x.key + '" tabindex="0"' : "") + ">" +
+            '<th scope="row">' + x.label + " <span class=\"nd-iq-onein\">" + oneIn(x.t) + "</span></th>" +
+            '<td class="num" data-end="top">' + fmt(top, 0) + '</td><td class="num" data-end="top"><b>' + pct(st) + "</b></td>" +
+            '<td class="num" data-end="top">' + ratioTxt(st) + "</td>" +
+            '<td class="num" data-end="bottom">' + fmt(bot, 0) + '</td><td class="num" data-end="bottom"><b>' + pct(sb) + "</b></td>" +
+            '<td class="num" data-end="bottom">' + ratioTxt(sb) + "</td></tr>"
+          );
+        })
+        .join("") +
+      "</tbody>";
+  }
+
   function update(opts) {
     if (!root) return;
     const isGrip = state.measure === "grip";
     $("nd-measure")
       .querySelectorAll("button")
       .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === state.measure)));
-    $("nd-height-view").hidden = isGrip;
+    $("nd-height-view").hidden = state.measure !== "height";
     $("nd-grip-view").hidden = !isGrip;
+    $("nd-iq-view").hidden = state.measure !== "iq";
     if (isGrip) renderGrip();
+    renderMix(state.measure);
     renderControls(opts);
     renderChips();
     renderLegend();
