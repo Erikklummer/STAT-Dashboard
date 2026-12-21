@@ -328,6 +328,8 @@ window.Dash = window.Dash || {};
     const badge =
       c.accuracy === "exact"
         ? '<span class="sg-badge is-exact" title="Copied from the source\'s own numbers">Exact numbers</span>'
+        : c.accuracy === "calc"
+          ? '<span class="sg-badge is-read" title="Worked out here from the other charts\' numbers">Calculated here</span>'
         : c.accuracy === "mixed"
           ? '<span class="sg-badge is-read" title="Some numbers exact, some read off the picture">Partly read off the chart</span>'
           : '<span class="sg-badge is-read" title="The source only published a picture; these numbers were read off it">Read off the chart</span>';
@@ -868,6 +870,314 @@ window.Dash = window.Dash || {};
     },
   };
 
+  /* ---------- The curves added from singularity-index.org's picture (Dec 2026) ---------- */
+
+  // One curve over time, shaded underneath, with its newest value at the end.
+  function areaChart(ctx, c, p, animate, o) {
+    const set = line(o.label, o.rows, p[o.color], {
+      borderWidth: o.width || 2,
+      fill: { target: "origin", above: alpha(p[o.color], 0.09) },
+    });
+    return newChart(ctx, {
+      type: "line",
+      data: { datasets: [set] },
+      options: timeOptions({
+        animate,
+        xMin: o.xMin,
+        xMax: o.xMax,
+        xStep: o.xStep,
+        yMin: 0,
+        yMax: o.yMax,
+        yFormat: o.yFormat,
+        tipFormat: o.tipFormat,
+        title: o.title,
+        endFormat: o.endFormat,
+        padRight: o.padRight != null ? o.padRight : 62,
+        marks: o.marks || [{ x: CHATGPT, label: "ChatGPT\nlaunches", side: "left" }],
+      }),
+    });
+  }
+
+  const sumRows = (table) => {
+    const lists = Object.values(table);
+    return lists[0].map((r, i) => [r[0], Math.round(lists.reduce((a, l) => a + l[i][1], 0) * 10) / 10]);
+  };
+
+  Object.assign(CHARTS, {
+    github: {
+      title: "Public code uploads to GitHub jumped in 2026",
+      sub: "Pushes (batches of saved code changes sent to GitHub) to public projects worldwide, each quarter.",
+      accuracy: "exact",
+      sources: [{ text: "GitHub Innovation Graph, git pushes", url: "https://innovationgraph.github.com/global-metrics/git-pushes" }],
+      period: "Q1 2020 to Q2 2026 (quarters)",
+      note: "All economies added up. GitHub leaves out economies with fewer than 100 active developers. A push can be made by a person or by a coding agent.",
+      make: (ctx, c, p, animate) =>
+        areaChart(ctx, c, p, animate, {
+          label: "Pushes", rows: D().github, color: "green", xMin: 2020, xMax: 2026.3, title: quarterName,
+          yFormat: (v) => num(v) + "M", tipFormat: (v) => num(v, 1) + " million", endFormat: (v) => num(v) + "M",
+        }),
+    },
+
+    cve: {
+      title: "Security holes reported: three times more in a year",
+      sub: "CVE records published each quarter. A CVE is the public ID given to one known security weakness in software.",
+      accuracy: "exact",
+      sources: [{ text: "CVE Program, published CVE records by quarter", url: "https://www.cve.org/About/Metrics" }],
+      period: "Q1 2005 to Q3 2026 (quarters)",
+      note: "Official totals. Part of the long rise is that many more organisations may now publish records, so compare the last year or two rather than 2005 with today.",
+      make: (ctx, c, p, animate) =>
+        areaChart(ctx, c, p, animate, {
+          label: "CVE records", rows: D().cve, color: "red", xMin: 2005, xMax: 2026.6, xStep: 5, title: quarterName,
+          endFormat: (v) => num(v),
+        }),
+    },
+
+    chips: {
+      title: "World chip sales have more than doubled in a year",
+      sub: "What chip makers billed worldwide each quarter, in US dollars.",
+      accuracy: "exact",
+      sources: [{ text: "WSTS, Historical Billings Report (October 2026)", url: "https://www.wsts.org/67/Historical-Billings-Report" }],
+      period: "Q1 1986 to Q3 2026 (quarters)",
+      note: "Not adjusted for inflation. Sales rise with both more chips and higher prices.",
+      make: (ctx, c, p, animate) =>
+        areaChart(ctx, c, p, animate, {
+          label: "Chip sales", rows: D().chips, color: "purple", xMin: 1986, xMax: 2026.6, xStep: 5, title: quarterName,
+          yFormat: (v) => "$" + num(v) + "bn", endFormat: (v) => "$" + num(v) + "bn", padRight: 66,
+        }),
+    },
+
+    capex: {
+      title: "Four tech giants now spend $200 billion a quarter",
+      sub: "Cash spent on property and equipment (mostly data centres) by Amazon, Alphabet (Google), Microsoft and Meta, each quarter.",
+      accuracy: "exact",
+      sources: [{ text: "The companies' filings with the US SEC", url: "https://www.sec.gov/search-filings" }],
+      period: "Q1 2018 to Q3 2026 (calendar quarters)",
+      note: "Not only AI: Amazon's figure includes warehouses. Some leased equipment is not counted. Not adjusted for inflation.",
+      legend: true,
+      make(ctx, c, p, animate) {
+        const d = D().capex;
+        const names = { amzn: ["Amazon", p.orange], msft: ["Microsoft", p.blue], googl: ["Alphabet", p.green], meta: ["Meta", p.purple] };
+        const sets = Object.keys(names).map((k) => ({
+          label: names[k][0], data: pts(d[k]), backgroundColor: names[k][1], borderColor: names[k][1], borderWidth: 0,
+          stack: "c", barPercentage: 1, categoryPercentage: 0.85,
+        }));
+        $(c.id + "-legend").innerHTML = legendHtml(sets.map((x) => ({ label: x.label, color: x.borderColor, box: true })));
+        const o = timeOptions({
+          animate, xMin: 2017.875, xMax: 2026.625, yMin: 0, padRight: 12, title: quarterName,
+          yFormat: (v) => "$" + num(v) + "bn", tipFormat: (v) => "$" + num(v, 1) + "bn",
+          afterBody: (items) => "Together: $" + num(items.reduce((a, it) => a + it.raw.y, 0), 1) + "bn",
+        });
+        o.scales.x.stacked = true;
+        o.scales.x.offset = false;
+        o.scales.y.stacked = true;
+        return newChart(ctx, { type: "bar", data: { datasets: sets }, options: o });
+      },
+    },
+
+    rd: {
+      title: "US companies' research spending keeps climbing",
+      sub: "US private investment in research and development, at a yearly rate.",
+      accuracy: "exact",
+      sources: [{ text: "US Bureau of Economic Analysis, via FRED (series Y006RC1Q027SBEA)", url: "https://fred.stlouisfed.org/series/Y006RC1Q027SBEA" }],
+      period: "Q1 1990 to Q3 2026 (quarters)",
+      note: "Not adjusted for inflation, and it covers all research, not only AI. It was rising long before ChatGPT, so it says less about AI than the other curves.",
+      make: (ctx, c, p, animate) =>
+        areaChart(ctx, c, p, animate, {
+          label: "Private R&D", rows: D().rd, color: "teal", xMin: 1990, xMax: 2026.6, xStep: 5, title: quarterName,
+          yFormat: (v) => "$" + num(v) + "bn", endFormat: (v) => "$" + num(v) + "bn", padRight: 66,
+        }),
+    },
+
+    tokens: {
+      title: "AI use on OpenRouter passed 1,000 trillion tokens a month",
+      sub: "Tokens (pieces of text) processed each month by the 50 most used models of each day on OpenRouter, a service that sends requests to many AI models.",
+      accuracy: "exact",
+      sources: [{ text: "OpenRouter rankings, daily figures collected by Interconnects", url: "https://dashboard.interconnects.ai/" }],
+      period: "Jan 2025 to Nov 2026 (months)",
+      note: "One service, not all AI use, and models outside the daily top 50 are not counted. June and July 2025 are each missing one day.",
+      make: (ctx, c, p, animate) =>
+        areaChart(ctx, c, p, animate, {
+          label: "Tokens", rows: D().tokens, color: "blue", xMin: 2025, xMax: 2026.9, xStep: 1, marks: [],
+          yFormat: (v) => num(v) + "T", tipFormat: (v) => num(v, 1) + " trillion", endFormat: (v) => num(v) + "T",
+        }),
+    },
+
+    wiki: {
+      title: "People are reading Wikipedia less",
+      sub: "Page views by people on all language editions of Wikipedia, each month.",
+      accuracy: "exact",
+      sources: [{ text: "Wikimedia pageviews API", url: "https://stats.wikimedia.org/" }],
+      period: "Jan 2016 to Nov 2026 (months)",
+      note: "AI answers are one likely reason, but not the only one, and Wikimedia has also changed how it spots automated visitors.",
+      make: (ctx, c, p, animate) =>
+        areaChart(ctx, c, p, animate, {
+          label: "Views", rows: D().wiki, color: "rust", xMin: 2016, xMax: 2026.9, xStep: 2,
+          yFormat: (v) => num(v) + "bn", tipFormat: (v) => num(v, 2) + " billion", endFormat: (v) => num(v, 1) + "bn",
+        }),
+    },
+
+    jobs: {
+      title: "Customer service jobs are shrinking for the youngest",
+      sub: "People employed as customer service representatives at US firms using ADP payroll, by age. November 2022 (ChatGPT) = 100.",
+      accuracy: "exact",
+      sources: [{ text: "Stanford Digital Economy Lab, Canaries Dashboard (with ADP)", url: "https://digitaleconomy.stanford.edu/project/indicators/canaries-dashboard/" }],
+      period: "Dec 2021 to Nov 2026 (months)",
+      note: "A sample of employers, not all US jobs. The timing fits AI, but this chart alone doesn't prove AI is the cause.",
+      legend: true,
+      make(ctx, c, p, animate) {
+        const d = D().jobs;
+        const sets = [
+          line("Age 22–25", d.a22, p.red, { borderWidth: 2.75 }),
+          line("Age 26–30", d.a26, p.orange),
+          line("Age 41–49", d.a41, p.blue),
+          line("Age 50 and over", d.a50, p.grey),
+        ];
+        legend(c, sets);
+        return newChart(ctx, {
+          type: "line",
+          data: { datasets: sets },
+          options: timeOptions({
+            animate, xMin: 2021.9, xMax: 2026.9, yMin: 75, yMax: 120, yStep: 5, padRight: 40,
+            tipFormat: (v) => num(v, 1), endFormat: (v) => num(v),
+            marks: [{ x: CHATGPT, label: "ChatGPT\nlaunches" }, { y: 100 }],
+          }),
+        });
+      },
+    },
+
+    prose: {
+      title: "More people sue in US federal court without a lawyer",
+      sub: "Share of new federal civil cases where the person suing represents themselves (prisoner cases left out).",
+      accuracy: "exact",
+      sources: [
+        { text: "Federal Judicial Center data, monthly share computed by singularity-index.org", url: "https://singularity-index.org/" },
+        { text: "Shah & Levy (Mar 2026), yearly figures from the courts' Table C-13", url: "https://avshah1.github.io/assets/pdf/papers/pro-se/Pro_Se_Automation.pdf" },
+      ],
+      period: "Jan 2005 to Sep 2026 (months)",
+      note: "The two count slightly differently but show the same jump. The share was creeping up before ChatGPT, and the researchers don't claim to have proved AI caused the jump.",
+      legend: true,
+      make(ctx, c, p, animate) {
+        const sets = [
+          line("Each month", D().prose, p.blue, { borderWidth: 1.5 }),
+          line("Courts' yearly figure (fiscal 2022–2025)", D().proseOfficial, p.orange, { pointRadius: 4, borderWidth: 2.5, sgNoEnd: true }),
+        ];
+        legend(c, sets);
+        return newChart(ctx, {
+          type: "line",
+          data: { datasets: sets },
+          options: timeOptions({
+            animate, xMin: 2005, xMax: 2026.8, xStep: 5, yMin: 0, mode: "nearest",
+            yFormat: (v) => num(v) + "%", tipFormat: (v) => pct(v, 1), endFormat: (v) => pct(v, 1),
+            marks: [{ x: CHATGPT, label: "ChatGPT\nlaunches", side: "left" }],
+          }),
+        });
+      },
+    },
+  });
+
+  /* ---------- The index: all the curves in one line ---------- */
+
+  // The curves that go into the index. quarterly: one number per quarter.
+  // falls: going down is the change being measured, so it is turned upside down.
+  const INDEX_PARTS = [
+    { name: "Security holes (CVE)", rows: () => D().cve, quarterly: true },
+    { name: "GitHub pushes", rows: () => D().github, quarterly: true },
+    { name: "Chip sales", rows: () => D().chips, quarterly: true },
+    { name: "Tech giants' capital spending", rows: () => sumRows(D().capex), quarterly: true },
+    { name: "US private R&D", rows: () => D().rd, quarterly: true },
+    { name: "AI-written articles", rows: () => D().graphite.ai, quarterly: true },
+    { name: "OpenRouter tokens", rows: () => D().tokens },
+    { name: "New Steam games", rows: () => D().steamAll },
+    { name: "Self-represented court cases", rows: () => D().prose },
+    { name: "Young customer service jobs (fall)", rows: () => D().jobs.a22, falls: true },
+    { name: "Wikipedia views (fall)", rows: () => D().wiki, falls: true },
+  ];
+
+  // Months are counted as whole numbers (year × 12 + month) while calculating.
+  // Method, after singularity-index.org's: from 2019, smooth each curve twice
+  // (3-month half-life), stretch it to 0–1, average the month-to-month changes
+  // of the curves there are, add them up, smooth lightly, stretch to 0–100.
+  let indexCache = null;
+  function indexData() {
+    if (indexCache) return indexCache;
+    const START = 2019 * 12;
+    const ema = (values, halfLife) => {
+      let v = null;
+      return values.map(([m, x], i) => {
+        const gap = i ? m - values[i - 1][0] : 0;
+        v = v == null ? x : v + (1 - Math.pow(2, -gap / halfLife)) * (x - v);
+        return [m, v];
+      });
+    };
+    const stretch = (values, top) => {
+      const ys = values.map((r) => r[1]);
+      const lo = Math.min(...ys);
+      const hi = Math.max(...ys);
+      return values.map(([m, x]) => [m, ((x - lo) / (hi - lo)) * top]);
+    };
+    const parts = INDEX_PARTS.map((part) => {
+      let months = [];
+      part.rows().forEach(([x, y]) => {
+        if (y == null) return;
+        const m = Math.round(x * 12);
+        // A quarter's number counts once the quarter is over: its last month and the two after.
+        if (part.quarterly) [2, 3, 4].forEach((k) => months.push([m + k, y]));
+        else months.push([m, y]);
+      });
+      const lastData = Math.max(...INDEX_PARTS.filter((q) => !q.quarterly).map((q) => Math.round(last(q.rows())[0] * 12)));
+      months = months.filter((r) => r[0] >= START && r[0] <= lastData);
+      if (part.falls) months = months.map(([m, y]) => [m, -y]);
+      return { name: part.name, values: stretch(ema(ema(months, 3), 3), 1) };
+    });
+    const end = Math.max(...parts.map((q) => q.values[q.values.length - 1][0]));
+    const maps = parts.map((q) => new Map(q.values));
+    let total = 0;
+    const sum = [[START, 0]];
+    for (let m = START + 1; m <= end; m++) {
+      const changes = maps.filter((mp) => mp.has(m) && mp.has(m - 1)).map((mp) => mp.get(m) - mp.get(m - 1));
+      if (changes.length) total += changes.reduce((a, b) => a + b, 0) / changes.length;
+      sum.push([m, total]);
+    }
+    const rows = (values) => values.map(([m, v]) => [m / 12, Math.round(v * 10) / 10]);
+    indexCache = {
+      index: rows(stretch(ema(sum, 1.5), 100)),
+      parts: parts.map((q) => ({ name: q.name, rows: rows(q.values.map(([m, v]) => [m, v * 100])) })),
+    };
+    return indexCache;
+  }
+
+  CHARTS.index = {
+    title: "The Singularity index",
+    sub: "The thick line combines " + INDEX_PARTS.length + " of the curves on these pages into one. Each grey line is one of them: 0 is its lowest point since 2019 and 100 its highest. Hover a grey line to see its name.",
+    accuracy: "calc",
+    sources: [{ text: "Worked out from the charts on these pages; method after singularity-index.org", url: "https://singularity-index.org/" }],
+    period: "Jan 2019 to Nov 2026 (months)",
+    note: "Read it with care: the curves were picked because they moved a lot, and stretching each to 0–100 makes lines that are at a record end at the top. It shows when they moved, not how close a singularity is. In it: " + INDEX_PARTS.map((q) => q.name).join(", ") + ".",
+    legend: true,
+    height: 380,
+    wide: true,
+    make(ctx, c, p, animate) {
+      const d = indexData();
+      const grey = alpha(p.textSecondary, 0.35);
+      const sets = [line("Index (all combined)", d.index, p.text, { borderWidth: 3.5, order: 0, sgNoEnd: false })].concat(
+        d.parts.map((q) => line(q.name, q.rows, grey, { borderWidth: 1.25, order: 1, sgNoEnd: true }))
+      );
+      $(c.id + "-legend").innerHTML = legendHtml([
+        { label: "Index (all combined)", color: p.text },
+        { label: "Each curve", color: grey },
+      ]);
+      return newChart(ctx, {
+        type: "line",
+        data: { datasets: sets },
+        options: timeOptions({
+          animate, xMin: 2019, xMax: 2026.9, yMin: 0, yMax: 100, yStep: 25, mode: "nearest",
+          tipFormat: (v) => num(v), endFormat: (v) => num(v), padRight: 36,
+          marks: [{ x: CHATGPT, label: "ChatGPT launches" }],
+        }),
+      });
+    },
+  };
+
   const wrap = (lines) => lines;
 
   function legend(c, sets) {
@@ -878,17 +1188,21 @@ window.Dash = window.Dash || {};
   /* ---------- The pages ---------- */
 
   const PAGES = {
-    "singularity-web": ["pew", "graphite", "bots"],
-    "singularity-games": ["steam", "steamAi", "ios"],
+    "singularity-web": ["pew", "graphite", "bots", "wiki"],
+    "singularity-games": ["github", "steam", "steamAi", "ios"],
     "singularity-math": ["math", "openMath", "leftDaily"],
-    "singularity-agents": ["cyber", "checkpoint"],
+    "singularity-agents": ["cyber", "cve", "checkpoint", "tokens"],
+    "singularity-money": ["chips", "capex", "rd"],
+    "singularity-jobs": ["jobs", "prose"],
   };
 
   const INTRO = {
-    "singularity-web": "How much of what's online is now written, or read, by machines.",
-    "singularity-games": "Making a game or an app takes much less work with AI. The number of new ones shows it.",
+    "singularity-web": "How much of what's online is now written, or read, by machines, and what that does to Wikipedia.",
+    "singularity-games": "Writing code, and making a game or an app, takes much less work with AI. The numbers show it.",
     "singularity-math": "AI systems started solving open math problems in 2025. Proofs checked by computer make the new results easy to verify.",
     "singularity-agents": "AI that can write code can also break into computers, and AI agents now use more AI than people do.",
+    "singularity-money": "The money going into chips, data centres and research.",
+    "singularity-jobs": "Early signs outside the tech world: jobs and courts.",
   };
 
   // The small cards on the Overview: one per curve.
@@ -897,7 +1211,55 @@ window.Dash = window.Dash || {};
     const pc = d.pcgame;
     const firstPc = pc[0];
     const lastPc = pc[pc.length - 1];
+    const end = (rows) => last(rows)[1];
+    const yearBack = (rows, perYear) => rows[rows.length - 1 - perYear][1];
+    const capex = sumRows(d.capex);
     return [
+      {
+        tab: "singularity-money", label: "World chip sales a quarter", value: "$" + num(end(d.chips)) + "bn",
+        meta: "in " + quarterName(last(d.chips)[0]) + ", from $" + num(yearBack(d.chips, 4)) + "bn a year earlier",
+        rows: d.chips.filter((r) => r[0] >= 2016), color: "purple", accuracy: "exact", source: "WSTS",
+      },
+      {
+        tab: "singularity-money", label: "Spending by four tech giants", value: "$" + num(end(capex)) + "bn",
+        meta: "on equipment and buildings in " + quarterName(last(capex)[0]) + ", from $" + num(yearBack(capex, 4)) + "bn a year earlier",
+        rows: capex, color: "green", accuracy: "exact", source: "SEC filings",
+      },
+      {
+        tab: "singularity-money", label: "US private R&D a year", value: "$" + num(end(d.rd)) + "bn",
+        meta: "at " + quarterName(last(d.rd)[0]) + "'s rate, from $" + num(yearBack(d.rd, 4)) + "bn a year earlier",
+        rows: d.rd.filter((r) => r[0] >= 2016), color: "teal", accuracy: "exact", source: "BEA via FRED",
+      },
+      {
+        tab: "singularity-agents", label: "Tokens a month on OpenRouter", value: num(end(d.tokens)) + " trillion",
+        meta: "in Nov 2026, from " + num(yearBack(d.tokens, 12)) + " trillion a year earlier",
+        rows: d.tokens, color: "blue", accuracy: "exact", source: "OpenRouter",
+      },
+      {
+        tab: "singularity-agents", label: "Security holes reported (CVE)", value: num(end(d.cve)),
+        meta: "in " + quarterName(last(d.cve)[0]) + ", from " + num(yearBack(d.cve, 4)) + " a year earlier",
+        rows: d.cve.filter((r) => r[0] >= 2016), color: "red", accuracy: "exact", source: "CVE Program",
+      },
+      {
+        tab: "singularity-games", label: "Public GitHub pushes a quarter", value: num(end(d.github)) + " million",
+        meta: "in " + quarterName(last(d.github)[0]) + ", from " + num(yearBack(d.github, 4)) + " million a year earlier",
+        rows: d.github, color: "green", accuracy: "exact", source: "GitHub",
+      },
+      {
+        tab: "singularity-web", label: "Wikipedia views a month", value: num(end(d.wiki), 1) + "bn",
+        meta: "in Nov 2026, from " + num(yearBack(d.wiki, 12), 1) + "bn a year earlier",
+        rows: d.wiki, color: "rust", accuracy: "exact", source: "Wikimedia",
+      },
+      {
+        tab: "singularity-jobs", label: "Young customer service jobs", value: num(end(d.jobs.a22)),
+        meta: "ages 22–25 in Nov 2026, with Nov 2022 = 100",
+        rows: d.jobs.a22, color: "red", accuracy: "exact", source: "Stanford and ADP",
+      },
+      {
+        tab: "singularity-jobs", label: "Federal cases without a lawyer", value: pct(end(d.prose), 1),
+        meta: "of new civil cases in Sep 2026, from " + pct(yearBack(d.prose, 12), 1) + " a year earlier",
+        rows: d.prose.filter((r) => r[0] >= 2016), color: "blue", accuracy: "exact", source: "Federal Judicial Center, via singularity-index.org",
+      },
       {
         tab: "singularity-web", label: "AI-written webpages (.com)", value: pct(last(d.pew.com)[1], 1),
         meta: "of English .com pages in " + halfName(last(d.pew.com)[0]) + ", up from " + pct(d.pew.com[0][1], 1) + " in 2021",
@@ -952,6 +1314,7 @@ window.Dash = window.Dash || {};
       <p class="metric-description sg-intro">The <b>singularity</b> is the idea that AI will one day improve so fast that everything around it speeds up at once.
       Nobody can say whether that is happening. But at the end of 2026 many curves bent upward at the same time. Here they are, rebuilt from their sources.
       Click a card to see the full chart.</p>
+      ${cardHtml({ id: "index", ...CHARTS.index })}
       <div class="sg-overview">
         ${cards
           .map(
@@ -1054,6 +1417,8 @@ window.Dash = window.Dash || {};
 
     if (!PAGES[topicId]) {
       root.innerHTML = '<div class="sg-page">' + overviewHtml() + "</div>";
+      const ix = { id: "index", ...CHARTS.index };
+      charts.set("index", ix.make($("index-canvas"), ix, p, animate));
       overviewCards().forEach((k, i) => charts.set("spark" + i, sparkline(root.querySelector("#sg-spark-" + i), k, p, animate)));
       root.querySelectorAll(".sg-mini").forEach((a) =>
         a.addEventListener("click", (e) => {
