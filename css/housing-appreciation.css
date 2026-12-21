@@ -689,3 +689,247 @@
   width: 1.5em;
   text-align: left;
 }
+
+/* ---------- The 3D landscape on top (js/housing-surface.js; Erik, Dec 2026) ----------
+   A column with the numbered steps beside a canvas you can turn. */
+.hs3-body {
+  display: grid;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: stretch;
+}
+
+.hs3-stage {
+  position: relative;
+  height: clamp(470px, 100dvh - 400px, 780px);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.hs3-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.hs3-stage canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.hs3-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
+}
+
+.hs3-panel {
+  display: grid;
+  grid-template-rows: auto auto auto auto 1fr;
+  gap: 12px;
+}
+
+.hs3-count {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.hs3-story {
+  min-height: 14rem; /* the buttons stay put when the text changes */
+}
+
+.hs3-title {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-family: var(--font-heading, inherit);
+  font-size: 1.125rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.hs3-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.hs3-text .is-up {
+  color: var(--c3);
+}
+
+.hs3-text .is-down {
+  color: var(--down);
+}
+
+.hs3-text .is-income {
+  color: var(--c5);
+}
+
+.hs3-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.hs3-go {
+  min-height: 36px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.hs3-go.is-next {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--on-fill);
+  font-weight: 600;
+}
+
+.hs3-go:disabled {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.hs3-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.hs3-dots button {
+  flex: 1;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-top: 2px solid var(--border);
+  background: none;
+  color: var(--text-secondary);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.hs3-dots button[aria-current="step"] {
+  border-top-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hs3-key {
+  align-self: end;
+  min-height: 5.75rem;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.hs3-key p {
+  margin: 0;
+}
+
+.hs3-ramp {
+  height: 10px;
+  margin: 6px 0 3px;
+}
+
+.hs3-ramp-ends {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-axis, inherit);
+}
+
+.hs3-zero {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.hs3-key .hs3-income-key {
+  margin-top: 6px;
+}
+
+.hs3-income-key i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border: 1px solid var(--c5);
+  background: color-mix(in srgb, var(--c5) 16%, transparent);
+}
+
+.hs3-help {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.hs3-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 262px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.hs3-tip[hidden],
+.hs3-income-key[hidden],
+.hs3-zero[hidden] {
+  display: none;
+}
+
+.hs3-tip b,
+.hs3-tip span {
+  display: block;
+}
+
+.hs3-tip span {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.hs3-tip dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  margin: 6px 0;
+}
+
+.hs3-tip dd {
+  margin: 0;
+  font-family: var(--font-axis, inherit);
+  text-align: right;
+}
+
+.hs3-tip dd.is-up {
+  color: var(--c3);
+  font-weight: 600;
+}
+
+.hs3-tip dd.is-down {
+  color: var(--down);
+  font-weight: 600;
+}

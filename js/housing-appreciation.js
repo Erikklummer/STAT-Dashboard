@@ -7,6 +7,9 @@
  * house's gain in value next to everything the family earned in those years?
  * Compare the same cash flows in nominal kroner or constant prices.
  *
+ *   3D       on top: the gain after taxes next to the income after tax for every
+ *            year of buying and every length of owning, as a landscape you can
+ *            turn (js/housing-surface.js)
  *   Chart 1  the gain as a share of income, one bar pair per purchase year
  *   Chart 2  (beside chart 1) the picked family year by year: income and the
  *            house's gain added up, before and after income tax and the taxes
@@ -794,6 +797,11 @@ window.Dash = window.Dash || {};
     const p = palette();
     return `
       <div class="sg-page ha-page">
+        ${Dash.housingSurface.html({
+          view,
+          areaControl: segmentedHtml("area3d", "Area", AREAS, state.area),
+          source: sourceHtml(["ej", "fd", "bis", "inc", "tax", "na", "land", "lv", "evs", "nb", "rate", "cpi"], "bought 1970–" + (D().last - MIN_YEARS) + ", followed to pension age or " + D().last),
+        })}
         <div class="ha-experimental" role="note">
           <span class="sg-badge is-read">Experimental</span>
           <p><b>This is an experiment, not an official statistic.</b> It joins several sources and makes simple
@@ -1012,6 +1020,8 @@ window.Dash = window.Dash || {};
 
   let root = null;
   let lastKey = "";
+  let surface = null; // the 3D landscape (js/housing-surface.js)
+  let view = null; // how it is turned and which step it shows, kept while the page is open
   const charts = {};
   const $ = (id) => root.querySelector("#ha-" + id);
 
@@ -1035,6 +1045,7 @@ window.Dash = window.Dash || {};
     // the share swings wildly (a small income so far divides a year's price jump).
     const list = M().cohorts(options()).filter((c) => c.lastYear - c.buyYear >= MIN_YEARS);
     if (!list.some((c) => c.buyYear === state.pick)) state.pick = list[0].buyYear;
+    if (surface) surface.update();
     make("bars", barChart(p, list, animate));
     make("kept", keptChart(p, animate));
     $("kept-sub").innerHTML = keptSub();
@@ -1092,13 +1103,16 @@ window.Dash = window.Dash || {};
       box.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-value]");
         if (!b) return;
-        box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        // The area can be picked at the 3D landscape and above the charts below it: keep both the same.
+        const twins = id.startsWith("area") ? [$("area3d"), $("area")] : [box];
+        twins.forEach((t) => t.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.value === b.dataset.value))));
         apply(b.dataset.value);
         selectionChanged();
       });
     };
     wire("basis", (v) => (state.basis = v));
     wire("area", (v) => (state.area = v));
+    wire("area3d", (v) => (state.area = v));
     wire("age", (v) => (state.buyAge = Number(v)));
     wire("refi", (v) => (state.refinance = v === "yes"));
     wire("show", (v) => (state.show = v));
@@ -1115,11 +1129,23 @@ window.Dash = window.Dash || {};
       charts[id].destroy();
       delete charts[id];
     });
+    if (surface) surface.destroy();
+    view = view || Dash.housingSurface.start();
     root.innerHTML = pageHtml();
+    surface = Dash.housingSurface.create({
+      card: $("card-surface"),
+      state,
+      view,
+      onPick: (year) => {
+        state.pick = year;
+        selectionChanged();
+      },
+    });
     wireControls();
     wireInfo();
     wireCalc();
     update(animate);
+    surface.open(animate);
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
 
@@ -1129,5 +1155,5 @@ window.Dash = window.Dash || {};
     return list.map((c) => ({ name: String(c.buyYear), value: c.share * 100 }));
   }
 
-  Dash.housingAppreciation = { render, mini, state, readParams, hashOptions };
+  Dash.housingAppreciation = { render, mini, state, readParams, hashOptions, surface: () => surface };
 })();
