@@ -40,8 +40,8 @@ window.Dash = window.Dash || {};
   const UNIT = 720;
   const SVG_NS = "http://www.w3.org/2000/svg";
 
-  // Topics without a button: a slide show, and the overview of small cards.
-  const NO_BUTTON = new Set(["spain", "singularity"]);
+  // Topics without a button: a slide show.
+  const NO_BUTTON = new Set(["spain"]);
 
   const text = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
   const visible = (el) => Boolean(el && !el.closest("[hidden]") && el.getClientRects().length);
