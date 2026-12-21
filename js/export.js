@@ -321,7 +321,15 @@ window.Dash = window.Dash || {};
   // Housing appreciation (js/housing-appreciation.js): one item per chart card.
   PAGES["housing-appreciation"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='housing-appreciation'] .sg-card"))
-      .map((card) => cardItem(card, sgSource))
+      .map((card) =>
+        cardItem(card, (c) => {
+          const extra = sgSource(c);
+          // The 3D landscape draws itself again in the picture's own shape (js/housing-surface.js).
+          const surface = c.id === "ha-card-surface" && Dash.housingAppreciation.surface();
+          if (surface) Object.assign(extra, { parts: [{ el: c.querySelector("canvas"), picture: surface.picture }], legend: surface.legend() });
+          return extra;
+        }),
+      )
       .filter(Boolean);
 
   // Housing tabs (js/housing.js): on the Map tab the street map as it is on

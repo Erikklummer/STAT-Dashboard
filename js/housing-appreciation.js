@@ -8,6 +8,9 @@
  * All money is in today's kroner (inflation taken out), and the real cost of
  * the mortgage (at the interest rate of the year they bought) is counted too.
  *
+ *   3D       on top: the gain after taxes next to the income after tax for every
+ *            year of buying and every length of owning, as a landscape you can
+ *            turn (js/housing-surface.js)
  *   Chart 1  the gain as a share of income, one bar pair per purchase year
  *   Chart 2  (beside chart 1) the picked family year by year: income and the
  *            house's gain added up, before and after income tax and the taxes
@@ -55,7 +58,7 @@ window.Dash = window.Dash || {};
   const MIN_YEARS = 5; // the bar chart shows families that have owned their house this long
 
   // What is picked, kept while the page is open.
-  const state = { area: "gentofte", buyAge: 32, refinance: true, show: "share", pick: 1980 };
+  const state = { area: "gentofte", buyAge: 32, refinance: true, show: "share", pick: 1980, surface: Dash.housingSurface.start() };
   const options = () => ({ area: state.area, buyAge: state.buyAge, refinance: state.refinance });
   const areaInfo = () => AREAS.find((a) => a.value === state.area);
 
@@ -746,6 +749,11 @@ window.Dash = window.Dash || {};
     const p = palette();
     return `
       <div class="sg-page ha-page">
+        ${Dash.housingSurface.html({
+          state,
+          areaControl: segmentedHtml("area3d", "Area", AREAS, state.area),
+          source: sourceHtml(["ej", "fd", "bis", "inc", "tax", "na", "land", "lv", "evs", "nb", "rate", "cpi"], "bought 1970–" + (D().last - MIN_YEARS) + ", followed to pension age or " + D().last),
+        })}
         <div class="ha-experimental" role="note">
           <span class="sg-badge is-read">Experimental</span>
           <p><b>This is an experiment, not an official statistic.</b> It joins several sources and makes simple
@@ -966,6 +974,7 @@ window.Dash = window.Dash || {};
 
   let root = null;
   let lastKey = "";
+  let surface = null; // the 3D landscape (js/housing-surface.js)
   const charts = {};
   const $ = (id) => root.querySelector("#ha-" + id);
 
@@ -989,6 +998,7 @@ window.Dash = window.Dash || {};
     // the share swings wildly (a small income so far divides a year's price jump).
     const list = M().cohorts(options()).filter((c) => c.lastYear - c.buyYear >= MIN_YEARS);
     if (!list.some((c) => c.buyYear === state.pick)) state.pick = list[0].buyYear;
+    if (surface) surface.update();
     make("bars", barChart(p, list, animate));
     make("kept", keptChart(p, animate));
     $("kept-sub").innerHTML = keptSub();
@@ -1038,12 +1048,15 @@ window.Dash = window.Dash || {};
       box.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-value]");
         if (!b) return;
-        box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        // The area can be picked at the 3D landscape and above the charts below it: keep both the same.
+        const twins = id.startsWith("area") ? [$("area3d"), $("area")] : [box];
+        twins.forEach((t) => t.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.value === b.dataset.value))));
         apply(b.dataset.value);
         update(false);
       });
     };
     wire("area", (v) => (state.area = v));
+    wire("area3d", (v) => (state.area = v));
     wire("age", (v) => (state.buyAge = Number(v)));
     wire("refi", (v) => (state.refinance = v === "yes"));
     wire("show", (v) => (state.show = v));
@@ -1060,11 +1073,21 @@ window.Dash = window.Dash || {};
       charts[id].destroy();
       delete charts[id];
     });
+    if (surface) surface.destroy();
     root.innerHTML = pageHtml();
+    surface = Dash.housingSurface.create({
+      card: $("card-surface"),
+      state,
+      onPick: (year) => {
+        state.pick = year;
+        update(false);
+      },
+    });
     wireControls();
     wireInfo();
     wireCalc();
     update(animate);
+    surface.open(animate);
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
 
@@ -1074,5 +1097,5 @@ window.Dash = window.Dash || {};
     return list.map((c) => ({ name: String(c.buyYear), value: c.share * 100 }));
   }
 
-  Dash.housingAppreciation = { render, mini, state };
+  Dash.housingAppreciation = { render, mini, state, surface: () => surface };
 })();
