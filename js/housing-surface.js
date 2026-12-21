@@ -1,0 +1,1037 @@
+/*
+ * housing-surface.js — the 3D landscape at the top of the experimental
+ * "Housing appreciation" page (Erik, Dec 2026), in the spirit of the 3D yield
+ * curve chart in The New York Times' Upshot (2015): one curve per year, side by
+ * side, so they form a surface you can turn, with numbered steps that move the
+ * camera to what matters.
+ *
+ *   left to right  the year they bought
+ *   into the depth how many years they have owned the house
+ *   height         the house's gain after taxes as a share of the income they
+ *                  kept after tax (or both in kroner)
+ *
+ * Drawn on a plain 2D canvas, no 3D library: every small square of the surface
+ * is drawn from the far side to the near side, so near ones cover far ones.
+ * Sums: js/housing-appreciation-model.js. Used by js/housing-appreciation.js:
+ *   const s = Dash.housingSurface.create({ card, state, view, onPick }); s.update(); s.destroy();
+ */
+window.Dash = window.Dash || {};
+
+(function () {
+  const M = () => Dash.housingAppreciationModel;
+  const D = () => Dash.HOUSING_APPRECIATION_DATA;
+
+  const FIRST = 1970; // first purchase year with a price
+  const MIN_OWNED = 5; // before that a small income divides a year's price jump, and the share swings wildly
+  const SLICE = 15; // "after 15 years" in the steps
+  const RAD = Math.PI / 180;
+
+  const num = (n, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const minus = (v) => (v < 0 ? "−" : "");
+  const pct = (v, d = 0) => minus(Math.round(v * 100 * 10 ** d)) + num(Math.abs(v * 100), d) + "%";
+  const kr = (v) => {
+    const a = Math.abs(v);
+    return minus(v) + (a >= 1e6 ? num(a / 1e6, 2) + "M" : num(Math.round(a / 1000)) + "k") + " kr";
+  };
+  const mkr = (v) => (v === 0 ? "0" : minus(v) + num(Math.abs(v) / 1e6, Math.abs(v) % 1e6 ? 1 : 0) + "M");
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  /* ---------- Colours ---------- */
+
+  const rgb = (css) => {
+    const h = String(css).trim().replace("#", "");
+    const f = h.length === 3 ? h.replace(/./g, "$&$&") : h;
+    return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) || 0);
+  };
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const css = (c, a) => (a == null ? "rgb(" + c.join(",") + ")" : "rgba(" + c.join(",") + "," + a + ")");
+
+  function colours() {
+    const get = (name) => rgb(Dash.cssColor(name) || "#888888");
+    return {
+      paper: get("--panel"),
+      text: get("--text"),
+      muted: get("--muted"),
+      grid: get("--border"),
+      up: get("--c3"), // blue: the house gained more than its taxes
+      down: get("--down"), // red: it lost
+      income: get("--c5"), // purple, as in the charts below
+    };
+  }
+  // c from -1 (biggest loss) over 0 to 1 (biggest gain); darker (light mode) = further from 0.
+  const shade = (p, c) => mix(p.paper, c < 0 ? p.down : p.up, 0.16 + 0.78 * Math.pow(Math.min(1, Math.abs(c)), 0.75));
+
+  /* ---------- The camera's fixed views ---------- */
+
+  // az: turn around the surface, el: height above it (degrees), flat: 1 = no perspective.
+  const VIEWS = {
+    turn: { az: 32, el: 27, flat: 0, zoom: 1 },
+    front: { az: 0, el: 0, flat: 1, zoom: 1 },
+    side: { az: 90, el: 0, flat: 1, zoom: 1 },
+    top: { az: 0, el: 90, flat: 1, zoom: 1 },
+  };
+  const VIEW_BUTTONS = [
+    ["turn", "3D"],
+    ["front", "By year bought"],
+    ["side", "By years owned"],
+    ["top", "From above"],
+  ];
+  // The box the surface stands in: half its width, depth and height.
+  const BOX = { x: 1.15, y: 0.72, z: 0.4 };
+
+  function niceTicks(lo, hi, count) {
+    const raw = (hi - lo) / count;
+    const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw);
+    const out = [];
+    for (let v = Math.floor(lo / step) * step; v < hi + step * 0.999; v += step) out.push(Math.abs(v) < step / 1e6 ? 0 : v);
+    return out;
+  }
+
+  /* ---------- One landscape ---------- */
+
+  function create({ card, state, view, onPick }) {
+    const $ = (sel) => card.querySelector(sel);
+    const canvas = $("canvas");
+    const stage = $(".hs3-stage");
+    const tip = $(".hs3-tip");
+    let ctx = canvas.getContext("2d");
+    const p = colours();
+    const fontOf = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "sans-serif";
+    const numberFont = fontOf("--font-axis") || fontOf("--font-heading");
+    const bodyFont = fontOf("--font-body");
+    const s = view; // the step, the camera and what the height shows
+    // The page can count in today's kroner or in the kroner of each year.
+    const nominal = () => state.basis === "nominal";
+    const units = () => (nominal() ? "nominal kroner" : "kroner of " + D().last);
+    const costs = () => (s.mortgage ? (nominal() ? "taxes and mortgage interest" : "taxes and the mortgage") : "taxes");
+
+    let W = 0;
+    let H = 0;
+    let grid = null; // the numbers: see build()
+    let from = null; // the surface it is changing from
+    let morph = 1;
+    let cam = { ...VIEWS.turn, px: 0, py: 0, ...(s.cam || {}) };
+    let drawn = []; // squares on screen, far to near, for finding what's under the mouse
+    let hover = null;
+    let raf = 0;
+    let anims = [];
+    let dead = false;
+
+    /* ----- The numbers ----- */
+
+    // Every family (year bought) and every year they owned the house.
+    function build() {
+      const o = { area: state.area, buyAge: state.buyAge, refinance: state.refinance, basis: state.basis };
+      const list = [];
+      for (let y = FIRST; y <= D().last - MIN_OWNED; y++) {
+        const c = M().cohort(y, o);
+        if (c && c.path.length >= MIN_OWNED) list.push(c);
+      }
+      const maxOwned = Math.max(...list.map((c) => c.path.length));
+      const nx = list.length;
+      const ny = maxOwned - MIN_OWNED + 1;
+      const g = { list, nx, ny, first: list[0].buyYear, last: list[nx - 1].buyYear, maxOwned, mode: s.mode };
+      g.row = (i, j) => (i >= 0 && i < nx && j >= 0 ? list[i].path[j + MIN_OWNED - 1] || null : null);
+      g.gain = (r) => r.gainAfterTax - (s.mortgage ? r.mortgageCost : 0);
+      g.share = (r) => g.gain(r) / r.incomeAfterTax;
+      const height = s.mode === "share" ? g.share : g.gain;
+      const vals = [];
+      const incomes = [];
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < ny; j++) {
+          const r = g.row(i, j);
+          vals.push(r ? height(r) : null);
+          incomes.push(r ? r.incomeAfterTax : null);
+        }
+      const have = vals.filter((v) => v != null);
+      const lo = Math.min(0, ...have);
+      const hi = Math.max(0, ...have);
+      g.ticks = niceTicks(lo, s.mode === "both" ? Math.max(...incomes) : hi, 7);
+      g.lo = g.ticks[0];
+      g.hi = g.ticks[g.ticks.length - 1];
+      const z = (v) => (v - g.lo) / (g.hi - g.lo);
+      const most = Math.max(-lo, hi) || 1;
+      g.valueLo = lo;
+      g.valueHi = hi;
+      g.most = most;
+      g.zOf = z;
+      g.z = vals.map((v) => (v == null ? null : z(v)));
+      g.c = vals.map((v) => (v == null ? null : v / most));
+      // Above the house: the income surface, only when both are shown.
+      g.top = s.mode === "both" ? incomes.map((v) => (v == null ? null : z(v))) : null;
+      g.format = s.mode === "share" ? (v) => pct(v) : mkr;
+      return g;
+    }
+
+    /* ----- From the box to the screen ----- */
+
+    const wx = (i) => (grid.nx > 1 ? (i / (grid.nx - 1)) * 2 - 1 : 0) * BOX.x;
+    const wy = (j) => (grid.ny > 1 ? (j / (grid.ny - 1)) * 2 - 1 : 0) * BOX.y;
+    const wz = (z) => (z * 2 - 1) * BOX.z;
+
+    function projector() {
+      const az = cam.az * RAD;
+      const el = cam.el * RAD;
+      const ca = Math.cos(az);
+      const sa = Math.sin(az);
+      const ce = Math.cos(el);
+      const se = Math.sin(el);
+      const near = 0.24 * (1 - cam.flat); // how strong the perspective is
+      const raw = (x, y, z) => {
+        const r = x * ca + y * sa;
+        const u = -x * sa * se + y * ca * se + z * ce;
+        const d = x * sa * ce - y * ca * ce + z * se; // towards the viewer
+        const k = 1 / (1 - d * near);
+        return [r * k, u * k];
+      };
+      // Fill the canvas with the box whatever the angle, with room for the labels.
+      let x0 = 9;
+      let x1 = -9;
+      let y0 = 9;
+      let y1 = -9;
+      [-1, 1].forEach((x) => [-1, 1].forEach((y) => [-1, 1].forEach((z) => {
+        const q = raw(x * BOX.x, y * BOX.y, z * BOX.z);
+        x0 = Math.min(x0, q[0]);
+        x1 = Math.max(x1, q[0]);
+        y0 = Math.min(y0, q[1]);
+        y1 = Math.max(y1, q[1]);
+      })));
+      const pad = { l: 74, r: 44, t: 52, b: 66 };
+      // Seen flat from one side the picture may be stretched to fill the canvas.
+      const sx = (W - pad.l - pad.r) / (x1 - x0);
+      const sy = (H - pad.t - pad.b) / (y1 - y0);
+      const k = Math.min(sx, sy);
+      const stretch = cam.flat;
+      const kx = (k + (Math.min(sx, k * 1.9) - k) * stretch) * cam.zoom;
+      const ky = (k + (Math.min(sy, k * 1.9) - k) * stretch) * cam.zoom;
+      const cx = pad.l + (W - pad.l - pad.r) / 2 + cam.px;
+      const cy = pad.t + (H - pad.t - pad.b) / 2 + cam.py;
+      const mx = (x0 + x1) / 2;
+      const my = (y0 + y1) / 2;
+      const at = (x, y, z) => {
+        const q = raw(x, y, z);
+        return [cx + (q[0] - mx) * kx, cy - (q[1] - my) * ky];
+      };
+      // Where the viewer stands, seen from above: decides which squares are far.
+      at.eye = near > 0.001 ? [sa * ce / near, -ca * ce / near] : [sa * ce * 1e4, -ca * ce * 1e4];
+      return at;
+    }
+
+    /* ----- Drawing ----- */
+
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const heightAt = (key, k) => {
+      const v = grid[key][k];
+      if (v == null || morph >= 1 || !from || !from[key] || from[key][k] == null) return v;
+      return lerp(from[key][k], v, ease(morph));
+    };
+
+    function path(points) {
+      ctx.beginPath();
+      points.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+    }
+    function stroke(points, colour, width, dash) {
+      path(points);
+      ctx.setLineDash(dash || []);
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const yearTicks = () => {
+      const out = [];
+      for (let y = Math.ceil(grid.first / 10) * 10; y <= grid.last; y += 10) out.push(y);
+      return out;
+    };
+    const ownedTicks = () => {
+      const out = [];
+      for (let o = MIN_OWNED; o <= grid.maxOwned; o += 5) out.push(o);
+      return out;
+    };
+
+    // One square in its colours: cut in four, so a change from red to blue
+    // runs smoothly instead of in steps.
+    function patches(ids, q) {
+      const c = ids.map((k) => heightAt("c", k));
+      const half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const n = q.length;
+      const mid = [q.reduce((t, v) => t + v[0], 0) / n, q.reduce((t, v) => t + v[1], 0) / n];
+      const mc = c.reduce((t, v) => t + v, 0) / n;
+      for (let a = 0; a < n; a++) {
+        const b = (a + 1) % n;
+        const z = (a + n - 1) % n;
+        const fill = css(shade(p, (c[a] * 2 + (c[a] + c[b]) / 2 + (c[a] + c[z]) / 2 + mc) / 5));
+        path([q[a], half(q[a], q[b]), mid, half(q[a], q[z])]);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = fill; // closes the hairline between two patches
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+    }
+
+    // The floor, the two far walls and their grid lines.
+    function drawBox(at) {
+      const { x: X, y: Y, z: Z } = BOX;
+      const farX = Math.sin(cam.az * RAD) >= 0 ? -X : X;
+      const farY = Math.cos(cam.az * RAD) >= 0 ? Y : -Y;
+      const line = css(p.grid, 0.9);
+      const faint = css(p.grid, 0.55);
+      yearTicks().forEach((y) => {
+        const x = wx(y - grid.first);
+        stroke([at(x, -Y, -Z), at(x, Y, -Z)], faint, 1);
+        if (cam.el < 80) stroke([at(x, farY, -Z), at(x, farY, Z)], faint, 1);
+      });
+      ownedTicks().forEach((o) => {
+        const y = wy(o - MIN_OWNED);
+        stroke([at(-X, y, -Z), at(X, y, -Z)], faint, 1);
+        if (cam.el < 80) stroke([at(farX, y, -Z), at(farX, y, Z)], faint, 1);
+      });
+      if (cam.el < 80)
+        grid.ticks.forEach((v) => {
+          const z = wz(grid.zOf(v));
+          stroke([at(-X, farY, z), at(X, farY, z)], v === 0 ? css(p.muted) : line, 1);
+          stroke([at(farX, -Y, z), at(farX, Y, z)], v === 0 ? css(p.muted) : line, 1);
+        });
+      stroke([at(-X, -Y, -Z), at(X, -Y, -Z), at(X, Y, -Z), at(-X, Y, -Z), at(-X, -Y, -Z)], line, 1);
+    }
+
+    function drawLabels(at) {
+      const { x: X, y: Y, z: Z } = BOX;
+      const sa = Math.sin(cam.az * RAD);
+      const ca = Math.cos(cam.az * RAD);
+      // Seen from above the years owned stand on the left, like an ordinary chart.
+      const nearX = sa >= 0 && !(cam.el > 80 && Math.abs(sa) < 0.1) ? X : -X;
+      const nearY = ca >= 0 ? -Y : Y;
+      const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      ctx.textBaseline = "middle";
+
+      // Labels stand just outside an edge, away from the box's middle.
+      const mid = at(0, 0, cam.el > 60 ? 0 : -Z);
+      const edge = (a, b, ticks, title) => {
+        const A = at(...a);
+        const B = at(...b);
+        const L = len(A, B);
+        if (L < 80) return;
+        let nx = -(B[1] - A[1]) / L;
+        let ny = (B[0] - A[0]) / L;
+        const m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+        const out = (m[0] - mid[0]) * nx + (m[1] - mid[1]) * ny;
+        if (out < -1 || (Math.abs(out) <= 1 && ny < 0)) {
+          nx = -nx;
+          ny = -ny;
+        }
+        // Leaning away from the edge, so the two labels at a corner don't meet.
+        ctx.textAlign = nx > 0.2 ? "left" : nx < -0.2 ? "right" : "center";
+        ctx.font = "400 12px " + numberFont;
+        ctx.fillStyle = css(p.muted);
+        ticks.forEach((t) => {
+          const q = at(...t.at);
+          ctx.fillText(t.text, q[0] + nx * 11, q[1] + ny * 16);
+        });
+        ctx.textAlign = "center";
+        if (L < 150) return; // too short for its name
+        let turn = Math.atan2(B[1] - A[1], B[0] - A[0]);
+        if (turn > Math.PI / 2 + 0.01) turn -= Math.PI;
+        if (turn <= -Math.PI / 2 + 0.01) turn += Math.PI;
+        ctx.save();
+        ctx.translate(m[0] + nx * 52, m[1] + ny * 42);
+        ctx.rotate(turn);
+        ctx.font = "500 12px " + bodyFont;
+        ctx.fillStyle = css(p.text);
+        ctx.fillText(title, 0, 0);
+        ctx.restore();
+      };
+      edge([-X, nearY, -Z], [X, nearY, -Z], yearTicks().map((y) => ({ text: String(y), at: [wx(y - grid.first), nearY, -Z] })), "Year they bought");
+      edge([nearX, -Y, -Z], [nearX, Y, -Z], ownedTicks().map((o) => ({ text: String(o), at: [nearX, wy(o - MIN_OWNED), -Z] })), "Years they have owned it");
+
+      // The height scale: up the corner furthest to the left.
+      if (cam.el < 70) {
+        const corner = [[-X, -Y], [X, -Y], [X, Y], [-X, Y]].map((c) => ({ c, q: at(c[0], c[1], 0) })).sort((a, b) => a.q[0] - b.q[0])[0];
+        ctx.textAlign = "right";
+        ctx.font = "400 12px " + numberFont;
+        // Too close together: every second or third one, always with 0.
+        const gap = len(at(corner.c[0], corner.c[1], -Z), at(corner.c[0], corner.c[1], Z)) / (grid.ticks.length - 1);
+        const every = Math.max(1, Math.ceil(15 / Math.max(1, gap)));
+        const zero = grid.ticks.indexOf(0);
+        grid.ticks.forEach((v, n) => {
+          if ((n - zero) % every) return;
+          const q = at(corner.c[0], corner.c[1], wz(grid.zOf(v)));
+          ctx.fillStyle = v === 0 ? css(p.text) : css(p.muted);
+          ctx.fillText(grid.format(v), q[0] - 9, q[1]);
+        });
+        const top = at(corner.c[0], corner.c[1], Z);
+        ctx.textAlign = "left";
+        ctx.font = "500 12px " + bodyFont;
+        ctx.fillStyle = css(p.text);
+        ctx.fillText(s.mode === "share" ? "House gain ÷ income" : units().replace(/^./, (c) => c.toUpperCase()), Math.max(8, top[0] - 62), Math.max(12, top[1] - 24));
+      }
+    }
+
+    // Lines along the surface that the step (or the mouse, or the picked year) points at.
+    function marks() {
+      const out = [];
+      const h = steps()[s.step] && !s.free ? steps()[s.step].mark : null;
+      const add = (m) => m && out.push(m);
+      if (h) h.forEach(add);
+      if (s.free) add({ year: state.pick, text: "Picked: " + state.pick });
+      if (hover) add({ year: grid.first + hover.i, soft: true });
+      return out;
+    }
+    const nodes = (m) => {
+      const out = [];
+      if (m.year != null) for (let j = 0; j < grid.ny; j++) out.push([m.year - grid.first, j]);
+      if (m.owned != null) for (let i = 0; i < grid.nx; i++) out.push([i, m.owned - MIN_OWNED]);
+      if (m.sold != null) for (let i = 0; i < grid.nx; i++) out.push([i, m.sold - (grid.first + i) - MIN_OWNED]);
+      return out.filter(([i, j]) => grid.row(i, j));
+    };
+
+    function draw(density) {
+      if (dead || !grid || !W) return;
+      const dpr = density || Math.min(2, window.devicePixelRatio || 1);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      const at = projector();
+      drawBox(at);
+
+      const { nx, ny } = grid;
+      const layers = grid.top ? ["z", "top"] : ["z"];
+      const pts = {};
+      layers.forEach((key) => {
+        pts[key] = new Array(nx * ny);
+        for (let i = 0; i < nx; i++)
+          for (let j = 0; j < ny; j++) {
+            const z = heightAt(key, i * ny + j);
+            pts[key][i * ny + j] = z == null ? null : at(wx(i), wy(j), wz(z));
+          }
+      });
+
+      // Marked lines, cut into pieces that are drawn with the square they lie on.
+      const list = marks();
+      const pieces = new Map();
+      list.forEach((m) => {
+        const n = nodes(m);
+        for (let q = 1; q < n.length; q++) {
+          const [a, b] = [n[q - 1], n[q]];
+          [[0, 0], [-1, 0], [0, -1]].forEach(([di, dj]) => {
+            const id = (Math.min(a[0], b[0]) + di) * ny + Math.min(a[1], b[1]) + dj;
+            if (!pieces.has(id)) pieces.set(id, []);
+            pieces.get(id).push([a[0] * ny + a[1], b[0] * ny + b[1], m]);
+          });
+        }
+      });
+
+      // Far squares first. For a landscape seen from outside, going towards the
+      // viewer along both sides of the floor is exact, no sorting needed.
+      const towards = (n, pos, eye) => Array.from({ length: n - 1 }, (_, i) => i).sort((a, b) => Math.abs(pos(b + 0.5) - eye) - Math.abs(pos(a + 0.5) - eye));
+      const is = towards(nx, wx, at.eye[0]);
+      const js = towards(ny, wy, at.eye[1]);
+      const seen = [];
+      const lineSoft = css(p.paper, 0.6);
+      const square = (key, i, j) => {
+        const P = pts[key];
+        const a = i * ny + j;
+        const ids = [a, a + ny, a + ny + 1, a + 1].filter((k) => P[k]);
+        if (ids.length < 3) return;
+        const q = ids.map((k) => P[k]);
+        if (key === "top") {
+          path(q);
+          ctx.closePath();
+          ctx.fillStyle = css(p.income, 0.16);
+          ctx.fill();
+        } else {
+          patches(ids, q);
+        }
+        seen.push({ i, j, q, key });
+        // One thin line per family, along the years they own the house, and
+        // one across for every fifth year.
+        const line = (k1, k2, strong) => {
+          if (!P[k1] || !P[k2]) return;
+          stroke([P[k1], P[k2]], key === "top" ? css(p.income, strong ? 0.6 : 0.28) : strong ? css(p.paper, 0.95) : lineSoft, strong ? 1.1 : 0.7);
+        };
+        line(a, a + 1, (grid.first + i) % 10 === 0);
+        line(a + ny, a + ny + 1, (grid.first + i + 1) % 10 === 0);
+        if (j % 5 === 0) line(a, a + ny, true);
+        if ((j + 1) % 5 === 0) line(a + 1, a + ny + 1, true);
+        if (key === "z")
+          (pieces.get(a) || []).forEach(([k1, k2, m]) => {
+            if (P[k1] && P[k2]) stroke([P[k1], P[k2]], css(p.text, m.soft ? 0.7 : 1), m.soft ? 1.4 : 2.4);
+          });
+      };
+      is.forEach((i) => js.forEach((j) => layers.forEach((key) => square(key, i, j))));
+      drawn = seen;
+
+      // The marked lines once more, faint, so the part behind a hill can be followed.
+      list.forEach((m) => {
+        const n = nodes(m).map(([i, j]) => pts.z[i * ny + j]);
+        if (n.length > 1) stroke(n, css(p.text, 0.28), m.soft ? 1 : 1.6);
+      });
+      drawLabels(at);
+      drawNames(list, pts, ny);
+      if (hover) {
+        const q = pts.z[hover.i * ny + hover.j];
+        if (q) dot(q, 5);
+      }
+    }
+
+    function dot(q, r) {
+      ctx.beginPath();
+      ctx.arc(q[0], q[1], r, 0, 7);
+      ctx.fillStyle = css(p.text);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = css(p.paper);
+      ctx.stroke();
+    }
+
+    // Names on the marked lines: { text, node: [i, j] } on a small paper tag.
+    function drawNames(list, pts, ny) {
+      const tags = [];
+      list.forEach((m) => {
+        (m.tags || (m.text ? [{ text: m.text }] : [])).forEach((t) => {
+          let node = t.node;
+          if (!node) {
+            const n = nodes(m);
+            node = n[n.length - 1];
+          }
+          const q = node && pts.z[node[0] * ny + node[1]];
+          if (q) tags.push({ q, text: t.text, below: t.below });
+        });
+      });
+      ctx.font = "600 12px " + bodyFont;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      const boxes = [];
+      tags.forEach((t) => {
+        const w = ctx.measureText(t.text).width + 14;
+        let x = clamp(t.q[0] - w / 2, 4, W - w - 4);
+        let y = clamp(t.q[1] + (t.below ? 16 : -38), 4, H - 26);
+        // Two tags never lie on top of each other.
+        for (let n = 0; n < 6 && boxes.some((b) => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 26 && y + 26 > b.y); n++) y = clamp(y + (t.below ? 26 : -26), 4, H - 26);
+        boxes.push({ x, y, w });
+        stroke([t.q, [t.q[0], y + (t.below ? 0 : 22)]], css(p.text), 1);
+        ctx.fillStyle = css(p.paper, 0.94);
+        ctx.fillRect(x, y, w, 22);
+        ctx.strokeStyle = css(p.text);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 21);
+        ctx.fillStyle = css(p.text);
+        ctx.fillText(t.text, x + 7, y + 11.5);
+        dot(t.q, 4);
+      });
+    }
+
+    // The same view drawn anew in any size, for the download button (js/export.js).
+    function picture(box, scale) {
+      const keep = { ctx, W, H, drawn, hover };
+      const out = document.createElement("canvas");
+      out.width = Math.max(1, Math.round(box.w * scale));
+      out.height = Math.max(1, Math.round(box.h * scale));
+      try {
+        ctx = out.getContext("2d");
+        W = box.w;
+        H = box.h;
+        hover = null;
+        draw(scale);
+      } finally {
+        ({ ctx, W, H, drawn, hover } = keep);
+      }
+      return { image: out, w: box.w, h: box.h };
+    }
+    const legend = () => [
+      { kind: "box", color: css(shade(p, 0.7)), label: "The house gained" },
+      { kind: "box", color: css(shade(p, -0.7)), label: "It lost" },
+    ].concat(s.mode === "both" ? [{ kind: "box", color: css(mix(p.paper, p.income, 0.4)), label: "Income after tax" }] : []);
+
+    const redraw = () => {
+      if (!raf && !dead) raf = requestAnimationFrame(tick);
+    };
+    function tick(now) {
+      raf = 0;
+      anims = anims.filter((a) => {
+        if (a.start == null) a.start = now;
+        const t = Math.min(1, (now - a.start) / a.ms);
+        a.step(t);
+        return t < 1;
+      });
+      draw();
+      if (anims.length) redraw();
+    }
+    function animate(id, ms, step) {
+      anims = anims.filter((a) => a.id !== id);
+      if (Dash.motion.reduced() || !ms) step(1);
+      else anims.push({ id, ms, step });
+      redraw();
+    }
+
+    /* ----- Moving the camera ----- */
+
+    function flyTo(view, ms) {
+      const a = { ...cam };
+      const b = { px: 0, py: 0, ...view };
+      const turn = ((((b.az - a.az) % 360) + 540) % 360) - 180; // the short way round
+      animate("cam", ms == null ? 1100 : ms, (t) => {
+        const e = ease(t);
+        ["el", "flat", "zoom", "px", "py"].forEach((k) => (cam[k] = lerp(a[k], b[k], e)));
+        cam.az = a.az + turn * e;
+        s.cam = { ...cam };
+      });
+    }
+    const showView = (name) => card.querySelectorAll("[data-hs3-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.hs3View === name)));
+
+    /* ----- The steps: what to look at, worked out from the numbers ----- */
+
+    let stepCache = null;
+    function steps() {
+      if (stepCache) return stepCache;
+      const g = grid;
+      const years = g.list.map((c) => c.buyYear);
+      const iOf = (y) => y - g.first;
+      const js = SLICE - MIN_OWNED;
+      const after = years.map((y) => ({ y, r: g.row(iOf(y), js) })).filter((v) => v.r).map((v) => ({ y: v.y, v: g.share(v.r), r: v.r }));
+      const best = after.reduce((a, b) => (b.v > a.v ? b : a));
+      const worst = after.reduce((a, b) => (b.v < a.v ? b : a));
+      // Years to sell: the average of everybody who could sell that year.
+      const sales = [];
+      for (let y = g.first + 15; y <= D().last; y++) {
+        const all = years.map((b) => g.row(iOf(b), y - b - MIN_OWNED)).filter(Boolean).map(g.share);
+        if (all.length >= 8) sales.push({ y, v: all.reduce((a, b) => a + b, 0) / all.length });
+      }
+      const boom = sales.reduce((a, b) => (b.v > a.v ? b : a));
+      const bust = sales.reduce((a, b) => (b.v < a.v ? b : a));
+      let lost = 0;
+      let all = 0;
+      let lostLate = 0;
+      let late = 0;
+      for (let i = 0; i < g.nx; i++)
+        for (let j = 0; j < g.ny; j++) {
+          const r = g.row(i, j);
+          if (!r) continue;
+          all++;
+          if (g.share(r) < 0) lost++;
+          if (j + MIN_OWNED >= 25) {
+            late++;
+            if (g.share(r) < 0) lostLate++;
+          }
+        }
+      const bestRow = g.list[iOf(best.y)];
+      const endOf = (c) => c.path[c.path.length - 1];
+      const e = endOf(bestRow);
+      const node = (y, sold) => [iOf(y), sold - y - MIN_OWNED];
+      const midYear = (sold) => {
+        const ok = years.filter((b) => g.row(iOf(b), sold - b - MIN_OWNED));
+        return ok[Math.floor(ok.length / 2)];
+      };
+      const sum = (v) => (v < 0 ? "a loss of " + pct(-v) : "a gain of " + pct(v));
+      stepCache = [
+        {
+          title: "Every family since " + g.first,
+          text:
+            "Each thin line is a family that bought a house in one year. Follow the line and they own it for longer. The height is the house's gain after " +
+            costs() + ", next to the income they kept after tax. <b class=\"is-up\">Blue</b>: the house gained. <b class=\"is-down\">Red</b>: it lost.",
+          view: VIEWS.turn,
+          mode: "share",
+          mark: [],
+        },
+        {
+          title: "Best and worst after " + SLICE + " years",
+          text:
+            "Give every family the same " + SLICE + " years. The best year to buy was <b>" + best.y + "</b>: " + sum(best.v) + " of the income they kept. The worst was <b>" +
+            worst.y + "</b>: " + sum(worst.v) + ".",
+          view: { az: 14, el: 26, flat: 0.3, zoom: 1 },
+          mode: "share",
+          mark: [{ owned: SLICE, tags: [{ text: "Best: bought " + best.y + ", " + pct(best.v), node: [iOf(best.y), js] }, { text: "Worst: bought " + worst.y + ", " + pct(worst.v), node: [iOf(worst.y), js], below: true }] }],
+        },
+        {
+          title: "Following the " + best.y + " buyers",
+          text:
+            "Their gain moves with the housing market. After " + SLICE + " years it was " + pct(best.v) + " of their income" +
+            (e.owned > SLICE ? "; by " + e.year + ", after " + e.owned + " years, it was " + pct(g.share(e)) + (g.share(e) >= best.v ? "" : g.gain(e) < g.gain(best.r) ? ", because the house lost some of its gain while their income kept adding up" : ", because their income grew faster than the gain") : "") + ".",
+          view: { az: 58, el: 40, flat: 0.3, zoom: 1 },
+          mode: "share",
+          mark: [{ year: best.y, tags: [{ text: "After " + SLICE + " years: " + pct(best.v), node: [iOf(best.y), js] }].concat(e.owned > SLICE + 3 ? [{ text: e.year + ": " + pct(g.share(e)), node: [iOf(best.y), e.owned - MIN_OWNED] }] : []) }],
+        },
+        {
+          title: "When you sell matters too",
+          text:
+            "Good and bad years to sell run diagonally, because everybody meets them at the same time. Selling was best in <b>" + boom.y + "</b> (" + pct(boom.v) +
+            " on average) and worst in <b>" + bust.y + "</b> (" + pct(bust.v) + ").",
+          view: { az: 24, el: 48, flat: 0.3, zoom: 1 },
+          mode: "share",
+          mark: [
+            { sold: boom.y, tags: [{ text: "Sold in " + boom.y, node: node(midYear(boom.y), boom.y) }] },
+            { sold: bust.y, tags: [{ text: "Sold in " + bust.y, node: node(midYear(bust.y), bust.y) }] },
+          ],
+        },
+        {
+          title: "From above: where it paid to own",
+          text:
+            "Seen from above it is a map. The house lost after " + costs() + " in " + pct(lost / all) + " of all these combinations of buying year and years owned. Among those who stayed 25 years or more: " +
+            pct(lostLate / late) + ".",
+          view: VIEWS.top,
+          button: "top",
+          mode: "share",
+          mark: [],
+        },
+        {
+          title: "The house next to the pay",
+          text:
+            "Now both in kroner, on one scale. The <b class=\"is-income\">purple</b> surface is the income they kept after tax, added up. The one below is the house. The " +
+            best.y + " buyers kept " + kr(e.incomeAfterTax) + " of pay by " + e.year + " and the house " + (g.gain(e) < 0 ? "lost " : "added ") + kr(Math.abs(g.gain(e))) + ".",
+          view: { az: 40, el: 16, flat: 0, zoom: 1 },
+          mode: "both",
+          mark: [{ year: best.y, text: "House, bought " + best.y }],
+        },
+      ];
+      return stepCache;
+    }
+
+    /* ----- The panel beside it ----- */
+
+    function writePanel() {
+      const list = steps();
+      const st = list[s.step];
+      $(".hs3-count").textContent = s.step + 1 + " of " + list.length;
+      $(".hs3-title").textContent = st.title;
+      $(".hs3-text").innerHTML = st.text;
+      $("[data-hs3-go='-1']").disabled = s.step === 0;
+      $("[data-hs3-go='1']").disabled = s.step === list.length - 1;
+      card.querySelectorAll("[data-hs3-step]").forEach((b, i) => {
+        if (i === s.step) b.setAttribute("aria-current", "step");
+        else b.removeAttribute("aria-current");
+      });
+      card.querySelectorAll("[data-hs3-mode] button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === s.mode)));
+      card.querySelectorAll("[data-hs3-cost] button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.value === "yes") === s.mortgage)));
+      const f = grid.format;
+      const stops = [];
+      for (let i = 0; i <= 16; i++) stops.push(css(shade(p, (grid.valueLo + ((grid.valueHi - grid.valueLo) * i) / 16) / grid.most)));
+      $(".hs3-ramp").style.background = "linear-gradient(90deg," + stops.join(",") + ")";
+      const zero = (-grid.valueLo / (grid.valueHi - grid.valueLo)) * 100;
+      $(".hs3-zero").style.left = zero + "%";
+      $(".hs3-zero").hidden = zero < 12 || zero > 88;
+      $(".hs3-lo").textContent = f(s.mode === "share" ? grid.valueLo : Math.round(grid.valueLo / 1e5) * 1e5);
+      $(".hs3-hi").textContent = f(s.mode === "share" ? grid.valueHi : Math.round(grid.valueHi / 1e5) * 1e5);
+      $(".hs3-ramp-label").textContent = "House gain after " + costs() + (s.mode === "share" ? ", share of income after tax" + (nominal() ? " (nominal)" : " (after inflation)") : ", " + units());
+      $(".hs3-income-key").hidden = s.mode !== "both";
+      canvas.setAttribute("aria-label", "3D landscape of the house's gain by year bought and years owned. " + st.title + ". " + $(".hs3-text").textContent);
+    }
+
+    function goTo(i, ms) {
+      s.step = clamp(i, 0, steps().length - 1);
+      s.free = false;
+      const st = steps()[s.step];
+      if (s.mode !== st.mode) {
+        s.mode = st.mode;
+        rebuild();
+      }
+      hover = null;
+      hideTip();
+      writePanel();
+      showView(st.button != null ? st.button : s.step === 0 ? "turn" : "");
+      flyTo(st.view, ms);
+    }
+
+    // New numbers: the surface grows from its old shape into the new one.
+    function rebuild() {
+      const old = grid;
+      grid = build();
+      stepCache = null;
+      hover = null;
+      hideTip();
+      from = old && old.nx === grid.nx && old.ny === grid.ny ? old : null;
+      if (from) animate("morph", 700, (t) => (morph = t));
+      else morph = 1;
+      redraw();
+    }
+
+    /* ----- Mouse, keys and buttons ----- */
+
+    const inside = (q, x, y) => {
+      let hit = false;
+      for (let i = 0, j = q.length - 1; i < q.length; j = i++)
+        if (q[i][1] > y !== q[j][1] > y && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) hit = !hit;
+      return hit;
+    };
+    // The nearest square under the mouse, then its closest corner.
+    function find(x, y) {
+      for (let n = drawn.length - 1; n >= 0; n--) {
+        const d = drawn[n];
+        if (d.key !== "z" || !inside(d.q, x, y)) continue;
+        const at = projector();
+        let bestNode = null;
+        let bestD = 1e9;
+        [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([di, dj]) => {
+          const i = d.i + di;
+          const j = d.j + dj;
+          if (!grid.row(i, j)) return;
+          const q = at(wx(i), wy(j), wz(grid.z[i * grid.ny + j]));
+          const dist = Math.hypot(q[0] - x, q[1] - y);
+          if (dist < bestD) {
+            bestD = dist;
+            bestNode = { i, j, q };
+          }
+        });
+        return bestNode;
+      }
+      return null;
+    }
+    const hideTip = () => (tip.hidden = true);
+    function showTip(h) {
+      const r = grid.row(h.i, h.j);
+      const c = grid.list[h.i];
+      const gain = grid.gain(r);
+      tip.innerHTML =
+        "<b>Bought in " + c.buyYear + ", owned " + r.owned + " years</b><span>If they sold in " + r.year + ", at age " + r.age + "</span>" +
+        "<dl><dt>Income, after tax</dt><dd>" + kr(r.incomeAfterTax) + "</dd><dt>House gain, after tax</dt><dd>" + kr(r.gainAfterTax) + "</dd>" +
+        (s.mortgage ? "<dt>" + (nominal() ? "Mortgage interest" : "Mortgage, real cost") + "</dt><dd>" + kr(-r.mortgageCost) + "</dd>" : "") +
+        "<dt>Gain ÷ income</dt><dd class=\"" + (gain < 0 ? "is-down" : "is-up") + "\">" + pct(grid.share(r), 1) + "</dd></dl><span>Click to follow this family below</span>";
+      tip.hidden = false;
+      const w = tip.offsetWidth;
+      const hh = tip.offsetHeight;
+      const left = h.q[0] + 18 + w > W ? h.q[0] - w - 18 : h.q[0] + 18;
+      tip.style.transform = "translate(" + Math.round(clamp(left, 4, W - w - 4)) + "px," + Math.round(clamp(h.q[1] - hh / 2, 4, H - hh - 4)) + "px)";
+    }
+
+    const free = () => {
+      s.free = true;
+      showView("");
+      anims = anims.filter((a) => a.id !== "cam");
+    };
+    let drag = null;
+    const where = (e) => {
+      const b = canvas.getBoundingClientRect();
+      return [e.clientX - b.left, e.clientY - b.top];
+    };
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button === 1) return;
+      drag = { x: e.clientX, y: e.clientY, cam: { ...cam }, moved: false, pan: e.shiftKey || e.button === 2 };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!drag) {
+        const h = find(...where(e));
+        const changed = !h !== !hover || (h && (h.i !== hover.i || h.j !== hover.j));
+        canvas.style.cursor = h ? "pointer" : "grab";
+        if (!changed) return;
+        hover = h;
+        if (h) showTip(h);
+        else hideTip();
+        redraw();
+        return;
+      }
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        drag.cam = { ...cam };
+        free();
+        hover = null;
+        hideTip();
+        canvas.style.cursor = "grabbing";
+      }
+      if (drag.pan) {
+        cam.px = drag.cam.px + dx;
+        cam.py = drag.cam.py + dy;
+      } else {
+        cam.az = drag.cam.az - dx * 0.35;
+        cam.el = clamp(drag.cam.el + dy * 0.3, 0, 90);
+        // A flat view gets its depth back as soon as it is turned.
+        cam.flat = drag.cam.flat * Math.max(0, 1 - Math.hypot(dx, dy) / 160);
+      }
+      s.cam = { ...cam };
+      redraw();
+    });
+    const drop = (e) => {
+      const d = drag;
+      drag = null;
+      canvas.style.cursor = "grab";
+      if (!d || d.moved || e.type !== "pointerup" || e.button !== 0) return;
+      const h = find(...where(e));
+      if (!h) return;
+      s.free = true; // shows the picked family instead of the step's lines
+      onPick(grid.first + h.i);
+    };
+    canvas.addEventListener("pointerup", drop);
+    canvas.addEventListener("pointercancel", drop);
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("pointerleave", () => {
+      if (drag || !hover) return;
+      hover = null;
+      hideTip();
+      redraw();
+    });
+
+    function zoomBy(f, ms) {
+      const to = clamp(cam.zoom * f, 0.6, 4);
+      s.free = true;
+      if (ms) flyTo({ ...cam, zoom: to }, ms);
+      else {
+        cam.zoom = to;
+        s.cam = { ...cam };
+        redraw();
+      }
+    }
+    // Plain scrolling still scrolls the page; a pinch on the trackpad zooms.
+    canvas.addEventListener("wheel", (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoomBy(Math.exp(-e.deltaY * 0.01));
+    }, { passive: false });
+    let pinch = 1; // Safari's own pinch events
+    canvas.addEventListener("gesturestart", (e) => {
+      e.preventDefault();
+      pinch = 1;
+    });
+    canvas.addEventListener("gesturechange", (e) => {
+      e.preventDefault();
+      zoomBy(e.scale / pinch);
+      pinch = e.scale;
+    });
+    canvas.addEventListener("keydown", (e) => {
+      const turn = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, 6], ArrowDown: [0, -6] }[e.key];
+      if (turn) {
+        e.preventDefault();
+        free();
+        cam.az += turn[0];
+        cam.el = clamp(cam.el + turn[1], 0, 90);
+        cam.flat = 0;
+        s.cam = { ...cam };
+        redraw();
+      } else if (e.key === "+" || e.key === "=") zoomBy(1.25, 200);
+      else if (e.key === "-") zoomBy(0.8, 200);
+    });
+
+    card.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.hs3Go) goTo(s.step + Number(b.dataset.hs3Go));
+      else if (b.dataset.hs3Step) goTo(Number(b.dataset.hs3Step));
+      else if (b.dataset.hs3View) {
+        free();
+        showView(b.dataset.hs3View);
+        flyTo(VIEWS[b.dataset.hs3View]);
+      } else if (b.dataset.hs3Zoom) zoomBy(Number(b.dataset.hs3Zoom), 260);
+      else if (b.closest("[data-hs3-mode]")) {
+        s.mode = b.dataset.value;
+        s.free = true;
+        rebuild();
+        writePanel();
+      } else if (b.closest("[data-hs3-cost]")) {
+        s.mortgage = b.dataset.value === "yes";
+        rebuild();
+        writePanel();
+      }
+    });
+
+    const resize = () => {
+      const r = stage.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = r.width;
+      H = r.height;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      // Right away: changing the size empties the canvas.
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      draw();
+      if (anims.length) redraw();
+    };
+    const watcher = new ResizeObserver(resize);
+    watcher.observe(stage);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+
+    return {
+      // The page's area, age or loan changed, or another year was picked.
+      update() {
+        const key = [state.area, state.buyAge, state.refinance, state.basis].join("|");
+        if (key !== this.key) {
+          this.key = key;
+          rebuild();
+          writePanel();
+        }
+        redraw();
+      },
+      // The first time: come down from above to the first step.
+      open(fly) {
+        if (s.free) showView("");
+        else goTo(s.step, 0);
+        if (!fly) return;
+        cam = { ...cam, az: -28, el: 62 };
+        flyTo(steps()[s.step].view, 1800);
+      },
+      destroy() {
+        dead = true;
+        if (raf) cancelAnimationFrame(raf);
+        watcher.disconnect();
+      },
+      steps,
+      grid: () => grid,
+      view: s,
+      draw,
+      picture,
+      legend,
+    };
+  }
+
+  /* ---------- The card ---------- */
+
+  const seg = (attr, label, options, current) =>
+    '<div class="wt-control"><span class="wt-control-label" id="hs3-' + attr + '-label">' + label + '</span><div class="segmented" role="group" aria-labelledby="hs3-' + attr +
+    '-label" data-hs3-' + attr + ">" + options.map(([v, t]) => '<button type="button" data-value="' + v + '" aria-pressed="' + (v === current) + '">' + t + "</button>").join("") + "</div></div>";
+
+  function html({ areaControl, source, view }) {
+    const s = view;
+    return `
+      <div class="card sg-card hs3-card" id="ha-card-surface">
+        <div class="card-head"><div class="card-title">
+          <h2 id="ha-surface-title">The best and worst years to own a house</h2>
+          <p class="card-sub">What the house gained after taxes, next to the income the family kept after tax. Every year of buying since ${FIRST}, for every length of owning it from ${MIN_OWNED} years up.</p>
+        </div></div>
+        <div class="wt-controls ha-controls">
+          ${areaControl}
+          ${seg("mode", "Height shows", [["share", "Gain ÷ income"], ["gain", "House gain, kr"], ["both", "Income and house, kr"]], s.mode)}
+          ${seg("cost", "House gain after", [["no", "Taxes"], ["yes", "Taxes and mortgage"]], s.mortgage ? "yes" : "no")}
+        </div>
+        <div class="hs3-body">
+          <div class="hs3-panel">
+            <p class="hs3-count"></p>
+            <div class="hs3-story" aria-live="polite">
+              <h3 class="hs3-title"></h3>
+              <p class="hs3-text"></p>
+            </div>
+            <div class="hs3-nav">
+              <button type="button" class="hs3-go" data-hs3-go="-1">← Previous</button>
+              <button type="button" class="hs3-go is-next" data-hs3-go="1">Next →</button>
+            </div>
+            <div class="hs3-dots">${[0, 1, 2, 3, 4, 5].map((i) => '<button type="button" data-hs3-step="' + i + '" aria-label="Step ' + (i + 1) + '">' + (i + 1) + "</button>").join("")}</div>
+            <div class="hs3-key">
+              <p class="hs3-ramp-label"></p>
+              <div class="hs3-ramp"></div>
+              <p class="hs3-ramp-ends"><span class="hs3-lo"></span><span class="hs3-zero">0</span><span class="hs3-hi"></span></p>
+              <p class="hs3-income-key" hidden><i></i>Income after tax, added up</p>
+            </div>
+          </div>
+          <div class="hs3-stage">
+            <canvas tabindex="0" role="img"></canvas>
+            <div class="hs3-tip" hidden></div>
+            <div class="hs3-tools">
+              <div class="segmented" role="group" aria-label="Look at it">${VIEW_BUTTONS.map(([v, t]) => '<button type="button" data-hs3-view="' + v + '" aria-pressed="false">' + t + "</button>").join("")}</div>
+              <div class="segmented" role="group" aria-label="Zoom"><button type="button" data-hs3-zoom="0.8" aria-label="Zoom out">−</button><button type="button" data-hs3-zoom="1.25" aria-label="Zoom in">+</button></div>
+            </div>
+          </div>
+        </div>
+        <p class="hs3-help">Drag to turn it. Hold Shift and drag to move it. Pinch or use + and − to zoom. Click a line to follow that family in the charts below. Not counted: the rent they saved and the upkeep they paid.</p>
+        ${source}
+      </div>`;
+  }
+
+  Dash.housingSurface = { create, html, start: () => ({ step: 0, mode: "share", mortgage: false, free: false, cam: null }) };
+})();

@@ -353,7 +353,7 @@ household (the one typed in the panel) is a 2px `--c5` line whose tag, with a
 one tag says "= you".
 
 **Experimental note** (Housing appreciation). A page whose numbers are an
-experiment opens with a full-width note above the intro: `--estimate-bg` paper,
+experiment has a full-width note above the intro (under the 3D landscape on top): `--estimate-bg` paper,
 a 1px frame of `--estimate` at 35%, the "Experimental" badge (estimate colours)
 and one or two sentences, the first in bold. Its source lines use the same
 badge, and the page ends with "How it is calculated", "Left out" and "Sources"
@@ -373,6 +373,17 @@ sticky header, refinance rows on `--tint`) and the totals added up again with
 a green ✓ where they match the page (red ≠ if not).
 Clicking a bar moves a dashed `--muted` line just right of it, with the picked
 family's years written at its top, and fades every bar after it to 35%.
+
+**3D landscape** (Housing appreciation, `js/housing-surface.js`). For numbers
+with two directions (year bought × years owned) and a height. A 250–300px
+column holds a numbered story (count, 18px title, text, Previous / Next, step
+numbers, colour scale); beside it a canvas that fills the rest. `--c3` above
+zero, `--down` below, paler towards zero; `--panel` hairlines, one per year;
+walls and floor in `--border`, the zero line in `--muted`. What a step points
+at is a 2.4px `--text` line, faint where a hill hides it, with a square name tag.
+Drag turns, Shift-drag moves, pinch or + / − zooms, plain scrolling still
+scrolls the page. Always offer the flat views too (from two sides and from
+above), because exact values are hard to read in 3D.
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 
