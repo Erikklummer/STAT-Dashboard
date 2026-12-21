@@ -111,7 +111,7 @@
 
   // The first page you see: the first topic (the Economy start page). The
   // statistic starts on the first one any topic has (GDP), for when you go there.
-  const firstMetricTopic = Dash.TOPICS.find((t) => t.metrics.length);
+  const firstMetricTopic = topicById.gdp || Dash.TOPICS.find((t) => t.metrics.length);
   const state = {
     topicId: Dash.TOPICS[0].id,
     metricId: firstMetricTopic.metrics[0],
@@ -399,7 +399,7 @@
 
   // ---------- Sidebar ----------
 
-  // The sidebar's categories (Economy, Population, Technology): the group: of
+  // The sidebar's categories (Economy, Population, Technology, Niche): the group: of
   // each topic in js/config.js. A category's start page is its topic with
   // view: "overview"; it is the first item ("Overview") in the category's list,
   // and the rest are its pages.

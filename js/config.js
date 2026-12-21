@@ -295,7 +295,7 @@ Dash.FIRST_YEAR = 1990;
  *   description: one short line shown under the name
  *   icon:        one of the glyph names in js/icons.js
  *   group:       the category the topic is listed under in the sidebar (Economy,
- *                Population, Technology). Topics with the same group sit together.
+ *                Population, Technology, Niche). Topics with the same group sit together.
  *                A category's first topic is its start page (view: "overview"):
  *                it is the first item, "Overview", in the category's list.
  *                Clicking a category's name only shows or hides its list.
@@ -425,20 +425,12 @@ Dash.TOPICS = [
     // every page under Economy. Each category starts with one of these.
     id: "economy",
     label: "Economy",
-    description: "What things cost, what people earn and how economies grow: a quick look at every page",
-    sidebarDescription: "GDP, prices, wages, health, oil and Spain",
+    description: "What things cost and what people earn: a quick look at every page",
+    sidebarDescription: "Work, housing, prices, wages and health",
     icon: "coins",
     group: "Economy",
     view: "overview",
     metrics: [],
-  },
-  {
-    id: "gdp",
-    label: "GDP metrics",
-    description: "Economy size, income and prices",
-    icon: "chart",
-    group: "Economy",
-    metrics: ["gdp", "gdp_per_capita", "gdp_per_capita_ppp", "price_level", "inflation"],
   },
   {
     // Its own pages (js/worktime.js): how many minutes of work it takes to
@@ -609,44 +601,6 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // Its own pages (js/oil.js): how much harder the oil price hits the GDP
-    // of Africa's oil exporters than other countries (Erik, Dec 2026). The
-    // oil price is in js/data/oil.js; the countries' numbers come live from
-    // the World Bank.
-    id: "oil-africa",
-    label: "Oil and Africa",
-    description: "GDP per person in Africa's oil exporters, other African countries and oil producers elsewhere, next to the oil price",
-    sidebarDescription: "How oil prices swing African GDP",
-    icon: "drop",
-    group: "Economy",
-    family: "oil-africa",
-    tab: "GDP and oil price",
-    view: "oil",
-    metrics: [],
-  },
-  {
-    id: "oil-africa-crash",
-    family: "oil-africa",
-    tab: "Oil price crashes",
-    label: "Oil and Africa: oil price crashes",
-    description: "How much GDP per person rose or fell in each country while the oil price crashed",
-    icon: "drop",
-    group: "Economy",
-    view: "oil",
-    metrics: [],
-  },
-  {
-    id: "oil-africa-share",
-    family: "oil-africa",
-    tab: "How much oil",
-    label: "Oil and Africa: how much oil",
-    description: "How much of each economy, and of what it sells abroad, is oil",
-    icon: "drop",
-    group: "Economy",
-    view: "oil",
-    metrics: [],
-  },
-  {
     // Its own pages (js/bls.js): the 8 charts of the BLS Monthly Labor Review
     // article "50 years of the Employment Cost Index" (Erik, Dec 2026), one
     // per tab. Numbers: js/data/bls.js.
@@ -778,22 +732,10 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // Its own page (js/spain.js): a click-through slide show about Spain's
-    // economy now and ahead, made from Erik's outline. The slides are in Danish.
-    // Listed under Economy (it was under "Countries" until Dec 2026).
-    id: "spain",
-    label: "Spain's economy",
-    description: "Spain's economy now and ahead: a slide show",
-    icon: "slides",
-    group: "Economy",
-    view: "spain",
-    metrics: [],
-  },
-  {
     // The Population category's start page (js/overview.js).
     id: "population",
     label: "Population",
-    description: "Births, ageing, migration, height and dating: a quick look at every page",
+    description: "Births, ageing, migration and height: a quick look at every page",
     sidebarDescription: "Fertility, ageing, migration and more",
     icon: "users",
     group: "Population",
@@ -900,23 +842,6 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // The "Videos" section (Erik, Dec 2026): his time-lapse videos, played in
-    // the dashboard and saved as video files (js/videos.js). Each video is its
-    // own entry. This one: Europe's population with the great powers in colour
-    // (the UK, France, Germany, Italy, Spain, Russia). It is about population,
-    // so it is listed under Population (under a "Videos" heading until Dec 2026).
-    // The first video, "European Population Distribution", was removed at
-    // Erik's ask (Dec 2026); its old link opens this one (TOPIC_ALIASES).
-    id: "europe-great-powers",
-    label: "Europe's Great Powers",
-    description: "The UK, France, Germany, Italy, Spain and Russia's share of Europe's population, 1600 to today: a time lapse",
-    sidebarDescription: "UK, France, Germany, Italy, Spain, Russia",
-    icon: "film",
-    group: "Population",
-    view: "videos",
-    metrics: [],
-  },
-  {
     // Its own page (js/normal.js) instead of the World Bank charts: type in a
     // height and see it on the bell curves of four countries.
     id: "normal",
@@ -926,22 +851,6 @@ Dash.TOPICS = [
     icon: "bell",
     group: "Population",
     view: "normal",
-    metrics: [],
-  },
-  {
-    // Its own page (js/tinder.js): the 4 charts of the blog post "Tinder
-    // Experiments II" (worst-online-dater, Medium, 2015), which measures how
-    // unequally Tinder "likes" are shared, like income (Erik, Dec 2026). One
-    // page to scroll (the four tabs were combined at Erik's ask; their old
-    // links open it, see TOPIC_ALIASES). Numbers: js/data/tinder.js.
-    id: "tinder",
-    label: "Dating app inequality",
-    aka: "Tinder Inequality Gini Lorenz",
-    description: "How unequally Tinder \"likes\" are shared between men, measured like income inequality, from a 2015 blog experiment",
-    sidebarDescription: "Likes shared like income: Lorenz curve and Gini",
-    icon: "heart",
-    group: "Population",
-    view: "tinder",
     metrics: [],
   },
   {
@@ -1016,6 +925,109 @@ Dash.TOPICS = [
     group: "Technology",
     view: "singularity",
     metrics: [],
+  },
+  {
+    // The Niche category's start page (js/overview.js): the pages Erik wants
+    // out of the way, at the bottom of the sidebar.
+    id: "niche",
+    label: "Niche",
+    description: "Dating apps, Europe's population, Spain, oil in Africa and GDP: a quick look at every page",
+    sidebarDescription: "Dating apps, Europe, Spain, oil and GDP",
+    icon: "compass",
+    group: "Niche",
+    view: "overview",
+    metrics: [],
+  },
+  {
+    // Its own page (js/tinder.js): the 4 charts of the blog post "Tinder
+    // Experiments II" (worst-online-dater, Medium, 2015), which measures how
+    // unequally Tinder "likes" are shared, like income (Erik, Dec 2026). One
+    // page to scroll (the four tabs were combined at Erik's ask; their old
+    // links open it, see TOPIC_ALIASES). Numbers: js/data/tinder.js.
+    id: "tinder",
+    label: "Dating app inequality",
+    aka: "Tinder Inequality Gini Lorenz",
+    description: "How unequally Tinder \"likes\" are shared between men, measured like income inequality, from a 2015 blog experiment",
+    sidebarDescription: "Likes shared like income: Lorenz curve and Gini",
+    icon: "heart",
+    group: "Niche",
+    view: "tinder",
+    metrics: [],
+  },
+  {
+    // The "Videos" section (Erik, Dec 2026): his time-lapse videos, played in
+    // the dashboard and saved as video files (js/videos.js). Each video is its
+    // own entry. This one: Europe's population with the great powers in colour
+    // (the UK, France, Germany, Italy, Spain, Russia). It is about population,
+    // so it is listed under Population (under a "Videos" heading until Dec 2026).
+    // The first video, "European Population Distribution", was removed at
+    // Erik's ask (Dec 2026); its old link opens this one (TOPIC_ALIASES).
+    id: "europe-great-powers",
+    label: "Europe's Great Powers",
+    description: "The UK, France, Germany, Italy, Spain and Russia's share of Europe's population, 1600 to today: a time lapse",
+    sidebarDescription: "UK, France, Germany, Italy, Spain, Russia",
+    icon: "film",
+    group: "Niche",
+    view: "videos",
+    metrics: [],
+  },
+  {
+    // Its own page (js/spain.js): a click-through slide show about Spain's
+    // economy now and ahead, made from Erik's outline. The slides are in Danish.
+    // Listed under Economy (it was under "Countries" until Dec 2026).
+    id: "spain",
+    label: "Spain's economy",
+    description: "Spain's economy now and ahead: a slide show",
+    icon: "slides",
+    group: "Niche",
+    view: "spain",
+    metrics: [],
+  },
+  {
+    // Its own pages (js/oil.js): how much harder the oil price hits the GDP
+    // of Africa's oil exporters than other countries (Erik, Dec 2026). The
+    // oil price is in js/data/oil.js; the countries' numbers come live from
+    // the World Bank.
+    id: "oil-africa",
+    label: "Oil and Africa",
+    description: "GDP per person in Africa's oil exporters, other African countries and oil producers elsewhere, next to the oil price",
+    sidebarDescription: "How oil prices swing African GDP",
+    icon: "drop",
+    group: "Niche",
+    family: "oil-africa",
+    tab: "GDP and oil price",
+    view: "oil",
+    metrics: [],
+  },
+  {
+    id: "oil-africa-crash",
+    family: "oil-africa",
+    tab: "Oil price crashes",
+    label: "Oil and Africa: oil price crashes",
+    description: "How much GDP per person rose or fell in each country while the oil price crashed",
+    icon: "drop",
+    group: "Niche",
+    view: "oil",
+    metrics: [],
+  },
+  {
+    id: "oil-africa-share",
+    family: "oil-africa",
+    tab: "How much oil",
+    label: "Oil and Africa: how much oil",
+    description: "How much of each economy, and of what it sells abroad, is oil",
+    icon: "drop",
+    group: "Niche",
+    view: "oil",
+    metrics: [],
+  },
+  {
+    id: "gdp",
+    label: "GDP metrics",
+    description: "Economy size, income and prices",
+    icon: "chart",
+    group: "Niche",
+    metrics: ["gdp", "gdp_per_capita", "gdp_per_capita_ppp", "price_level", "inflation"],
   },
   // Add the next topic here (above the pre-made views), for example:
   // {
