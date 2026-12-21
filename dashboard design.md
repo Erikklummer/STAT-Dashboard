@@ -231,7 +231,9 @@ There is no strict 4/8 grid; these are the values in use.
 
 **Sidebar.** A plain column of words on the page paper with a 1px rule on its
 right. Brand "STAT" in Roboto Mono 20px bold. The top level is a few
-**categories** (Economy, Population, Technology and, last, Niche; Erik, Dec 2026), split by 1px
+**categories** (Economy, Population and, last, Niche; Erik, Dec 2026) and one
+standalone page, the **Singularity index** (a glyph and name sized like a
+category, no chevron or Overview), split by 1px
 rules. A category row is one button: its **glyph (18px, `--muted`, darkens to `--text` in the
 category you're in)**, its name (15px, 500) and a **chevron** on the right (16px,
 points right when closed, turns down when open, 200ms). Clicking the row only
@@ -248,8 +250,7 @@ Light / Dark switch, then the sources line and "© 2026" over a dotted rule.
 
 **Category start page** (`js/overview.js`, `css/overview.css`). An intro line,
 then a grid of cards (`auto-fill, minmax(320px, 1fr)`, 18px gap; 360px on
-ultrawide), one per page in the category (or one per tab when the category has
-only one page). A card: 1px `--border` frame on `--panel`, square corners; glyph
+ultrawide), one per page in the category. A card: 1px `--border` frame on `--panel`, square corners; glyph
 + page name (Roboto Mono 16px) + an arrow that nudges 3px right on hover, while
 the frame turns `--text`; the page's line in `--muted` 13px; a small SVG chart
 (112px tall, thin 1.75px lines in the series colours, grey rules with Roboto

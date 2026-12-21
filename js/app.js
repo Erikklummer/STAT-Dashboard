@@ -399,10 +399,11 @@
 
   // ---------- Sidebar ----------
 
-  // The sidebar's categories (Economy, Population, Technology, Niche): the group: of
+  // The sidebar's categories (Economy, Population, Niche): the group: of
   // each topic in js/config.js. A category's start page is its topic with
   // view: "overview"; it is the first item ("Overview") in the category's list,
-  // and the rest are its pages.
+  // and the rest are its pages. A standalone: true topic (the Singularity
+  // index) is one link of its own, with no category to fold.
   // Clicking a category's name only shows or hides its list (one click, one
   // job: see NN/g "Don't use split buttons for navigation"). Every category is
   // open at first; one you close stays closed (remembered in this browser)
@@ -459,6 +460,19 @@
       const section = document.createElement("div");
       section.className = "nav-group nav-cat";
       section.dataset.category = g.name;
+      const only = g.topics[0];
+      if (!g.head && g.topics.length === 1 && only.standalone) {
+        const link = topicLink(only);
+        link.classList.add("is-standalone");
+        const li = document.createElement("li");
+        li.appendChild(link);
+        const list = document.createElement("ul");
+        list.appendChild(li);
+        section.classList.add("is-open");
+        section.appendChild(list);
+        nav.appendChild(section);
+        return;
+      }
       const listId = "cat-list-" + i;
       // The category's name: a button that shows or hides its list.
       const heading = document.createElement("button");
@@ -519,6 +533,10 @@
       section.classList.toggle("is-open", open);
       section.classList.toggle("has-current", name === categoryOf(topic()));
       const heading = section.querySelector(".cat-heading");
+      if (!heading) {
+        section.classList.add("is-open"); // a standalone page: nothing to fold
+        return;
+      }
       heading.setAttribute("aria-expanded", String(open));
       heading.title = (open ? "Hide " : "Show ") + name + " pages";
       // Hidden pages can't be reached with the Tab key.
@@ -532,7 +550,7 @@
       // A category whose name matches shows all its pages.
       const headMatch = !q || group.dataset.category.toLowerCase().includes(q);
       let any = Boolean(headMatch);
-      group.querySelectorAll(".cat-list .topic-link").forEach((link) => {
+      group.querySelectorAll("li .topic-link").forEach((link) => {
         const match = headMatch || link.dataset.search.includes(q);
         link.parentElement.hidden = !match;
         if (match) any = true;
