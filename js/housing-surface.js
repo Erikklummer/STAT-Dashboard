@@ -26,6 +26,16 @@ window.Dash = window.Dash || {};
   const SLICE = 15; // "after 15 years" in the steps
   const RAD = Math.PI / 180;
 
+  // The ridges: booms in house prices, each one a year of selling. The year is
+  // found in the numbers (see build()), inside these years; the causes are from
+  // Nationalbanken and Økonomi & Politik (listed under Sources on the page).
+  const BOOMS = [
+    { from: 1977, to: 1980, name: "before the oil crisis", why: (rate) => "Prices rose through the 1970s. Then came the second oil crisis (1979) and mortgage rates up to " + rate(1982) + "." },
+    { from: 1984, to: 1988, name: "before the potato diet", why: (rate) => "Mortgage rates had halved since 1982, to " + rate(1986) + ". The potato diet (October 1986) and the 1987 tax reform made borrowing dearer." },
+    { from: 2004, to: 2009, name: "the cheap-loan boom", why: () => "Interest-only loans, adjustable rates and hopes of ever higher prices. Prices turned in 2007; the 2008 crisis then made the fall deeper." },
+    { from: 2019, to: 2023, name: "the pandemic boom", why: (rate) => "More demand for homes and rates near " + rate(2021) + ". Inflation and rates of " + rate(2023) + " ended it." },
+  ];
+
   const num = (n, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
   const minus = (v) => (v < 0 ? "−" : "");
   const pct = (v, d = 0) => minus(Math.round(v * 100 * 10 ** d)) + num(Math.abs(v * 100), d) + "%";
@@ -54,13 +64,15 @@ window.Dash = window.Dash || {};
       text: get("--text"),
       muted: get("--muted"),
       grid: get("--border"),
-      up: get("--c3"), // blue: the house gained more than its taxes
-      down: get("--down"), // red: it lost
+      up: get("--up"), // green: the house made money (the site's colour for a rise)
+      down: get("--down"), // red: it lost money
       income: get("--c5"), // purple, as in the charts below
+      ridge: get("--c3"), // blue: the ridges, readable on both green and red
     };
   }
-  // c from -1 (biggest loss) over 0 to 1 (biggest gain); darker (light mode) = further from 0.
-  const shade = (p, c) => mix(p.paper, c < 0 ? p.down : p.up, 0.16 + 0.78 * Math.pow(Math.min(1, Math.abs(c)), 0.75));
+  // c from -1 (biggest loss) over 0 to 1 (biggest gain); darker (light mode) =
+  // further from 0. Clearly green or red from the first krone (Erik, Dec 2026).
+  const shade = (p, c) => mix(p.paper, c < 0 ? p.down : p.up, 0.42 + 0.58 * Math.pow(Math.min(1, Math.abs(c)), 0.75));
 
   /* ---------- The camera's fixed views ---------- */
 
@@ -161,6 +173,32 @@ window.Dash = window.Dash || {};
       g.c = vals.map((v) => (v == null ? null : v / most));
       // Above the house: the income surface, only when both are shown.
       g.top = s.mode === "both" ? incomes.map((v) => (v == null ? null : z(v))) : null;
+      // How the average family's share moved from year to year, added up: its top
+      // inside each boom is the ridge. (The plain average would jump each time a
+      // new family joins.)
+      const level = {};
+      let sum = 0;
+      for (let y = g.first + MIN_OWNED + 1; y <= D().last; y++) {
+        const moves = [];
+        for (let i = 0; i < nx; i++) {
+          const j = y - (g.first + i) - MIN_OWNED;
+          const [a, b] = [g.row(i, j - 1), g.row(i, j)];
+          if (j >= 1 && a && b) moves.push(g.share(b) - g.share(a));
+        }
+        if (moves.length) sum += moves.reduce((t, v) => t + v, 0) / moves.length;
+        level[y] = sum;
+      }
+      g.ridges = BOOMS.map((b) => {
+        let year = null;
+        for (let y = b.from; y <= b.to; y++) if (level[y] != null && (year == null || level[y] > level[year])) year = y;
+        // The name hangs on the ridge's highest point.
+        let node = null;
+        for (let i = 0; i < nx; i++) {
+          const j = year - (g.first + i) - MIN_OWNED;
+          if (g.row(i, j) && (!node || vals[i * ny + j] > vals[node[0] * ny + node[1]])) node = [i, j];
+        }
+        return { year, node, name: b.name, why: b.why };
+      }).filter((r) => r.node);
       g.format = s.mode === "share" ? (v) => pct(v) : mkr;
       return g;
     }
@@ -252,26 +290,53 @@ window.Dash = window.Dash || {};
       return out;
     };
 
-    // One square in its colours: cut in four, so a change from red to blue
-    // runs smoothly instead of in steps.
+    // One square in its colours: cut in four so the shades run smoothly, and
+    // cut again exactly where the gain is 0, so green and red never blend.
+    // Returns the pieces of the break-even line that cross it.
     function patches(ids, q) {
       const c = ids.map((k) => heightAt("c", k));
-      const half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const n = q.length;
-      const mid = [q.reduce((t, v) => t + v[0], 0) / n, q.reduce((t, v) => t + v[1], 0) / n];
-      const mc = c.reduce((t, v) => t + v, 0) / n;
-      for (let a = 0; a < n; a++) {
-        const b = (a + 1) % n;
-        const z = (a + n - 1) % n;
-        const fill = css(shade(p, (c[a] * 2 + (c[a] + c[b]) / 2 + (c[a] + c[z]) / 2 + mc) / 5));
-        path([q[a], half(q[a], q[b]), mid, half(q[a], q[z])]);
+      const avg = (list) => list.reduce((t, v) => t + v, 0) / list.length;
+      const half = (a, b) => [(q[a][0] + q[b][0]) / 2, (q[a][1] + q[b][1]) / 2, (c[a] + c[b]) / 2];
+      const mid = [avg(q.map((v) => v[0])), avg(q.map((v) => v[1])), avg(c)];
+      const zero = [];
+      const paint = (points, value) => {
+        if (points.length < 3) return;
+        const fill = css(shade(p, value));
+        path(points);
         ctx.closePath();
         ctx.fillStyle = fill;
         ctx.fill();
         ctx.strokeStyle = fill; // closes the hairline between two patches
         ctx.lineWidth = 0.8;
         ctx.stroke();
+      };
+      for (let a = 0; a < n; a++) {
+        // Corners as [x, y, gain].
+        const piece = [[q[a][0], q[a][1], c[a]], half(a, (a + 1) % n), mid, half(a, (a + n - 1) % n)];
+        const value = avg(piece.map((v) => v[2]));
+        if (piece.every((v) => v[2] >= 0) || piece.every((v) => v[2] < 0)) {
+          paint(piece, value);
+          continue;
+        }
+        const up = [];
+        const down = [];
+        const cut = [];
+        piece.forEach((v, k) => {
+          const w = piece[(k + 1) % 4];
+          (v[2] >= 0 ? up : down).push(v);
+          if (v[2] >= 0 !== w[2] >= 0) {
+            const x = [lerp(v[0], w[0], v[2] / (v[2] - w[2])), lerp(v[1], w[1], v[2] / (v[2] - w[2]))];
+            up.push(x);
+            down.push(x);
+            cut.push(x);
+          }
+        });
+        paint(up, Math.max(0, value));
+        paint(down, Math.min(-1e-9, value));
+        if (cut.length === 2) zero.push(cut);
       }
+      return zero;
     }
 
     // The floor, the two far walls and their grid lines.
@@ -372,11 +437,16 @@ window.Dash = window.Dash || {};
       }
     }
 
+    // The ridges show on the steps about them and whenever you look around yourself.
+    const ridgesOn = () => s.mode !== "both" && (s.free || !!(steps()[s.step] || {}).ridges);
+
     // Lines along the surface that the step (or the mouse, or the picked year) points at.
     function marks() {
       const out = [];
-      const h = steps()[s.step] && !s.free ? steps()[s.step].mark : null;
+      const st = steps()[s.step];
+      const h = st && !s.free ? st.mark : null;
       const add = (m) => m && out.push(m);
+      if (ridgesOn()) grid.ridges.forEach((r) => add({ sold: r.year, ridge: true, tags: [{ text: r.year + ": " + r.name, node: r.node }] }));
       if (h) h.forEach(add);
       if (s.free) add({ year: state.pick, text: "Picked: " + state.pick });
       if (hover) add({ year: grid.first + hover.i, soft: true });
@@ -445,9 +515,8 @@ window.Dash = window.Dash || {};
           ctx.closePath();
           ctx.fillStyle = css(p.income, 0.16);
           ctx.fill();
-        } else {
-          patches(ids, q);
         }
+        const zero = key === "z" ? patches(ids, q) : [];
         seen.push({ i, j, q, key });
         // One thin line per family, along the years they own the house, and
         // one across for every fifth year.
@@ -459,9 +528,10 @@ window.Dash = window.Dash || {};
         line(a + ny, a + ny + 1, (grid.first + i + 1) % 10 === 0);
         if (j % 5 === 0) line(a, a + ny, true);
         if ((j + 1) % 5 === 0) line(a + 1, a + ny + 1, true);
+        zero.forEach((cut) => stroke(cut, css(p.text, 0.9), 1.4)); // break-even
         if (key === "z")
           (pieces.get(a) || []).forEach(([k1, k2, m]) => {
-            if (P[k1] && P[k2]) stroke([P[k1], P[k2]], css(p.text, m.soft ? 0.7 : 1), m.soft ? 1.4 : 2.4);
+            if (P[k1] && P[k2]) stroke([P[k1], P[k2]], css(m.ridge ? p.ridge : p.text, m.soft ? 0.7 : 1), m.ridge ? 3 : m.soft ? 1.4 : 2.4);
           });
       };
       is.forEach((i) => js.forEach((j) => layers.forEach((key) => square(key, i, j))));
@@ -470,7 +540,7 @@ window.Dash = window.Dash || {};
       // The marked lines once more, faint, so the part behind a hill can be followed.
       list.forEach((m) => {
         const n = nodes(m).map(([i, j]) => pts.z[i * ny + j]);
-        if (n.length > 1) stroke(n, css(p.text, 0.28), m.soft ? 1 : 1.6);
+        if (n.length > 1) stroke(n, css(m.ridge ? p.ridge : p.text, m.ridge ? 0.4 : 0.28), m.soft ? 1 : 1.6);
       });
       drawLabels(at);
       drawNames(list, pts, ny);
@@ -480,10 +550,10 @@ window.Dash = window.Dash || {};
       }
     }
 
-    function dot(q, r) {
+    function dot(q, r, colour) {
       ctx.beginPath();
       ctx.arc(q[0], q[1], r, 0, 7);
-      ctx.fillStyle = css(p.text);
+      ctx.fillStyle = css(colour || p.text);
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = css(p.paper);
@@ -501,7 +571,7 @@ window.Dash = window.Dash || {};
             node = n[n.length - 1];
           }
           const q = node && pts.z[node[0] * ny + node[1]];
-          if (q) tags.push({ q, text: t.text, below: t.below });
+          if (q) tags.push({ q, text: t.text, below: t.below, colour: m.ridge ? p.ridge : p.text });
         });
       });
       ctx.font = "600 12px " + bodyFont;
@@ -515,15 +585,15 @@ window.Dash = window.Dash || {};
         // Two tags never lie on top of each other.
         for (let n = 0; n < 6 && boxes.some((b) => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 26 && y + 26 > b.y); n++) y = clamp(y + (t.below ? 26 : -26), 4, H - 26);
         boxes.push({ x, y, w });
-        stroke([t.q, [t.q[0], y + (t.below ? 0 : 22)]], css(p.text), 1);
+        stroke([t.q, [t.q[0], y + (t.below ? 0 : 22)]], css(t.colour), 1);
         ctx.fillStyle = css(p.paper, 0.94);
         ctx.fillRect(x, y, w, 22);
-        ctx.strokeStyle = css(p.text);
+        ctx.strokeStyle = css(t.colour);
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 21);
         ctx.fillStyle = css(p.text);
         ctx.fillText(t.text, x + 7, y + 11.5);
-        dot(t.q, 4);
+        dot(t.q, 4, t.colour);
       });
     }
 
@@ -545,9 +615,9 @@ window.Dash = window.Dash || {};
       return { image: out, w: box.w, h: box.h };
     }
     const legend = () => [
-      { kind: "box", color: css(shade(p, 0.7)), label: "The house gained" },
-      { kind: "box", color: css(shade(p, -0.7)), label: "It lost" },
-    ].concat(s.mode === "both" ? [{ kind: "box", color: css(mix(p.paper, p.income, 0.4)), label: "Income after tax" }] : []);
+      { kind: "box", color: css(shade(p, 0.7)), label: "Made money" },
+      { kind: "box", color: css(shade(p, -0.7)), label: "Lost money" },
+    ].concat(ridgesOn() ? [{ kind: "line", color: css(p.ridge), label: "Housing booms, by year of selling" }] : [], s.mode === "both" ? [{ kind: "box", color: css(mix(p.paper, p.income, 0.4)), label: "Income after tax" }] : []);
 
     const redraw = () => {
       if (!raf && !dead) raf = requestAnimationFrame(tick);
@@ -593,6 +663,7 @@ window.Dash = window.Dash || {};
       const g = grid;
       const years = g.list.map((c) => c.buyYear);
       const iOf = (y) => y - g.first;
+      const rateIn = (y) => Math.round(D().rate[y - D().first]) + "%";
       const js = SLICE - MIN_OWNED;
       const after = years.map((y) => ({ y, r: g.row(iOf(y), js) })).filter((v) => v.r).map((v) => ({ y: v.y, v: g.share(v.r), r: v.r }));
       const best = after.reduce((a, b) => (b.v > a.v ? b : a));
@@ -623,20 +694,27 @@ window.Dash = window.Dash || {};
       const bestRow = g.list[iOf(best.y)];
       const endOf = (c) => c.path[c.path.length - 1];
       const e = endOf(bestRow);
-      const node = (y, sold) => [iOf(y), sold - y - MIN_OWNED];
-      const midYear = (sold) => {
-        const ok = years.filter((b) => g.row(iOf(b), sold - b - MIN_OWNED));
-        return ok[Math.floor(ok.length / 2)];
-      };
       const sum = (v) => (v < 0 ? "a loss of " + pct(-v) : "a gain of " + pct(v));
       stepCache = [
         {
           title: "Every family since " + g.first,
           text:
             "Each thin line is a family that bought a house in one year. Follow the line and they own it for longer. The height is the house's gain after " +
-            costs() + ", next to the income they kept after tax. <b class=\"is-up\">Blue</b>: the house gained. <b class=\"is-down\">Red</b>: it lost.",
+            costs() + ", next to the income they kept after tax. <b class=\"is-up\">Green</b>: the house made money. <b class=\"is-down\">Red</b>: it lost money. The dark line is break-even. <b class=\"is-ridge\">Blue</b>: the ridges, each a housing boom.",
           view: VIEWS.turn,
           mode: "share",
+          ridges: true,
+          mark: [],
+        },
+        {
+          title: "What made each ridge",
+          text:
+            "A boom reaches everybody in the same year, so each ridge is one year of selling. Best: <b>" + boom.y + "</b> (" + pct(boom.v) +
+            " of income on average). Worst: <b>" + bust.y + "</b> (" + pct(bust.v) + ").",
+          list: g.ridges.map((r) => "<b>" + r.year + "</b> " + r.why(rateIn)),
+          view: { az: 24, el: 48, flat: 0.3, zoom: 1 },
+          mode: "share",
+          ridges: true,
           mark: [],
         },
         {
@@ -658,18 +736,6 @@ window.Dash = window.Dash || {};
           mark: [{ year: best.y, tags: [{ text: "After " + SLICE + " years: " + pct(best.v), node: [iOf(best.y), js] }].concat(e.owned > SLICE + 3 ? [{ text: e.year + ": " + pct(g.share(e)), node: [iOf(best.y), e.owned - MIN_OWNED] }] : []) }],
         },
         {
-          title: "When you sell matters too",
-          text:
-            "Good and bad years to sell run diagonally, because everybody meets them at the same time. Selling was best in <b>" + boom.y + "</b> (" + pct(boom.v) +
-            " on average) and worst in <b>" + bust.y + "</b> (" + pct(bust.v) + ").",
-          view: { az: 24, el: 48, flat: 0.3, zoom: 1 },
-          mode: "share",
-          mark: [
-            { sold: boom.y, tags: [{ text: "Sold in " + boom.y, node: node(midYear(boom.y), boom.y) }] },
-            { sold: bust.y, tags: [{ text: "Sold in " + bust.y, node: node(midYear(bust.y), bust.y) }] },
-          ],
-        },
-        {
           title: "From above: where it paid to own",
           text:
             "Seen from above it is a map. The house lost after " + costs() + " in " + pct(lost / all) + " of all these combinations of buying year and years owned. Among those who stayed 25 years or more: " +
@@ -677,6 +743,7 @@ window.Dash = window.Dash || {};
           view: VIEWS.top,
           button: "top",
           mode: "share",
+          ridges: true,
           mark: [],
         },
         {
@@ -700,6 +767,8 @@ window.Dash = window.Dash || {};
       $(".hs3-count").textContent = s.step + 1 + " of " + list.length;
       $(".hs3-title").textContent = st.title;
       $(".hs3-text").innerHTML = st.text;
+      $(".hs3-causes").hidden = !st.list;
+      $(".hs3-causes").innerHTML = (st.list || []).map((t) => "<li>" + t + "</li>").join("");
       $("[data-hs3-go='-1']").disabled = s.step === 0;
       $("[data-hs3-go='1']").disabled = s.step === list.length - 1;
       card.querySelectorAll("[data-hs3-step]").forEach((b, i) => {
@@ -710,7 +779,12 @@ window.Dash = window.Dash || {};
       card.querySelectorAll("[data-hs3-cost] button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.value === "yes") === s.mortgage)));
       const f = grid.format;
       const stops = [];
-      for (let i = 0; i <= 16; i++) stops.push(css(shade(p, (grid.valueLo + ((grid.valueHi - grid.valueLo) * i) / 16) / grid.most)));
+      // The scale: red up to 0, a hard edge, then green, as on the hill.
+      const span = grid.valueHi - grid.valueLo;
+      const at0 = clamp(-grid.valueLo / span, 0, 1);
+      const stop = (value, where) => stops.push(css(shade(p, value / grid.most)) + " " + (where * 100).toFixed(2) + "%");
+      if (at0 > 0) for (let i = 0; i <= 8; i++) stop(Math.min(-1e-9, grid.valueLo * (1 - i / 8)), (at0 * i) / 8);
+      if (at0 < 1) for (let i = 0; i <= 8; i++) stop(Math.max(0, grid.valueLo) + (grid.valueHi - Math.max(0, grid.valueLo)) * (i / 8), at0 + ((1 - at0) * i) / 8);
       $(".hs3-ramp").style.background = "linear-gradient(90deg," + stops.join(",") + ")";
       const zero = (-grid.valueLo / (grid.valueHi - grid.valueLo)) * 100;
       $(".hs3-zero").style.left = zero + "%";
@@ -1006,6 +1080,7 @@ window.Dash = window.Dash || {};
             <div class="hs3-story" aria-live="polite">
               <h3 class="hs3-title"></h3>
               <p class="hs3-text"></p>
+              <ul class="hs3-causes" hidden></ul>
             </div>
             <div class="hs3-nav">
               <button type="button" class="hs3-go" data-hs3-go="-1">← Previous</button>

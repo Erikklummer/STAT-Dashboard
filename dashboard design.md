@@ -377,8 +377,11 @@ family's years written at its top, and fades every bar after it to 35%.
 **3D landscape** (Housing appreciation, `js/housing-surface.js`). For numbers
 with two directions (year bought × years owned) and a height. A 250–300px
 column holds a numbered story (count, 18px title, text, Previous / Next, step
-numbers, colour scale); beside it a canvas that fills the rest. `--c3` above
-zero, `--down` below, paler towards zero; `--panel` hairlines, one per year;
+numbers, colour scale); beside it a canvas that fills the rest. `--up` (green)
+above zero, `--down` (red) below, 42% colour near zero and full at the far end,
+with a hard edge and a 1.4px `--text` break-even line where the value is 0
+(Erik, Dec 2026: it must be obvious where you win and lose); the ridges are 3px
+`--c3` lines with a name tag saying what caused them; `--panel` hairlines, one per year;
 walls and floor in `--border`, the zero line in `--muted`. What a step points
 at is a 2.4px `--text` line, faint where a hill hides it, with a square name tag.
 Drag turns, Shift-drag moves, pinch or + / − zooms, plain scrolling still

@@ -765,7 +765,7 @@
 }
 
 .hs3-text .is-up {
-  color: var(--c3);
+  color: var(--up);
 }
 
 .hs3-text .is-down {
@@ -774,6 +774,29 @@
 
 .hs3-text .is-income {
   color: var(--c5);
+}
+
+.hs3-text .is-ridge {
+  color: var(--c3);
+}
+
+.hs3-causes {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.hs3-causes[hidden] {
+  display: none;
+}
+
+.hs3-causes b {
+  color: var(--c3);
 }
 
 .hs3-nav {
@@ -925,7 +948,7 @@
 }
 
 .hs3-tip dd.is-up {
-  color: var(--c3);
+  color: var(--up);
   font-weight: 600;
 }
 

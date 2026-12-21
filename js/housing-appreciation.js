@@ -1012,6 +1012,11 @@ window.Dash = window.Dash || {};
           <li>Mortgage rate: 1970–2003 the yield on 20–30 year mortgage bonds (Nationalbanken); 2004–2011 DST 20-year
             annuity bonds (the same series); 2012 DST ordinary mortgage bonds; 2013–2025 the rate on new fixed-rate loans
             to households, without the administration fee (DST DNRNURI).</li>
+          <li>What made each housing boom and ended it (the ridges in the 3D landscape):
+            <a href="https://xn--konomiogpolitik-4tb.dk/files/2010/4_2010/4_2010_3.pdf" target="_blank" rel="noopener">Økonomi &amp; Politik 2010, unemployment and house prices</a> (1979, 1986),
+            <a href="https://www.nationalbanken.dk/media/ehnesws0/monetary-history-denmark-web.pdf" target="_blank" rel="noopener">Nationalbanken, Monetary history of Denmark</a> (1987 tax reform),
+            <a href="https://www.nationalbanken.dk/en/publications/Documents/2011/05/MON1Q_P2_2011_Developments%20in%20the%20Market%20for%20Owner.pdf" target="_blank" rel="noopener">Nationalbanken 2011</a> (the 2000s) and
+            <a href="https://nationalbanken.dk/media/omxessxd/big-shocks-to-the-economy-have-fuelled-house-prices.pdf" target="_blank" rel="noopener">Nationalbanken 2024</a> (2020–2022).</li>
         </ul>
       </section>`;
   }
