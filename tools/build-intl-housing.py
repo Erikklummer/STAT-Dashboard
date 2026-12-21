@@ -156,14 +156,55 @@ for c in countries:
     p["2026"] = p["2025"]
     c["population"] = series(p)
 
-out = {"years": YEARS, "countries": countries}
+# ---------- Real house prices, quarterly from 2000 ----------
+#
+# Same method as the chart Erik shared (house prices ÷ the price of private
+# consumption). Nordic countries and Spain: Eurostat, which starts in 2005;
+# the years before follow the OECD's real house price index, joined so both
+# agree on average over Eurostat's first four quarters. Canada, the US and the
+# UK: the OECD index all the way (Eurostat has no complete series for them).
+hp = load("house_prices.json")
+QUARTERS = [f"{y}-Q{q}" for y in range(2000, 2027) for q in range(1, 5) if (y, q) <= (2026, 2)]
+
+
+def eurostat_real(geo):
+    if geo in hp["eurostat_real_tipsho30"]:
+        return hp["eurostat_real_tipsho30"][geo]
+    h, d = hp["eurostat_hpi"][geo], hp["eurostat_deflator_P31_S14_S15_NSA"][geo]
+    return {q: h[q] / d[q] for q in h if q in d}
+
+
+def joined(new, old):
+    """`new` where it exists, before that `old` scaled to its level."""
+    first = [q for q in QUARTERS if q in new][:4]
+    k = sum(new[q] for q in first) / sum(old[q] for q in first)
+    return {q: new[q] if q in new else old[q] * k if q in old and q < first[0] else None for q in QUARTERS}
+
+
+price_countries = []
+for code, name, geo in [
+    ("ISL", "Iceland", "IS"), ("DNK", "Denmark", "DK"), ("NOR", "Norway", "NO"), ("SWE", "Sweden", "SE"), ("FIN", "Finland", "FI"),
+    ("ESP", "Spain", "ES"), ("GBR", "United Kingdom", None), ("USA", "United States", None), ("CAN", "Canada", None),
+]:
+    old = dict(hp["oecd_real"][code])
+    if code == "ISL":  # the OECD starts in Q2 2000: the first quarter's change is the BIS's
+        bis = hp["bis_real_iceland"]
+        old["2000-Q1"] = old["2000-Q2"] * bis["2000-Q1"] / bis["2000-Q2"]
+    vals = joined(eurostat_real(geo), old) if geo else old
+    b = vals["2015-Q1"]
+    row = [round(vals[q] / b * 100, 2) for q in QUARTERS]
+    price_countries.append({"code": code, "name": name, "values": row})
+    print("real house prices", code, "2000 Q1:", row[0], "2015 Q1:", row[60], "2026 Q2:", row[-1], "since 2000:", round(row[-1] / row[0] * 100, 1))
+
+out = {"years": YEARS, "countries": countries, "prices": {"quarters": [q.replace("-", " ") for q in QUARTERS], "countries": price_countries}}
 body = json.dumps(out, separators=(",", ":"))
 with open(OUT, "w", encoding="utf-8") as f:
     f.write(
         "/*\n"
         " * intl-housing.js — numbers for the \"International Housing (midlertidig)\" page\n"
         " * (js/intl-housing.js): homes completed and net migration per year, 1990\n"
-        " * to 2026, for Spain, Canada, the UK, Denmark, the US and Sweden.\n"
+        " * to 2026, for Spain, Canada, the UK, Denmark, the US and Sweden; and\n"
+        " * real house prices per quarter from 2000 in nine countries (prices).\n"
         " * Made by tools/build-intl-housing.py; sources in\n"
         " * tools/data/intl-housing/SOURCES.md. Do not edit by hand.\n"
         " *   homesFlag / migFlag per year: \"read\" read from a chart (Spain),\n"

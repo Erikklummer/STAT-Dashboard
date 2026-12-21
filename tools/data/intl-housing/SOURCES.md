@@ -2,6 +2,19 @@
 
 Fetched 18-19 December 2026. `tools/build-intl-housing.py` turns these files into `js/data/intl-housing.js`.
 
+## Real house prices (quarterly, from Q1 2000; fetched 21 December 2026)
+
+Everything is in house_prices.json. House prices divided by the price of private consumption, the method of the chart Erik shared; its five end values (Iceland 170.5, Denmark 142.4, Norway 130.9, Sweden 107.0, Finland 79.3) come out the same.
+
+| Countries | Source |
+|---|---|
+| Denmark, Sweden, Finland, Spain | Eurostat tipsho30 (house price index, deflated), 2005 Q1 on (Spain 2005 Q4 on). |
+| Norway, Iceland | Eurostat prc_hpi_q (total) ÷ namq_10_gdp deflator P31_S14_S15 (private consumption, not seasonally adjusted), 2005 Q1 on. |
+| All six before that | OECD Analytical house prices indicators, real house price index (RHP), scaled so both agree on average over Eurostat's first four quarters. Iceland's OECD series starts in Q2 2000; the change from Q1 to Q2 2000 is from the BIS (WS_SPP, real, deflated by consumer prices). |
+| UK, US, Canada | OECD RHP all the way (seasonally adjusted). Eurostat's UK series stops in 2020. |
+
+The chart stops in Q2 2026, the newest quarter every country has. Other sources differ a little: with the BIS (deflated by consumer prices) the US has risen 35% since 2015 instead of 54%, Canada 21% instead of 31%, and Norway 15% instead of 31% (the OECD also has Norway lower, about 20%, because its nominal house price index for Norway rose less than Eurostat's).
+
 ## Homes completed
 
 | Country | Source | File |
