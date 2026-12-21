@@ -231,7 +231,7 @@ There is no strict 4/8 grid; these are the values in use.
 
 **Sidebar.** A plain column of words on the page paper with a 1px rule on its
 right. Brand "STAT" in Roboto Mono 20px bold. The top level is a few
-**categories** (Economy, Population, Technology; Erik, Dec 2026), split by 1px
+**categories** (Economy, Population, Technology and, last, Niche; Erik, Dec 2026), split by 1px
 rules. A category row is one button: its **glyph (18px, `--muted`, darkens to `--text` in the
 category you're in)**, its name (15px, 500) and a **chevron** on the right (16px,
 points right when closed, turns down when open, 200ms). Clicking the row only
