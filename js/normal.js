@@ -117,23 +117,53 @@ window.Dash = window.Dash || {};
   ];
 
   /*
-   * Grip strength (kg, the right hand) for men and women by age group.
-   * Massy-Westropp et al. 2011, "Hand Grip Strength: age and gender stratified
-   * normative data in a population-based study", BMC Research Notes 4:127
-   * (adults in South Australia), Table 1: mean (SD).
+   * Grip strength (kg) for men and women by age group, from two studies.
+   * "uk": Dodds et al. 2014, "Grip Strength across the Life Course: Normative
+   * Data from Twelve British Studies", PLOS ONE 9(12):e113637, Table 2: mean
+   * (SD) at exact ages 25, 35 … 75 (the best of several squeezes). The page's
+   * age group "20–29" shows age 25, and so on; "70+" shows age 75.
+   * "au": Massy-Westropp et al. 2011, "Hand Grip Strength: age and gender
+   * stratified normative data in a population-based study", BMC Research Notes
+   * 4:127 (adults in South Australia), Table 1: right hand, mean (SD).
    */
-  const GRIP_SOURCE = {
-    text: "Massy-Westropp et al., “Hand Grip Strength: age and gender stratified normative data in a population-based study”, BMC Research Notes 2011",
-    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3101655/",
+  const grips = (rows) =>
+    ["20–29", "30–39", "40–49", "50–59", "60–69", "70+"].map((age, i) => {
+      const [mm, ms, wm, ws] = rows[i];
+      return { age, m: { mu: mm, sd: ms }, w: { mu: wm, sd: ws } };
+    });
+  const GRIP_STUDIES = {
+    uk: {
+      label: "Britain",
+      text: "Dodds et al., “Grip Strength across the Life Course: Normative Data from Twelve British Studies”, PLOS ONE 2014",
+      url: "https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0113637",
+      where: "Table 2 (Great Britain, ages 25, 35 … 75, best of several squeezes)",
+      who: (age) => "Britain, age " + (age === "70+" ? 75 : Number(age.slice(0, 2)) + 5),
+      data: grips([
+        [48.8, 8.7, 30.6, 5.6],
+        [51.6, 10.1, 31.3, 6.2],
+        [48.8, 10.3, 29.9, 6.4],
+        [46.2, 9.8, 27.5, 6.4],
+        [42.3, 8.6, 25.3, 6.0],
+        [35.6, 7.6, 21.4, 5.4],
+      ]),
+    },
+    au: {
+      label: "Australia",
+      text: "Massy-Westropp et al., “Hand Grip Strength: age and gender stratified normative data in a population-based study”, BMC Research Notes 2011",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3101655/",
+      where: "Table 1 (South Australia, right hand, average of three squeezes)",
+      who: (age) => "South Australia, ages " + age + ", right hand",
+      data: grips([
+        [47, 9.5, 30, 7.0],
+        [47, 9.7, 31, 6.4],
+        [47, 9.5, 29, 5.7],
+        [45, 8.4, 28, 6.3],
+        [40, 8.3, 24, 5.3],
+        [33, 7.8, 20, 5.8],
+      ]),
+    },
   };
-  const GRIP_DATA = [
-    { age: "20–29", m: { mu: 47, sd: 9.5 }, w: { mu: 30, sd: 7.0 } },
-    { age: "30–39", m: { mu: 47, sd: 9.7 }, w: { mu: 31, sd: 6.4 } },
-    { age: "40–49", m: { mu: 47, sd: 9.5 }, w: { mu: 29, sd: 5.7 } },
-    { age: "50–59", m: { mu: 45, sd: 8.4 }, w: { mu: 28, sd: 6.3 } },
-    { age: "60–69", m: { mu: 40, sd: 8.3 }, w: { mu: 24, sd: 5.3 } },
-    { age: "70+", m: { mu: 33, sd: 7.8 }, w: { mu: 20, sd: 5.8 } },
-  ];
+  const GRIP_AGES = GRIP_STUDIES.uk.data.map((g) => g.age);
   const MEASURES = [
     { key: "height", label: "Height" },
     { key: "grip", label: "Grip strength" },
@@ -181,6 +211,7 @@ window.Dash = window.Dash || {};
     sex: "m",
     measure: "height", // "height" or "grip"
     gripAge: "20–29", // the age group on the grip-strength page
+    gripStudy: "uk", // ... and whose numbers: "uk" or "au"
     grip: null, // your own grip in kg (optional)
     home: "DNK", // "Where you'd stand": the country you compare from
     mixCountry: "DNK", // "Men and women along the curve": the country on the height page
@@ -210,7 +241,8 @@ window.Dash = window.Dash || {};
       if (IQ_ZOOMS.some((z) => z.key === saved.iqZoom)) state.iqZoom = saved.iqZoom;
       if (IQ_ENDS.some((z) => z.key === saved.iqEnd)) state.iqEnd = saved.iqEnd;
       if (MEASURES.some((x) => x.key === saved.measure)) state.measure = saved.measure;
-      if (GRIP_DATA.some((g) => g.age === saved.gripAge)) state.gripAge = saved.gripAge;
+      if (GRIP_AGES.includes(saved.gripAge)) state.gripAge = saved.gripAge;
+      if (GRIP_STUDIES[saved.gripStudy]) state.gripStudy = saved.gripStudy;
       if (typeof saved.grip === "number") state.grip = saved.grip;
       if (SEXES.some((s) => s.key === saved.rankSex)) state.rankSex = saved.rankSex;
       const countries = (saved.countries || []).filter((c) => byCode[c]);
@@ -1005,7 +1037,8 @@ window.Dash = window.Dash || {};
 
   let gripGeo = null;
   const GRIP_COLORS = { m: "var(--series-1)", w: "var(--series-2)" };
-  const gripGroup = () => GRIP_DATA.find((g) => g.age === state.gripAge) || GRIP_DATA[0];
+  const gripStudy = () => GRIP_STUDIES[state.gripStudy] || GRIP_STUDIES.uk;
+  const gripGroup = () => gripStudy().data.find((g) => g.age === state.gripAge) || gripStudy().data[0];
 
   // The share of the two curves that lies on top of each other (the overlapping
   // coefficient): the area under the lower of the two curves, added up.
@@ -1040,7 +1073,7 @@ window.Dash = window.Dash || {};
   function buildGrip() {
     const box = $("nd-grip-view");
     box.innerHTML = `
-      <p class="metric-description">How hard men and women can squeeze with their right hand, measured in kilograms with a
+      <p class="metric-description">How hard men and women can squeeze with one hand, measured in kilograms with a
       grip meter. The two bell curves show how far apart men and women are, and the shaded part is where they overlap.</p>
 
       <div class="nd-grid nd-grip-grid">
@@ -1065,6 +1098,10 @@ window.Dash = window.Dash || {};
             <span class="select-button nd-select"><select id="nd-grip-age"></select><span id="nd-grip-chevron"></span></span>
           </div>
           <div class="setting-group">
+            <span class="setting-label" id="nd-grip-study-label">Numbers from</span>
+            <div class="segmented nd-iq-seg" id="nd-grip-study" role="group" aria-labelledby="nd-grip-study-label"></div>
+          </div>
+          <div class="setting-group">
             <label class="setting-label" for="nd-grip-in">Your grip (kg)</label>
             <input class="nd-input" type="text" id="nd-grip-in" inputmode="decimal" placeholder="e.g. 52" aria-describedby="nd-grip-you" />
             <p class="setting-hint" id="nd-grip-you">Optional. Shows where your grip falls among men and women.</p>
@@ -1081,11 +1118,43 @@ window.Dash = window.Dash || {};
         </div>
         <p class="chart-legend nd-legend" id="nd-mix-grip-legend"></p>
         <p class="nd-mix-headline" id="nd-mix-grip-headline"></p>
-        <div class="nd-chart-wrap" id="nd-mix-grip-wrap">
+        <p class="nd-play-hint">Drag across the chart to set a squeeze strength, and meet the 100 people who squeeze exactly that hard.</p>
+        <div class="nd-chart-wrap nd-probe-wrap" id="nd-mix-grip-wrap">
           <svg id="nd-mix-grip-svg" role="img"></svg>
           <div class="nd-tip" id="nd-mix-grip-tip" hidden></div>
         </div>
+        <div class="nd-probe-controls">
+          <button type="button" class="button nd-play" id="nd-probe-play">Play</button>
+          <input type="range" id="nd-probe-range" min="0" max="1000" step="1" aria-label="Squeeze strength" />
+        </div>
+        <div class="nd-probe-chips" id="nd-probe-chips" role="group" aria-label="Jump to"></div>
+        <div class="nd-crowd-box">
+          <p class="nd-crowd-kg"><b id="nd-crowd-kg"></b> <span>kg</span></p>
+          <p class="nd-crowd-text" id="nd-crowd-text"></p>
+          <div class="nd-crowd" id="nd-crowd" aria-hidden="true"></div>
+        </div>
         <p class="setting-hint nd-mix-note" id="nd-mix-grip-note"></p>
+      </section>
+
+      <section class="card nd-duel" aria-labelledby="nd-duel-title">
+        <div class="card-head">
+          <div class="card-title">
+            <h2 id="nd-duel-title">Squeeze-off</h2>
+            <p class="card-sub">One woman and one man, picked at random. Who grips harder?</p>
+          </div>
+          <div class="nd-duel-buttons">
+            <button type="button" class="button nd-duel-go" id="nd-duel-one">Squeeze!</button>
+            <button type="button" class="button" id="nd-duel-hundred">Run 100</button>
+            <button type="button" class="nd-clear" id="nd-duel-reset" hidden>Start over</button>
+          </div>
+        </div>
+        <div class="nd-duel-arena">
+          <div class="nd-duel-row"><span class="nd-duel-who">Woman</span><span class="nd-duel-track"><span class="nd-duel-bar is-w" id="nd-duel-w"></span></span><span class="nd-duel-kg" id="nd-duel-wkg">– kg</span></div>
+          <div class="nd-duel-row"><span class="nd-duel-who">Man</span><span class="nd-duel-track"><span class="nd-duel-bar is-m" id="nd-duel-m"></span></span><span class="nd-duel-kg" id="nd-duel-mkg">– kg</span></div>
+        </div>
+        <p class="nd-duel-verdict" id="nd-duel-verdict" role="status"></p>
+        <div class="nd-duel-dots" id="nd-duel-dots" aria-hidden="true"></div>
+        <p class="setting-hint" id="nd-duel-tally"></p>
       </section>
 
       <section class="nd-result" aria-labelledby="nd-grip-kpi-title">
@@ -1096,7 +1165,7 @@ window.Dash = window.Dash || {};
       <section class="card nd-table-card" aria-labelledby="nd-grip-table-title">
         <div class="card-title">
           <h2 id="nd-grip-table-title">By age group</h2>
-          <p class="card-sub">Right hand, kilograms. Click a row to show that age group on the chart.</p>
+          <p class="card-sub">Kilograms. Click a row to show that age group on the chart.</p>
         </div>
         <div class="nd-table-wrap"><table class="nd-table nd-grip-table" id="nd-grip-table"></table></div>
       </section>
@@ -1109,14 +1178,29 @@ window.Dash = window.Dash || {};
         It uses the difference between the two, which is also normally distributed: average μ<sub>men</sub> − μ<sub>women</sub>, spread
         <code>√(σ<sub>men</sub>² + σ<sub>women</sub>²)</code>.</p>
         <p><b>Cohen's d</b> is the gap between the averages measured in spreads (σ). About 0.2 counts as small, 0.5 medium and 0.8 large;
-        grip strength is usually around 2, one of the biggest differences between men and women.</p>
+        grip strength is usually 2 or more, one of the biggest differences between men and women.</p>
+        <p><b>Why two studies?</b> The same measurement gives somewhat different numbers in different places. The British numbers
+        pool twelve studies and count the best squeeze; the Australian ones are one survey and average three squeezes, and show
+        more overlap: at ages 30–39 a random woman out-grips a random man about 8% of the time there, against 4% in Britain.</p>
         <ul class="nd-sources"><li><span class="swatch" aria-hidden="true" style="background:var(--muted)"></span><span><b>Source:</b>
-        <a href="${GRIP_SOURCE.url}" target="_blank" rel="noopener">${esc(GRIP_SOURCE.text)}</a>, Table 1 (adults in South Australia, right hand).
+        <a id="nd-grip-source" href="" target="_blank" rel="noopener"></a>, <span id="nd-grip-where"></span>.
         The curves assume grip strength is normally distributed with that average and spread.</span></li></ul>
       </section>`;
 
     const select = $("nd-grip-age");
-    GRIP_DATA.forEach((g) => select.add(new Option(g.age + " years", g.age)));
+    GRIP_AGES.forEach((age) => select.add(new Option(age + " years", age)));
+    Object.entries(GRIP_STUDIES).forEach(([key, study]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = study.label;
+      b.dataset.key = key;
+      b.addEventListener("click", () => {
+        state.gripStudy = key;
+        update();
+      });
+      $("nd-grip-study").appendChild(b);
+    });
+    buildPlayground();
     $("nd-grip-chevron").replaceWith(document.createRange().createContextualFragment(Dash.icon("chevron")));
     select.addEventListener("change", () => {
       state.gripAge = select.value;
@@ -1271,7 +1355,14 @@ window.Dash = window.Dash || {};
     const g = gripGroup();
     const st = gripStats(g);
     $("nd-grip-age").value = g.age;
-    $("nd-grip-sub").textContent = "Ages " + g.age + ". Kilograms, right hand. Hover or tap the chart to read off any grip.";
+    const study = gripStudy();
+    $("nd-grip-sub").textContent = study.who(g.age) + ". Kilograms. Hover or tap the chart to read off any grip.";
+    $("nd-grip-study")
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === state.gripStudy)));
+    $("nd-grip-source").href = study.url;
+    $("nd-grip-source").textContent = study.text;
+    $("nd-grip-where").textContent = study.where;
     const key = (k, label) =>
       '<span class="nd-legend-key"><svg class="nd-line-key" viewBox="0 0 22 10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" style="stroke:' +
       GRIP_COLORS[k] + '" stroke-width="2" stroke-linecap="round"' + (k === "w" ? ' stroke-dasharray="5 3.5"' : "") + "/></svg>" + label + "</span>";
@@ -1308,7 +1399,7 @@ window.Dash = window.Dash || {};
       '<thead><tr><th scope="col">Age</th><th scope="col" class="num">Men μ</th><th scope="col" class="num nd-sigma">Men σ</th>' +
       '<th scope="col" class="num">Women μ</th><th scope="col" class="num nd-sigma">Women σ</th><th scope="col" class="num">Overlap</th>' +
       '<th scope="col" class="num">Woman stronger</th><th scope="col" class="num">Cohen\'s d</th></tr></thead><tbody>' +
-      GRIP_DATA.map((x) => {
+      gripStudy().data.map((x) => {
         const s2 = gripStats(x);
         return (
           '<tr data-age="' + x.age + '" class="nd-grip-row' + (x.age === g.age ? " is-selected" : "") + '" tabindex="0">' +
@@ -1436,7 +1527,7 @@ window.Dash = window.Dash || {};
         m: g.m, w: g.w, unit: "kg", step: 10, digits: 0, axis: "Grip strength (kg)",
         noun: "grip", top: "strongest", bottom: "weakest", side: "all", p0: MIX_P0, p1: MIX_P1,
         you: state.grip, youName: "You",
-        who: "Ages " + g.age + ", right hand",
+        who: gripStudy().who(g.age),
       };
     }
     const code = byCode[state.mixCountry] ? state.mixCountry : "DNK";
@@ -1477,8 +1568,20 @@ window.Dash = window.Dash || {};
   function buildMix(k) {
     const svg = $("nd-mix-" + k + "-svg");
     const tip = $("nd-mix-" + k + "-tip");
-    svg.addEventListener("pointermove", (e) => mixHover(k, e));
-    svg.addEventListener("pointerdown", (e) => mixHover(k, e));
+    if (k === "grip") {
+      // Grip: the pointer moves the probe line (and the crowd below it).
+      // A mouse just has to move across; a finger has to press and drag.
+      svg.addEventListener("pointerdown", (e) => {
+        if (svg.setPointerCapture) svg.setPointerCapture(e.pointerId);
+        probeFromPointer(e);
+      });
+      svg.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse" || e.buttons) probeFromPointer(e);
+      });
+    } else {
+      svg.addEventListener("pointermove", (e) => mixHover(k, e));
+      svg.addEventListener("pointerdown", (e) => mixHover(k, e));
+    }
     svg.addEventListener("pointerleave", () => {
       tip.hidden = true;
       const line = svg.querySelector(".nd-mix-hover");
@@ -1527,13 +1630,14 @@ window.Dash = window.Dash || {};
     const svg = $("nd-mix-" + k + "-svg");
     const W = Math.max(280, wrap.clientWidth);
     const H = chartHeight(W) + 40;
-    const mg = { t: sp.you != null ? 30 : 12, r: 14, b: 74, l: 46 };
+    // Room above the chart for your own grip, and on the grip tab for the probe's bubble.
+    const mg = { t: (sp.you != null ? 30 : 12) + (k === "grip" ? 30 : 0), r: 14, b: 74, l: 46 };
     const iw = W - mg.l - mg.r;
     const ih = H - mg.t - mg.b;
     const X = (f) => mg.l + f * iw;
     const XV = (v) => X(mixFrac(sp, v));
     const Y = (s) => mg.t + ih * (1 - s);
-    mixGeo[k] = { mg, iw, W };
+    mixGeo[k] = { mg, iw, ih, W };
     const styles = getComputedStyle(document.documentElement);
     const bodyFont = styles.getPropertyValue("--font-body").trim() || "sans-serif";
     const numberFont = styles.getPropertyValue("--font-axis").trim() || styles.getPropertyValue("--font-number").trim() || bodyFont;
@@ -1618,12 +1722,207 @@ window.Dash = window.Dash || {};
       o += `<text x="${Math.min(Math.max(px, mg.l + 90), W - 90)}" y="${mg.t - 14}" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--text);stroke:var(--panel);font-family:${bodyFont}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${text}</text>`;
     }
     o += `<line class="nd-mix-hover" x1="0" x2="0" y1="${mg.t}" y2="${Y(0)}" style="stroke:var(--text);display:none;pointer-events:none" stroke-width="1"/>`;
+    if (k === "grip") {
+      // The probe: a line with a knob to drag, and a bubble with the numbers.
+      o += `<g class="nd-probe" style="pointer-events:none">` +
+        `<line class="nd-probe-line" y1="${mg.t - 6}" y2="${Y(0)}" style="stroke:var(--text)" stroke-width="2.5"/>` +
+        `<g class="nd-probe-knob"><circle r="13" style="fill:var(--text);stroke:var(--panel)" stroke-width="3"/>` +
+        `<path d="M-3,-4.5L-7.5,0L-3,4.5M3,-4.5L7.5,0L3,4.5" fill="none" style="stroke:var(--panel)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>` +
+        `<g class="nd-probe-bubble"><rect x="-74" y="-12" width="148" height="24" rx="12" style="fill:var(--text)"/>` +
+        `<text y="4.5" text-anchor="middle" font-size="12.5" font-weight="600" style="fill:var(--panel);font-family:${bodyFont}"></text></g></g>`;
+    }
     svg.innerHTML = o;
+    if (k === "grip") placeProbe();
     svg.setAttribute(
       "aria-label",
       "Share of men and women at each point of the " + sp.noun + " distribution, " + sp.who + ". Among the " + sp.top + " 1%, " +
         pct(menAbove(mixTopCut(0.01, m, w), m, w)) + " are men.",
     );
+  }
+
+  /* ---------- Grip strength playground: probe, crowd and squeeze-off ---------- */
+
+  let probeKg = null; // the squeeze strength picked on the chart
+  let playing = 0; // the animation frame of "Play"
+  const duel = { key: "", total: 0, women: 0, results: [] };
+
+  // The strength where men and women are exactly 50/50.
+  function evenPoint(m, w) {
+    let lo = w.mu;
+    let hi = m.mu;
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      if (menShare(mid, m, w) < 0.5) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  const PROBE_SPOTS = [
+    { label: "Weakest 1%", at: (m, w) => mixQuantile(0.01, m, w) },
+    { label: "Average woman", at: (m, w) => w.mu },
+    { label: "50 / 50", at: evenPoint },
+    { label: "Average man", at: (m) => m.mu },
+    { label: "Strongest 1%", at: (m, w) => mixTopCut(0.01, m, w) },
+  ];
+
+  function stopPlay() {
+    if (!playing) return;
+    cancelAnimationFrame(playing);
+    playing = 0;
+    const b = $("nd-probe-play");
+    if (b) b.textContent = "Play";
+  }
+
+  function setProbe(kg) {
+    probeKg = kg;
+    placeProbe();
+  }
+
+  function probeFromPointer(e) {
+    const geo = mixGeo.grip;
+    if (!geo) return;
+    const r = $("nd-mix-grip-svg").getBoundingClientRect();
+    const sx = (e.clientX - r.left) * (geo.W / r.width);
+    const f = Math.min(Math.max((sx - geo.mg.l) / geo.iw, 0), 1);
+    stopPlay();
+    setProbe(mixValueAt(mixSpec("grip"), f));
+  }
+
+  // Move the line, the slider and the crowd to the picked strength (without
+  // drawing the whole chart again, so dragging stays smooth).
+  function placeProbe() {
+    const geo = mixGeo.grip;
+    if (!geo) return;
+    const sp = mixSpec("grip");
+    const { m, w } = sp;
+    if (probeKg == null) probeKg = evenPoint(m, w);
+    const kg = Math.min(Math.max(probeKg, mixValueAt(sp, 0)), mixValueAt(sp, 1));
+    const f = Math.min(Math.max(mixFrac(sp, kg), 0), 1);
+    const share = menShare(kg, m, w);
+    const men = Math.round(share * 100);
+    const g = $("nd-mix-grip-svg").querySelector(".nd-probe");
+    if (g) {
+      const px = geo.mg.l + f * geo.iw;
+      const line = g.querySelector(".nd-probe-line");
+      line.setAttribute("x1", px);
+      line.setAttribute("x2", px);
+      g.querySelector(".nd-probe-knob").setAttribute("transform", "translate(" + px + "," + (geo.mg.t + geo.ih * (1 - share)) + ")");
+      const bx = Math.min(Math.max(px, 76), geo.W - 76);
+      g.querySelector(".nd-probe-bubble").setAttribute("transform", "translate(" + bx + "," + (geo.mg.t - (sp.you != null ? 44 : 20)) + ")");
+      g.querySelector(".nd-probe-bubble text").textContent = fmt(kg) + " kg · " + pct(share) + " men";
+    }
+    const range = $("nd-probe-range");
+    range.value = Math.round(f * 1000);
+    range.setAttribute("aria-valuetext", fmt(kg) + " kilograms, " + pct(share) + " men");
+
+    $("nd-crowd-kg").textContent = fmt(kg);
+    const people = (n, one, many) => n + " " + (n === 1 ? one : many);
+    let text;
+    if (men >= 100) text = "Meet 100 people who squeeze exactly this hard: <b>all men</b>. A woman here is rarer than " + oneIn(Math.max(1 - share, 1e-9)) + ".";
+    else if (men <= 0) text = "Meet 100 people who squeeze exactly this hard: <b>all women</b>. A man here is rarer than " + oneIn(Math.max(share, 1e-9)) + ".";
+    else text = "Meet 100 people who squeeze exactly this hard: <b>" + people(men, "man", "men") + "</b> and <b>" + people(100 - men, "woman", "women") + "</b>.";
+    $("nd-crowd-text").innerHTML = text + " <span>" + pct(mixCdf(kg, m, w)) + " of everyone squeezes less.</span>";
+    const figures = $("nd-crowd").children;
+    for (let i = 0; i < figures.length; i++) figures[i].classList.toggle("is-m", i < men);
+    $("nd-probe-chips")
+      .querySelectorAll("button")
+      .forEach((b, i) => b.setAttribute("aria-pressed", String(Math.abs(PROBE_SPOTS[i].at(m, w) - kg) < 0.05)));
+  }
+
+  // One random number from a normal curve (Box–Muller), never below 1 kg.
+  function randomGrip(n) {
+    const z = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    return Math.max(1, n.mu + n.sd * z);
+  }
+
+  function squeeze(times) {
+    const g = gripGroup();
+    let woman;
+    let man;
+    for (let i = 0; i < times; i++) {
+      woman = randomGrip(g.w);
+      man = randomGrip(g.m);
+      const herWin = woman > man;
+      duel.total++;
+      if (herWin) duel.women++;
+      duel.results.push(herWin);
+    }
+    duel.results = duel.results.slice(-100);
+    renderDuel(woman, man);
+  }
+
+  function renderDuel(woman, man) {
+    const g = gripGroup();
+    const full = Math.ceil((g.m.mu + 3.5 * g.m.sd) / 10) * 10; // the length of a full bar, in kg
+    [["w", woman], ["m", man]].forEach(([k, kg]) => {
+      $("nd-duel-" + k).style.width = kg ? Math.min(100, (kg / full) * 100) + "%" : "0";
+      $("nd-duel-" + k + "kg").textContent = kg ? fmt(kg) + " kg" : "– kg";
+    });
+    const gap = woman && Math.abs(woman - man);
+    $("nd-duel-verdict").textContent = !woman
+      ? "Press Squeeze! to pick a pair."
+      : woman > man
+        ? "The woman wins by " + fmt(gap) + " kg!"
+        : "The man wins by " + fmt(gap) + " kg.";
+    $("nd-duel-dots").innerHTML = duel.results.map((herWin) => '<i class="' + (herWin ? "is-w" : "is-m") + '"></i>').join("");
+    $("nd-duel-tally").textContent = duel.total
+      ? "The woman has won " + duel.women + " of " + duel.total + " (" + pct(duel.women / duel.total) + "). In the long run the model says " +
+        pct(gripStats(g).womanBeatsMan) + "."
+      : "";
+    $("nd-duel-reset").hidden = !duel.total;
+  }
+
+  // Called each time the grip tab is drawn: a new study or age group starts the squeeze-off again.
+  function renderPlayground() {
+    const key = state.gripStudy + "|" + state.gripAge;
+    if (duel.key !== key) {
+      Object.assign(duel, { key, total: 0, women: 0, results: [] });
+      renderDuel();
+    }
+  }
+
+  function buildPlayground() {
+    const figure = '<svg viewBox="0 0 12 20"><circle cx="6" cy="4" r="3.6"/><path d="M1 20v-7a5 5 0 0 1 10 0v7z"/></svg>';
+    $("nd-crowd").innerHTML = figure.repeat(100);
+    Array.from($("nd-crowd").children).forEach((el, i) => (el.style.transitionDelay = (i % 25) * 6 + "ms"));
+    PROBE_SPOTS.forEach((spot) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "button";
+      b.textContent = spot.label;
+      b.addEventListener("click", () => {
+        stopPlay();
+        const { m, w } = gripGroup();
+        setProbe(spot.at(m, w));
+      });
+      $("nd-probe-chips").appendChild(b);
+    });
+    const range = $("nd-probe-range");
+    range.addEventListener("input", () => {
+      stopPlay();
+      setProbe(mixValueAt(mixSpec("grip"), range.value / 1000));
+    });
+    $("nd-probe-play").addEventListener("click", () => {
+      if (playing) return stopPlay();
+      $("nd-probe-play").textContent = "Stop";
+      const sp = mixSpec("grip");
+      let start;
+      const step = (now) => {
+        if (start === undefined) start = now;
+        const f = Math.min((now - start) / 8000, 1); // weakest to strongest in 8 seconds
+        setProbe(mixValueAt(sp, f));
+        if (f < 1 && state.measure === "grip" && root.offsetParent) playing = requestAnimationFrame(step);
+        else stopPlay();
+      };
+      playing = requestAnimationFrame(step);
+    });
+    $("nd-duel-one").addEventListener("click", () => squeeze(1));
+    $("nd-duel-hundred").addEventListener("click", () => squeeze(100));
+    $("nd-duel-reset").addEventListener("click", () => {
+      Object.assign(duel, { total: 0, women: 0, results: [] });
+      renderDuel();
+    });
   }
 
   function mixHover(k, e) {
@@ -1869,7 +2168,11 @@ window.Dash = window.Dash || {};
     $("nd-height-view").hidden = state.measure !== "height";
     $("nd-grip-view").hidden = !isGrip;
     $("nd-iq-view").hidden = state.measure !== "iq";
-    if (isGrip) renderGrip();
+    stopPlay();
+    if (isGrip) {
+      renderGrip();
+      renderPlayground();
+    }
     renderMix(state.measure);
     renderControls(opts);
     renderChips();
