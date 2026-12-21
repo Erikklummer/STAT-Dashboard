@@ -30,10 +30,10 @@ window.Dash = window.Dash || {};
   // found in the numbers (see build()), inside these years; the causes are from
   // Nationalbanken and Økonomi & Politik (listed under Sources on the page).
   const BOOMS = [
-    { from: 1977, to: 1980, name: "before the oil crisis", why: (rate) => "Prices rose through the 1970s. Then came the second oil crisis (1979) and mortgage rates up to " + rate(1982) + "." },
-    { from: 1984, to: 1988, name: "before the potato diet", why: (rate) => "Mortgage rates had halved since 1982, to " + rate(1986) + ". The potato diet (October 1986) and the 1987 tax reform made borrowing dearer." },
-    { from: 2004, to: 2009, name: "the cheap-loan boom", why: () => "Interest-only loans, adjustable rates and hopes of ever higher prices. Prices turned in 2007; the 2008 crisis then made the fall deeper." },
-    { from: 2019, to: 2023, name: "the pandemic boom", why: (rate) => "More demand for homes and rates near " + rate(2021) + ". Inflation and rates of " + rate(2023) + " ended it." },
+    { from: 1977, to: 1980, name: "before the oil crisis", why: (rate) => "Ended by the second oil crisis (1979) and mortgage rates up to " + rate(1982) + "." },
+    { from: 1984, to: 1988, name: "before the potato diet", why: (rate) => "Mortgage rates had halved, to " + rate(1986) + ". Ended by the potato diet and the 1987 tax reform." },
+    { from: 2004, to: 2009, name: "the cheap-loan boom", why: () => "Interest-only and adjustable-rate loans. Turned in 2007; the 2008 crisis deepened the fall." },
+    { from: 2019, to: 2023, name: "the pandemic boom", why: (rate) => "Pandemic demand and rates near " + rate(2021) + ". Ended by inflation and rates of " + rate(2023) + "." },
   ];
 
   const num = (n, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -121,6 +121,7 @@ window.Dash = window.Dash || {};
 
     let W = 0;
     let H = 0;
+    let guide = 0; // how far the guide reaches in from the left
     let grid = null; // the numbers: see build()
     let from = null; // the surface it is changing from
     let morph = 1;
@@ -236,13 +237,17 @@ window.Dash = window.Dash || {};
         y0 = Math.min(y0, q[1]);
         y1 = Math.max(y1, q[1]);
       })));
-      const pad = { l: 74, r: 44, t: 52, b: 66 };
+      // The guide lies over the top left corner. The hill mostly passes beside it;
+      // a flat view fills the whole canvas, so it starts to the right of the box.
+      const beside = clamp(0.3 + (1500 - W) / 2000, 0.3, 0.6); // more on a laptop, where the corner is small
+      const pad = { l: 74 + guide * lerp(beside, 1, cam.flat), r: 44, t: 52, b: 66 };
       // Seen flat from one side the picture may be stretched to fill the canvas.
       const sx = (W - pad.l - pad.r) / (x1 - x0);
       const sy = (H - pad.t - pad.b) / (y1 - y0);
       const k = Math.min(sx, sy);
+      // In 3D it may still get a third wider than it is, to use a wide canvas.
       const stretch = cam.flat;
-      const kx = (k + (Math.min(sx, k * 1.9) - k) * stretch) * cam.zoom;
+      const kx = Math.min(sx, k * lerp(1.35, 1.9, stretch)) * cam.zoom;
       const ky = (k + (Math.min(sy, k * 1.9) - k) * stretch) * cam.zoom;
       const cx = pad.l + (W - pad.l - pad.r) / 2 + cam.px;
       const cy = pad.t + (H - pad.t - pad.b) / 2 + cam.py;
@@ -433,7 +438,10 @@ window.Dash = window.Dash || {};
         ctx.textAlign = "left";
         ctx.font = "500 12px " + bodyFont;
         ctx.fillStyle = css(p.text);
-        ctx.fillText(s.mode === "share" ? "House gain ÷ income" : units().replace(/^./, (c) => c.toUpperCase()), Math.max(8, top[0] - 62), Math.max(12, top[1] - 24));
+        const titleY = Math.max(12, top[1] - 24);
+        const covered = guide && titleY < $(".hs3-guide").offsetHeight + 8; // beside the guide, not half under it
+        const titleX = Math.max(covered ? guide + 10 : 8, top[0] - 62);
+        ctx.fillText(s.mode === "share" ? "House gain ÷ income" : units().replace(/^./, (c) => c.toUpperCase()), titleX, titleY);
       }
     }
 
@@ -580,6 +588,8 @@ window.Dash = window.Dash || {};
       const boxes = [];
       tags.forEach((t) => {
         const w = ctx.measureText(t.text).width + 14;
+        // Above the point, or below it when the guide's box is in the way.
+        if (guide && t.q[0] - w / 2 < guide && t.q[1] - 38 < $(".hs3-guide").offsetHeight + 4) t.below = true;
         let x = clamp(t.q[0] - w / 2, 4, W - w - 4);
         let y = clamp(t.q[1] + (t.below ? 16 : -38), 4, H - 26);
         // Two tags never lie on top of each other.
@@ -599,7 +609,7 @@ window.Dash = window.Dash || {};
 
     // The same view drawn anew in any size, for the download button (js/export.js).
     function picture(box, scale) {
-      const keep = { ctx, W, H, drawn, hover };
+      const keep = { ctx, W, H, guide, drawn, hover };
       const out = document.createElement("canvas");
       out.width = Math.max(1, Math.round(box.w * scale));
       out.height = Math.max(1, Math.round(box.h * scale));
@@ -607,10 +617,11 @@ window.Dash = window.Dash || {};
         ctx = out.getContext("2d");
         W = box.w;
         H = box.h;
+        guide = 0; // not in the picture
         hover = null;
         draw(scale);
       } finally {
-        ({ ctx, W, H, drawn, hover } = keep);
+        ({ ctx, W, H, guide, drawn, hover } = keep);
       }
       return { image: out, w: box.w, h: box.h };
     }
@@ -699,8 +710,8 @@ window.Dash = window.Dash || {};
         {
           title: "Every family since " + g.first,
           text:
-            "Each thin line is a family that bought a house in one year. Follow the line and they own it for longer. The height is the house's gain after " +
-            costs() + ", next to the income they kept after tax. <b class=\"is-up\">Green</b>: the house made money. <b class=\"is-down\">Red</b>: it lost money. The dark line is break-even. <b class=\"is-ridge\">Blue</b>: the ridges, each a housing boom.",
+            "Each thin line is a family, by the year they bought. The height is the house's gain after " + costs() +
+            ", next to their income after tax. <b class=\"is-up\">Green</b>: made money. <b class=\"is-down\">Red</b>: lost money. <b class=\"is-ridge\">Blue</b>: housing booms.",
           view: VIEWS.turn,
           mode: "share",
           ridges: true,
@@ -709,7 +720,7 @@ window.Dash = window.Dash || {};
         {
           title: "What made each ridge",
           text:
-            "A boom reaches everybody in the same year, so each ridge is one year of selling. Best: <b>" + boom.y + "</b> (" + pct(boom.v) +
+            "Each ridge is one year of selling. Best: <b>" + boom.y + "</b> (" + pct(boom.v) +
             " of income on average). Worst: <b>" + bust.y + "</b> (" + pct(bust.v) + ").",
           list: g.ridges.map((r) => "<b>" + r.year + "</b> " + r.why(rateIn)),
           view: { az: 24, el: 48, flat: 0.3, zoom: 1 },
@@ -764,7 +775,6 @@ window.Dash = window.Dash || {};
     function writePanel() {
       const list = steps();
       const st = list[s.step];
-      $(".hs3-count").textContent = s.step + 1 + " of " + list.length;
       $(".hs3-title").textContent = st.title;
       $(".hs3-text").innerHTML = st.text;
       $(".hs3-causes").hidden = !st.list;
@@ -985,7 +995,8 @@ window.Dash = window.Dash || {};
     card.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
-      if (b.dataset.hs3Go) goTo(s.step + Number(b.dataset.hs3Go));
+      if (b.matches(".hs3-fold")) fold(!s.closed);
+      else if (b.dataset.hs3Go) goTo(s.step + Number(b.dataset.hs3Go));
       else if (b.dataset.hs3Step) goTo(Number(b.dataset.hs3Step));
       else if (b.dataset.hs3View) {
         free();
@@ -1004,12 +1015,26 @@ window.Dash = window.Dash || {};
       }
     });
 
+    // Fold the guide away, or bring it back: the graph moves into its place.
+    function fold(closed) {
+      s.closed = closed;
+      $(".hs3-guide").classList.toggle("is-closed", closed);
+      const b = $(".hs3-fold");
+      b.setAttribute("aria-expanded", String(!closed));
+      b.textContent = closed ? "Show guide" : "Hide";
+      const a = guide;
+      const to = closed ? 0 : $(".hs3-guide").offsetWidth;
+      animate("guide", 500, (t) => (guide = lerp(a, to, ease(t))));
+    }
+    fold(!!s.closed);
+
     const resize = () => {
       const r = stage.getBoundingClientRect();
       if (!r.width || !r.height) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       W = r.width;
       H = r.height;
+      guide = s.closed ? 0 : $(".hs3-guide").offsetWidth;
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       // Right away: changing the size empties the canvas.
@@ -1074,39 +1099,37 @@ window.Dash = window.Dash || {};
           ${seg("mode", "Height shows", [["share", "Gain ÷ income"], ["gain", "House gain, kr"], ["both", "Income and house, kr"]], s.mode)}
           ${seg("cost", "House gain after", [["no", "Taxes"], ["yes", "Taxes and mortgage"]], s.mortgage ? "yes" : "no")}
         </div>
-        <div class="hs3-body">
-          <div class="hs3-panel">
-            <p class="hs3-count"></p>
-            <div class="hs3-story" aria-live="polite">
-              <h3 class="hs3-title"></h3>
-              <p class="hs3-text"></p>
-              <ul class="hs3-causes" hidden></ul>
+          <div class="hs3-stage">
+            <canvas tabindex="0" role="img"></canvas>
+            <div class="hs3-guide">
+              <div class="hs3-nav">
+                <button type="button" class="hs3-go" data-hs3-go="-1" aria-label="Previous step">←</button>
+                <div class="hs3-dots">${[0, 1, 2, 3, 4, 5].map((i) => '<button type="button" data-hs3-step="' + i + '" aria-label="Step ' + (i + 1) + ' of 6">' + (i + 1) + "</button>").join("")}</div>
+                <button type="button" class="hs3-go" data-hs3-go="1" aria-label="Next step">→</button>
+                <button type="button" class="hs3-fold" aria-expanded="true">Hide</button>
+              </div>
+              <div class="hs3-story" aria-live="polite">
+                <h3 class="hs3-title"></h3>
+                <p class="hs3-text"></p>
+                <ul class="hs3-causes" hidden></ul>
+              </div>
             </div>
-            <div class="hs3-nav">
-              <button type="button" class="hs3-go" data-hs3-go="-1">← Previous</button>
-              <button type="button" class="hs3-go is-next" data-hs3-go="1">Next →</button>
-            </div>
-            <div class="hs3-dots">${[0, 1, 2, 3, 4, 5].map((i) => '<button type="button" data-hs3-step="' + i + '" aria-label="Step ' + (i + 1) + '">' + (i + 1) + "</button>").join("")}</div>
             <div class="hs3-key">
               <p class="hs3-ramp-label"></p>
               <div class="hs3-ramp"></div>
               <p class="hs3-ramp-ends"><span class="hs3-lo"></span><span class="hs3-zero">0</span><span class="hs3-hi"></span></p>
               <p class="hs3-income-key" hidden><i></i>Income after tax, added up</p>
             </div>
-          </div>
-          <div class="hs3-stage">
-            <canvas tabindex="0" role="img"></canvas>
             <div class="hs3-tip" hidden></div>
             <div class="hs3-tools">
               <div class="segmented" role="group" aria-label="Look at it">${VIEW_BUTTONS.map(([v, t]) => '<button type="button" data-hs3-view="' + v + '" aria-pressed="false">' + t + "</button>").join("")}</div>
               <div class="segmented" role="group" aria-label="Zoom"><button type="button" data-hs3-zoom="0.8" aria-label="Zoom out">−</button><button type="button" data-hs3-zoom="1.25" aria-label="Zoom in">+</button></div>
             </div>
           </div>
-        </div>
         <p class="hs3-help">Drag to turn it. Hold Shift and drag to move it. Pinch or use + and − to zoom. Click a line to follow that family in the charts below. Not counted: the rent they saved and the upkeep they paid.</p>
         ${source}
       </div>`;
   }
 
-  Dash.housingSurface = { create, html, start: () => ({ step: 0, mode: "share", mortgage: false, free: false, cam: null }) };
+  Dash.housingSurface = { create, html, start: () => ({ step: 0, mode: "share", mortgage: false, free: false, closed: false, cam: null }) };
 })();
