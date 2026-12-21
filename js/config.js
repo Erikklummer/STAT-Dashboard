@@ -295,10 +295,12 @@ Dash.FIRST_YEAR = 1990;
  *   description: one short line shown under the name
  *   icon:        one of the glyph names in js/icons.js
  *   group:       the category the topic is listed under in the sidebar (Economy,
- *                Population, Technology, Niche). Topics with the same group sit together.
+ *                Population, Niche). Topics with the same group sit together.
  *                A category's first topic is its start page (view: "overview"):
  *                it is the first item, "Overview", in the category's list.
  *                Clicking a category's name only shows or hides its list.
+ *   standalone:  (optional) true shows the page as its own entry in the sidebar,
+ *                not inside a category (the Singularity index)
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
@@ -417,6 +419,8 @@ Dash.TOPIC_ALIASES = {
   "tinder-lorenz": "tinder",
   "tinder-gini": "tinder",
   "tinder-looks": "tinder",
+  // The Technology section became the Singularity index (Dec 2026).
+  technology: "singularity",
 };
 
 Dash.TOPICS = [
@@ -854,29 +858,18 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // The Technology category's start page (js/overview.js). It has only one
-    // page (Singularity), so the start page shows a small chart of each of its tabs.
-    id: "technology",
-    label: "Technology",
-    description: "AI speeding things up: the web, games, math and security, at a glance",
-    sidebarDescription: "AI and the singularity",
-    icon: "chip",
-    group: "Technology",
-    view: "overview",
-    metrics: [],
-  },
-  {
     // Its own pages (js/singularity.js): charts that people point to as signs
     // of an AI "singularity", rebuilt from Erik's pictures (Dec 2026). The
     // numbers and their sources are in js/data/singularity.js. Its pages are
     // tabs, like Fertility's; all use view "singularity".
     id: "singularity",
-    label: "AI progress",
-    aka: "Singularity",
+    label: "Singularity index",
+    aka: "AI progress Technology",
+    standalone: true,
     description: "Curves that bent upward as AI sped up: the web, games, math, cyber attacks",
     sidebarDescription: "AI speeding things up: the web, games, math, security",
-    icon: "curve",
-    group: "Technology",
+    icon: "chip",
+    group: "Singularity index",
     family: "singularity",
     tab: "Overview",
     view: "singularity",
@@ -886,10 +879,10 @@ Dash.TOPICS = [
     id: "singularity-web",
     family: "singularity",
     tab: "The web",
-    label: "AI progress: the web",
+    label: "Singularity index: the web",
     description: "AI-written webpages and articles, and bot traffic",
     icon: "curve",
-    group: "Technology",
+    group: "Singularity index",
     view: "singularity",
     metrics: [],
   },
@@ -897,10 +890,10 @@ Dash.TOPICS = [
     id: "singularity-games",
     family: "singularity",
     tab: "Games & apps",
-    label: "AI progress: games and apps",
+    label: "Singularity index: games and apps",
     description: "New Steam games, games disclosing AI, and new iOS apps",
     icon: "curve",
-    group: "Technology",
+    group: "Singularity index",
     view: "singularity",
     metrics: [],
   },
@@ -908,10 +901,10 @@ Dash.TOPICS = [
     id: "singularity-math",
     family: "singularity",
     tab: "Mathematics",
-    label: "AI progress: mathematics",
+    label: "Singularity index: mathematics",
     description: "Famous problems solved since 2000, and open problems solved by AI in 2026",
     icon: "curve",
-    group: "Technology",
+    group: "Singularity index",
     view: "singularity",
     metrics: [],
   },
@@ -919,10 +912,10 @@ Dash.TOPICS = [
     id: "singularity-agents",
     family: "singularity",
     tab: "Security & agents",
-    label: "AI progress: security and agents",
+    label: "Singularity index: security and agents",
     description: "Cyber incidents and attacks, and how much AI agents use AI",
     icon: "curve",
-    group: "Technology",
+    group: "Singularity index",
     view: "singularity",
     metrics: [],
   },
