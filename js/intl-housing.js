@@ -1,12 +1,15 @@
 /*
- * intl-housing.js — the "International Housing (midlertidig)" page: how many
- * homes six Western countries built each year, how the financial crisis
- * crashed house building, and how net migration compares.
+ * intl-housing.js — the "International Housing (midlertidig)" page: real
+ * house prices in nine countries, how many homes six Western countries built
+ * each year, how the financial crisis crashed house building, and how net
+ * migration compares.
  *
  * Erik asked for this in December 2026, starting from a chart of Spain's
  * completed homes (Iñaki Fuentes). "Midlertidig" (temporary): a first
  * version to build on. One page to scroll, like Subcontinent immigration:
  *
+ *   Real house prices     nine countries, quarterly, first quarter shown =
+ *                         100; starts in 2015 or 2000 (Erik, 21 Dec 2026)
  *   Homes and migration   one country: homes completed (bars) with net
  *                         migration (line) on the same scale
  *   The crash             homes completed in every country, 2007 = 100
@@ -30,7 +33,7 @@ window.Dash = window.Dash || {};
   // 1,234,567 -> "1.23 million"; 641,419 -> "641,000".
   const big = (n) => (Math.abs(n) >= 1e6 ? num(n / 1e6, 2) + " million" : signed(Math.round(n / 1000) * 1000));
 
-  const COLOURS = { ESP: "--series-7", CAN: "--c4", GBR: "--c3", DNK: "--c5", USA: "--series-12", SWE: "--c2" };
+  const COLOURS = { ESP: "--series-7", CAN: "--c4", GBR: "--series-8", DNK: "--c5", USA: "--series-12", SWE: "--c2", NOR: "--series-9", FIN: "--series-11", ISL: "--c1" };
   const LAST_FULL = 2025;
 
   const years = () => D().years;
@@ -51,6 +54,7 @@ window.Dash = window.Dash || {};
     country: "ESP",
     per: "number", // "number" or "per1000" (per 1,000 residents)
     from: "1990",
+    pricesFrom: "2015", // the house price chart's first year, "2015" or "2000"
   };
 
   /* ---------- Chart.js add-ons ---------- */
@@ -83,8 +87,43 @@ window.Dash = window.Dash || {};
     },
   };
 
+  // Each line's name and newest value to the right of its end, like the chart
+  // Erik shared. Labels that would overlap are spread out evenly.
+  const endLabels = {
+    id: "endLabels",
+    afterDatasetsDraw(chart, args, o) {
+      if (!o || !o.enabled) return;
+      const { ctx, chartArea: a } = chart;
+      const GAP = 19;
+      const labels = chart.data.datasets
+        .map((ds, i) => {
+          let k = ds.data.length - 1;
+          while (k >= 0 && ds.data[k] == null) k--;
+          const pt = k < 0 ? null : chart.getDatasetMeta(i).data[k];
+          return pt && chart.isDatasetVisible(i) ? { name: ds.label, value: num(ds.data[k], 1), color: ds.borderColor, y: pt.y } : null;
+        })
+        .filter(Boolean)
+        .sort((l1, l2) => l1.y - l2.y);
+      // Push down where too close, then back up from the bottom edge.
+      labels.forEach((l, i) => i && (l.y = Math.max(l.y, labels[i - 1].y + GAP)));
+      for (let i = labels.length - 1, low = a.bottom - 4; i >= 0; i--, low -= GAP) labels[i].y = Math.min(labels[i].y, i === labels.length - 1 ? low : labels[i + 1].y - GAP);
+      ctx.save();
+      ctx.textBaseline = "middle";
+      labels.forEach((l) => {
+        ctx.fillStyle = l.color;
+        ctx.textAlign = "left";
+        ctx.font = "600 13px " + Dash.chartFont().family;
+        ctx.fillText(l.name, a.right + 12, l.y);
+        ctx.textAlign = "right";
+        ctx.font = "600 13px " + Dash.chartNumberFont().family;
+        ctx.fillText(l.value, chart.width - 6, l.y);
+      });
+      ctx.restore();
+    },
+  };
+
   function newChart(canvas, cfg) {
-    cfg.plugins = (cfg.plugins || []).concat([band]);
+    cfg.plugins = (cfg.plugins || []).concat([band, endLabels]);
     return new window.Chart(canvas, cfg);
   }
 
@@ -101,7 +140,80 @@ window.Dash = window.Dash || {};
   const axisTitle = (p, text) => ({ display: true, text, color: p.textSecondary, font: Dash.chartFont() });
   const crisisBand = (p) => ({ from: 2008, to: 2012, text: "Financial crisis and after", fill: Dash.withAlpha(p.textSecondary, 0.08), color: p.textSecondary });
 
-  /* ---------- 1. Homes and migration, one country ---------- */
+  /* ---------- 1. Real house prices, nine countries ---------- */
+
+  const prices = () => D().prices; // { quarters: ["2000 Q1", ...], countries: [{ code, name, values }] }
+  const lastOf = (xs) => xs.reduce((k, v, i) => (v == null ? k : i), -1);
+
+  // Every country from the chosen year on, its first quarter = 100.
+  function priceLines() {
+    const start = prices().quarters.indexOf(state.pricesFrom + " Q1");
+    return {
+      quarters: prices().quarters.slice(start),
+      countries: prices().countries.map((c) => {
+        const vals = c.values.slice(start).map((v) => (v == null ? null : (v / c.values[start]) * 100));
+        const k = lastOf(vals);
+        return { ...c, vals, last: vals[k], lastQuarter: prices().quarters[start + k] };
+      }),
+    };
+  }
+  const newestQuarter = () => prices().quarters[Math.max(...prices().countries.map((c) => lastOf(c.values)))];
+  const qText = (q) => q.slice(5) + " " + q.slice(0, 4); // "2015 Q1" -> "Q1 2015"
+
+  function pricesChart(p, animate) {
+    const { quarters, countries } = priceLines();
+    const dots = quarters.length < 60;
+    const o = base(p, animate);
+    o.layout.padding = { right: 166, top: 8 };
+    o.interaction = { mode: "index", intersect: false };
+    o.plugins.endLabels = { enabled: true };
+    o.plugins.tooltip = {
+      ...o.plugins.tooltip,
+      itemSort: (a, b) => b.parsed.y - a.parsed.y,
+      callbacks: { title: (items) => (items.length ? qText(items[0].label) : ""), label: (x) => (x.parsed.y == null ? null : " " + x.dataset.label + ": " + num(x.parsed.y, 1)) },
+    };
+    o.scales = {
+      x: {
+        grid: { display: false },
+        border: { color: p.grid },
+        // One label a year, under its first quarter.
+        ticks: ticks(p, { maxRotation: 0, autoSkip: false, callback: (v, i) => (quarters[i].endsWith("Q1") && (dots || Number(quarters[i].slice(0, 4)) % 2 === 0) ? quarters[i].slice(0, 4) : null) }),
+      },
+      y: {
+        grid: { color: (c) => (c.tick && c.tick.value === 100 ? p.textSecondary : p.grid), drawTicks: false },
+        border: { display: false },
+        ticks: ticks(p, { stepSize: dots ? 10 : 25 }),
+        title: axisTitle(p, "Real house prices, Q1 " + state.pricesFrom + " = 100"),
+      },
+    };
+    return {
+      type: "line",
+      data: {
+        labels: quarters,
+        datasets: countries.map((c) => ({
+          label: c.name,
+          data: c.vals,
+          borderColor: p.col[c.code],
+          backgroundColor: p.col[c.code],
+          borderWidth: 2.5,
+          pointRadius: dots ? 2.5 : 0,
+          pointHoverRadius: 4,
+          tension: 0,
+        })),
+      },
+      options: o,
+    };
+  }
+
+  function pricesKpis() {
+    const list = priceLines().countries.slice().sort((a, b) => b.last - a.last);
+    const pct = (c) => (c.last < 100 ? "−" : "+") + num(Math.abs(c.last - 100)) + "%";
+    const when = (c) => "Q1 " + state.pricesFrom + " to " + qText(c.lastQuarter) + ", after inflation";
+    const pick = [["Biggest rise", list[0]], ["Denmark", list.find((c) => c.code === "DNK")], ["Lowest", list[list.length - 1]]];
+    return pick.map(([label, c]) => ({ label: label === "Denmark" ? label : label + ": " + c.name, value: pct(c), meta: when(c) }));
+  }
+
+  /* ---------- 2. Homes and migration, one country ---------- */
 
   const shownYears = () => years().filter((y) => y >= Number(state.from));
   const scale = (c, y, v) => (v == null ? null : state.per === "per1000" ? Math.round((v / at(c, "population", y)) * 10000) / 10 : v);
@@ -218,7 +330,7 @@ window.Dash = window.Dash || {};
     return k;
   }
 
-  /* ---------- 2. The crash: every country, 2007 = 100 ---------- */
+  /* ---------- 3. The crash: every country, 2007 = 100 ---------- */
 
   const WITH_HOMES = () => D().countries.filter(hasHomes);
 
@@ -268,7 +380,7 @@ window.Dash = window.Dash || {};
     });
   }
 
-  /* ---------- 3. People per new home ---------- */
+  /* ---------- 4. People per new home ---------- */
 
   const PERIODS = [
     { id: "boom", from: 2000, to: 2007, name: "2000–2007" },
@@ -313,6 +425,7 @@ window.Dash = window.Dash || {};
 
   const read = '<span class="sg-badge is-read" title="Some years are read from a chart or estimated; see the note">Partly read off and estimated</span>';
   const exact = '<span class="sg-badge is-exact" title="Copied from the sources\' own numbers">Exact numbers</span>';
+  const joinedBadge = '<span class="sg-badge is-read" title="Before 2005, six countries follow the OECD index, joined to Eurostat\'s">Joined from two sources</span>';
   const src = (badge, text) => '<p class="sg-source">' + badge + "<span>" + text + "</span></p>";
 
   const HOMES_SRC = {
@@ -332,7 +445,21 @@ window.Dash = window.Dash || {};
     SWE: "Statistics Sweden, immigrations − emigrations",
   };
 
+  const PRICES_SRC = () =>
+    "<b>Source:</b> Iceland, Denmark, Norway, Sweden, Finland and Spain: Eurostat (tipsho30; Norway and Iceland calculated from Eurostat house prices and private consumption prices)" +
+    (state.pricesFrom < "2006" ? ", and before 2005 (Spain: before late 2005) the OECD's real house price index joined on" : "") +
+    "; UK, US and Canada: OECD real house price index, seasonally adjusted. All are house prices divided by the price of what households buy. <b>Period:</b> Q1 " + state.pricesFrom + " to " + qText(newestQuarter()) + ".";
+
   const CARDS = {
+    prices: {
+      title: () => "Real house prices in nine countries",
+      sub: () => "Quarterly, Q1 " + state.pricesFrom + " to " + qText(newestQuarter()) + ". Q1 " + state.pricesFrom + " = 100. Real means after inflation: above 100, homes have become dearer than other things.",
+      height: 600,
+      chart: pricesChart,
+      controls: () => segmented("pricesFrom", "Start in", [["2000", "2000"], ["2015", "2015"]], state.pricesFrom),
+      legend: (p) => prices().countries.map((c) => lineKey(c.name, p.col[c.code])),
+      source: () => src(state.pricesFrom < "2006" ? joinedBadge : exact, PRICES_SRC()),
+    },
     homes: {
       title: () => country(state.country).name + ": homes built and net migration",
       sub: () =>
@@ -383,6 +510,19 @@ window.Dash = window.Dash || {};
   };
 
   const PARTS = [
+    {
+      id: "prices",
+      name: "Real house prices",
+      intro: () => {
+        const list = priceLines().countries.slice().sort((a, b) => b.last - a.last);
+        const say = (c) => c.name.replace("United", "the United") + " (" + num(c.last) + ")";
+        const below = list.filter((c) => c.last < 100);
+        return `Since the start of ${state.pricesFrom}, house prices after inflation have risen most in <b>${esc(say(list[0]))}</b>, <b>${esc(say(list[1]))}</b> and <b>${esc(say(list[2]))}</b>, where ${state.pricesFrom} is 100.
+        ${below.length ? "Homes are cheaper than back then in <b>" + esc(below.map(say).join(" and ")) + "</b>." : "In no country are homes cheaper than back then; the smallest rise is in <b>" + esc(say(list[list.length - 1])) + "</b>."}`;
+      },
+      kpis: pricesKpis,
+      cards: ["prices"],
+    },
     {
       id: "homes",
       name: "Homes and migration",
@@ -470,8 +610,8 @@ window.Dash = window.Dash || {};
       </section>`;
   }
 
-  const pageIntro = () => `How many homes did Spain, Canada, the UK, Denmark, the US and Sweden build each year, how hard did the 2008 financial crisis hit
-    house building, and how does that compare with the number of people moving to each country? A first version (midlertidig): the UK's homes are still missing.`;
+  const pageIntro = () => `How have house prices moved after inflation in the Nordic countries, Canada, the US, Spain and the UK? How many homes did Spain, Canada, the UK, Denmark, the US and Sweden build each year, how hard did the 2008 financial crisis hit
+    house building, and how does that compare with the number of people moving to each country? A first version (midlertidig): the number of homes built in the UK is still missing.`;
 
   function pageHtml() {
     return `
@@ -522,7 +662,7 @@ window.Dash = window.Dash || {};
           const key = seg.dataset.key;
           if (state[key] === btn.dataset.value) return;
           state[key] = btn.dataset.value;
-          drawPart(PARTS[0], false);
+          drawPart(PARTS.find((part) => part.id === (key === "pricesFrom" ? "prices" : "homes")), false);
           if (key === "country") drawCard("crash", false);
           if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === "intl-housing"));
           return;
