@@ -699,6 +699,47 @@
   overflow: hidden;
 }
 
+/* Full screen: the switches in a row, the graph in all the rest. */
+.hs3-locked {
+  overflow: hidden;
+}
+
+.hs3-card.is-full {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 16px 20px;
+  border: 0;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.hs3-card.is-full > :not(.wt-controls, .hs3-stage) {
+  display: none;
+}
+
+.hs3-card.is-full .wt-controls {
+  margin: 0;
+}
+
+.hs3-card.is-full .hs3-stage {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.hs3-card.is-full .hs3-stage canvas {
+  touch-action: none;
+}
+
 .hs3-stage canvas {
   position: absolute;
   inset: 0;

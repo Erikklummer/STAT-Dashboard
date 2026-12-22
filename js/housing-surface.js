@@ -964,9 +964,9 @@ window.Dash = window.Dash || {};
     }
     // Plain scrolling still scrolls the page; a pinch on the trackpad zooms.
     canvas.addEventListener("wheel", (e) => {
-      if (!e.ctrlKey && !e.metaKey) return;
+      if (!e.ctrlKey && !e.metaKey && !isFull()) return; // in full screen there is no page to scroll
       e.preventDefault();
-      zoomBy(Math.exp(-e.deltaY * 0.01));
+      zoomBy(Math.exp(-e.deltaY * (e.ctrlKey || e.metaKey ? 0.01 : 0.002)));
     }, { passive: false });
     let pinch = 1; // Safari's own pinch events
     canvas.addEventListener("gesturestart", (e) => {
@@ -990,12 +990,14 @@ window.Dash = window.Dash || {};
         redraw();
       } else if (e.key === "+" || e.key === "=") zoomBy(1.25, 200);
       else if (e.key === "-") zoomBy(0.8, 200);
+      else if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFull();
     });
 
     card.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.matches(".hs3-fold")) fold(!s.closed);
+      else if (b.matches(".hs3-full")) toggleFull();
       else if (b.dataset.hs3Go) goTo(s.step + Number(b.dataset.hs3Go));
       else if (b.dataset.hs3Step) goTo(Number(b.dataset.hs3Step));
       else if (b.dataset.hs3View) {
@@ -1027,6 +1029,41 @@ window.Dash = window.Dash || {};
       animate("guide", 500, (t) => (guide = lerp(a, to, ease(t))));
     }
     fold(!!s.closed);
+
+    /* ----- Full screen: the card with its switches, and the graph in all the rest ----- */
+
+    // Browsers without it for a card (iPhone) get the card laid over the page.
+    const isFull = () => card.classList.contains("is-full");
+    const setFull = (on) => {
+      if (on === isFull()) return;
+      card.classList.toggle("is-full", on);
+      document.documentElement.classList.toggle("hs3-locked", on);
+      const b = $(".hs3-full");
+      b.textContent = on ? "Exit full screen" : "Full screen";
+      b.setAttribute("aria-pressed", String(on));
+      hover = null;
+      hideTip();
+    };
+    const lay = () => {
+      if (!card.showPopover) return;
+      card.setAttribute("popover", "manual");
+      card.showPopover();
+      setFull(true);
+    };
+    const leave = () => {
+      if (document.fullscreenElement === card) document.exitFullscreen();
+      if (card.hasAttribute("popover")) card.removeAttribute("popover"); // also closes it
+      setFull(false);
+    };
+    function toggleFull() {
+      if (isFull()) leave();
+      else if (card.requestFullscreen) card.requestFullscreen().catch(lay);
+      else lay();
+    }
+    card.addEventListener("fullscreenchange", () => setFull(document.fullscreenElement === card));
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && isFull()) leave();
+    });
 
     const resize = () => {
       const r = stage.getBoundingClientRect();
@@ -1068,6 +1105,7 @@ window.Dash = window.Dash || {};
       },
       destroy() {
         dead = true;
+        if (isFull()) leave();
         if (raf) cancelAnimationFrame(raf);
         watcher.disconnect();
       },
@@ -1124,6 +1162,7 @@ window.Dash = window.Dash || {};
             <div class="hs3-tools">
               <div class="segmented" role="group" aria-label="Look at it">${VIEW_BUTTONS.map(([v, t]) => '<button type="button" data-hs3-view="' + v + '" aria-pressed="false">' + t + "</button>").join("")}</div>
               <div class="segmented" role="group" aria-label="Zoom"><button type="button" data-hs3-zoom="0.8" aria-label="Zoom out">−</button><button type="button" data-hs3-zoom="1.25" aria-label="Zoom in">+</button></div>
+              <div class="segmented"><button type="button" class="hs3-full" aria-pressed="false" title="Full screen (F)">Full screen</button></div>
             </div>
           </div>
         <p class="hs3-help">Drag to turn it. Hold Shift and drag to move it. Pinch or use + and − to zoom. Click a line to follow that family in the charts below. Not counted: the rent they saved and the upkeep they paid.</p>
