@@ -379,7 +379,8 @@ with two directions (year bought × years owned) and a height. The canvas
 fills the card (Erik, Dec 2026). The numbered story is a discreet 248px box over
 its top left corner: arrows and step numbers in one row, 14px title, 13px text,
 `--panel` at 72% with a 5px blur (95% under the mouse), with a Hide button. The colour scale
-sits in the bottom left corner. Flat views start to the right of the box. `--up` (green)
+sits in the bottom left corner. Flat views start to the right of the box.
+"Full screen" (or F) keeps only the switches and the graph; there the wheel zooms. `--up` (green)
 above zero, `--down` (red) below, 42% colour near zero and full at the far end,
 with a hard edge and a 1.4px `--text` break-even line where the value is 0
 (Erik, Dec 2026: it must be obvious where you win and lose); the ridges are 3px
