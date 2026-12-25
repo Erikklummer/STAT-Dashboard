@@ -331,11 +331,11 @@ A page that covers more than one place (Housing: all 98 Danish municipalities)
 has an "Area" switch at the very top, above the intro and the numbers; it
 switches every tab at once and is remembered in the browser. A few places are a
 segmented switch; many are a select grouped by region, each with its count.
-Name tags that would overlap on the map share one: up to three stack, more
-become "Town +N areas", which zooms in when clicked.
+A map with many places has no name tags (they clutter it when you zoom):
+pointing at a place lights it up and shows its name in the tooltip.
 On the Map tab the switch starts with "All areas", the start screen shown each
-time Housing is opened: one map with every postcode tinted in `--accent` and
-labelled with square name tags on a stem, every house as a small grey dot, and
+time Housing is opened: one map with every municipality tinted in `--accent`,
+no names on it, every house as a small dot, and
 "Pick an area" cards in place of the household panel. Picking one flies the
 map in (a tilted swoop that straightens up), shows the postcode's number big
 for a moment, darkens everything else and lets the houses grow from the middle
@@ -355,9 +355,7 @@ can pan over and switch without going back to "All areas" (official postcode
 outlines, clipped to the city). The pick cards list their facts as rows (name
 left, number right) so four fit beside the map; with more than four areas each
 card shrinks to two lines (tag, name and sale price; how many for sale and how
-many you could buy). Areas whose name tags would overlap at the current zoom
-(the four around Copenhagen, seen from the whole country) share one stacked
-tag on a single stem, one row per area; zooming in splits them.
+many you could buy).
 A bar chart of many homes can be re-sorted with a "Sort by" segmented switch
 (Income needed / Size); sorted by size, the bars become the floor areas
 (y axis in m²) from the smallest to the biggest, still green for the ones you
