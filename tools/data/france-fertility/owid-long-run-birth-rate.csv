@@ -1,0 +1,1536 @@
+country,year,value
+France,1816,32.2
+France,1817,31.2
+France,1818,30.0
+France,1819,32.3
+France,1820,31.2
+France,1821,31.1
+France,1822,31.1
+France,1823,30.6
+France,1824,31.0
+France,1825,30.5
+France,1826,30.7
+France,1827,30.3
+France,1828,30.0
+France,1829,29.6
+France,1830,29.5
+France,1831,29.9
+France,1832,28.3
+France,1833,29.3
+France,1834,29.6
+France,1835,29.8
+France,1836,29.1
+France,1837,27.9
+France,1838,28.4
+France,1839,28.2
+France,1840,27.9
+France,1841,28.4
+France,1842,28.4
+France,1843,28.2
+France,1844,27.5
+France,1845,28.0
+France,1846,27.3
+France,1847,25.4
+France,1848,26.4
+France,1849,27.6
+France,1850,26.7
+France,1851,27.1
+France,1852,26.8
+France,1853,25.9
+France,1854,25.5
+France,1855,24.9
+France,1856,26.3
+France,1857,25.9
+France,1858,26.6
+France,1859,27.9
+France,1860,26.2
+France,1861,26.9
+France,1862,26.5
+France,1863,26.9
+France,1864,26.6
+France,1865,26.5
+France,1866,26.4
+France,1867,26.4
+France,1868,25.6
+France,1869,25.7
+France,1870,25.5
+France,1871,22.3
+France,1872,26.4
+France,1873,25.7
+France,1874,25.9
+France,1875,25.7
+France,1876,26.0
+France,1877,25.3
+France,1878,25.0
+France,1879,24.9
+France,1880,24.5
+France,1881,24.8
+France,1882,24.7
+France,1883,24.7
+France,1884,24.7
+France,1885,24.3
+France,1886,23.9
+France,1887,23.5
+France,1888,23.0
+France,1889,23.0
+France,1890,21.8
+France,1891,22.5
+France,1892,22.3
+France,1893,22.8
+France,1894,22.2
+France,1895,21.7
+France,1896,22.4
+France,1897,22.3
+France,1898,21.9
+France,1899,22.2
+France,1900,21.6
+France,1901,22.4
+France,1902,22.1
+France,1903,21.5
+France,1904,21.3
+France,1905,20.9
+France,1906,20.9
+France,1907,20.0
+France,1908,20.5
+France,1909,19.8
+France,1910,19.9
+France,1911,19.0
+France,1912,19.2
+France,1913,19.1
+France,1914,18.2
+France,1915,11.8
+France,1916,9.6
+France,1917,10.6
+France,1918,12.4
+France,1919,12.5
+France,1920,21.8
+France,1921,21.1
+France,1922,19.6
+France,1923,19.5
+France,1924,19.1
+France,1925,19.4
+France,1926,19.2
+France,1927,18.5
+France,1928,18.6
+France,1929,18.0
+France,1930,18.4
+France,1931,17.9
+France,1932,17.6
+France,1933,16.5
+France,1934,16.5
+France,1935,15.6
+France,1936,15.4
+France,1937,15.1
+France,1938,15.0
+France,1939,15.0
+France,1940,13.7
+France,1941,12.9
+France,1942,14.3
+France,1943,15.4
+France,1944,15.9
+France,1945,16.4
+France,1946,21.0
+France,1947,21.5
+France,1948,21.3
+France,1949,21.1
+France,1950,20.7
+France,1951,19.7
+France,1952,19.4
+France,1953,18.9
+France,1954,18.9
+France,1955,18.7
+France,1956,18.5
+France,1957,18.5
+France,1958,18.2
+France,1959,18.3
+France,1960,17.9
+France,1961,18.2
+France,1962,17.7
+France,1963,18.0
+France,1964,17.9
+France,1965,17.6
+France,1966,17.4
+France,1967,16.8
+France,1968,16.6
+France,1969,16.6
+France,1970,16.7
+France,1971,17.2
+France,1972,17.0
+France,1973,16.5
+France,1974,15.3
+France,1975,14.2
+France,1976,13.6
+France,1977,14.0
+France,1978,13.8
+France,1979,14.2
+France,1980,14.9
+France,1981,14.9
+France,1982,14.6
+France,1983,13.7
+France,1984,13.8
+France,1985,13.9
+France,1986,14.1
+France,1987,13.8
+France,1988,13.8
+France,1989,13.6
+France,1990,13.5
+France,1991,13.4
+France,1992,13.1
+France,1993,12.5
+France,1994,12.4
+France,1995,12.7
+France,1996,12.8
+France,1997,12.6
+France,1998,12.7
+France,1999,12.7
+France,2000,13.1
+France,2001,13.0
+France,2002,12.7
+France,2003,12.6
+France,2004,12.6
+France,2005,12.6
+France,2006,12.9
+France,2007,12.6
+France,2008,12.7
+France,2009,12.6
+France,2010,12.7
+France,2011,12.4
+France,2012,12.3
+France,2013,12.1
+France,2014,12.1
+France,2015,11.7
+France,2016,11.4
+France,2017,11.1
+France,2018,10.9
+France,2019,10.8
+France,2020,10.6
+France,2021,10.6
+France,2022,10.4
+France,2023,9.6
+Germany,1950,17.3
+Germany,1951,16.6
+Germany,1952,16.1
+Germany,1953,15.8
+Germany,1954,15.7
+Germany,1955,15.7
+Germany,1956,16.0
+Germany,1957,16.4
+Germany,1958,16.3
+Germany,1959,17.2
+Germany,1960,17.4
+Germany,1961,18.1
+Germany,1962,17.9
+Germany,1963,18.2
+Germany,1964,18.0
+Germany,1965,17.3
+Germany,1966,17.1
+Germany,1967,16.5
+Germany,1968,15.5
+Germany,1969,14.5
+Germany,1970,13.4
+Germany,1971,12.8
+Germany,1972,11.3
+Germany,1973,10.2
+Germany,1974,10.1
+Germany,1975,9.9
+Germany,1976,10.1
+Germany,1977,10.2
+Germany,1978,10.2
+Germany,1979,10.4
+Germany,1980,11.0
+Germany,1981,11.0
+Germany,1982,11.0
+Germany,1983,10.6
+Germany,1984,10.4
+Germany,1985,10.5
+Germany,1986,10.9
+Germany,1987,11.2
+Germany,1988,11.4
+Germany,1989,11.2
+Germany,1990,11.4
+Germany,1991,10.4
+Germany,1992,10.0
+Germany,1993,9.9
+Germany,1994,9.5
+Germany,1995,9.5
+Germany,1996,9.8
+Germany,1997,10.0
+Germany,1998,9.8
+Germany,1999,9.4
+Germany,2000,9.4
+Germany,2001,9.0
+Germany,2002,8.8
+Germany,2003,8.6
+Germany,2004,8.7
+Germany,2005,8.4
+Germany,2006,8.4
+Germany,2007,8.3
+Germany,2008,8.3
+Germany,2009,8.2
+Germany,2010,8.4
+Germany,2011,8.3
+Germany,2012,8.4
+Germany,2013,8.4
+Germany,2014,8.7
+Germany,2015,8.9
+Germany,2016,9.5
+Germany,2017,9.4
+Germany,2018,9.4
+Germany,2019,9.3
+Germany,2020,9.3
+Germany,2021,9.5
+Germany,2022,8.7
+Germany,2023,8.5
+United Kingdom,1922,20.9
+United Kingdom,1923,20.2
+United Kingdom,1924,19.3
+United Kingdom,1925,18.7
+United Kingdom,1926,18.2
+United Kingdom,1927,17.1
+United Kingdom,1928,17.2
+United Kingdom,1929,16.6
+United Kingdom,1930,16.8
+United Kingdom,1931,16.3
+United Kingdom,1932,15.8
+United Kingdom,1933,14.9
+United Kingdom,1934,15.3
+United Kingdom,1935,15.2
+United Kingdom,1936,15.3
+United Kingdom,1937,15.3
+United Kingdom,1938,15.5
+United Kingdom,1939,15.3
+United Kingdom,1940,15.0
+United Kingdom,1941,15.3
+United Kingdom,1942,17.3
+United Kingdom,1943,18.4
+United Kingdom,1944,20.1
+United Kingdom,1945,18.2
+United Kingdom,1946,21.1
+United Kingdom,1947,21.6
+United Kingdom,1948,18.6
+United Kingdom,1949,17.3
+United Kingdom,1950,16.3
+United Kingdom,1951,15.8
+United Kingdom,1952,15.7
+United Kingdom,1953,15.7
+United Kingdom,1954,15.5
+United Kingdom,1955,15.5
+United Kingdom,1956,15.9
+United Kingdom,1957,16.3
+United Kingdom,1958,16.6
+United Kingdom,1959,16.8
+United Kingdom,1960,17.3
+United Kingdom,1961,17.8
+United Kingdom,1962,18.2
+United Kingdom,1963,18.4
+United Kingdom,1964,18.5
+United Kingdom,1965,18.2
+United Kingdom,1966,17.8
+United Kingdom,1967,17.4
+United Kingdom,1968,16.9
+United Kingdom,1969,16.5
+United Kingdom,1970,16.1
+United Kingdom,1971,15.7
+United Kingdom,1972,14.7
+United Kingdom,1973,13.8
+United Kingdom,1974,13.1
+United Kingdom,1975,12.4
+United Kingdom,1976,12.0
+United Kingdom,1977,11.7
+United Kingdom,1978,12.2
+United Kingdom,1979,13.0
+United Kingdom,1980,13.3
+United Kingdom,1981,12.9
+United Kingdom,1982,12.8
+United Kingdom,1983,12.8
+United Kingdom,1984,12.9
+United Kingdom,1985,13.2
+United Kingdom,1986,13.3
+United Kingdom,1987,13.6
+United Kingdom,1988,13.7
+United Kingdom,1989,13.6
+United Kingdom,1990,13.9
+United Kingdom,1991,13.8
+United Kingdom,1992,13.6
+United Kingdom,1993,13.2
+United Kingdom,1994,12.9
+United Kingdom,1995,12.6
+United Kingdom,1996,12.6
+United Kingdom,1997,12.5
+United Kingdom,1998,12.3
+United Kingdom,1999,12.0
+United Kingdom,2000,11.6
+United Kingdom,2001,11.4
+United Kingdom,2002,11.4
+United Kingdom,2003,11.7
+United Kingdom,2004,12.0
+United Kingdom,2005,12.0
+United Kingdom,2006,12.4
+United Kingdom,2007,12.7
+United Kingdom,2008,12.9
+United Kingdom,2009,12.8
+United Kingdom,2010,12.9
+United Kingdom,2011,12.8
+United Kingdom,2012,12.8
+United Kingdom,2013,12.2
+United Kingdom,2014,12.0
+United Kingdom,2015,11.9
+United Kingdom,2016,11.8
+United Kingdom,2017,11.4
+United Kingdom,2018,11.0
+United Kingdom,2019,10.6
+United Kingdom,2020,10.2
+United Kingdom,2021,10.2
+United Kingdom,2022,10.1
+United Kingdom,2023,10.0
+Italy,1872,38.1
+Italy,1873,36.5
+Italy,1874,35.1
+Italy,1875,38.0
+Italy,1876,39.5
+Italy,1877,37.1
+Italy,1878,36.2
+Italy,1879,37.8
+Italy,1880,33.7
+Italy,1881,38.0
+Italy,1882,37.3
+Italy,1883,37.4
+Italy,1884,39.2
+Italy,1885,38.7
+Italy,1886,37.0
+Italy,1887,39.1
+Italy,1888,37.6
+Italy,1889,38.4
+Italy,1890,35.9
+Italy,1891,37.3
+Italy,1892,36.3
+Italy,1893,36.5
+Italy,1894,35.5
+Italy,1895,34.9
+Italy,1896,34.8
+Italy,1897,34.8
+Italy,1898,33.5
+Italy,1899,33.9
+Italy,1900,33.0
+Italy,1901,32.6
+Italy,1902,33.4
+Italy,1903,31.7
+Italy,1904,32.8
+Italy,1905,32.5
+Italy,1906,31.9
+Italy,1907,31.5
+Italy,1908,33.5
+Italy,1909,32.6
+Italy,1910,33.3
+Italy,1911,31.5
+Italy,1912,32.5
+Italy,1913,31.6
+Italy,1914,30.9
+Italy,1915,30.3
+Italy,1916,23.9
+Italy,1917,18.7
+Italy,1918,17.4
+Italy,1919,21.4
+Italy,1920,32.0
+Italy,1921,30.4
+Italy,1922,31.6
+Italy,1923,30.8
+Italy,1924,28.5
+Italy,1925,27.9
+Italy,1926,27.4
+Italy,1927,27.2
+Italy,1928,26.5
+Italy,1929,25.5
+Italy,1930,26.8
+Italy,1931,25.0
+Italy,1932,24.0
+Italy,1933,24.0
+Italy,1934,23.7
+Italy,1935,23.7
+Italy,1936,22.7
+Italy,1937,23.2
+Italy,1938,24.1
+Italy,1939,24.0
+Italy,1940,23.9
+Italy,1941,21.2
+Italy,1942,20.8
+Italy,1943,19.7
+Italy,1944,18.2
+Italy,1945,18.1
+Italy,1946,23.0
+Italy,1947,22.6
+Italy,1948,22.2
+Italy,1949,20.5
+Italy,1950,19.7
+Italy,1951,18.6
+Italy,1952,18.1
+Italy,1953,17.8
+Italy,1954,18.3
+Italy,1955,18.2
+Italy,1956,18.3
+Italy,1957,18.2
+Italy,1958,18.0
+Italy,1959,18.4
+Italy,1960,18.3
+Italy,1961,18.4
+Italy,1962,18.5
+Italy,1963,18.9
+Italy,1964,19.7
+Italy,1965,19.2
+Italy,1966,18.8
+Italy,1967,18.0
+Italy,1968,17.8
+Italy,1969,17.5
+Italy,1970,16.9
+Italy,1971,16.8
+Italy,1972,16.3
+Italy,1973,16.0
+Italy,1974,15.8
+Italy,1975,14.9
+Italy,1976,14.1
+Italy,1977,13.3
+Italy,1978,12.6
+Italy,1979,11.9
+Italy,1980,11.3
+Italy,1981,11.0
+Italy,1982,10.9
+Italy,1983,10.6
+Italy,1984,10.4
+Italy,1985,10.2
+Italy,1986,9.8
+Italy,1987,9.7
+Italy,1988,10.0
+Italy,1989,9.9
+Italy,1990,10.0
+Italy,1991,9.9
+Italy,1992,9.9
+Italy,1993,9.6
+Italy,1994,9.3
+Italy,1995,9.2
+Italy,1996,9.3
+Italy,1997,9.3
+Italy,1998,9.3
+Italy,1999,9.4
+Italy,2000,9.4
+Italy,2001,9.3
+Italy,2002,9.3
+Italy,2003,9.4
+Italy,2004,9.6
+Italy,2005,9.5
+Italy,2006,9.5
+Italy,2007,9.5
+Italy,2008,9.6
+Italy,2009,9.5
+Italy,2010,9.3
+Italy,2011,9.1
+Italy,2012,8.8
+Italy,2013,8.4
+Italy,2014,8.2
+Italy,2015,7.9
+Italy,2016,7.7
+Italy,2017,7.5
+Italy,2018,7.2
+Italy,2019,7.0
+Italy,2020,6.8
+Italy,2021,6.8
+Italy,2022,6.7
+Italy,2023,6.5
+Spain,1908,33.5
+Spain,1909,32.8
+Spain,1910,32.4
+Spain,1911,31.4
+Spain,1912,31.6
+Spain,1913,30.3
+Spain,1914,29.5
+Spain,1915,30.4
+Spain,1916,28.6
+Spain,1917,28.5
+Spain,1918,28.8
+Spain,1919,27.6
+Spain,1920,29.2
+Spain,1921,30.4
+Spain,1922,30.4
+Spain,1923,30.4
+Spain,1924,29.6
+Spain,1925,28.9
+Spain,1926,29.5
+Spain,1927,27.9
+Spain,1928,28.9
+Spain,1929,28.0
+Spain,1930,28.2
+Spain,1931,27.6
+Spain,1932,28.1
+Spain,1933,27.6
+Spain,1934,26.0
+Spain,1935,25.5
+Spain,1936,24.4
+Spain,1937,22.2
+Spain,1938,19.7
+Spain,1939,16.3
+Spain,1940,24.4
+Spain,1941,19.6
+Spain,1942,20.4
+Spain,1943,23.2
+Spain,1944,22.8
+Spain,1945,23.3
+Spain,1946,21.7
+Spain,1947,21.7
+Spain,1948,23.4
+Spain,1949,21.7
+Spain,1950,20.1
+Spain,1951,20.1
+Spain,1952,20.8
+Spain,1953,20.5
+Spain,1954,20.0
+Spain,1955,20.6
+Spain,1956,20.8
+Spain,1957,21.9
+Spain,1958,22.0
+Spain,1959,21.9
+Spain,1960,21.9
+Spain,1961,21.3
+Spain,1962,21.1
+Spain,1963,21.3
+Spain,1964,21.8
+Spain,1965,20.9
+Spain,1966,20.5
+Spain,1967,20.6
+Spain,1968,20.1
+Spain,1969,19.8
+Spain,1970,19.6
+Spain,1971,19.6
+Spain,1972,19.3
+Spain,1973,19.1
+Spain,1974,19.3
+Spain,1975,18.8
+Spain,1976,18.7
+Spain,1977,18.0
+Spain,1978,17.3
+Spain,1979,16.2
+Spain,1980,15.2
+Spain,1981,14.1
+Spain,1982,13.5
+Spain,1983,12.7
+Spain,1984,12.3
+Spain,1985,11.9
+Spain,1986,11.4
+Spain,1987,11.1
+Spain,1988,10.9
+Spain,1989,10.6
+Spain,1990,10.4
+Spain,1991,10.2
+Spain,1992,10.1
+Spain,1993,9.8
+Spain,1994,9.4
+Spain,1995,9.2
+Spain,1996,9.1
+Spain,1997,9.2
+Spain,1998,9.1
+Spain,1999,9.4
+Spain,2000,9.7
+Spain,2001,9.9
+Spain,2002,9.9
+Spain,2003,10.2
+Spain,2004,10.4
+Spain,2005,10.4
+Spain,2006,10.6
+Spain,2007,10.6
+Spain,2008,11.0
+Spain,2009,10.5
+Spain,2010,10.3
+Spain,2011,9.9
+Spain,2012,9.6
+Spain,2013,9.1
+Spain,2014,9.1
+Spain,2015,8.9
+Spain,2016,8.7
+Spain,2017,8.3
+Spain,2018,7.9
+Spain,2019,7.5
+Spain,2020,7.2
+Spain,2021,7.1
+Spain,2022,7.1
+Spain,2023,7.0
+England and Wales,1841,32.3
+England and Wales,1842,32.3
+England and Wales,1843,32.5
+England and Wales,1844,33.0
+England and Wales,1845,32.7
+England and Wales,1846,34.0
+England and Wales,1847,31.7
+England and Wales,1848,32.7
+England and Wales,1849,33.2
+England and Wales,1850,33.8
+England and Wales,1851,34.5
+England and Wales,1852,34.5
+England and Wales,1853,33.5
+England and Wales,1854,34.4
+England and Wales,1855,34.1
+England and Wales,1856,34.9
+England and Wales,1857,34.7
+England and Wales,1858,33.9
+England and Wales,1859,35.4
+England and Wales,1860,34.6
+England and Wales,1861,34.8
+England and Wales,1862,35.2
+England and Wales,1863,35.4
+England and Wales,1864,35.6
+England and Wales,1865,35.6
+England and Wales,1866,35.4
+England and Wales,1867,35.7
+England and Wales,1868,36.1
+England and Wales,1869,35.0
+England and Wales,1870,35.4
+England and Wales,1871,35.2
+England and Wales,1872,36.0
+England and Wales,1873,35.7
+England and Wales,1874,36.3
+England and Wales,1875,35.6
+England and Wales,1876,36.7
+England and Wales,1877,36.2
+England and Wales,1878,35.8
+England and Wales,1879,34.9
+England and Wales,1880,34.5
+England and Wales,1881,34.1
+England and Wales,1882,33.9
+England and Wales,1883,33.5
+England and Wales,1884,33.7
+England and Wales,1885,32.9
+England and Wales,1886,32.8
+England and Wales,1887,31.9
+England and Wales,1888,31.3
+England and Wales,1889,31.2
+England and Wales,1890,30.3
+England and Wales,1891,31.6
+England and Wales,1892,30.7
+England and Wales,1893,30.9
+England and Wales,1894,29.8
+England and Wales,1895,30.4
+England and Wales,1896,29.9
+England and Wales,1897,29.7
+England and Wales,1898,29.4
+England and Wales,1899,29.2
+England and Wales,1900,28.9
+England and Wales,1901,28.7
+England and Wales,1902,28.7
+England and Wales,1903,28.6
+England and Wales,1904,28.2
+England and Wales,1905,27.4
+England and Wales,1906,27.3
+England and Wales,1907,26.5
+England and Wales,1908,26.9
+England and Wales,1909,25.9
+England and Wales,1910,25.1
+England and Wales,1911,24.5
+England and Wales,1912,24.1
+England and Wales,1913,24.2
+England and Wales,1914,23.9
+England and Wales,1915,21.9
+England and Wales,1916,21.0
+England and Wales,1917,17.8
+England and Wales,1918,17.7
+England and Wales,1919,18.6
+England and Wales,1920,25.7
+England and Wales,1921,22.5
+England and Wales,1922,20.5
+England and Wales,1923,19.8
+England and Wales,1924,18.9
+England and Wales,1925,18.3
+England and Wales,1926,17.8
+England and Wales,1927,16.6
+England and Wales,1928,16.7
+England and Wales,1929,16.2
+England and Wales,1930,16.3
+England and Wales,1931,15.8
+England and Wales,1932,15.3
+England and Wales,1933,14.4
+England and Wales,1934,14.8
+England and Wales,1935,14.8
+England and Wales,1936,14.9
+England and Wales,1937,14.9
+England and Wales,1938,15.1
+England and Wales,1939,14.9
+England and Wales,1940,14.2
+England and Wales,1941,13.8
+England and Wales,1942,15.6
+England and Wales,1943,16.3
+England and Wales,1944,17.8
+England and Wales,1945,16.0
+England and Wales,1946,19.3
+England and Wales,1947,20.7
+England and Wales,1948,18.0
+England and Wales,1949,16.9
+Sweden,1751,39.2
+Sweden,1752,36.4
+Sweden,1753,36.6
+Sweden,1754,37.8
+Sweden,1755,38.1
+Sweden,1756,36.6
+Sweden,1757,33.0
+Sweden,1758,33.8
+Sweden,1759,34.1
+Sweden,1760,36.3
+Sweden,1761,35.5
+Sweden,1762,35.6
+Sweden,1763,35.3
+Sweden,1764,35.0
+Sweden,1765,33.7
+Sweden,1766,34.1
+Sweden,1767,35.7
+Sweden,1768,33.9
+Sweden,1769,33.4
+Sweden,1770,33.3
+Sweden,1771,32.5
+Sweden,1772,29.0
+Sweden,1773,25.4
+Sweden,1774,34.4
+Sweden,1775,35.9
+Sweden,1776,33.1
+Sweden,1777,33.2
+Sweden,1778,35.0
+Sweden,1779,36.8
+Sweden,1780,35.9
+Sweden,1781,33.6
+Sweden,1782,32.1
+Sweden,1783,30.4
+Sweden,1784,31.5
+Sweden,1785,31.5
+Sweden,1786,33.0
+Sweden,1787,31.7
+Sweden,1788,34.2
+Sweden,1789,32.4
+Sweden,1790,30.8
+Sweden,1791,33.1
+Sweden,1792,37.1
+Sweden,1793,34.8
+Sweden,1794,34.1
+Sweden,1795,32.2
+Sweden,1796,34.8
+Sweden,1797,34.9
+Sweden,1798,33.8
+Sweden,1799,32.1
+Sweden,1800,28.7
+Sweden,1801,30.0
+Sweden,1802,31.8
+Sweden,1803,31.4
+Sweden,1804,31.9
+Sweden,1805,31.8
+Sweden,1806,30.8
+Sweden,1807,31.2
+Sweden,1808,30.4
+Sweden,1809,26.6
+Sweden,1810,33.0
+Sweden,1811,35.6
+Sweden,1812,33.8
+Sweden,1813,29.9
+Sweden,1814,31.3
+Sweden,1815,34.9
+Sweden,1816,35.5
+Sweden,1817,33.6
+Sweden,1818,34.0
+Sweden,1819,33.1
+Sweden,1820,33.1
+Sweden,1821,35.6
+Sweden,1822,36.1
+Sweden,1823,37.1
+Sweden,1824,34.8
+Sweden,1825,36.8
+Sweden,1826,35.1
+Sweden,1827,31.4
+Sweden,1828,33.7
+Sweden,1829,34.9
+Sweden,1830,33.0
+Sweden,1831,30.6
+Sweden,1832,30.9
+Sweden,1833,34.3
+Sweden,1834,33.9
+Sweden,1835,32.8
+Sweden,1836,32.0
+Sweden,1837,31.0
+Sweden,1838,29.4
+Sweden,1839,29.6
+Sweden,1840,31.6
+Sweden,1841,30.5
+Sweden,1842,31.8
+Sweden,1843,30.9
+Sweden,1844,32.3
+Sweden,1845,31.6
+Sweden,1846,30.1
+Sweden,1847,29.7
+Sweden,1848,30.5
+Sweden,1849,33.0
+Sweden,1850,32.1
+Sweden,1851,31.9
+Sweden,1852,30.8
+Sweden,1853,31.5
+Sweden,1854,33.7
+Sweden,1855,31.9
+Sweden,1856,31.6
+Sweden,1857,32.5
+Sweden,1858,34.9
+Sweden,1859,35.2
+Sweden,1860,35.1
+Sweden,1861,32.8
+Sweden,1862,33.6
+Sweden,1863,33.9
+Sweden,1864,33.9
+Sweden,1865,33.1
+Sweden,1866,33.3
+Sweden,1867,31.0
+Sweden,1868,27.4
+Sweden,1869,28.1
+Sweden,1870,28.7
+Sweden,1871,30.5
+Sweden,1872,30.2
+Sweden,1873,31.0
+Sweden,1874,31.0
+Sweden,1875,31.4
+Sweden,1876,31.1
+Sweden,1877,31.3
+Sweden,1878,30.0
+Sweden,1879,30.7
+Sweden,1880,29.3
+Sweden,1881,29.1
+Sweden,1882,29.4
+Sweden,1883,29.0
+Sweden,1884,30.1
+Sweden,1885,29.6
+Sweden,1886,29.9
+Sweden,1887,29.7
+Sweden,1888,28.8
+Sweden,1889,27.8
+Sweden,1890,28.0
+Sweden,1891,28.3
+Sweden,1892,27.0
+Sweden,1893,27.4
+Sweden,1894,27.2
+Sweden,1895,27.6
+Sweden,1896,27.3
+Sweden,1897,26.8
+Sweden,1898,27.2
+Sweden,1899,26.4
+Sweden,1900,27.1
+Sweden,1901,27.1
+Sweden,1902,26.5
+Sweden,1903,25.8
+Sweden,1904,25.8
+Sweden,1905,25.7
+Sweden,1906,25.8
+Sweden,1907,25.6
+Sweden,1908,25.8
+Sweden,1909,25.7
+Sweden,1910,24.8
+Sweden,1911,24.1
+Sweden,1912,23.9
+Sweden,1913,23.2
+Sweden,1914,23.0
+Sweden,1915,21.7
+Sweden,1916,21.3
+Sweden,1917,21.0
+Sweden,1918,20.3
+Sweden,1919,19.8
+Sweden,1920,23.7
+Sweden,1921,21.6
+Sweden,1922,19.6
+Sweden,1923,18.9
+Sweden,1924,18.2
+Sweden,1925,17.6
+Sweden,1926,16.8
+Sweden,1927,16.1
+Sweden,1928,16.1
+Sweden,1929,15.2
+Sweden,1930,15.4
+Sweden,1931,14.8
+Sweden,1932,14.6
+Sweden,1933,13.7
+Sweden,1934,13.7
+Sweden,1935,13.8
+Sweden,1936,14.2
+Sweden,1937,14.4
+Sweden,1938,14.9
+Sweden,1939,15.4
+Sweden,1940,15.1
+Sweden,1941,15.7
+Sweden,1942,17.8
+Sweden,1943,19.4
+Sweden,1944,20.7
+Sweden,1945,20.5
+Sweden,1946,19.9
+Sweden,1947,19.0
+Sweden,1948,18.5
+Sweden,1949,17.5
+Sweden,1950,16.4
+Sweden,1951,15.6
+Sweden,1952,15.5
+Sweden,1953,15.3
+Sweden,1954,14.6
+Sweden,1955,14.7
+Sweden,1956,14.7
+Sweden,1957,14.5
+Sweden,1958,14.1
+Sweden,1959,13.9
+Sweden,1960,13.5
+Sweden,1961,13.7
+Sweden,1962,14.0
+Sweden,1963,14.7
+Sweden,1964,15.8
+Sweden,1965,15.7
+Sweden,1966,15.7
+Sweden,1967,15.4
+Sweden,1968,14.3
+Sweden,1969,13.5
+Sweden,1970,13.6
+Sweden,1971,14.1
+Sweden,1972,13.8
+Sweden,1973,13.5
+Sweden,1974,13.4
+Sweden,1975,12.6
+Sweden,1976,11.9
+Sweden,1977,11.6
+Sweden,1978,11.3
+Sweden,1979,11.5
+Sweden,1980,11.6
+Sweden,1981,11.3
+Sweden,1982,11.1
+Sweden,1983,11.0
+Sweden,1984,11.2
+Sweden,1985,11.7
+Sweden,1986,12.1
+Sweden,1987,12.4
+Sweden,1988,13.2
+Sweden,1989,13.6
+Sweden,1990,14.4
+Sweden,1991,14.3
+Sweden,1992,14.1
+Sweden,1993,13.4
+Sweden,1994,12.7
+Sweden,1995,11.7
+Sweden,1996,10.8
+Sweden,1997,10.2
+Sweden,1998,10.0
+Sweden,1999,9.9
+Sweden,2000,10.1
+Sweden,2001,10.3
+Sweden,2002,10.7
+Sweden,2003,11.0
+Sweden,2004,11.2
+Sweden,2005,11.2
+Sweden,2006,11.6
+Sweden,2007,11.7
+Sweden,2008,11.8
+Sweden,2009,11.9
+Sweden,2010,12.2
+Sweden,2011,11.8
+Sweden,2012,11.8
+Sweden,2013,11.7
+Sweden,2014,11.7
+Sweden,2015,11.6
+Sweden,2016,11.7
+Sweden,2017,11.4
+Sweden,2018,11.3
+Sweden,2019,11.1
+Sweden,2020,10.9
+Sweden,2021,10.9
+Sweden,2022,10.0
+Sweden,2023,9.3
+Netherlands,1850,35.1
+Netherlands,1851,35.3
+Netherlands,1852,35.7
+Netherlands,1853,33.5
+Netherlands,1854,33.2
+Netherlands,1855,32.5
+Netherlands,1856,33.3
+Netherlands,1857,35.3
+Netherlands,1858,33.1
+Netherlands,1859,35.6
+Netherlands,1860,32.3
+Netherlands,1861,36.0
+Netherlands,1862,33.9
+Netherlands,1863,37.2
+Netherlands,1864,36.5
+Netherlands,1865,37.0
+Netherlands,1866,36.1
+Netherlands,1867,36.2
+Netherlands,1868,35.7
+Netherlands,1869,34.7
+Netherlands,1870,36.8
+Netherlands,1871,35.9
+Netherlands,1872,36.7
+Netherlands,1873,36.9
+Netherlands,1874,37.2
+Netherlands,1875,37.3
+Netherlands,1876,38.1
+Netherlands,1877,37.7
+Netherlands,1878,37.2
+Netherlands,1879,37.8
+Netherlands,1880,36.5
+Netherlands,1881,35.9
+Netherlands,1882,36.3
+Netherlands,1883,35.3
+Netherlands,1884,35.9
+Netherlands,1885,35.4
+Netherlands,1886,35.7
+Netherlands,1887,34.9
+Netherlands,1888,34.9
+Netherlands,1889,34.3
+Netherlands,1890,33.7
+Netherlands,1891,34.5
+Netherlands,1892,32.8
+Netherlands,1893,34.7
+Netherlands,1894,33.3
+Netherlands,1895,33.7
+Netherlands,1896,33.7
+Netherlands,1897,33.5
+Netherlands,1898,32.8
+Netherlands,1899,32.9
+Netherlands,1900,31.9
+Netherlands,1901,32.6
+Netherlands,1902,32.2
+Netherlands,1903,32.1
+Netherlands,1904,31.8
+Netherlands,1905,31.3
+Netherlands,1906,30.9
+Netherlands,1907,30.5
+Netherlands,1908,30.2
+Netherlands,1909,29.6
+Netherlands,1910,28.8
+Netherlands,1911,28.0
+Netherlands,1912,28.2
+Netherlands,1913,28.3
+Netherlands,1914,28.4
+Netherlands,1915,26.4
+Netherlands,1916,26.8
+Netherlands,1917,26.5
+Netherlands,1918,25.6
+Netherlands,1919,24.9
+Netherlands,1920,28.9
+Netherlands,1921,27.9
+Netherlands,1922,26.3
+Netherlands,1923,26.5
+Netherlands,1924,25.4
+Netherlands,1925,24.4
+Netherlands,1926,23.9
+Netherlands,1927,23.3
+Netherlands,1928,23.5
+Netherlands,1929,22.9
+Netherlands,1930,23.3
+Netherlands,1931,22.4
+Netherlands,1932,22.2
+Netherlands,1933,21.0
+Netherlands,1934,20.9
+Netherlands,1935,20.4
+Netherlands,1936,20.3
+Netherlands,1937,19.9
+Netherlands,1938,20.7
+Netherlands,1939,20.7
+Netherlands,1940,20.9
+Netherlands,1941,20.4
+Netherlands,1942,21.1
+Netherlands,1943,23.1
+Netherlands,1944,24.1
+Netherlands,1945,22.7
+Netherlands,1946,30.6
+Netherlands,1947,28.0
+Netherlands,1948,25.5
+Netherlands,1949,23.9
+Netherlands,1950,22.7
+Netherlands,1951,22.4
+Netherlands,1952,22.5
+Netherlands,1953,21.8
+Netherlands,1954,21.5
+Netherlands,1955,21.3
+Netherlands,1956,21.3
+Netherlands,1957,21.2
+Netherlands,1958,21.1
+Netherlands,1959,21.3
+Netherlands,1960,20.8
+Netherlands,1961,21.2
+Netherlands,1962,20.8
+Netherlands,1963,20.8
+Netherlands,1964,20.6
+Netherlands,1965,19.9
+Netherlands,1966,19.2
+Netherlands,1967,18.9
+Netherlands,1968,18.6
+Netherlands,1969,19.1
+Netherlands,1970,18.3
+Netherlands,1971,17.2
+Netherlands,1972,16.1
+Netherlands,1973,14.5
+Netherlands,1974,13.7
+Netherlands,1975,13.0
+Netherlands,1976,12.8
+Netherlands,1977,12.5
+Netherlands,1978,12.6
+Netherlands,1979,12.5
+Netherlands,1980,12.7
+Netherlands,1981,12.5
+Netherlands,1982,12.0
+Netherlands,1983,11.8
+Netherlands,1984,12.1
+Netherlands,1985,12.3
+Netherlands,1986,12.7
+Netherlands,1987,12.8
+Netherlands,1988,12.8
+Netherlands,1989,12.9
+Netherlands,1990,13.3
+Netherlands,1991,13.3
+Netherlands,1992,13.1
+Netherlands,1993,12.9
+Netherlands,1994,12.9
+Netherlands,1995,12.5
+Netherlands,1996,12.3
+Netherlands,1997,12.4
+Netherlands,1998,12.7
+Netherlands,1999,12.8
+Netherlands,2000,13.0
+Netherlands,2001,12.7
+Netherlands,2002,12.5
+Netherlands,2003,12.3
+Netherlands,2004,11.9
+Netherlands,2005,11.5
+Netherlands,2006,11.3
+Netherlands,2007,11.0
+Netherlands,2008,11.2
+Netherlands,2009,11.1
+Netherlands,2010,11.0
+Netherlands,2011,10.8
+Netherlands,2012,10.5
+Netherlands,2013,10.2
+Netherlands,2014,10.4
+Netherlands,2015,10.1
+Netherlands,2016,10.1
+Netherlands,2017,9.9
+Netherlands,2018,9.8
+Netherlands,2019,9.8
+Netherlands,2020,9.7
+Netherlands,2021,10.3
+Netherlands,2022,9.6
+Netherlands,2023,9.3
+Switzerland,1876,33.0
+Switzerland,1877,32.3
+Switzerland,1878,31.5
+Switzerland,1879,30.8
+Switzerland,1880,29.9
+Switzerland,1881,30.0
+Switzerland,1882,29.0
+Switzerland,1883,28.7
+Switzerland,1884,28.4
+Switzerland,1885,27.9
+Switzerland,1886,27.9
+Switzerland,1887,28.0
+Switzerland,1888,27.9
+Switzerland,1889,27.8
+Switzerland,1890,26.6
+Switzerland,1891,28.1
+Switzerland,1892,27.7
+Switzerland,1893,28.0
+Switzerland,1894,27.5
+Switzerland,1895,27.5
+Switzerland,1896,28.3
+Switzerland,1897,28.5
+Switzerland,1898,28.7
+Switzerland,1899,29.2
+Switzerland,1900,28.7
+Switzerland,1901,29.2
+Switzerland,1902,28.7
+Switzerland,1903,27.5
+Switzerland,1904,27.5
+Switzerland,1905,27.1
+Switzerland,1906,27.0
+Switzerland,1907,26.4
+Switzerland,1908,26.5
+Switzerland,1909,25.6
+Switzerland,1910,25.2
+Switzerland,1911,24.3
+Switzerland,1912,24.4
+Switzerland,1913,23.6
+Switzerland,1914,22.8
+Switzerland,1915,19.6
+Switzerland,1916,19.1
+Switzerland,1917,18.6
+Switzerland,1918,18.7
+Switzerland,1919,18.7
+Switzerland,1920,21.0
+Switzerland,1921,20.8
+Switzerland,1922,19.5
+Switzerland,1923,19.2
+Switzerland,1924,18.6
+Switzerland,1925,18.3
+Switzerland,1926,18.1
+Switzerland,1927,17.3
+Switzerland,1928,17.3
+Switzerland,1929,17.1
+Switzerland,1930,17.2
+Switzerland,1931,16.8
+Switzerland,1932,16.8
+Switzerland,1933,16.4
+Switzerland,1934,16.3
+Switzerland,1935,16.0
+Switzerland,1936,15.5
+Switzerland,1937,14.9
+Switzerland,1938,15.1
+Switzerland,1939,15.1
+Switzerland,1940,15.1
+Switzerland,1941,16.9
+Switzerland,1942,18.4
+Switzerland,1943,19.2
+Switzerland,1944,19.6
+Switzerland,1945,20.2
+Switzerland,1946,20.1
+Switzerland,1947,19.5
+Switzerland,1948,19.3
+Switzerland,1949,18.5
+Switzerland,1950,18.0
+Switzerland,1951,17.2
+Switzerland,1952,17.3
+Switzerland,1953,17.0
+Switzerland,1954,16.9
+Switzerland,1955,17.0
+Switzerland,1956,17.3
+Switzerland,1957,17.7
+Switzerland,1958,17.6
+Switzerland,1959,17.6
+Switzerland,1960,17.7
+Switzerland,1961,18.0
+Switzerland,1962,18.5
+Switzerland,1963,19.1
+Switzerland,1964,19.3
+Switzerland,1965,19.0
+Switzerland,1966,18.4
+Switzerland,1967,17.8
+Switzerland,1968,17.2
+Switzerland,1969,16.6
+Switzerland,1970,16.2
+Switzerland,1971,15.4
+Switzerland,1972,14.5
+Switzerland,1973,13.8
+Switzerland,1974,13.3
+Switzerland,1975,12.5
+Switzerland,1976,11.8
+Switzerland,1977,11.6
+Switzerland,1978,11.3
+Switzerland,1979,11.4
+Switzerland,1980,11.6
+Switzerland,1981,11.5
+Switzerland,1982,11.6
+Switzerland,1983,11.4
+Switzerland,1984,11.5
+Switzerland,1985,11.5
+Switzerland,1986,11.6
+Switzerland,1987,11.6
+Switzerland,1988,12.1
+Switzerland,1989,12.1
+Switzerland,1990,12.3
+Switzerland,1991,12.3
+Switzerland,1992,12.5
+Switzerland,1993,12.0
+Switzerland,1994,11.8
+Switzerland,1995,11.6
+Switzerland,1996,11.7
+Switzerland,1997,11.3
+Switzerland,1998,11.0
+Switzerland,1999,10.9
+Switzerland,2000,10.8
+Switzerland,2001,9.9
+Switzerland,2002,9.8
+Switzerland,2003,9.7
+Switzerland,2004,9.8
+Switzerland,2005,9.7
+Switzerland,2006,9.7
+Switzerland,2007,9.7
+Switzerland,2008,9.9
+Switzerland,2009,10.0
+Switzerland,2010,10.1
+Switzerland,2011,10.1
+Switzerland,2012,10.1
+Switzerland,2013,10.1
+Switzerland,2014,10.3
+Switzerland,2015,10.3
+Switzerland,2016,10.4
+Switzerland,2017,10.2
+Switzerland,2018,10.2
+Switzerland,2019,10.0
+Switzerland,2020,9.9
+Switzerland,2021,10.3
+Switzerland,2022,9.3
+Switzerland,2023,9.4
+Belgium,1841,33.2
+Belgium,1842,32.1
+Belgium,1843,31.4
+Belgium,1844,31.4
+Belgium,1845,31.8
+Belgium,1846,27.6
+Belgium,1847,27.2
+Belgium,1848,27.8
+Belgium,1849,30.6
+Belgium,1850,30.2
+Belgium,1851,30.6
+Belgium,1852,30.4
+Belgium,1853,28.6
+Belgium,1854,29.4
+Belgium,1855,28.0
+Belgium,1856,29.8
+Belgium,1857,31.7
+Belgium,1858,31.8
+Belgium,1859,32.6
+Belgium,1860,31.3
+Belgium,1861,31.6
+Belgium,1862,31.0
+Belgium,1863,32.8
+Belgium,1864,32.6
+Belgium,1865,32.5
+Belgium,1866,32.7
+Belgium,1867,32.5
+Belgium,1868,32.0
+Belgium,1869,32.2
+Belgium,1870,33.0
+Belgium,1871,31.6
+Belgium,1872,33.2
+Belgium,1873,33.6
+Belgium,1874,33.8
+Belgium,1875,33.7
+Belgium,1876,33.6
+Belgium,1877,32.9
+Belgium,1878,32.1
+Belgium,1879,32.1
+Belgium,1880,31.3
+Belgium,1881,31.8
+Belgium,1882,31.6
+Belgium,1883,30.9
+Belgium,1884,31.0
+Belgium,1885,30.4
+Belgium,1886,30.2
+Belgium,1887,30.0
+Belgium,1888,29.7
+Belgium,1889,29.8
+Belgium,1890,29.3
+Belgium,1891,30.0
+Belgium,1892,29.0
+Belgium,1893,29.7
+Belgium,1894,29.2
+Belgium,1895,29.4
+Belgium,1896,30.0
+Belgium,1897,30.0
+Belgium,1898,29.6
+Belgium,1899,29.8
+Belgium,1900,29.5
+Belgium,1901,30.1
+Belgium,1902,29.1
+Belgium,1903,28.2
+Belgium,1904,27.8
+Belgium,1905,26.9
+Belgium,1906,26.5
+Belgium,1907,26.1
+Belgium,1908,25.6
+Belgium,1909,24.4
+Belgium,1910,24.2
+Belgium,1911,23.3
+Belgium,1912,23.1
+Belgium,1913,22.9
+Belgium,1914,20.6
+Belgium,1919,17.0
+Belgium,1920,22.5
+Belgium,1921,22.2
+Belgium,1922,20.7
+Belgium,1923,20.8
+Belgium,1924,20.2
+Belgium,1925,20.1
+Belgium,1926,19.3
+Belgium,1927,18.6
+Belgium,1928,18.7
+Belgium,1929,18.4
+Belgium,1930,19.0
+Belgium,1931,18.5
+Belgium,1932,17.9
+Belgium,1933,16.7
+Belgium,1934,16.2
+Belgium,1935,15.5
+Belgium,1936,15.4
+Belgium,1937,15.5
+Belgium,1938,16.0
+Belgium,1939,15.5
+Belgium,1940,13.5
+Belgium,1941,12.1
+Belgium,1942,13.1
+Belgium,1943,14.9
+Belgium,1944,15.1
+Belgium,1945,15.5
+Belgium,1946,18.2
+Belgium,1947,17.7
+Belgium,1948,17.7
+Belgium,1949,17.3
+Belgium,1950,16.7
+Belgium,1951,16.3
+Belgium,1952,16.6
+Belgium,1953,16.6
+Belgium,1954,16.8
+Belgium,1955,16.8
+Belgium,1956,16.9
+Belgium,1957,17.0
+Belgium,1958,17.2
+Belgium,1959,17.4
+Belgium,1960,16.9
+Belgium,1961,17.3
+Belgium,1962,16.8
+Belgium,1963,17.1
+Belgium,1964,17.1
+Belgium,1965,16.4
+Belgium,1966,15.8
+Belgium,1967,15.2
+Belgium,1968,14.7
+Belgium,1969,14.7
+Belgium,1970,14.7
+Belgium,1971,14.6
+Belgium,1972,14.0
+Belgium,1973,13.3
+Belgium,1974,12.6
+Belgium,1975,12.2
+Belgium,1976,12.3
+Belgium,1977,12.4
+Belgium,1978,12.4
+Belgium,1979,12.5
+Belgium,1980,12.6
+Belgium,1981,12.5
+Belgium,1982,12.2
+Belgium,1983,11.9
+Belgium,1984,11.7
+Belgium,1985,11.6
+Belgium,1986,11.9
+Belgium,1987,11.9
+Belgium,1988,12.1
+Belgium,1989,12.2
+Belgium,1990,12.4
+Belgium,1991,12.5
+Belgium,1992,12.4
+Belgium,1993,11.9
+Belgium,1994,11.5
+Belgium,1995,11.4
+Belgium,1996,11.4
+Belgium,1997,11.4
+Belgium,1998,11.2
+Belgium,1999,11.1
+Belgium,2000,11.3
+Belgium,2001,11.2
+Belgium,2002,10.9
+Belgium,2003,10.9
+Belgium,2004,11.2
+Belgium,2005,11.3
+Belgium,2006,11.5
+Belgium,2007,11.6
+Belgium,2008,11.8
+Belgium,2009,11.7
+Belgium,2010,11.8
+Belgium,2011,11.5
+Belgium,2012,11.4
+Belgium,2013,11.2
+Belgium,2014,11.0
+Belgium,2015,10.7
+Belgium,2016,10.7
+Belgium,2017,10.4
+Belgium,2018,10.3
+Belgium,2019,10.2
+Belgium,2020,10.0
+Belgium,2021,10.2
+Belgium,2022,9.8
+Belgium,2023,8.7

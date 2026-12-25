@@ -1,0 +1,42 @@
+/*
+ * france-fertility.css — the "France's early fertility decline" pages
+ * (js/france-fertility.js). The cards, charts, switches and source lines reuse
+ * the Singularity, Work time and Baumol classes; this file adds the answer line
+ * and the list of laws. Uses only the palette's colour names.
+ */
+
+/* Lets a chart shrink with its card when the window gets narrower. */
+.ff-page .sg-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ff-answer {
+  margin: 0;
+  max-width: 84ch;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.ff-laws {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 72ch);
+  margin: 0;
+}
+
+.ff-laws dt,
+.ff-laws dd {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ff-laws dt {
+  padding-right: 28px;
+  font: 500 1rem/1.3 var(--font-number);
+}
+
+.ff-laws > :nth-child(-n + 2) {
+  border-top: 0;
+}
