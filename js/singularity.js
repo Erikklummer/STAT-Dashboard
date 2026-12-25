@@ -957,7 +957,8 @@ window.Dash = window.Dash || {};
       ctx.textBaseline = "middle";
       chart.getDatasetMeta(0).data.forEach((bar, k) => {
         ctx.fillStyle = p.text;
-        ctx.fillText(num(chart.data.datasets[0].data[k]), bar.x + 8, bar.y);
+        const value = chart.data.datasets[0].data[k];
+        ctx.fillText(num(value, Number.isInteger(value) ? 0 : 1), bar.x + 8, bar.y);
       });
       ctx.restore();
     },
@@ -1550,6 +1551,7 @@ window.Dash = window.Dash || {};
               <span class="sg-trend"><canvas id="sg-trend-${k.id}" aria-hidden="true"></canvas></span>
               <strong class="sg-up">${CHARTS[k.id].accuracy === "read" ? "≈" : ""}${num(k.ratio, 1)}×</strong>
             </a>`).join("")}</div>
+          <a class="sg-coding-link" href="#topic=singularity-coding">AI coding in 2025 vs 2026 ${Dash.icon("arrowRight")}</a>
         </section>
       </div>
       <div class="sg-heading"><div><h2>Index metrics</h2>
@@ -1563,6 +1565,116 @@ window.Dash = window.Dash || {};
 
   const rangeHtml = () => '<div class="segmented sg-seg" role="group" aria-label="Chart history" id="sg-range"></div>';
 
+
+  /* ---------- Model scores and independent examples of AI coding ---------- */
+
+  function codingPage(p, animate) {
+    const { gains, models, examples } = Dash.SINGULARITY_CODING;
+    const multiple = num(gains[1] / gains[0], 1);
+    const example = (item) => `
+      <article class="sg-example">
+        <time>${esc(item.date)}</time>
+        <h3>${esc(item.title)}</h3>
+        <p>${esc(item.text)}</p>
+        <a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.source)}</a>
+        ${item.demo ? `<a href="${item.demo}">Try the chart ${Dash.icon("arrowRight")}</a>` : ""}
+      </article>`;
+
+    root.innerHTML = `<div class="sg-page sg-dashboard">
+      <div class="sg-coding">
+        <section class="card sg-card" aria-labelledby="sg-gains-title">
+          <h2 id="sg-gains-title">How much did scores rise?</h2>
+          <div class="sg-current"><strong class="sg-multiple">${multiple}×</strong> the 2025 gain by December 1, 2026</div>
+          <p class="card-sub">OpenAI’s OECI score compares how well AI models do on a set of tests. Higher is better. Each bar shows how many points the score gained.</p>
+          <div class="sg-chart sg-gains"><canvas id="sg-gains" role="img" aria-label="2025 gained ${gains[0]} points. 2026 gained ${gains[1]} points through December 1."></canvas></div>
+          <p class="sg-takeaway">The score rose by <b>${num(gains[1] - gains[0], 1)} more points</b> in 2026. A bigger gain doesn’t mean the models write code ${multiple} times faster.</p>
+          <p class="sg-source"><span><b>Source:</b> OpenAI ECI v1.3.1 over time. <b>Period:</b> 2025 and Jan 1–Dec 1, 2026. Gains printed on the chart.</span></p>
+        </section>
+        <section class="card sg-card" aria-labelledby="sg-models-title">
+          <h2 id="sg-models-title">Selected model scores</h2>
+          <p class="card-sub">Each dot shows one public OpenAI model. The dates mark an internal rollout or first test, which can come before public release.</p>
+          <div class="sg-chart sg-models"><canvas id="sg-models" role="img" aria-label="Approximate OECI scores. ${models.map(([, score, name]) => esc(name) + ' ' + score).join(', ')}"></canvas></div>
+          <p class="sg-source"><span><b>Source:</b> OpenAI ECI v1.3.1 over time. <b>Period:</b> Dec 2024–Dec 2026. Dates and scores read from the chart. The original shows uncertainty around each score, so small gaps may be inconclusive.</span></p>
+        </section>
+      </div>
+      <div class="sg-heading"><div><h2>What could AI help you build?</h2>
+        <p class="card-sub">Compare examples from the same quarter in each year. The dates show when each example was documented. People guided the work, and the scores above don’t measure these projects directly.</p>
+      </div></div>
+      <div class="card sg-examples">
+        <div class="sg-year"><h2>2025</h2><h2>2026</h2></div>
+        ${examples.map((pair) => `<div class="sg-pair">${pair.map(example).join("")}</div>`).join("")}
+      </div>
+    </div>`;
+
+    const ax = axisStyle(p);
+    charts.set("gains", newChart($("gains"), {
+      type: "bar",
+      data: { labels: ["2025", ["2026", "to Dec 1"]], datasets: [{
+        label: "OECI points gained", data: gains, backgroundColor: [p.blue, p.green], maxBarThickness: 36,
+      }] },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: { right: 51 } },
+        scales: {
+          x: { ...ax, min: 0, max: 25, ticks: { ...ax.ticks, stepSize: 5 } },
+          y: { ...ax, grid: { display: false }, ticks: { ...ax.ticks, color: p.text } },
+        },
+        plugins: { legend: { display: false }, tooltip: { ...Dash.chartTooltipStyle(p) } },
+      },
+      plugins: [barEnds],
+    }));
+
+    const data = models.map(([month, score, label]) => ({ x: 2024 + (11 + month) / 12, y: score, label }));
+    const options = timeOptions({
+      animate, xMin: 2024 + 10 / 12, xMax: 2027, xStep: 0.5, yMin: 140, yMax: 180, yStep: 10,
+      padRight: 12, mode: "nearest", marks: [{ x: 2026 }],
+      title: (x) => "Around " + monthName(x), tipFormat: (v) => "≈" + num(v, 1),
+    });
+    options.scales.x.ticks.callback = (v) => v === 2027 ? "" : Number.isInteger(v) ? String(v) : "Jul";
+    options.interaction.axis = "xy";
+    options.plugins.tooltip.callbacks.label = (it) => it.raw.label + " ≈" + num(it.raw.y, 1) + " points";
+    charts.set("models", newChart($("models"), {
+      type: "scatter",
+      data: { datasets: [{ label: "OECI score", data, pointRadius: 4.5, pointHoverRadius: 6, backgroundColor: data.map((pt) => pt.x >= 2026 ? p.green : p.blue) }] },
+      options,
+      plugins: [{
+        id: "sgModelNames",
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.font = "500 12px " + Dash.chartFont().family;
+          ctx.fillStyle = p.text;
+          const dots = chart.getDatasetMeta(0).data;
+          // Alternate early names above and below their points. Stack the
+          // tightly clustered late-2026 names in score order with leader lines.
+          const cluster = [];
+          dots.forEach(({ x, y }, i) => {
+            const { label, x: date } = data[i];
+            if (date >= 2026.5) {
+              cluster.push({ x, y, label });
+              return;
+            }
+            ctx.textAlign = i === 0 ? "left" : "center";
+            ctx.fillText(label, x, y + (i % 2 ? -12 : 21));
+          });
+          ctx.textAlign = "right";
+          ctx.strokeStyle = alpha(p.textSecondary, 0.65);
+          const right = Math.min(...cluster.map((pt) => pt.x)) - 16;
+          let next = chart.chartArea.top + 10;
+          cluster.sort((a, b) => a.y - b.y).forEach(({ x, y, label }) => {
+            const row = Math.max(y - 8, next);
+            ctx.beginPath();
+            ctx.moveTo(x - 6, y);
+            ctx.lineTo(right + 4, row);
+            ctx.stroke();
+            ctx.fillText(label, right, row + 4);
+            next = row + 17;
+          });
+          ctx.restore();
+        },
+      }],
+    }));
+  }
 
   function agentsFactsHtml() {
     return `
@@ -1659,6 +1771,7 @@ window.Dash = window.Dash || {};
     lastKey = key;
     destroyAll();
     const p = palette();
+    if (topicId === "singularity-coding") return codingPage(p, animate);
     const items = metrics();
     const ids = PAGES[topicId];
     if (!ids) {

@@ -462,3 +462,127 @@
 .sg-map-tip span {
   color: var(--text-secondary);
 }
+
+/* Let all eight tabs fit at the dashboard's standard desktop width. */
+[data-palette="juice"] .family-tabs[data-family="singularity"] .family-tab {
+  padding-inline: clamp(8px, calc(4vw - 41px), 16px);
+}
+
+/* Model scores and coding examples */
+.sg-coding-link,
+.sg-example a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+}
+
+.sg-coding-link:hover,
+.sg-example a:hover {
+  text-decoration-color: currentColor;
+}
+
+.sg-coding-link {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  justify-content: space-between;
+  text-decoration: none;
+}
+
+.sg-coding-link .icon,
+.sg-example .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sg-coding {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 18px;
+}
+
+.sg-coding .sg-current {
+  font-size: 0.9375rem;
+  color: var(--text);
+}
+
+.sg-coding .sg-multiple {
+  color: var(--accent);
+  font-size: 2.5rem;
+}
+
+.sg-gains {
+  height: 168px;
+  margin-block: auto;
+}
+
+.sg-models {
+  height: clamp(264px, 30vh, 360px);
+  margin-block: auto;
+}
+
+.sg-takeaway {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.sg-dashboard .sg-examples {
+  gap: 0;
+  padding-block: 0;
+}
+
+.sg-pair,
+.sg-year {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px;
+}
+
+.sg-year {
+  padding-block: 16px;
+}
+
+.sg-year h2:first-child { color: var(--series-3); }
+.sg-year h2:last-child { color: var(--series-1); }
+
+.sg-pair {
+  border-top: 1px solid var(--border);
+}
+
+.sg-example {
+  padding-block: 18px;
+}
+
+.sg-example time {
+  font: 500 0.8125rem var(--font-heading);
+  color: var(--text-secondary);
+}
+
+.sg-example h3 {
+  font-size: 1rem;
+  margin: 5px 0;
+}
+
+.sg-example p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+  max-width: 68ch;
+}
+
+.sg-example a + a {
+  margin-left: 18px;
+}
+
+@container (max-width: 870px) {
+  .sg-coding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sg-pair, .sg-year {
+    gap: 20px;
+  }
+}

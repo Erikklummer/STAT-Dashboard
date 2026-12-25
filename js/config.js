@@ -890,6 +890,17 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
+    id: "singularity-coding",
+    family: "singularity",
+    tab: "AI coding",
+    label: "Singularity index: AI coding",
+    description: "How AI model scores changed in 2025 and 2026, with coding examples from each quarter",
+    icon: "curve",
+    group: "Singularity index",
+    view: "singularity",
+    metrics: [],
+  },
+  {
     id: "singularity-web",
     family: "singularity",
     tab: "The web",
