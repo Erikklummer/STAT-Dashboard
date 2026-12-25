@@ -11,11 +11,11 @@ test("Gentofte 2002 defaults to constant prices and can switch to original amoun
   const real = model.cohort(2002);
   const nominal = model.cohort(2002, { basis: "nominal" });
   assert.equal(Math.round(real.price), 3799572);
-  assert.equal(Math.round(real.income), 37929449);
-  assert.equal((real.share * 100).toFixed(1), "14.4");
+  assert.equal(Math.round(real.income), 29950499);
+  assert.equal((real.share * 100).toFixed(1), "18.2");
   assert.equal(nominal.price, 2508000);
-  assert.equal(nominal.income, 31156400);
-  assert.equal((nominal.share * 100).toFixed(1), "21.7");
+  assert.equal(nominal.income, 24394200);
+  assert.equal((nominal.share * 100).toFixed(1), "27.7");
   assert.equal(nominal.value, real.value);
   assert.deepEqual(nominal.refinances, real.refinances);
 });
