@@ -1,6 +1,6 @@
 /*
  * shells.js — the "Artillery shell production" pages: how many shells the
- * countries of World War I made, next to Russia, the US and the EU today.
+ * countries of World War I made, next to Russia, North Korea, the US and the EU today.
  *
  * Erik asked for this in December 2026. The pages are tabs of the "Artillery
  * shell production" sidebar entry (see Dash.TOPICS in js/config.js):
@@ -10,7 +10,8 @@
  *                  the EU, Russia or the US makes in a year
  *   World War I    shells by country and side, and year by year
  *   Since 2022     how the EU's capacity grew after Russia's invasion of
- *                  Ukraine, with a switch that puts World War I on the chart
+ *                  Ukraine, with a switch that puts World War I on the chart,
+ *                  and when the EU, Russia and the US would match France in 1917
  *
  * All numbers are stored in js/data/shells.js, each with its source.
  */
@@ -27,6 +28,9 @@ window.Dash = window.Dash || {};
   // 101.3 -> "101 million", 2 -> "2.0 million", 0.432 -> "432,000".
   const shells = (m) => (m < 1 ? num(Math.round(m * 1e6)) : num(m, m < 20 ? 1 : 0) + " million");
   const short = (m) => (m < 1 ? num(Math.round(m * 1000)) + "k" : num(m, m < 20 ? 1 : 0) + "m");
+  // A number that is only known as a range: "1 to 2 million", "1–2m".
+  const shellsOf = (c) => (c.range ? c.range[0] + " to " + c.range[1] + " million" : shells(c.v));
+  const shortOf = (c) => (c.range ? c.range[0] + "–" + c.range[1] + "m" : short(c.v));
   const ww1 = (id) => D().ww1.find((c) => c.id === id);
   const now = (id) => D().today.find((c) => c.id === id);
   // What the five countries with numbers by year made (Germany: fired) in 1917.
@@ -41,6 +45,7 @@ window.Dash = window.Dash || {};
       today: color("--series-12"),
       russia: color("--c4"),
       us: color("--c2"),
+      nk: color("--series-10"),
       country: { fra: color("--c3"), gbr: color("--series-6"), rus: color("--c4"), deu: color("--c2"), aut: color("--c5") },
       steps: [color("--series-8"), color("--series-12"), color("--c1")],
     };
@@ -65,6 +70,7 @@ window.Dash = window.Dash || {};
     ru: { text: "Estonian Foreign Intelligence Service 2026 (Russia)", url: "https://raport.valisluureamet.ee/2026/en/5-russian-armed-forces/5-2-russia-expands-large-calibre-ammunition-production-and-stockpiles-for-potential-future-conflicts/" },
     ruYears: { text: "Euromaidan Press, Feb 2026 (Russia by year)", url: "https://euromaidanpress.com/2026/02/11/russian-shell-production-reaches-7-million-annually-17-times-pre-invasion-levels-estonian-intelligence/" },
     ukr: { text: "Ukrainska Pravda, Oct 2025 (Ukraine)", url: "https://www.pravda.com.ua/eng/news/2025/10/09/8001941" },
+    nk: { text: "Kyiv Post, July 2026 (North Korea)", url: "https://www.kyivpost.com/post/79862" },
     us: { text: "Pentagon inspector general, July 2026 (US)", url: "https://www.oversight.gov/sites/default/files/documents/reports/2026-07/DOWIG-2026-095%20155-mm_Redacted_Secure.pdf" },
     knds: { text: "Defense Express, Nov 2026 (KNDS)", url: "https://en.defence-ua.com/industries/france_will_make_fewer_155mm_shells_in_2029_than_a_single_german_rheinmetall_plant_produces_today_even_after_25_fold_increase-20504.html" },
     csg: { text: "Militarnyi, Aug 2026 (CSG)", url: "https://militarnyi.com/en/news/csg-850k-large-rounds-2026-some-to-ukraine/" },
@@ -104,6 +110,7 @@ window.Dash = window.Dash || {};
         ${inner && inner.top ? inner.top : ""}
         <p class="chart-legend wt-legend" id="sh-${id}-legend"></p>
         ${inner && inner.body ? inner.body : `<div class="sg-chart${tall ? " bm-tall" : ""}" id="sh-${id}-box"><canvas id="sh-${id}-canvas" role="img" aria-label="${esc(label)}"></canvas></div>`}
+        ${inner && inner.after ? inner.after : ""}
         <span id="sh-${id}-source"></span>
       </section>`;
   }
@@ -148,6 +155,27 @@ window.Dash = window.Dash || {};
     },
   };
 
+  // The year each line reaches France in 1917, above the point where it does.
+  // A line that never gets there on the chart has its name over its right end.
+  const matchMarks = {
+    id: "shMarks",
+    afterDatasetsDraw(chart, args, o) {
+      if (!o || !o.on) return;
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = "600 12px " + Dash.chartNumberFont().family;
+      chart.data.datasets.forEach((ds, i) => {
+        const pts = chart.getDatasetMeta(i).data;
+        const pt = pts[pts.length - 1];
+        if (!pt || !ds.shMark) return;
+        ctx.fillStyle = ds.borderColor;
+        ctx.textAlign = ds.shLow ? "right" : "center";
+        ctx.fillText(ds.shMark, pt.x, pt.y - 12);
+      });
+      ctx.restore();
+    },
+  };
+
   // Drawn once, then updated, so bars and lines glide to their new place.
   function upsert(key, canvas, cfg, animate) {
     const old = charts.get(key);
@@ -160,7 +188,7 @@ window.Dash = window.Dash || {};
     }
     if (old) old.destroy();
     if (!animate) cfg.options.animation = false;
-    cfg.plugins = Dash.baumol.plugins.concat([groupHeaders]);
+    cfg.plugins = Dash.baumol.plugins.concat([groupHeaders, matchMarks]);
     charts.set(key, new window.Chart(canvas, cfg));
   }
 
@@ -220,7 +248,7 @@ window.Dash = window.Dash || {};
 
   const rowTooltip = (rows) => ({
     title: (items) => (items.length ? rows[items[0].dataIndex].name : ""),
-    label: (item) => " " + shells(item.raw) + " shells",
+    label: (item) => " " + (rows[item.dataIndex].long || shells(item.raw) + " shells"),
     footer: (items) => (items.length && rows[items[0].dataIndex].note ? wrap(rows[items[0].dataIndex].note) : ""),
   });
 
@@ -243,7 +271,7 @@ window.Dash = window.Dash || {};
           },
         ],
       },
-      options: barOptions(p, rows, { max: o.max, value: o.value, tooltip: rowTooltip(rows) }),
+      options: barOptions(p, rows, { max: o.max, value: o.value || ((v, i) => rows[i].text || short(v)), tooltip: rowTooltip(rows) }),
     }, animate);
   }
 
@@ -282,7 +310,7 @@ window.Dash = window.Dash || {};
             max: o.xMax,
             grid: { display: false },
             border: { display: false },
-            ticks: { ...ticks, stepSize: 1, maxRotation: 0, autoSkip: false, callback: (v) => (Number.isInteger(v) ? String(v) : "") },
+            ticks: { ...ticks, stepSize: o.xStep || 1, maxRotation: 0, autoSkip: false, callback: (v) => (Number.isInteger(v) ? String(v) : "") },
           },
           y: {
             min: 0,
@@ -303,7 +331,7 @@ window.Dash = window.Dash || {};
               footer: (items) => (items.length && items[0].raw.who ? wrap("Who says so: " + items[0].raw.who) : ""),
             },
           },
-          bmEnd: { format: (pt, ds) => ds.endName + " " + short(pt.y) },
+          bmEnd: { format: (pt, ds) => ds.endText || ds.endName + " " + short(pt.y) },
           bmRefs: { items: o.refs || [] },
         },
       },
@@ -330,7 +358,7 @@ window.Dash = window.Dash || {};
         .sort((a, b) => b.best[1] - a.best[1])
         .map((c) => ({ name: c.name + ", " + c.best[0] + (c.fired ? " (fired)" : ""), v: c.best[1], color: c.side === "allies" ? p.allies : p.central, note: c.note })),
       { header: true, name: "Today, one year" },
-      ...D().today.map((c) => ({ name: c.name + ", " + c.what, v: c.v, bold: c.id === "eu", color: c.id === "eu" ? p.eu : p.today, note: c.note })),
+      ...D().today.map((c) => ({ name: c.name + ", " + c.what, v: c.v, text: shortOf(c), long: shellsOf(c) + " shells", bold: c.id === "eu", color: c.id === "eu" ? p.eu : p.today, note: c.note })),
     ];
   }
 
@@ -357,11 +385,11 @@ window.Dash = window.Dash || {};
       : boxKey("Allies", p.allies) + boxKey("Germany and Austria-Hungary", p.central) + boxKey("EU today", p.eu) + boxKey("Other countries today", p.today);
     drawBars("compare", compareRows(), { max: big ? 20 : 120 }, animate);
     $("compare-source").innerHTML = sourceHtml(
-      big ? [SRC.fra155, SRC.eu, SRC.ru, SRC.us, SRC.knds] : WW1_SOURCES.concat([SRC.usa, SRC.eu, SRC.ru, SRC.ukr, SRC.us, SRC.knds]),
+      big ? [SRC.fra155, SRC.eu, SRC.ru, SRC.us, SRC.knds] : WW1_SOURCES.concat([SRC.usa, SRC.eu, SRC.ru, SRC.ukr, SRC.nk, SRC.us, SRC.knds]),
       big ? "1918 and 2025 to 2026" : "1914 to 1918 and 2024 to 2026",
       big
-        ? "This is the fairest comparison of like with like. No matching number was found for the other World War I countries."
-        : "Germany's bar is shells fired, because no production by year was found. Russia's and Ukraine's numbers today include mortar rounds. The EU's and France's are capacity, so the real output may be lower."
+        ? "This is the fairest comparison of like with like. No matching number was found for the other World War I countries, and North Korea's estimate does not say which sizes it counts."
+        : "Germany's bar is shells fired, because no production by year was found. Russia's and Ukraine's numbers today include mortar rounds. North Korea's bar is the middle of an estimate of 1 to 2 million. The EU's, France's and North Korea's are capacity, so the real output may be lower."
     );
   }
 
@@ -412,11 +440,11 @@ window.Dash = window.Dash || {};
       '<svg class="sh-year" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="' + esc(who + " needed " + spell(r.days) + " in " + r.year) + '">' + svg + "</svg>";
     $("year-answer").innerHTML =
       esc(who) + " " + verb + " <b>" + shells(r.made) + "</b> shells in " + r.year + ", about <b>" + num(Math.round((r.made * 1e6) / 365 / 1000) * 1000) +
-      "</b> a day. " + esc(maker.charAt(0).toUpperCase() + maker.slice(1)) + ": <b>" + shells(r.maker.v) + "</b> a year (" + esc(r.maker.what) + ").";
+      "</b> a day. " + esc(maker.charAt(0).toUpperCase() + maker.slice(1)) + ": <b>" + shellsOf(r.maker) + "</b> a year (" + esc(r.maker.what) + ").";
     $("year-source").innerHTML = sourceHtml(
-      [SRC.fra, SRC.gbr, SRC.deu, SRC.rus, SRC.aut, SRC.eu, SRC.ru, SRC.us, SRC.knds],
+      [SRC.fra, SRC.gbr, SRC.deu, SRC.rus, SRC.aut, SRC.eu, SRC.ru, SRC.nk, SRC.us, SRC.knds],
       "1916 to 1918 and 2025 to 2026",
-      "Counts an even pace through the year. Germany's number is shells fired." + (r.all ? " Russia's 1917 number is worked out from its war total." : "")
+      "Counts an even pace through the year. Germany's number is shells fired." + (r.maker.range ? " North Korea is counted as 1.5 million, the middle of the estimate." : "") + (r.all ? " Russia's 1917 number is worked out from its war total." : "")
     );
   }
 
@@ -446,6 +474,7 @@ window.Dash = window.Dash || {};
             segmentedHtml("maker", "A year of shells today from", [
               { value: "eu", label: "EU" },
               { value: "rus", label: "Russia" },
+              { value: "prk", label: "North Korea" },
               { value: "usa", label: "US" },
               { value: "fra", label: "France" },
             ], state.maker) +
@@ -529,12 +558,12 @@ window.Dash = window.Dash || {};
   function euKpis() {
     const eu = D().euOfficial;
     const last = eu[eu.length - 1][1];
-    const us = D().usa;
+    const grow = matchYear(D().euOfficial, "percent");
     return [
       { label: "EU capacity", value: num(last / eu[0][1], 1) + "×", meta: "since the invasion: from " + shells(eu[0][1]) + " to " + shells(last) + " shells of 155 mm a year, says the EU" },
       { label: "Next to France in 1917", value: num((last / ww1("fra").years[3]) * 100, 1) + "%", meta: "what the whole EU can make today, as a share of what one country made in 1917" },
+      { label: "EU matches France in 1917", value: String(Math.floor(grow.year)), meta: "if it keeps growing " + num((grow.rate - 1) * 100) + "% a year. If it adds the same number each year instead: " + Math.floor(matchYear(D().euOfficial, "steady").year) },
       { label: "Russia", value: shells(now("rus").v), meta: "shells, mortar rounds and rockets in 2025; " + shells(now("rus").big) + " of them howitzer shells" },
-      { label: "United States", value: shells(us[1][1]), meta: "a year at the pace of March 2026: 36,000 a month. The goal was 100,000 a month" },
     ];
   }
 
@@ -546,32 +575,126 @@ window.Dash = window.Dash || {};
       { label: "Russia, all types", endName: "Russia", color: p.russia, points: D().russia },
       { label: "United States, 155 mm", endName: "US", color: p.us, points: D().usa },
       { label: "EU, outside estimate", endName: "", color: p.eu, points: D().euOutside, dots: true },
+      { label: "North Korea, estimate", endName: "N. Korea", color: p.nk, points: D().northKorea },
     ];
     $("scale-title").textContent = war ? "The same lines, with World War I on the chart" : "How shell production has grown since 2022";
     $("scale-sub").textContent = "Millions of shells a year, 2021 to 2026." + (war ? " Dashed: one year of World War I." : " Press the switch to add World War I.");
     $("scale-legend").innerHTML =
       boxKey("EU capacity, 155 mm (what the EU says)", p.eu) + '<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="' + p.eu + '" stroke-width="2"/></svg>EU, outside estimates</span>' +
-      boxKey("Russia: shells, mortar rounds and rockets made", p.russia) + boxKey("US, 155 mm made", p.us);
+      boxKey("Russia: shells, mortar rounds and rockets made", p.russia) + boxKey("US, 155 mm made", p.us) + boxKey("North Korea, one estimate: 1 to 2 million", p.nk);
     const line = (id, label) => ({ y: ww1(id).best[1], color: p.textSecondary, label: label + ": " + shells(ww1(id).best[1]) });
     const cfg = lineConfig(p, series, {
       xMin: 2021,
-      xMax: 2026.5,
+      xMax: 2026.8,
       yMax: war ? 120 : 8,
       yStep: war ? 20 : 2,
       unit: " a year",
       refs: war ? [line("fra", "France in 1917 (Germany fired as many in 1918)"), line("gbr", "Britain in 1917"), line("rus", "Russian Empire in 1916"), line("usa", "United States in 1918")] : [],
     });
     cfg.data.datasets.forEach((ds, i) => (ds.endName = series[i].endName));
-    if (war) {
-      // The two lowest lines lie on top of each other: one shared name.
-      cfg.data.datasets[0].endName = "  US " + short(now("usa").v) + ", EU";
-      cfg.data.datasets[2].bmNoEnd = true;
-    } else cfg.data.datasets[2].bmNoEnd = false;
+    // With World War I the lowest lines lie on top of each other: one shared name.
+    // Without it the EU's name sits above its line, clear of North Korea's.
+    cfg.data.datasets[0].bmNoEnd = true;
+    cfg.data.datasets[0].shMark = "EU " + short(now("eu").v);
+    cfg.data.datasets[2].bmNoEnd = war;
+    cfg.options.plugins.shMarks = { on: !war };
+    cfg.data.datasets[4].endText = war ? "EU, N. Korea, US" : "N. Korea " + shortOf(now("prk"));
     upsert("scale", $("scale-canvas"), cfg, animate);
     $("scale-source").innerHTML = sourceHtml(
-      [SRC.eu22, SRC.ec, SRC.eu, SRC.osw, SRC.rferl, SRC.ruYears, SRC.us].concat(war ? [SRC.fra, SRC.gbr, SRC.rus, SRC.usa] : []),
+      [SRC.eu22, SRC.ec, SRC.eu, SRC.osw, SRC.rferl, SRC.ruYears, SRC.us, SRC.nk].concat(war ? [SRC.fra, SRC.gbr, SRC.rus, SRC.usa] : []),
       "2021 to 2026" + (war ? " and 1916 to 1918" : ""),
-      "The EU's line is capacity, what its factories could make, not a count of shells made. In 2024 outside estimates were about half of the EU's own number; no newer outside estimate was found. No 2022 number for Russia. The EU and US lines count 155 mm shells only, so Russia's line is not like for like."
+      "The EU's line is capacity, what its factories could make, not a count of shells made. In 2024 outside estimates were about half of the EU's own number; no newer outside estimate was found. No 2022 number for Russia. The EU and US lines count 155 mm shells only, so Russia's line is not like for like. North Korea has only one estimate, a range, so its growth is not known."
+    );
+  }
+
+  /* ---------- Matching France in 1917 ---------- */
+
+  // When a line reaches France's 1917 output, going on as it has since its
+  // first point: growing by the same percent each year ("percent") or adding
+  // the same number of shells each year ("steady").
+  function matchYear(points, how) {
+    const a = points[0];
+    const b = points[points.length - 1];
+    const goal = ww1("fra").years[3];
+    const span = b[0] - a[0];
+    const rate = Math.pow(b[1] / a[1], 1 / span);
+    const add = (b[1] - a[1]) / span;
+    const years = how === "percent" ? Math.log(goal / b[1]) / Math.log(rate) : (goal - b[1]) / add;
+    const at = (x) => (how === "percent" ? b[1] * Math.pow(rate, x - b[0]) : b[1] + add * (x - b[0]));
+    return { year: b[0] + years, years, rate, add, at, last: b };
+  }
+
+  function drawMatch(animate) {
+    const p = palette();
+    const how = state.match;
+    const percent = how === "percent";
+    const goal = ww1("fra").years[3];
+    const xMax = percent ? 2052 : 2300;
+    const lines = [
+      { name: "EU", color: p.eu, m: matchYear(D().euOfficial, how), points: D().euOfficial },
+      { name: "Russia", color: p.russia, m: matchYear(D().russia, how), points: D().russia },
+      { name: "US", color: p.us, m: matchYear(D().usa, how), points: D().usa },
+    ];
+    const say = (l) => (percent ? "+" + num((l.m.rate - 1) * 100) + "% a year" : "+" + num(Math.round(l.m.add * 1000) * 1000) + " a year");
+    $("match-title").textContent = "When would they match France in 1917?";
+    $("match-sub").textContent = percent
+      ? "Millions of shells a year, if each keeps growing by the same percent a year as it has since about 2022. Dashed: the projection."
+      : "Millions of shells a year, if each keeps adding the same number of shells a year as it has since about 2022. Dashed: the projection.";
+    $("match-legend").innerHTML = lines.map((l) => boxKey(l.name + ": " + say(l), l.color)).join("");
+    const cfg = lineConfig(
+      p,
+      lines.map((l) => {
+        const end = Math.min(l.m.year, xMax);
+        const pts = l.points.slice();
+        for (let i = 0; i <= 60; i++) {
+          const x = l.m.last[0] + ((end - l.m.last[0]) * i) / 60;
+          pts.push([x, l.m.at(x), String(Math.floor(x)), null]);
+        }
+        return { label: l.name, color: l.color, points: pts };
+      }),
+      { xMin: percent ? 2020 : 2000, xMax, xStep: percent ? 4 : 50, yMax: 120, yStep: 20, unit: " a year", refs: [{ y: goal, color: p.textSecondary, label: "France in 1917: " + shells(goal) }] }
+    );
+    // Dots at today's number and where a line reaches France; dashed from today on.
+    cfg.data.datasets.forEach((ds, i) => {
+      const l = lines[i];
+      const today = l.points.length - 1;
+      ds.pointRadius = ds.data.map((d, k) => (k === today || k === ds.data.length - 1 ? 4 : 0));
+      ds.segment = { borderDash: (c) => (c.p0DataIndex >= today ? [6, 4] : undefined) };
+      ds.bmNoEnd = true;
+      ds.shMark = l.m.year <= xMax ? l.name + ": " + Math.floor(l.m.year) : "US: the year " + num(Math.floor(l.m.year)).replace(",", "");
+      ds.shLow = l.m.year > xMax;
+    });
+    cfg.options.layout.padding.right = 24;
+    cfg.options.plugins.shMarks = { on: true };
+    upsert("match", $("match-canvas"), cfg, animate);
+    const eu = lines[0].m;
+    $("match-answer").innerHTML =
+      "The EU would get there in <b>" + Math.floor(eu.year) + "</b>, about <b>" + num(Math.round(eu.years)) + " years</b> after its newest number" +
+      (percent ? ". That means growing " + num((eu.rate - 1) * 100) + "% every single year, which gets harder the bigger you are." : ", adding about " + num(Math.round(eu.add * 100) * 10000) + " shells a year.") ;
+    $("match-source").innerHTML = sourceHtml(
+      [SRC.eu22, SRC.eu, SRC.ruYears, SRC.us, SRC.fra],
+      "2021 to 2026, then a projection",
+      "A simple sum, not a forecast: it only carries the growth since about 2022 forward. North Korea is left out because there is only one estimate, so its growth is not known. Russia's number includes mortar rounds and rockets."
+    );
+  }
+
+  function drawPace(animate) {
+    const p = palette();
+    const goal = ww1("fra").years[3];
+    const span = (c) => (c.range ? num(goal / c.range[1]) + "–" + num(goal / c.range[0]) : num(goal / c.v));
+    const rows = D()
+      .today.filter((c) => c.id !== "fra")
+      .map((c) => ({ name: c.name, v: goal / c.v, text: span(c) + " years", long: span(c) + " years at " + shellsOf(c) + " a year", bold: c.id === "eu", color: c.id === "eu" ? p.eu : p.today, note: c.note }));
+    $("pace-title").textContent = "And if nobody grows?";
+    $("pace-sub").textContent = "Years of today's production it takes to make the " + shells(goal) + " shells France made in 1917 alone.";
+    $("pace-legend").innerHTML = boxKey("EU", p.eu) + boxKey("Other countries", p.today);
+    drawBars("pace", rows, { max: 250, minHeight: 230 }, animate);
+    charts.get("pace").options.scales.x.ticks.callback = (v) => num(v);
+    charts.get("pace").update("none");
+    $("pace-source").innerHTML = sourceHtml(
+      [SRC.fra, SRC.eu, SRC.ru, SRC.ukr, SRC.nk, SRC.us],
+      "1917 and 2024 to 2026",
+      "France counts all sizes, most of them small; the EU and the US count big 155 mm shells only. North Korea's bar uses the middle of the 1 to 2 million estimate."
     );
   }
 
@@ -619,6 +742,11 @@ window.Dash = window.Dash || {};
         cardHtml("scale", "Shell production of the EU, Russia and the US since 2021", false, {
           top: '<div class="bm-toolbar">' + segmentedHtml("war", "Show", [{ value: "off", label: "Since 2022" }, { value: "on", label: "With World War I" }], state.war) + "</div>",
         }) +
+        cardHtml("match", "When the EU, Russia and the US would make as many shells as France in 1917", false, {
+          top: '<div class="bm-toolbar">' + segmentedHtml("match", "If they keep", [{ value: "percent", label: "Growing by the same percent" }, { value: "steady", label: "Adding the same number" }], state.match) + "</div>",
+          after: '<p class="sh-answer" id="sh-match-answer" aria-live="polite"></p>',
+        }) +
+        cardHtml("pace", "Years of today's production to equal France in 1917", true) +
         cardHtml("makers", "Shells a year from four EU makers", true)
     );
   }
@@ -628,7 +756,7 @@ window.Dash = window.Dash || {};
   let root = null;
   let lastKey = "";
   const charts = new Map();
-  const state = { size: "all", then: "fra", maker: "eu", war: "off" };
+  const state = { size: "all", then: "fra", maker: "eu", war: "off", match: "percent" };
   const $ = (id) => root.querySelector("#sh-" + id);
 
   function render(container, topicId) {
@@ -651,7 +779,10 @@ window.Dash = window.Dash || {};
       root.innerHTML = euPage();
       kpis = euKpis();
       drawScale(animate);
+      drawMatch(animate);
+      drawPace(animate);
       drawMakers(animate);
+      wireSegmented("match", "match", () => drawMatch(true));
       wireSegmented("war", "war", () => drawScale(true));
     } else {
       root.innerHTML = nowPage();
