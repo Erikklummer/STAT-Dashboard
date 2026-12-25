@@ -327,7 +327,7 @@ Mono address, the price in Roboto Slab, a grid of facts split by hairlines, and
 money rows (name left, kroner right, 1px `--rule` between, totals bold). A household panel
 (the settings card) runs down the right with square inputs (34px, 1px
 `--border`) and a − n + stepper.
-A page that covers more than one place (Housing: 40 Danish areas)
+A page that covers more than one place (Housing: all 98 Danish municipalities)
 has an "Area" switch at the very top, above the intro and the numbers; it
 switches every tab at once and is remembered in the browser. A few places are a
 segmented switch; many are a select grouped by region, each with its count.

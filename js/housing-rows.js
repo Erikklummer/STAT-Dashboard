@@ -1,6 +1,6 @@
 /*
  * housing-rows.js — unpacks the homes for sale in the municipality files
- * added on 25 December 2026. To keep forty areas light, those files list each
+ * added on 25 December 2026. To keep 98 areas light, those files list each
  * home as one short row; this turns the rows back into the same objects the
  * older files hold, so js/housing.js reads every area the same way.
  *
@@ -8,6 +8,7 @@
  *         rooms, monthly owner cost, energy label, days for sale,
  *         Boligsiden case id, picture id (or full address), agent number,
  *         "v" villa / "t" terraced house]
+ *   Without a case id the home links to the area's page on Boligsiden.
  */
 window.Dash = window.Dash || {};
 Dash.housingRows = function (code, d) {
@@ -22,7 +23,7 @@ Dash.housingRows = function (code, d) {
       oprettet: liggetid_dage == null ? null : new Date(day - liggetid_dage * 864e5).toISOString().slice(0, 10),
       liggetid_dage,
       billede: !img ? null : /^https?:/.test(img) ? img : "https://images.boligsiden.dk/images/case/" + cid + "/600x400/" + img + ".webp",
-      url: "https://www.boligsiden.dk/viderestillingekstern/" + cid,
+      url: cid ? "https://www.boligsiden.dk/viderestillingekstern/" + cid : L.meta.url,
       kilde: L.agents[agent] || null,
       type: TYPES[type] || type,
       postnr: String(postnr),

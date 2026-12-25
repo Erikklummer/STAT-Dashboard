@@ -124,7 +124,9 @@ window.Dash = window.Dash || {};
 
     // Housing: the houses for sale as dots inside the outline of the area on show,
     // green where the household on the Housing page could buy, red where not.
-    housing() {
+    // Its data arrives after the page (js/housing-load.js).
+    async housing() {
+      await Dash.housing.ready();
       const m = Dash.housing.mini();
       return {
         kind: "dots",
