@@ -300,7 +300,7 @@ Dash.FIRST_YEAR = 1990;
  *                it is the first item, "Overview", in the category's list.
  *                Clicking a category's name only shows or hides its list.
  *   standalone:  (optional) true shows the page as its own entry in the sidebar,
- *                not inside a category (the Singularity index)
+ *                not inside a category (Denmark maps, the Singularity index)
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
@@ -327,11 +327,13 @@ Dash.FIRST_YEAR = 1990;
  *                "tinder" the Tinder Inequality charts of "Tinder Experiments II" (js/tinder.js),
  *                "subcontinent" immigration from India, Pakistan, Nepal, Bangladesh, Sri Lanka (js/subcontinent.js),
  *                "us-health" US healthcare next to other rich countries: spending, doctor pay, company profits (js/us-health.js),
+ *                "shells" artillery shell production, World War I next to today (js/shells.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" homes for sale in 40 Danish areas on a map (js/housing.js),
  *                "housing-parents" compares the income needed for the same home then and now,
  *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
  *                "intl-housing" real house prices, homes completed and net migration (js/intl-housing.js),
+ *                "denmark" the map of the day and the gallery of Denmark maps (js/denmark-maps.js),
  *                "overview" a category's start page: small charts of every page
  *                in the category (js/overview.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
@@ -858,6 +860,34 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
+    // Its own pages (js/denmark-maps.js): a new map of Denmark every day and a
+    // gallery of them all, every one drawn with the same template (Erik, Dec
+    // 2026). Data: js/data/denmark/, made by tools/denmark-maps.
+    id: "denmark",
+    label: "Denmark maps",
+    aka: "map of the day Danmark danmarkskort kort municipalities kommuner",
+    standalone: true,
+    description: "A new map of Denmark every day, always drawn the same way",
+    sidebarDescription: "A new map of Denmark every day",
+    icon: "map",
+    group: "Denmark maps",
+    family: "denmark",
+    tab: "Map of the day",
+    view: "denmark",
+    metrics: [],
+  },
+  {
+    id: "denmark-all",
+    family: "denmark",
+    tab: "All maps",
+    label: "All Denmark maps",
+    description: "Every map in the collection. Pick a theme, search, and click a map to open it",
+    icon: "map",
+    group: "Denmark maps",
+    view: "denmark",
+    metrics: [],
+  },
+  {
     // Its own pages (js/singularity.js): charts that people point to as signs
     // of an AI "singularity", rebuilt from Erik's pictures (Dec 2026). The
     // numbers and their sources are in js/data/singularity.js. Its pages are
@@ -866,7 +896,7 @@ Dash.TOPICS = [
     label: "Singularity index",
     aka: "AI progress Technology",
     standalone: true,
-    description: "Curves that bent as AI sped up: the web, code, math, security, money and jobs",
+    description: "Curves that bent as AI sped up: the web, code, math, science, security, money and jobs",
     sidebarDescription: "AI speeding things up: the web, code, math, security, money, jobs",
     icon: "chip",
     group: "Singularity index",
@@ -900,9 +930,9 @@ Dash.TOPICS = [
   {
     id: "singularity-math",
     family: "singularity",
-    tab: "Mathematics",
-    label: "Singularity index: mathematics",
-    description: "Famous problems solved since 2000, and open problems solved by AI in 2026",
+    tab: "Math & science",
+    label: "Singularity index: math and science",
+    description: "Famous math problems solved since 2000, open problems solved by AI in 2026, and protein structures predicted by AI",
     icon: "curve",
     group: "Singularity index",
     view: "singularity",
@@ -913,7 +943,7 @@ Dash.TOPICS = [
     family: "singularity",
     tab: "Security & agents",
     label: "Singularity index: security and agents",
-    description: "Cyber incidents, attacks and security holes, and how much AI is used",
+    description: "Cyber incidents, attacks and security holes, how much AI is used and what is spent on it",
     icon: "curve",
     group: "Singularity index",
     view: "singularity",
@@ -922,9 +952,9 @@ Dash.TOPICS = [
   {
     id: "singularity-money",
     family: "singularity",
-    tab: "Chips & money",
-    label: "Singularity index: chips and money",
-    description: "Chip sales, the tech giants' spending and US research",
+    tab: "Chips, power & money",
+    label: "Singularity index: chips, power and money",
+    description: "Chip sales, the tech giants' spending, data centers' electricity use and US research",
     icon: "chip",
     group: "Singularity index",
     view: "singularity",
@@ -946,8 +976,8 @@ Dash.TOPICS = [
     // out of the way, at the bottom of the sidebar.
     id: "niche",
     label: "Niche",
-    description: "Dating apps, Europe's population, Spain, oil in Africa and GDP: a quick look at every page",
-    sidebarDescription: "Dating apps, Europe, Spain, oil and GDP",
+    description: "Dating apps, Europe's population, Spain, oil in Africa, artillery shells and GDP: a quick look at every page",
+    sidebarDescription: "Dating apps, Europe, Spain, oil, shells and GDP",
     icon: "compass",
     group: "Niche",
     view: "overview",
@@ -1034,6 +1064,44 @@ Dash.TOPICS = [
     icon: "drop",
     group: "Niche",
     view: "oil",
+    metrics: [],
+  },
+  {
+    // Its own pages (js/shells.js, Erik, Dec 2026): how many artillery shells
+    // the countries of World War I made, next to today, and how the EU has
+    // scaled up since 2022. Numbers and sources: js/data/shells.js.
+    id: "shells",
+    label: "Artillery shell production",
+    family: "shells",
+    tab: "Then and now",
+    aka: "World War I WW1 first world war munitions ammunition 155 mm EU Ukraine Russia war defence",
+    description: "How many artillery shells the countries of World War I made in a year, next to the EU, Russia and the US today",
+    sidebarDescription: "World War I next to the EU today",
+    icon: "shell",
+    group: "Niche",
+    view: "shells",
+    metrics: [],
+  },
+  {
+    id: "shells-ww1",
+    family: "shells",
+    tab: "World War I",
+    label: "Artillery shell production: World War I",
+    description: "Shells made by each country and each side, 1914 to 1918",
+    icon: "shell",
+    group: "Niche",
+    view: "shells",
+    metrics: [],
+  },
+  {
+    id: "shells-eu",
+    family: "shells",
+    tab: "Since 2022",
+    label: "Artillery shell production: since 2022",
+    description: "How the EU has scaled up shell production since Russia's invasion of Ukraine, next to Russia, the US and World War I",
+    icon: "shell",
+    group: "Niche",
+    view: "shells",
     metrics: [],
   },
   {

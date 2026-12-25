@@ -9,8 +9,10 @@
  *   Overview         every curve as a small card; click one to open its tab
  *   The web          AI-written webpages and articles, bot traffic
  *   Games & apps     Steam releases, Steam games disclosing AI, iOS app releases
- *   Mathematics      famous problems solved since 2000, open problems in 2026
- *   Security & agents cyber incidents, cyber attacks, AI agents' token use
+ *   Math & science   famous problems solved since 2000, open problems in 2026,
+ *                    protein structures measured and predicted by AlphaFold
+ *   Security & agents cyber incidents, cyber attacks, AI agents' token use,
+ *                    estimated weekly spending on tokens
  *
  * The numbers are in js/data/singularity.js, each with its source. Every chart
  * shows its source and period, and says whether the numbers are exact (from
@@ -381,6 +383,13 @@ window.Dash = window.Dash || {};
 
   /* ---------- Each chart ---------- */
 
+  // The weekly spending rows with the day as a year with decimals.
+  const spendingRows = () =>
+    D().spending.map(([iso, v]) => {
+      const y = +iso.slice(0, 4);
+      return [y + (Date.parse(iso) - Date.UTC(y, 0, 1)) / (365 * 864e5), v];
+    });
+
   const CHATGPT = 2022 + 10 / 12 + 29 / 365; // Nov 30, 2022
 
   const CHARTS = {
@@ -698,6 +707,75 @@ window.Dash = window.Dash || {};
       },
     },
 
+    proteins: {
+      title: "AI mapped almost every known protein in one go",
+      sub: "Protein structures (the 3D shapes of proteins) known at the end of each year. In 50 years, scientists have measured about 258,000 in the lab. In July 2022, Google DeepMind's AI AlphaFold went from 1 million to 215 million predicted ones in a single release.",
+      accuracy: "exact",
+      sources: [
+        { text: "Protein Data Bank", url: "https://www.rcsb.org/stats/growth/growth-released-structures" },
+        { text: "AlphaFold Protein Structure Database (EMBL-EBI and Google DeepMind)", url: "https://alphafold.ebi.ac.uk/" },
+        { text: "both via the open dataset protein-structures", url: "https://github.com/datasets/protein-structures" },
+      ],
+      period: "1976 to Nov 18, 2026 (AlphaFold's latest full count is from Sep 2025)",
+      note: "A prediction is a computer model, not a measurement, and some are uncertain. The same protein can be measured many times. AlphaFold's predicted pairs of proteins, added in 2026, are not counted.",
+      controls: true,
+      controlsLabel: "Scale",
+      legend: true,
+      make(ctx, c, p, animate) {
+        const d = D().proteins;
+        const measured = d.map((r) => [r[0], r[1]]);
+        const predicted = d.map((r) => [r[0], r[2]]); // null before 2021
+        const short = (v) => (v >= 1e9 ? num(v / 1e9) + " billion" : v >= 1e6 ? num(v / 1e6) + " million" : num(v));
+        const bar = (label, rows, col) => ({ type: "bar", label, data: pts(rows), backgroundColor: col, borderColor: col, stack: "g", barPercentage: 1, categoryPercentage: 0.8 });
+        const names = ["Measured by scientists", "Predicted by AlphaFold (AI)"];
+        let chart;
+        const build = (key, anim) => {
+          if (chart) chart.destroy();
+          const real = key === "real";
+          $(c.id + "-legend").innerHTML = legendHtml([
+            { label: names[0], color: p.blue, box: real },
+            { label: names[1], color: p.rust, box: real },
+          ]);
+          const o = timeOptions({
+            animate: anim,
+            log: !real,
+            xMin: real ? 1975.4 : 1976,
+            xMax: real ? 2026.6 : 2026,
+            xStep: 10,
+            yMin: real ? 0 : 10,
+            yMax: real ? 250e6 : 1e9,
+            yStep: real ? 50e6 : undefined,
+            yFormat: short,
+            tipFormat: (v) => num(v),
+            title: (x) => (x === 2026 ? "Nov 2026" : "End of " + x),
+            endFormat: short,
+            padRight: 96,
+            marks: [{ x: real ? 2020.5 : 2021, label: "AlphaFold database\nopens, Jul 2021", side: "left", bottom: true }],
+          });
+          if (real) {
+            o.scales.x.stacked = true;
+            o.scales.y.stacked = true;
+            o.scales.x.offset = false;
+          } else {
+            // Gridlines on 10, 100, 1,000 ... only.
+            o.scales.y.afterBuildTicks = (scale) => (scale.ticks = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => ({ value: Math.pow(10, k) })));
+            o.scales.y.ticks.maxTicksLimit = 9;
+          }
+          const sets = real
+            ? [bar(names[0], measured, p.blue), bar(names[1], predicted, p.rust)]
+            : [line(names[0], measured, p.blue), line(names[1], predicted, p.rust, { pointRadius: 2.5 })];
+          chart = newChart(ctx, { type: real ? "bar" : "line", data: { datasets: sets }, options: o });
+          charts.set(c.id, chart);
+        };
+        build(state.proteins, animate);
+        segmented($(c.id + "-seg"), [{ key: "real", label: "Real size" }, { key: "log", label: "Each line 10× more" }], state.proteins, (key) => {
+          state.proteins = key;
+          build(key, !Dash.motion.reduced());
+        });
+        return chart;
+      },
+    },
+
     openMath: {
       title: "2026: open math problems solved in ten months vs ten days",
       sub: "Erdős problems solved in the Erdős problems database from Jan 1 to Oct 5, 2026, and open problems solved by AI agents on Left to Solve in its first ten days, each proof checked by the Lean proof checker.",
@@ -974,6 +1052,82 @@ window.Dash = window.Dash || {};
       },
     },
 
+    power: {
+      title: "Data centers use a quarter of Virginia's electricity",
+      sub: "Data centers' estimated share of all electricity used in each US state in 2023. For the whole US it is about 4%. Point at a state to see its numbers.",
+      accuracy: "exact",
+      sources: [
+        { text: "EPRI, “Powering Intelligence” (May 2024), Table A1", url: "https://www.epri.com/research/products/000000003002028905" },
+        { text: "map idea: Apollo", url: "https://www.apolloacademy.com/data-centers-share-of-total-power-consumption/" },
+      ],
+      period: "2023",
+      note: "EPRI's own estimates. The six grey states are not in its table. EPRI's <a href=\"https://esca.epri.com/products/3002034696/\" target=\"_blank\" rel=\"noopener\">2026 update</a> expects data centers to use 9 to 17% of US electricity by 2030, and 39 to 57% in Virginia.",
+      legend: true,
+      body: '<div class="sg-map" id="sg-power-map"></div>',
+      make(ctx, c) {
+        const d = D().power;
+        const geo = Dash.US_STATES;
+        // Fixed steps; the colours are the map colours --dk-1 … --dk-5 (css/themes.css).
+        const steps = [
+          { below: 1, label: "Under 1%" },
+          { below: 3, label: "1–3%" },
+          { below: 6, label: "3–6%" },
+          { below: 12, label: "6–12%" },
+          { below: Infinity, label: "Over 12%" },
+        ];
+        const bin = (name) => (d[name] ? steps.findIndex((s) => d[name][0] < s.below) + 1 : 0);
+        const fill = (b) => (b ? "var(--dk-" + b + ")" : "var(--map-nodata)");
+        $(c.id + "-legend").innerHTML = legendHtml(
+          steps.map((s, i) => ({ label: s.label, color: fill(i + 1), box: true })).concat({ label: "No data", color: fill(0), box: true })
+        );
+        // Too small for a number on the map; pointing at them shows it.
+        const NO_LABEL = ["Connecticut", "Delaware", "Hawaii", "Maryland", "Massachusetts", "New Hampshire", "New Jersey", "Rhode Island"];
+        // Moved from the middle of the outline, where the number wouldn't fit.
+        const MOVE = { California: [-8, 0], Florida: [22, 4], Idaho: [2, 24], Kentucky: [10, 3], Louisiana: [-5, -4], Michigan: [10, 24], Virginia: [8, 6] };
+        const names = Object.keys(geo.states);
+        const box = $("power-map");
+        box.innerHTML =
+          '<svg viewBox="0 0 ' + geo.width + " " + geo.height + '" role="img" aria-label="Map of the US: data centers\' share of each state\'s electricity in 2023. Highest: Virginia 25.6%, North Dakota 15.4%, Nebraska 11.7%, Iowa 11.4%, Oregon 11.4%.">' +
+          names.map((n) => '<path class="sg-state" data-state="' + n + '" d="' + geo.states[n][0] + '" style="fill:' + fill(bin(n)) + '"/>').join("") +
+          names
+            .filter((n) => d[n] && !NO_LABEL.includes(n))
+            .map((n) => {
+              const [x, y] = geo.states[n][1];
+              const [mx, my] = MOVE[n] || [0, 0];
+              const v = d[n][0];
+              return '<text class="sg-state-num" data-bin="' + bin(n) + '" x="' + (x + mx) + '" y="' + (y + my + 7) + '">' + (v < 1 ? "&lt;1%" : num(v) + "%") + "</text>";
+            })
+            .join("") +
+          '</svg><div class="sg-map-tip" hidden></div>';
+        const tip = box.querySelector(".sg-map-tip");
+        const svg = box.querySelector("svg");
+        const hide = () => {
+          tip.hidden = true;
+          svg.querySelectorAll(".is-on").forEach((s) => s.classList.remove("is-on"));
+        };
+        const show = (e) => {
+          const state = e.target.closest(".sg-state");
+          hide();
+          if (!state) return;
+          const n = state.dataset.state;
+          state.classList.add("is-on");
+          tip.innerHTML =
+            "<b>" + esc(n) + "</b><span>" +
+            (d[n] ? pct(d[n][0], d[n][0] < 0.1 ? 2 : 1) + " of its electricity</span><span>" + num(d[n][1] / 1e6, d[n][1] < 1e5 ? 2 : 1) + " TWh in 2023</span>" : "Not in EPRI's table</span>");
+          tip.hidden = false;
+          const r = box.getBoundingClientRect();
+          const x = e.clientX - r.left;
+          const y = e.clientY - r.top;
+          tip.style.left = (x + 14 + tip.offsetWidth > r.width ? Math.max(0, x - 14 - tip.offsetWidth) : x + 14) + "px";
+          tip.style.top = Math.max(0, y - tip.offsetHeight - 10) + "px";
+        };
+        svg.addEventListener("pointermove", show);
+        svg.addEventListener("pointerdown", show);
+        svg.addEventListener("pointerleave", hide);
+        return null;
+      },
+    },
+
     rd: {
       title: "US companies' research spending keeps climbing",
       sub: "US private investment in research and development, at a yearly rate.",
@@ -986,6 +1140,63 @@ window.Dash = window.Dash || {};
           label: "Private R&D", rows: D().rd, color: "teal", xMin: 1990, xMax: 2026.6, xStep: 5, title: quarterName,
           yFormat: (v) => "$" + num(v) + "bn", endFormat: (v) => "$" + num(v) + "bn", padRight: 66,
         }),
+    },
+
+    spending: {
+      title: "Weekly spending on AI tokens passed $250 million",
+      sub: "Estimated money spent each week on tokens (pieces of text) on OpenRouter, a service that sends requests to many AI models. On the doubling scale, each line up is twice as much money.",
+      accuracy: "read",
+      sources: [
+        { text: "Chart shared online, traced from OpenRouter's chart of Dec 18, 2026 (author not named)" },
+        { text: "OpenRouter rankings", url: "https://openrouter.ai/rankings" },
+      ],
+      period: "Aug 10, 2025 to Dec 13, 2026 (weeks)",
+      note: "A rough estimate, not real bills: it counts priced models only, with fixed prices and 75% input tokens. It probably shows too much growth, because prices fell in 2026: OpenRouter's own report, as quoted by <a href=\"https://cellcog.ai/blog/openrouter-state-of-ai-2026/\" target=\"_blank\" rel=\"noopener\">CellCog</a>, says weekly spending grew 8.4 times from early January to late November 2026, while this line grows more than 20 times.",
+      controls: true,
+      controlsLabel: "Scale",
+      make(ctx, c, p, animate) {
+        const rows = spendingRows();
+        const day = new Map(D().spending.map((r, i) => [rows[i][0], r[0]]));
+        const dayName = (iso) => MONTHS[+iso.slice(5, 7) - 1] + " " + +iso.slice(8) + ", " + iso.slice(0, 4);
+        const usd = (v) => (v ? "$" + num(v, v < 10 && v % 1 ? 1 : 0) + "M" : "$0");
+        const opts = (key, anim) => {
+          const log = key === "log";
+          const o = timeOptions({
+            animate: anim,
+            log,
+            xMin: 2025 + 7 / 12,
+            xMax: 2027,
+            xStep: 1 / 12,
+            yMin: log ? 1 : 0,
+            yMax: log ? 300 : undefined,
+            yFormat: usd,
+            tipFormat: (v) => "about " + usd(v),
+            title: (x) => "Week around " + dayName(day.get(x)),
+            endFormat: usd,
+            padRight: 48,
+            marks: [],
+          });
+          // Every third month: Oct, Jan (as the year), Apr, Jul.
+          o.scales.x.ticks.callback = (v) => {
+            const m = Math.round(v * 12) % 12;
+            return m === 0 ? String(Math.round(v)) : m % 3 === 0 ? MONTHS[m] : "";
+          };
+          if (log) {
+            // Gridlines on 1, 2, 4, 8 ... 256: each one doubles.
+            o.scales.y.afterBuildTicks = (scale) => (scale.ticks = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => ({ value: Math.pow(2, k) })));
+            o.scales.y.ticks.maxTicksLimit = 9;
+          }
+          return o;
+        };
+        const set = line("Estimated spending", rows, p.blue);
+        const chart = newChart(ctx, { type: "line", data: { datasets: [set] }, options: opts(state.spending, animate) });
+        segmented($(c.id + "-seg"), [{ key: "log", label: "Doubling scale" }, { key: "real", label: "Real size" }], state.spending, (key) => {
+          state.spending = key;
+          chart.options = opts(key, !Dash.motion.reduced());
+          chart.update();
+        });
+        return chart;
+      },
     },
 
     tokens: {
@@ -1190,18 +1401,18 @@ window.Dash = window.Dash || {};
   const PAGES = {
     "singularity-web": ["pew", "graphite", "bots", "wiki"],
     "singularity-games": ["github", "steam", "steamAi", "ios"],
-    "singularity-math": ["math", "openMath", "leftDaily"],
-    "singularity-agents": ["cyber", "cve", "checkpoint", "tokens"],
-    "singularity-money": ["chips", "capex", "rd"],
+    "singularity-math": ["math", "proteins", "openMath", "leftDaily"],
+    "singularity-agents": ["cyber", "cve", "checkpoint", "tokens", "spending"],
+    "singularity-money": ["chips", "capex", "power", "rd"],
     "singularity-jobs": ["jobs", "prose"],
   };
 
   const INTRO = {
     "singularity-web": "How much of what's online is now written, or read, by machines, and what that does to Wikipedia.",
     "singularity-games": "Writing code, and making a game or an app, takes much less work with AI. The numbers show it.",
-    "singularity-math": "AI systems started solving open math problems in 2025. Proofs checked by computer make the new results easy to verify.",
+    "singularity-math": "AI systems started solving open math problems in 2025. Proofs checked by computer make the new results easy to verify. In biology, AI had already predicted the shape of almost every known protein in 2022.",
     "singularity-agents": "AI that can write code can also break into computers, and AI agents now use more AI than people do.",
-    "singularity-money": "The money going into chips, data centres and research.",
+    "singularity-money": "The money going into chips, data centers and research, and the electricity the data centers use.",
     "singularity-jobs": "Early signs outside the tech world: jobs and courts.",
   };
 
@@ -1231,9 +1442,19 @@ window.Dash = window.Dash || {};
         rows: d.rd.filter((r) => r[0] >= 2016), color: "teal", accuracy: "exact", source: "BEA via FRED",
       },
       {
+        tab: "singularity-money", label: "Data centers' share of electricity", value: pct(d.power.Virginia[0], 1),
+        meta: "in Virginia in 2023, the most of any US state. In the whole US: about 4%",
+        bars: [4, d.power.Virginia[0]], color: "green", accuracy: "exact", source: "EPRI",
+      },
+      {
         tab: "singularity-agents", label: "Tokens a month on OpenRouter", value: num(end(d.tokens)) + " trillion",
         meta: "in Nov 2026, from " + num(yearBack(d.tokens, 12)) + " trillion a year earlier",
         rows: d.tokens, color: "blue", accuracy: "exact", source: "OpenRouter",
+      },
+      {
+        tab: "singularity-agents", label: "Weekly spending on AI tokens (est.)", value: "≈ $" + num(end(d.spending)) + "M",
+        meta: "on OpenRouter in mid-Dec 2026, from about $" + num(d.spending[0][1]) + "M in Aug 2025",
+        rows: spendingRows(), color: "blue", accuracy: "read", source: "OpenRouter, via a chart shared online",
       },
       {
         tab: "singularity-agents", label: "Security holes reported (CVE)", value: num(end(d.cve)),
@@ -1301,6 +1522,11 @@ window.Dash = window.Dash || {};
         bars: [d.openMath.erdosTo - d.openMath.erdosFrom, d.openMath.leftToSolve], color: "rust", accuracy: "exact", source: "Left to Solve, erdosproblems.com",
       },
       {
+        tab: "singularity-math", label: "Protein structures predicted by AI", value: num(end(d.proteins.map((r) => [r[0], r[2]])) / 1e6) + " million",
+        meta: "by AlphaFold since 2021. Scientists have measured " + num(last(d.proteins)[1]) + " in 50 years",
+        rows: d.proteins.filter((r) => r[0] >= 2010).map((r) => [r[0], r[2] || 0]), color: "rust", accuracy: "exact", source: "AlphaFold database, Protein Data Bank",
+      },
+      {
         tab: "singularity-agents", label: "Cyber incidents a year (est.)", value: "≈ " + num(last(d.cyber)[1]),
         meta: "in Nov 2026, from about " + num(Math.round(valueAt(d.cyber, 2026.5) / 100) * 100) + " in Jul 2026",
         rows: d.cyber, color: "red", accuracy: "read", source: "Bridgewater Associates",
@@ -1359,7 +1585,7 @@ window.Dash = window.Dash || {};
 
   let root = null;
   const charts = new Map();
-  const state = { steam: "all", steamAi: "share", math: "all" };
+  const state = { steam: "all", steamAi: "share", math: "all", proteins: "real", spending: "log" };
   let lastKey = "";
   const $ = (id) => root.querySelector("#sg-" + id);
 

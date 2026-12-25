@@ -47,6 +47,8 @@ window.Dash = window.Dash || {};
     tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0L3.5 12.2Z"/><circle cx="8" cy="8" r="1.4"/>',
     // Oil and Africa: an oil drop
     drop: '<path d="M12 3.5c3 4 6 7.4 6 10.8a6 6 0 0 1-12 0c0-3.4 3-6.8 6-10.8Z"/><path d="M9.2 14.5a2.9 2.9 0 0 0 2.6 2.8"/>',
+    // Artillery shell production: a shell standing up
+    shell: '<path d="M8 20.5V11c0-3.2 1.6-5.8 4-7.5 2.4 1.7 4 4.3 4 7.5v9.5H8Z"/><path d="M8 11.5h8M8 17.5h8"/>',
     // US Healthcare: a medical cross
     health: '<path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6v-6Z"/>',
     // Videos: a film frame with a play mark
@@ -70,6 +72,10 @@ window.Dash = window.Dash || {};
 
     // Interface icons
     logo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 15.5v-3M12 15.5v-7M16 15.5v-5"/>',
+    // A folded map (Denmark maps).
+    map: '<path d="m3.5 6.5 5.7-2.5 5.6 2.5 5.7-2.5v13.5l-5.7 2.5-5.6-2.5-5.7 2.5V6.5Z"/><path d="M9.2 4v13.5M14.8 6.5V20"/>',
+    // Four corners: show everything again.
+    fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     close: '<path d="M7 7l10 10M17 7 7 17"/>',
     plus: '<path d="M12 6v12M6 12h12"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',

@@ -26,6 +26,7 @@ window.Dash = window.Dash || {};
     years: 30, // the loan is paid back over 30 years
     refinance: true, // take a new loan when rates fall 2 points below theirs
     refinanceGap: 2,
+    interestDeduction: true, // count the tax they got back on the interest (rentefradrag)
   };
 
   // The state pension age (folkepension) by the year you were born, rounded
@@ -71,6 +72,9 @@ window.Dash = window.Dash || {};
    *   2000-2001   property value tax (ejendomsværdiskat) on that year's valuation
    *   2002-2023   the same on a frozen valuation (skattestop): the lower of the 2001
    *               valuation + 5% and the current one; 0.92% instead of 1% in 2021-2023
+   *               Homes bought by 1 July 1998 pay less for as long as they are owned
+   *               (ejendomsværdiskatteloven §§ 6-7): 0.2% of the valuation, and for a
+   *               house another 0.4%, at most 1,200 kr (0.18% and 0.37% in 2021-2023).
    *   2024-       the new system on the new valuation. Owners who owned the home in
    *               2023 get a fixed rebate (skatterabat): the rise from 2023 to 2024,
    *               kept for as long as they own it. Later rises are paid.
@@ -92,13 +96,26 @@ window.Dash = window.Dash || {};
     if (year < NEW_SYSTEM) {
       let base = VALUATION * value(year);
       if (year >= 2002) base = Math.min(base, VALUATION * Math.min(value(2001) * 1.05, value(2002)));
-      return { tax: tiers(year, base), base };
+      let tax = tiers(year, base);
+      if (buyYear < 1998) {
+        const [cut, houseCut] = year >= 2021 ? [0.0018, 0.0037] : [0.002, 0.004];
+        tax = Math.max(0, tax - cut * base - Math.min(1200, houseCut * base));
+      }
+      return { tax, base };
     }
     const base = NEW_SHARE * value(valuationYear(year));
     const fresh = tiers(year, base);
     if (buyYear >= NEW_SYSTEM) return { tax: fresh, base };
     const rebate = Math.max(0, tiers(NEW_SYSTEM, NEW_SHARE * value(valuationYear(NEW_SYSTEM))) - homeValueTax(NEW_SYSTEM - 1, value, buyYear).tax);
     return { tax: Math.max(0, fresh - rebate), base };
+  }
+
+  // The tax a couple got back on the mortgage interest they paid in `year` (kr of that year).
+  function interestTaxSaved(year, interest) {
+    const t = D().interestTax;
+    const limit = at(t.limit, year);
+    if (!limit) return interest * at(t.low, year);
+    return Math.min(interest, limit) * at(t.low, year) + Math.max(0, interest - limit) * at(t.high, year);
   }
 
   /*
@@ -110,7 +127,9 @@ window.Dash = window.Dash || {};
    *   income             the couple's income before tax from buying to the end
    *   share              gain / income (the page's main number)
    *   mortgageCost       the cost of the mortgage: all payments and
-   *                      the debt still left at the end, minus the loan
+   *                      the debt still left at the end, minus the loan and
+   *                      minus the tax they got back on the interest
+   *   interestTaxSaved   that tax (the deduction on mortgage interest, rentefradrag)
    *   netGain, netShare  the same after the mortgage cost
    *   incomeTax          income tax paid on that income
    *   propertyTax        tax on the home paid in those years: land tax + imputed rent tax /
@@ -138,12 +157,15 @@ window.Dash = window.Dash || {};
     const annuity = (b, r, n) => (n <= 0 ? b : r === 0 ? b / n : (b * r) / (1 - Math.pow(1 + r, -n)));
     let payment = annuity(balance, rate, left);
     const refinances = [];
+    // Points the rate has fallen, in whole hundredths: 10.16 − 8.16 is exactly 2.
+    const fallen = (from, to) => Math.round((from - to) * 100) / 100;
 
     const priceAmount = convert(P, buyYear);
     const loanAmount = convert(P * o.loanShare, buyYear);
     let totalIncome = 0;
     let totalPaid = 0;
     let totalInterest = 0;
+    let totalTaxSaved = 0;
     let totalIncomeTax = 0;
     let totalPropertyTax = 0;
     const path = [];
@@ -154,7 +176,7 @@ window.Dash = window.Dash || {};
       // A Danish fixed-rate loan can be paid off at 100 when rates fall, so a
       // family takes a new loan at the lower rate for the years that are left.
       let refinanced = false;
-      if (o.refinance && y > buyYear && left > 0 && at(d.rate, y) / 100 <= rate - o.refinanceGap / 100) {
+      if (o.refinance && y > buyYear && left > 0 && fallen(rate * 100, at(d.rate, y)) >= o.refinanceGap) {
         rate = at(d.rate, y) / 100;
         payment = annuity(balance, rate, left);
         refinances.push({ year: y, rate: rate * 100 });
@@ -175,6 +197,7 @@ window.Dash = window.Dash || {};
       // This year's mortgage payment.
       let interest = 0;
       let pay = 0;
+      let taxSaved = 0;
       if (left > 0) {
         interest = balance * rate;
         pay = Math.min(payment, balance + interest);
@@ -182,6 +205,8 @@ window.Dash = window.Dash || {};
         left--;
         totalPaid += convert(pay, y);
         totalInterest += convert(interest, y);
+        if (o.interestDeduction) taxSaved = interestTaxSaved(y, interest);
+        totalTaxSaved += convert(taxSaved, y);
       }
       // Every number of the year in kroner of that year, for "Show the calculation".
       const detail = {
@@ -194,6 +219,7 @@ window.Dash = window.Dash || {};
         refinanced,
         debtStart,
         interest,
+        taxSaved,
         payment: pay,
         principal: pay - interest,
         debtEnd: balance,
@@ -210,7 +236,7 @@ window.Dash = window.Dash || {};
       const valueAmount = convert(value, t);
       const debtAmount = convert(balance, t);
       const gain = valueAmount - priceAmount;
-      const mortgageCost = totalPaid + debtAmount - loanAmount;
+      const mortgageCost = totalPaid - totalTaxSaved + debtAmount - loanAmount;
       path.push({
         year: t,
         owned: t - buyYear,
@@ -248,9 +274,10 @@ window.Dash = window.Dash || {};
       share: end.share,
       mortgageCost: end.mortgageCost,
       interest: totalInterest,
+      interestTaxSaved: totalTaxSaved,
       paid: totalPaid, // all mortgage payments
       loan: loanAmount, // the loan
-      debtLeft: end.mortgageCost - totalPaid + loanAmount, // debt still left at the end
+      debtLeft: end.mortgageCost + totalTaxSaved - totalPaid + loanAmount, // debt still left at the end
       paidOff: (() => { const r = path.find((x) => x.detail.debtEnd <= 0.5); return r ? r.detail.year : null; })(),
       endFactor: convert(1, lastYear),
       totalReturn: end.gain - totalPropertyTax - end.mortgageCost, // gain − taxes on the home − mortgage cost
@@ -278,5 +305,5 @@ window.Dash = window.Dash || {};
     return out;
   }
 
-  Dash.housingAppreciationModel = { DEFAULTS, pensionAge, cohort, cohorts, real, money, homeValueTax };
+  Dash.housingAppreciationModel = { DEFAULTS, pensionAge, cohort, cohorts, real, money, homeValueTax, interestTaxSaved };
 })();

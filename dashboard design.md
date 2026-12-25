@@ -154,6 +154,24 @@ steps `--price-1` (ochre) to `--price-5` (purple). The picked house gets a 2px
 `--text` ring. Energy labels use `--energy-a` … `--energy-g` (the EU label's
 colours) with `--energy-ink` text.
 
+### 3.6 Denmark maps colours
+
+One set for every map of Denmark, whatever it shows (Erik, Dec 2026: "it always
+has the same design language, no matter what the map is portraying"). A map
+never gets its own colours.
+
+| Token | Used for | Light | Dark |
+| --- | --- | --- | --- |
+| `--dk-1` … `--dk-5` | five steps, least to most | `#D3E4D3` `#9CC7A6` `#5B9F79` `#2D6A4F` `#0F2E21` | `#22392E` `#2F6049` `#42906B` `#6CC498` `#CFF5DD` |
+| `--dk-dot` | dots and lines when there is one kind | `#1F5740` | `#74D3A2` |
+| `--dk-land` / `--dk-border` / `--dk-coast` | land / municipality borders / coast | `#EBEBE7` / `#D3D3CE` / `#A9ABA5` | `#262A27` / `#373D38` / `#565E57` |
+
+The US state map in the Singularity index uses the same five steps.
+
+In dark mode the steps flip, so the most is always the strongest against the
+page. Named groups (supermarket chains, power line voltages) use the series
+colours from 3.3 in their order, at most five on a dots map.
+
 ## 4. Typography
 
 Three Google Fonts, loaded once:
@@ -390,6 +408,18 @@ at is a 2.4px `--text` line, faint where a hill hides it, with a square name tag
 Drag turns, Shift-drag moves, pinch or + / − zooms, plain scrolling still
 scrolls the page. Always offer the flat views too (from two sides and from
 above), because exact values are hard to read in 3D.
+
+**Denmark map** (Denmark maps, `js/denmark-maps.js`). One template, over 100 maps.
+Left: a card with the title (one line), one subtitle and a square map: Denmark
+in UTM zone 32, Bornholm in a hairline box top right, a 50 km scale bar bottom
+left, zoom buttons top left. Right: one panel, always in this order: Key, the
+headline number with one finding, Most (and Lowest) by municipality as five
+hairline bars, Your municipality (outlined on every map), Source. Four kinds of
+drawing only: dots, lines, squares of 300 × 300 m in five steps, and the 98
+municipalities in five steps. Above: the date, Day before / Today / Day after
+and Surprise me. Below: strips of small maps, and the All maps tab with a theme
+filter and search. A new map is only new data; if an idea needs its own layout,
+it doesn't belong here.
 
 **Focus.** 2px `--accent` outline, 2px offset, on every interactive element.
 

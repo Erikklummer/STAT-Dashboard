@@ -1,0 +1,445 @@
+/* Denmark maps (js/denmark-maps.js): the map of the day and the gallery.
+   One layout for every map: the map on the left, always square, and the same
+   panel on the right (key, headline number, ranking, your municipality, source). */
+
+.dk-page {
+  display: grid;
+  gap: 22px;
+}
+
+.dk-page :where(p, h2, h3, ol, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.dk-page :where(.dk-zoom button, .dk-rank) {
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.dk-page [hidden] {
+  display: none !important;
+}
+
+.dk-wait {
+  padding: 60px 0;
+  color: var(--muted);
+}
+
+/* ---------- The bar: which day, and the buttons ---------- */
+
+.dk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.dk-when {
+  display: grid;
+  gap: 3px;
+}
+
+.dk-date {
+  font-family: var(--font-heading);
+  font-size: 1.125rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.dk-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dk-nav .button,
+.dk-nav .segmented button {
+  min-height: 32px;
+  font-size: 0.75rem;
+}
+
+.dk-nav .button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--outline);
+  background: var(--raised);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.dk-nav button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- The map and its panel ---------- */
+
+.dk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.dk-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 14px;
+}
+
+/* The square is as tall as fits the window, so the whole country shows. */
+.dk-map {
+  position: relative;
+  width: min(100%, max(640px, calc(100dvh - 350px)));
+  aspect-ratio: 1;
+  justify-self: center;
+  overflow: hidden;
+  background: var(--plot);
+  touch-action: pan-y;
+}
+
+.dk-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.dk-over {
+  pointer-events: none;
+}
+
+.dk-map.is-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.dk-map.is-dragging {
+  cursor: grabbing;
+}
+
+.dk-map.is-loading .dk-main {
+  opacity: 0.35;
+  transition: opacity 200ms 150ms;
+}
+
+.dk-status {
+  position: absolute;
+  inset: 45% 15% auto;
+  text-align: center;
+  color: var(--muted);
+}
+
+.dk-zoom {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  border: 1px solid var(--outline);
+}
+
+.dk-zoom button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.dk-zoom button + button {
+  border-top: 1px solid var(--outline);
+}
+
+.dk-zoom button:disabled {
+  color: var(--muted);
+  opacity: 1;
+  cursor: default;
+}
+
+.dk-zoom button:disabled .icon {
+  opacity: 0.45;
+}
+
+.dk-zoom .icon {
+  width: 15px;
+  height: 15px;
+}
+
+@media (hover: hover) {
+  .dk-zoom button:not(:disabled):hover,
+  .dk-nav .button:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.dk-tip {
+  position: absolute;
+  z-index: 2;
+  max-width: 240px;
+  padding: 9px 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.dk-tip-name {
+  font-weight: 600;
+}
+
+.dk-tip-area {
+  color: var(--muted);
+}
+
+.dk-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 0.8125rem;
+}
+
+.dk-side section + section {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.dk-side h3,
+.dk-home label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.dk-key {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+}
+
+.dk-key li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.dk-key-n {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-mark {
+  flex: none;
+  width: 18px;
+  height: 12px;
+}
+
+.dk-mark.is-dot {
+  width: 10px;
+  height: 10px;
+  margin: 0 4px;
+  border-radius: 50%;
+}
+
+.dk-mark.is-line {
+  height: 3px;
+}
+
+.dk-number {
+  font-family: var(--font-number);
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-number-label {
+  margin-top: 4px;
+  font-size: 0.875rem;
+}
+
+.dk-fact {
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.dk-most,
+.dk-least {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+}
+
+.dk-rank {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 3px 0 7px;
+  background: none;
+  color: var(--text);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.dk-rank-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-rank-bar {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+@media (hover: hover) {
+  .dk-rank:hover .dk-rank-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.dk-home .select-button {
+  display: flex;
+}
+
+.dk-home select {
+  width: 100%;
+}
+
+.dk-home-value {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.dk-home-value b {
+  color: var(--text);
+}
+
+.dk-source {
+  margin-top: auto;
+}
+
+.dk-source p {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* ---------- Small maps ---------- */
+
+.dk-strip h3 {
+  margin-bottom: 10px;
+}
+
+.dk-thumbs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dk-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 160ms;
+}
+
+.dk-thumb canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: 4px;
+}
+
+.dk-thumb-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@media (hover: hover) {
+  .dk-thumb:hover {
+    border-color: var(--text);
+  }
+}
+
+/* ---------- The gallery ---------- */
+
+.dk-gallery {
+  gap: 14px;
+}
+
+.dk-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dk-themes {
+  flex-wrap: wrap;
+}
+
+.dk-search {
+  width: 220px;
+}
+
+.dk-count {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.dk-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 18px;
+}
+
+.dk-all .dk-thumb {
+  padding: 16px;
+}
+
+.dk-all .dk-thumb-title {
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.dk-thumb-big {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.dk-thumb-big b {
+  color: var(--text);
+}
+
+/* Ultrawide screens: the same query as css/juice.css. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .dk-grid {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+}

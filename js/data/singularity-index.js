@@ -283,4 +283,74 @@ Object.assign(Dash.SINGULARITY_DATA, {
       [2024.5,819.357],[2024.75,822.104],[2025.0,824.332],[2025.25,847.538],[2025.5,873.341],[2025.75,899.511],
       [2026.0,927.099],[2026.25,950.518],[2026.5,976.858],
     ],
+
+  // Protein structures known at the end of each year:
+  // [year, measured by scientists, predicted by AlphaFold].
+  // Measured: Protein Data Bank entries with at least one protein, counted by
+  // release date (RCSB Search API, to Nov 18, 2026). Predicted: size of the
+  // AlphaFold Protein Structure Database after its last release that year
+  // (changelog on EMBL-EBI's FTP site). Both read from
+  // github.com/datasets/protein-structures (snapshot of Nov 22, 2026); the
+  // measured totals fit the yearly PDB snapshots on s3://pdbsnapshots.
+  // AlphaFold releases: Jul 22, 2021 365,198; Dec 9, 2021 804,872; Jan 27, 2022
+  // 995,411; Jul 28, 2022 214,687,406; Nov 1, 2022 214,686,924; Sep 15, 2025
+  // 241,070,489. Pairs of proteins added in 2026 (about 1.8 million) are not in it.
+  proteins: [
+    [1976,13,null],[1977,36,null],[1978,40,null],[1979,50,null],[1980,57,null],
+    [1981,71,null],[1982,99,null],[1983,134,null],[1984,155,null],[1985,173,null],
+    [1986,189,null],[1987,207,null],[1988,257,null],[1989,321,null],[1990,453,null],
+    [1991,623,null],[1992,785,null],[1993,1425,null],[1994,2659,null],[1995,3542,null],
+    [1996,4615,null],[1997,6034,null],[1998,7971,null],[1999,10197,null],[2000,12679,null],
+    [2001,15369,null],[2002,18255,null],[2003,22244,null],[2004,27274,null],[2005,32460,null],
+    [2006,38737,null],[2007,45727,null],[2008,52509,null],[2009,59659,null],[2010,67283,null],
+    [2011,75073,null],[2012,83687,null],[2013,92892,null],[2014,102291,null],[2015,111407,null],
+    [2016,122058,null],[2017,132960,null],[2018,144007,null],[2019,155339,null],[2020,169159,null],
+    [2021,181443,804872],[2022,195497,214686924],[2023,209713,214686924],[2024,224961,214686924],[2025,242197,241070489],
+    [2026,258244,241070489],
+  ],
+
+  // Estimated money spent on tokens on OpenRouter each week, million US$.
+  // Read off the picture Erik sent on Dec 25, 2026 (its author isn't named),
+  // which was itself traced from OpenRouter's chart of Dec 18, 2026. It counts
+  // priced models only, at fixed prices, with 75% input tokens. Read by the
+  // line's colour and fitted to the gridlines: within about 1% of the two
+  // numbers printed on it ($1.1M and $259M; the last point uses the printed one).
+  // [day the point is drawn at, million US$].
+  spending: [
+    ["2025-08-10",1.12],["2025-08-17",1.27],["2025-08-24",1.32],["2025-08-31",1.4],["2025-09-07",1.47],
+    ["2025-09-14",1.53],["2025-09-21",1.56],["2025-09-28",1.41],["2025-10-05",2.68],["2025-10-12",3.66],
+    ["2025-10-19",3.85],["2025-10-26",3.96],["2025-11-02",4.72],["2025-11-09",4.77],["2025-11-16",4.6],
+    ["2025-11-23",3.99],["2025-11-30",4.66],["2025-12-07",5.65],["2025-12-14",5.93],["2025-12-21",6.31],
+    ["2025-12-28",5.41],["2026-01-04",5.27],["2026-01-11",8.71],["2026-01-18",12],["2026-01-25",10.2],
+    ["2026-02-01",11.8],["2026-02-08",13.5],["2026-02-15",17.5],["2026-02-22",20.2],["2026-03-01",21.4],
+    ["2026-03-08",23.5],["2026-03-15",25.3],["2026-03-22",29.2],["2026-03-29",30.6],["2026-04-05",29.2],
+    ["2026-04-12",33.5],["2026-04-19",37.8],["2026-04-26",41.5],["2026-05-03",38.5],["2026-05-10",43.3],
+    ["2026-05-17",48.3],["2026-05-24",54.6],["2026-05-31",62],["2026-06-07",60.8],["2026-06-14",79],
+    ["2026-06-21",86.1],["2026-06-28",84.3],["2026-07-05",91],["2026-07-12",92.3],["2026-07-19",98.9],
+    ["2026-07-26",79.8],["2026-08-02",66.4],["2026-08-09",74.6],["2026-08-16",96.8],["2026-08-23",88.1],
+    ["2026-08-30",86.8],["2026-09-06",101],["2026-09-13",104],["2026-09-20",126],["2026-09-27",115],
+    ["2026-10-04",121],["2026-10-11",142],["2026-10-18",130],["2026-10-25",154],["2026-11-01",144],
+    ["2026-11-08",153],["2026-11-15",163],["2026-11-22",184],["2026-11-29",190],["2026-12-06",224],
+    ["2026-12-13",259],
+  ],
+
+  // Data centers' share of all electricity used in each US state in 2023:
+  // [% of the state's electricity, megawatt-hours]. EPRI, "Powering
+  // Intelligence" (May 2024), Table A1. The 44 states add up to EPRI's US total
+  // (152.1 million MWh, about 4%). Alaska, Arkansas, Delaware, Mississippi,
+  // Vermont and West Virginia are not in the table. The map Erik sent
+  // (Apollo) shows these numbers rounded.
+  power: {
+    "Alabama":[1.71,1489200],"Arizona":[7.43,6253268],"California":[3.70,9331619],"Colorado":[2.66,1509640],
+    "Connecticut":[0.95,262800],"Florida":[0.56,1384080],"Georgia":[4.26,6175391],"Hawaii":[0.10,8760],
+    "Idaho":[0.57,148920],"Illinois":[5.48,7450176],"Indiana":[0.19,192720],"Iowa":[11.43,6193320],
+    "Kansas":[0.02,8760],"Kentucky":[2.15,1620600],"Louisiana":[0.08,78840],"Maine":[0.22,26280],
+    "Maryland":[0.16,96360],"Massachusetts":[2.08,1062369],"Michigan":[0.52,525600],"Minnesota":[1.24,824316],
+    "Missouri":[1.21,972360],"Montana":[3.71,578160],"Nebraska":[11.70,3959520],"Nevada":[8.69,3416707],
+    "New Hampshire":[0.16,17520],"New Jersey":[5.42,4038360],"New Mexico":[1.48,402960],"New York":[2.84,4067385],
+    "North Carolina":[1.92,2672676],"North Dakota":[15.42,3915720],"Ohio":[1.58,2363886],"Oklahoma":[1.76,1226400],
+    "Oregon":[11.39,6413663],"Pennsylvania":[3.16,4590240],"Rhode Island":[0.23,17520],"South Carolina":[2.45,2023560],
+    "South Dakota":[0.52,70080],"Tennessee":[1.30,1327140],"Texas":[4.59,21813159],"Utah":[7.68,2562037],
+    "Virginia":[25.59,33851122],"Washington":[5.69,5171612],"Wisconsin":[0.21,148920],"Wyoming":[11.26,1857120],
+  },
 });

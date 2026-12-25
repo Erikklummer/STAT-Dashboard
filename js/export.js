@@ -41,7 +41,7 @@ window.Dash = window.Dash || {};
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   // Topics without a button: a slide show.
-  const NO_BUTTON = new Set(["spain"]);
+  const NO_BUTTON = new Set(["spain", "denmark-all"]);
 
   const text = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
   const visible = (el) => Boolean(el && !el.closest("[hidden]") && el.getClientRects().length);
@@ -330,11 +330,20 @@ window.Dash = window.Dash || {};
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
 
+  // Artillery shell production tabs (js/shells.js): one item per chart card.
+  PAGES.shells = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='shells'] .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+
   // International Housing (js/intl-housing.js): one item per chart card.
   PAGES["intl-housing"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='intl-housing'] .sg-card"))
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
+
+  // Denmark maps (js/denmark-maps.js): the map on show (the gallery has no button).
+  PAGES.denmark = () => [Dash.denmarkMaps.exportItem()].filter(Boolean);
 
   // Housing appreciation (js/housing-appreciation.js): one item per chart card.
   PAGES["housing-appreciation"] = () =>

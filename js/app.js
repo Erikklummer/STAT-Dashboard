@@ -140,7 +140,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "overview"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "shells", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "denmark", "overview"];
   const topic = () => topicById[state.topicId];
   // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
@@ -222,6 +222,7 @@
     if (params.has("kind")) Dash.immigration.setKind(params.get("kind"));
     if (params.has("dest")) Dash.immigration.setDest(params.get("dest"));
     if (topic().view === "housing-appreciation") Dash.housingAppreciation.readParams(params);
+    if (state.topicId === "denmark") Dash.denmarkMaps.readParams(params);
   }
 
   function hashFor(topicId, metricId) {
@@ -252,6 +253,8 @@
     if (topic().view === "immigration") hash += "&kind=" + Dash.immigration.kind + "&dest=" + Dash.immigration.dest;
     if (topic().view === "housing-appreciation") hash += Dash.housingAppreciation.hashOptions();
     if (state.topicId === "housing-times-income") hash += Dash.housingTimes.hash();
+    // Denmark maps: a map from the collection (#map=forest) or an earlier day (#day=2026-12-25).
+    if (state.topicId === "denmark") hash += Dash.denmarkMaps.hashOptions();
     if (location.hash === hash) return;
     // A new page (another topic, tab or statistic) gets its own step in the
     // browser's history, so the Back button (or the mouse's back button)
@@ -1600,11 +1603,13 @@
     if (t.view === "tinder") Dash.tinder.render(viewBox("tinder"), t.id);
     if (t.view === "subcontinent") Dash.subcontinent.render(viewBox("subcontinent"), t.id);
     if (t.view === "us-health") Dash.usHealth.render(viewBox("us-health"), t.id);
+    if (t.view === "shells") Dash.shells.render(viewBox("shells"), t.id);
     if (t.view === "videos") Dash.videos.render(viewBox("videos"), t.id);
     if (t.view === "housing") Dash.housing.render(viewBox("housing"), t.id);
     if (t.view === "housing-parents") Dash.housingParents.render(viewBox("housing-parents"));
     if (t.view === "housing-appreciation") Dash.housingAppreciation.render(viewBox("housing-appreciation"), t.id);
     if (t.view === "intl-housing") Dash.intlHousing.render(viewBox("intl-housing"));
+    if (t.view === "denmark") Dash.denmarkMaps.render(viewBox(t.id), t.id);
     if (t.view === "overview") Dash.overview.render(viewBox("overview-" + t.id), t.id, { go: selectTopic, href: (id) => hashFor(id) });
   }
 

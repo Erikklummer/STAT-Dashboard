@@ -31,12 +31,12 @@ test("in both modes the sale proceeds less all outlays match the return", () => 
           const sum = (fn) => rows.reduce((total, r) => total + convert(fn(r), r.year), 0);
           const deposit = convert(c.pricePaid - rows[0].debtStart, c.buyYear);
           const debt = convert(rows.at(-1).debtEnd, c.lastYear);
-          const outlays = deposit + sum((r) => r.payment + r.land + r.valueTax);
+          const outlays = deposit + sum((r) => r.payment - r.taxSaved + r.land + r.valueTax);
           close(c.debtLeft, debt);
           close(c.totalReturn, c.value - debt - outlays);
           close(c.income, sum((r) => r.income));
           close(c.incomeAfterTax, sum((r) => r.income - r.incomeTax));
-          if (basis === "nominal") close(c.mortgageCost, c.interest);
+          if (basis === "nominal") close(c.mortgageCost, c.interest - c.interestTaxSaved);
         }
       }
     }
@@ -55,4 +55,29 @@ test("shared links restore the price basis and family, old links use real kroner
   assert.deepEqual(page.state, {
     area: "herlev", pick: 2002, buyAge: 36, refinance: false, show: "tax", basis: "nominal",
   });
+});
+
+test("a rate exactly 2 points lower is refinanced", () => {
+  assert.deepEqual(model.cohort(1989).refinances[0], { year: 1993, rate: 8.16 });
+});
+
+test("homes bought before July 1998 pay the reduced property value tax", () => {
+  const value = () => 2000000; // valuation 1.6M kr
+  const tax = (year, bought) => Math.round(model.homeValueTax(year, value, bought).tax);
+  assert.equal(tax(2010, 1999), 16000);
+  assert.equal(tax(2010, 1990), 16000 - 3200 - 1200);
+  assert.equal(tax(2022, 1990), 14720 - 2880 - 1200);
+  assert.equal(tax(1995, 1990), tax(1995, 1994));
+});
+
+test("part of the mortgage interest comes back as a tax deduction", () => {
+  const saved = (year, interest) => Math.round(model.interestTaxSaved(year, interest));
+  assert.equal(saved(1980, 100000), 56200);
+  assert.equal(saved(2005, 150000), 49500);
+  assert.equal(saved(2020, 100000), 33000);
+  assert.equal(saved(2020, 150000), 33000 + 12500);
+  const without = model.cohort(1980, { interestDeduction: false });
+  const c = model.cohort(1980);
+  assert(Math.abs(without.mortgageCost - c.interestTaxSaved - c.mortgageCost) < 0.01);
+  assert.equal(c.gainAfterTax, without.gainAfterTax);
 });
