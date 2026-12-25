@@ -952,9 +952,9 @@ Dash.TOPICS = [
   {
     id: "singularity-money",
     family: "singularity",
-    tab: "Chips & money",
-    label: "Singularity index: chips and money",
-    description: "Chip sales, the tech giants' spending and US research",
+    tab: "Chips, power & money",
+    label: "Singularity index: chips, power and money",
+    description: "Chip sales, the tech giants' spending, data centers' electricity use and US research",
     icon: "chip",
     group: "Singularity index",
     view: "singularity",

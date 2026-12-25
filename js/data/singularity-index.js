@@ -333,4 +333,24 @@ Object.assign(Dash.SINGULARITY_DATA, {
     ["2026-11-08",153],["2026-11-15",163],["2026-11-22",184],["2026-11-29",190],["2026-12-06",224],
     ["2026-12-13",259],
   ],
+
+  // Data centers' share of all electricity used in each US state in 2023:
+  // [% of the state's electricity, megawatt-hours]. EPRI, "Powering
+  // Intelligence" (May 2024), Table A1. The 44 states add up to EPRI's US total
+  // (152.1 million MWh, about 4%). Alaska, Arkansas, Delaware, Mississippi,
+  // Vermont and West Virginia are not in the table. The map Erik sent
+  // (Apollo) shows these numbers rounded.
+  power: {
+    "Alabama":[1.71,1489200],"Arizona":[7.43,6253268],"California":[3.70,9331619],"Colorado":[2.66,1509640],
+    "Connecticut":[0.95,262800],"Florida":[0.56,1384080],"Georgia":[4.26,6175391],"Hawaii":[0.10,8760],
+    "Idaho":[0.57,148920],"Illinois":[5.48,7450176],"Indiana":[0.19,192720],"Iowa":[11.43,6193320],
+    "Kansas":[0.02,8760],"Kentucky":[2.15,1620600],"Louisiana":[0.08,78840],"Maine":[0.22,26280],
+    "Maryland":[0.16,96360],"Massachusetts":[2.08,1062369],"Michigan":[0.52,525600],"Minnesota":[1.24,824316],
+    "Missouri":[1.21,972360],"Montana":[3.71,578160],"Nebraska":[11.70,3959520],"Nevada":[8.69,3416707],
+    "New Hampshire":[0.16,17520],"New Jersey":[5.42,4038360],"New Mexico":[1.48,402960],"New York":[2.84,4067385],
+    "North Carolina":[1.92,2672676],"North Dakota":[15.42,3915720],"Ohio":[1.58,2363886],"Oklahoma":[1.76,1226400],
+    "Oregon":[11.39,6413663],"Pennsylvania":[3.16,4590240],"Rhode Island":[0.23,17520],"South Carolina":[2.45,2023560],
+    "South Dakota":[0.52,70080],"Tennessee":[1.30,1327140],"Texas":[4.59,21813159],"Utah":[7.68,2562037],
+    "Virginia":[25.59,33851122],"Washington":[5.69,5171612],"Wisconsin":[0.21,148920],"Wyoming":[11.26,1857120],
+  },
 });

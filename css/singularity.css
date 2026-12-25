@@ -221,3 +221,66 @@
     height: min(clamp(340px, 100dvh - 560px, 560px), calc(var(--sg-h, 340px) * 1.6));
   }
 }
+
+/* ---------- The US map (data centers' share of electricity) ---------- */
+
+.sg-map {
+  position: relative;
+}
+
+.sg-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sg-state {
+  stroke: var(--surface);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+.sg-state.is-on {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.sg-state-num {
+  fill: var(--text);
+  font-family: var(--font-body, inherit);
+  font-size: 19px;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.sg-state-num[data-bin="1"] {
+  font-size: 16px;
+}
+
+.sg-state-num[data-bin="4"],
+.sg-state-num[data-bin="5"],
+[data-mode="dark"] .sg-state-num[data-bin="3"] {
+  fill: var(--surface);
+}
+
+.sg-map-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  padding: 9px 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sg-map-tip[hidden] {
+  display: none;
+}
+
+.sg-map-tip span {
+  color: var(--text-secondary);
+}
