@@ -109,7 +109,7 @@
   // Each metric's home topic: the first normal topic that lists it (pre-made views reuse metrics).
   Dash.TOPICS.forEach((t) => !t.preset && !t.view && t.metrics.forEach((id) => (topicOfMetric[id] = topicOfMetric[id] || t.id)));
 
-  // The first page you see: the first topic (the Economy start page). The
+  // The first page you see: the first topic (Work time). The
   // statistic starts on the first one any topic has (GDP), for when you go there.
   const firstMetricTopic = topicById.gdp || Dash.TOPICS.find((t) => t.metrics.length);
   const state = {
@@ -403,9 +403,9 @@
   // ---------- Sidebar ----------
 
   // The sidebar's categories (Economy, Population, Niche): the group: of
-  // each topic in js/config.js. A category's start page is its topic with
-  // view: "overview"; it is the first item ("Overview") in the category's list,
-  // and the rest are its pages. A standalone: true topic (the Singularity
+  // each topic in js/config.js. A category's start page (only Niche has one) is
+  // its topic with view: "overview"; it is the first item ("Overview") in the
+  // category's list, and the rest are its pages. A standalone: true topic (the Singularity
   // index) is one link of its own, with no category to fold.
   // Clicking a category's name only shows or hides its list (one click, one
   // job: see NN/g "Don't use split buttons for navigation"). Every category is
@@ -484,7 +484,7 @@
       heading.setAttribute("aria-controls", listId);
       heading.innerHTML =
         '<span class="topic-icon">' +
-        (g.head ? Dash.icon(g.head.icon) : "") +
+        Dash.icon(g.head ? g.head.icon : (Dash.CATEGORY_ICONS || {})[g.name]) +
         '</span><span class="cat-name"></span><span class="cat-chevron">' +
         Dash.icon("chevron") +
         "</span>";

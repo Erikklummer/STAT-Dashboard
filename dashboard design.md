@@ -257,9 +257,9 @@ category you're in)**, its name (15px, 500) and a **chevron** on the right (16px
 points right when closed, turns down when open, 200ms). Clicking the row only
 folds the category's list open or shut (one click, one job: NN/g, "Don't use
 split buttons for navigation"). Every category starts open; a closed one is
-remembered in the browser and opens again when you go to one of its pages. The
-list starts with **Overview** (the category's start page, in `--muted` until
-it's open), then the pages. The list folds out (240ms) on a 1px `--rule`
+remembered in the browser and opens again when you go to one of its pages. Only
+Niche's list starts with **Overview** (its start page, in `--muted` until it's
+open); Economy and Population list their pages straight away. The list folds out (240ms) on a 1px `--rule`
 line that starts under the middle of the glyph; a page is just its name (14px).
 The open page is **bold with a 2px green bar** (on the line for a page, left of
 the glyph for a start page). Going to another category opens it and folds the

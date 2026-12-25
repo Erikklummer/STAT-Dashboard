@@ -1,5 +1,6 @@
 /*
- * overview.js — a category's start page (Economy, Population, Niche).
+ * overview.js — a category's start page (Niche; Economy and Population had
+ * one until Dec 2026).
  *
  * Clicking a category in the sidebar opens this page: one card per page in
  * the category, each with a small chart of that page's numbers, a line on
