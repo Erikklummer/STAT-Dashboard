@@ -880,7 +880,7 @@ Dash.TOPICS = [
     label: "Singularity index",
     aka: "AI progress Technology",
     standalone: true,
-    description: "Curves that bent as AI sped up: the web, code, math, science, security, money and jobs",
+    description: "Track changes in AI use, technology and society across 11 metrics.",
     sidebarDescription: "AI speeding things up: the web, code, math, security, money, jobs",
     icon: "chip",
     group: "Singularity index",
