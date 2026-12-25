@@ -166,6 +166,8 @@ never gets its own colours.
 | `--dk-dot` | dots and lines when there is one kind | `#1F5740` | `#74D3A2` |
 | `--dk-land` / `--dk-border` / `--dk-coast` | land / municipality borders / coast | `#EBEBE7` / `#D3D3CE` / `#A9ABA5` | `#262A27` / `#373D38` / `#565E57` |
 
+The US state map in the Singularity index uses the same five steps.
+
 In dark mode the steps flip, so the most is always the strongest against the
 page. Named groups (supermarket chains, power line voltages) use the series
 colours from 3.3 in their order, at most five on a dots map.

@@ -1052,6 +1052,82 @@ window.Dash = window.Dash || {};
       },
     },
 
+    power: {
+      title: "Data centers use a quarter of Virginia's electricity",
+      sub: "Data centers' estimated share of all electricity used in each US state in 2023. For the whole US it is about 4%. Point at a state to see its numbers.",
+      accuracy: "exact",
+      sources: [
+        { text: "EPRI, “Powering Intelligence” (May 2024), Table A1", url: "https://www.epri.com/research/products/000000003002028905" },
+        { text: "map idea: Apollo", url: "https://www.apolloacademy.com/data-centers-share-of-total-power-consumption/" },
+      ],
+      period: "2023",
+      note: "EPRI's own estimates. The six grey states are not in its table. EPRI's <a href=\"https://esca.epri.com/products/3002034696/\" target=\"_blank\" rel=\"noopener\">2026 update</a> expects data centers to use 9 to 17% of US electricity by 2030, and 39 to 57% in Virginia.",
+      legend: true,
+      body: '<div class="sg-map" id="sg-power-map"></div>',
+      make(ctx, c) {
+        const d = D().power;
+        const geo = Dash.US_STATES;
+        // Fixed steps; the colours are the map colours --dk-1 … --dk-5 (css/themes.css).
+        const steps = [
+          { below: 1, label: "Under 1%" },
+          { below: 3, label: "1–3%" },
+          { below: 6, label: "3–6%" },
+          { below: 12, label: "6–12%" },
+          { below: Infinity, label: "Over 12%" },
+        ];
+        const bin = (name) => (d[name] ? steps.findIndex((s) => d[name][0] < s.below) + 1 : 0);
+        const fill = (b) => (b ? "var(--dk-" + b + ")" : "var(--map-nodata)");
+        $(c.id + "-legend").innerHTML = legendHtml(
+          steps.map((s, i) => ({ label: s.label, color: fill(i + 1), box: true })).concat({ label: "No data", color: fill(0), box: true })
+        );
+        // Too small for a number on the map; pointing at them shows it.
+        const NO_LABEL = ["Connecticut", "Delaware", "Hawaii", "Maryland", "Massachusetts", "New Hampshire", "New Jersey", "Rhode Island"];
+        // Moved from the middle of the outline, where the number wouldn't fit.
+        const MOVE = { California: [-8, 0], Florida: [22, 4], Idaho: [2, 24], Kentucky: [10, 3], Louisiana: [-5, -4], Michigan: [10, 24], Virginia: [8, 6] };
+        const names = Object.keys(geo.states);
+        const box = $("power-map");
+        box.innerHTML =
+          '<svg viewBox="0 0 ' + geo.width + " " + geo.height + '" role="img" aria-label="Map of the US: data centers\' share of each state\'s electricity in 2023. Highest: Virginia 25.6%, North Dakota 15.4%, Nebraska 11.7%, Iowa 11.4%, Oregon 11.4%.">' +
+          names.map((n) => '<path class="sg-state" data-state="' + n + '" d="' + geo.states[n][0] + '" style="fill:' + fill(bin(n)) + '"/>').join("") +
+          names
+            .filter((n) => d[n] && !NO_LABEL.includes(n))
+            .map((n) => {
+              const [x, y] = geo.states[n][1];
+              const [mx, my] = MOVE[n] || [0, 0];
+              const v = d[n][0];
+              return '<text class="sg-state-num" data-bin="' + bin(n) + '" x="' + (x + mx) + '" y="' + (y + my + 7) + '">' + (v < 1 ? "&lt;1%" : num(v) + "%") + "</text>";
+            })
+            .join("") +
+          '</svg><div class="sg-map-tip" hidden></div>';
+        const tip = box.querySelector(".sg-map-tip");
+        const svg = box.querySelector("svg");
+        const hide = () => {
+          tip.hidden = true;
+          svg.querySelectorAll(".is-on").forEach((s) => s.classList.remove("is-on"));
+        };
+        const show = (e) => {
+          const state = e.target.closest(".sg-state");
+          hide();
+          if (!state) return;
+          const n = state.dataset.state;
+          state.classList.add("is-on");
+          tip.innerHTML =
+            "<b>" + esc(n) + "</b><span>" +
+            (d[n] ? pct(d[n][0], d[n][0] < 0.1 ? 2 : 1) + " of its electricity</span><span>" + num(d[n][1] / 1e6, d[n][1] < 1e5 ? 2 : 1) + " TWh in 2023</span>" : "Not in EPRI's table</span>");
+          tip.hidden = false;
+          const r = box.getBoundingClientRect();
+          const x = e.clientX - r.left;
+          const y = e.clientY - r.top;
+          tip.style.left = (x + 14 + tip.offsetWidth > r.width ? Math.max(0, x - 14 - tip.offsetWidth) : x + 14) + "px";
+          tip.style.top = Math.max(0, y - tip.offsetHeight - 10) + "px";
+        };
+        svg.addEventListener("pointermove", show);
+        svg.addEventListener("pointerdown", show);
+        svg.addEventListener("pointerleave", hide);
+        return null;
+      },
+    },
+
     rd: {
       title: "US companies' research spending keeps climbing",
       sub: "US private investment in research and development, at a yearly rate.",
@@ -1327,7 +1403,7 @@ window.Dash = window.Dash || {};
     "singularity-games": ["github", "steam", "steamAi", "ios"],
     "singularity-math": ["math", "proteins", "openMath", "leftDaily"],
     "singularity-agents": ["cyber", "cve", "checkpoint", "tokens", "spending"],
-    "singularity-money": ["chips", "capex", "rd"],
+    "singularity-money": ["chips", "capex", "power", "rd"],
     "singularity-jobs": ["jobs", "prose"],
   };
 
@@ -1336,7 +1412,7 @@ window.Dash = window.Dash || {};
     "singularity-games": "Writing code, and making a game or an app, takes much less work with AI. The numbers show it.",
     "singularity-math": "AI systems started solving open math problems in 2025. Proofs checked by computer make the new results easy to verify. In biology, AI had already predicted the shape of almost every known protein in 2022.",
     "singularity-agents": "AI that can write code can also break into computers, and AI agents now use more AI than people do.",
-    "singularity-money": "The money going into chips, data centres and research.",
+    "singularity-money": "The money going into chips, data centers and research, and the electricity the data centers use.",
     "singularity-jobs": "Early signs outside the tech world: jobs and courts.",
   };
 
@@ -1364,6 +1440,11 @@ window.Dash = window.Dash || {};
         tab: "singularity-money", label: "US private R&D a year", value: "$" + num(end(d.rd)) + "bn",
         meta: "at " + quarterName(last(d.rd)[0]) + "'s rate, from $" + num(yearBack(d.rd, 4)) + "bn a year earlier",
         rows: d.rd.filter((r) => r[0] >= 2016), color: "teal", accuracy: "exact", source: "BEA via FRED",
+      },
+      {
+        tab: "singularity-money", label: "Data centers' share of electricity", value: pct(d.power.Virginia[0], 1),
+        meta: "in Virginia in 2023, the most of any US state. In the whole US: about 4%",
+        bars: [4, d.power.Virginia[0]], color: "green", accuracy: "exact", source: "EPRI",
       },
       {
         tab: "singularity-agents", label: "Tokens a month on OpenRouter", value: num(end(d.tokens)) + " trillion",
