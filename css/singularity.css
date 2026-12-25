@@ -413,7 +413,7 @@
 }
 
 .sg-state {
-  stroke: var(--surface);
+  stroke: var(--map-line);
   stroke-width: 1.25;
   stroke-linejoin: round;
 }

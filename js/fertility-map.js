@@ -184,13 +184,16 @@ window.Dash = window.Dash || {};
     const s = shapes();
     const svg = document.createElementNS(SVG, "svg");
     svg.id = "map-svg";
-    svg.setAttribute("viewBox", "0 0 " + s.width + " " + s.height);
+    // A little sea around the land.
+    const view = [-10, -8, s.width + 20, s.height + 18];
+    svg.setAttribute("viewBox", view.join(" "));
     svg.setAttribute("class", "map-svg");
     svg.setAttribute("role", "img");
     svg.innerHTML =
       '<defs><pattern id="map-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
       '<rect width="5" height="5" style="fill: var(--map-nodata-bg)"/>' +
-      '<line x1="0" y1="0" x2="0" y2="5" style="stroke: var(--map-nodata); stroke-width: 1.6"/></pattern></defs>';
+      '<line x1="0" y1="0" x2="0" y2="5" style="stroke: var(--map-nodata); stroke-width: 1.6"/></pattern></defs>' +
+      Dash.mapSea(view, Object.values(s.shapes).join(""));
     const countries = document.createElementNS(SVG, "g");
     countries.setAttribute("class", "map-countries");
     Object.keys(s.shapes).forEach((code) => {

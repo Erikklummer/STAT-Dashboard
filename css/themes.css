@@ -25,23 +25,38 @@
   --c1:#2D6A4F; --c2:#B8741F; --c3:#3C5E95; --c4:#B04A4A; --c5:#6E4E96;
   --series-6:#3E8C8A; --series-7:#C25A2C; --series-8:#6B6B6B;
   --series-9:#8B6038; --series-10:#A3477F; --series-11:#6B7F1A; --series-12:#2C6E8C;
-  --map-none:#E0E0DE;
+  --map-none:#EBE5D9;
   /* Decline map (Erik's "Gradual Decline" palette, Dec 2026): light tan for a
      small fall, each step clearly darker, near-black plum for 30% or more
      (ColorBrewer rule: lightness alone shows the order). */
   --map-1:#B1A187; --map-2:#AB6F61; --map-3:#81454E; --map-4:#5A2438; --map-5:#2B0F1C;
-  --map-nodata:#CFCFCF; --map-nodata-bg:#EFEFED;
-  /* Street map under the Housing page (js/housing.js): coastal colours so the
-     coloured houses stand out. --basemap-outside (at --basemap-outside-alpha)
-     softens the detail outside the selected area. */
-  --basemap-land:#F6F5ED; --basemap-water:#C5DFE5; --basemap-park:#DAE7D7;
-  --basemap-coast:#81ADB5; --basemap-sea-name:#507E89;
-  --basemap-building:#E3E4DB; --basemap-road:#FFFFFF; --basemap-road-edge:#D3D3C7;
-  --basemap-label:#777D73; --basemap-place:#42564D; --basemap-outside:#405C58; --basemap-outside-alpha:0.21;
+  --map-nodata:#CFC9BD; --map-nodata-bg:#F4F1ED;
+  /* The drawn maps (fertility, immigration, Denmark, US states) stand in the
+     same sea as the street maps: water, a lighter rim along the coast, land
+     that isn't part of the map, the lines between areas and ink on the water. */
+  --map-sea:#74C6ED; --map-shore:#A6DDF5; --map-land:#F4F1ED; --map-line:#FFFFFF; --map-sea-ink:#15607D;
+  --map-abroad:#DDE3E1; --map-shade:rgb(35 82 110 / .38);
+  /* Street maps (js/tilt-map.js: Housing, Housing Times Income): the day
+     colours of Tiltshift Maps (Erik's pick, Dec 2026). --basemap-outside (at
+     --basemap-outside-alpha) softens the detail outside the selected area. */
+  --basemap-plain:#F4F1ED; --basemap-land:#F4F0E7; --basemap-ocean:#74C6ED; --basemap-water:#58BCDF;
+  --basemap-pond:#55AFAB; --basemap-park:#B7D991; --basemap-wood:#8EC784; --basemap-wood-near:#649366;
+  --basemap-farmland:#DFE9CB; --basemap-wetland:#A4D8CC; --basemap-sand:#F2DEBC; --basemap-ice:#FFFFFF;
+  --basemap-district:#E1DFDC; --basemap-runway:#C2C1BE; --basemap-wharf:#DDD7D4; --basemap-rail:#9998A1;
+  --basemap-border:#8B86A3; --basemap-ferry:#218BB9; --basemap-path:#F8F3E6; --basemap-road-lane:#B8BDC1;
+  --basemap-road-secondary:#A1ABB3; --basemap-road-primary:#999FA9; --basemap-road-express:#919BA6;
+  --basemap-road-near:#A0AAB3; --basemap-road-edge:#D7D6D3; --basemap-lane-edge:#E3E0DD;
+  --basemap-house:#D2D0CE; --basemap-house-white:#EEECE8; --basemap-house-dark:#94969D;
+  --basemap-house-brick:#C08A75; --basemap-house-clay:#DCAE93; --basemap-house-sand:#C9BCA5;
+  --basemap-house-cream:#E9DEC4; --basemap-house-yellow:#E8D198; --basemap-house-green:#ACC2A7;
+  --basemap-house-blue:#A2B8C8; --basemap-shadow:#838699; --basemap-label:#23344B;
+  --basemap-place:#4F5565; --basemap-halo:#FFFFFFF3; --basemap-street-ink:#FFFFFF;
+  --basemap-street-halo:#445268CB; --basemap-park-ink:#1B693E; --basemap-sea-name:#197699;
+  --basemap-outside:#17607F; --basemap-outside-alpha:0.32;
   /* Denmark maps (js/denmark-maps.js): the same five green steps, dot colour
      and land on every map, whatever it shows. */
   --dk-1:#D3E4D3; --dk-2:#9CC7A6; --dk-3:#5B9F79; --dk-4:#2D6A4F; --dk-5:#0F2E21;
-  --dk-dot:#1F5740; --dk-land:#EBEBE7; --dk-border:#D3D3CE; --dk-coast:#A9ABA5;
+  --dk-dot:#1F5740; --dk-land:#F4F0E7; --dk-border:#D6D0C2; --dk-coast:#8FA9A8;
   /* Energy labels A (best) to G, the EU label's own colours. */
   --energy-a:#2E9E4F; --energy-b:#69B84A; --energy-c:#B5D34A; --energy-d:#E9D94A;
   --energy-e:#F2AE3D; --energy-f:#EC7A35; --energy-g:#DC402E; --energy-ink:#1A1A1A;
@@ -59,18 +74,31 @@
   --c1:#52B788; --c2:#E0A14A; --c3:#7FA3E0; --c4:#EE7F7A; --c5:#B497E0;
   --series-6:#5FB8B5; --series-7:#E2794B; --series-8:#9AA09A;
   --series-9:#C99A6C; --series-10:#E07FC0; --series-11:#B2C552; --series-12:#72B6D6;
-  --map-none:#2E332E;
+  --map-none:#39445F;
   /* Same idea flipped for the dark page: dim tan for a small fall, each step
      brighter, light pink for 30% or more, so the biggest falls stand out. */
   --map-1:#5C4E3E; --map-2:#946050; --map-3:#BA7578; --map-4:#DA97A8; --map-5:#F5C2D6;
-  --map-nodata:#3A403A; --map-nodata-bg:#1B1D1B;
-  --basemap-land:#272F2D; --basemap-water:#12232E; --basemap-park:#283B32;
-  --basemap-coast:#376272; --basemap-sea-name:#77A4B8;
-  --basemap-building:#32403B; --basemap-road:#404F49; --basemap-road-edge:#37423D;
-  --basemap-label:#99A99F; --basemap-place:#C0CCC7; --basemap-outside:#050F14; --basemap-outside-alpha:0.48;
+  --map-nodata:#46506A; --map-nodata-bg:#20283C;
+  --map-sea:#102842; --map-shore:#1D4367; --map-land:#2B354E; --map-line:#0B1A2E; --map-sea-ink:#8FC3DF;
+  --map-abroad:#1A2740; --map-shade:rgb(3 8 18 / .55);
+  /* Tiltshift's night colours. */
+  --basemap-plain:#20283C; --basemap-land:#324A77; --basemap-ocean:#102842; --basemap-water:#0C347A;
+  --basemap-pond:#0F4262; --basemap-park:#206365; --basemap-wood:#1A595A; --basemap-wood-near:#12494D;
+  --basemap-farmland:#233E46; --basemap-wetland:#184654; --basemap-sand:#41405A; --basemap-ice:#557389;
+  --basemap-district:#2E426B; --basemap-runway:#667080; --basemap-wharf:#414861; --basemap-rail:#747D99;
+  --basemap-border:#9293AC; --basemap-ferry:#4C94CC; --basemap-path:#576486; --basemap-road-lane:#40547B;
+  --basemap-road-secondary:#85676A; --basemap-road-primary:#986E60; --basemap-road-express:#B67F60;
+  --basemap-road-near:#565A71; --basemap-road-edge:#504C63; --basemap-lane-edge:#344975;
+  --basemap-house:#21355E; --basemap-house-white:#2A4070; --basemap-house-dark:#19294D;
+  --basemap-house-brick:#403650; --basemap-house-clay:#473E57; --basemap-house-sand:#333B5A;
+  --basemap-house-cream:#394466; --basemap-house-yellow:#48495E; --basemap-house-green:#20485D;
+  --basemap-house-blue:#23477A; --basemap-shadow:#14254A; --basemap-label:#FFF5E6;
+  --basemap-place:#C1CBE1; --basemap-halo:#101B37EB; --basemap-street-ink:#EEF3FF;
+  --basemap-street-halo:#101C37EA; --basemap-park-ink:#ACF5CF; --basemap-sea-name:#64ABCF;
+  --basemap-outside:#050B18; --basemap-outside-alpha:0.5;
   /* Denmark maps, flipped for the dark page: the most is the brightest. */
   --dk-1:#22392E; --dk-2:#2F6049; --dk-3:#42906B; --dk-4:#6CC498; --dk-5:#CFF5DD;
-  --dk-dot:#74D3A2; --dk-land:#262A27; --dk-border:#373D38; --dk-coast:#565E57;
+  --dk-dot:#74D3A2; --dk-land:#26324C; --dk-border:#3A4866; --dk-coast:#4C6A8C;
   --energy-a:#3FAE5F; --energy-b:#78C25A; --energy-c:#BBD65A; --energy-d:#E3D35A;
   --energy-e:#EDAA4A; --energy-f:#E57F45; --energy-g:#D9513F; --energy-ink:#1A1A1A;
   --price-1:#F0D27A; --price-2:#E89A5A; --price-3:#D8685C; --price-4:#B9579A; --price-5:#9670E0;
