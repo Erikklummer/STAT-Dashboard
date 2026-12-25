@@ -274,6 +274,28 @@ YEARS.forEach((y) => {
   homeTax.taxValue.push(y <= 1999 ? Math.round((tax / surplus) * 1000) / 1000 : 1);
 });
 
+/* ---------- The tax deduction on mortgage interest ---------- */
+// Share of the interest a couple got back in tax: `low` up to limit kr a year,
+// `high` above it (limit 0 = one rate). 1982-1999 the same rate as the tax on
+// imputed rent; the other years from interest-deduction.txt, straight lines between.
+const interestTax = { low: [], high: [], limit: [] };
+const deduction = new Map(txt("interest-deduction.txt").map((r) => [r[0], r]));
+function deductionAt(y, col) {
+  if (y >= 1982 && y <= 1999) return homeTax.taxValue[YEARS.indexOf(y)];
+  const known = [...deduction.keys()].filter((t) => t < 1982 || t > 1999).concat(1982, 1999).sort((p, q) => p - q);
+  const value = (t) => (t === 1982 || t === 1999 ? deductionAt(t, col) : deduction.get(t)[col] / 100);
+  const from = known.filter((t) => t <= y).pop();
+  const to = known.find((t) => t >= y);
+  if (from == null) return value(to);
+  if (to == null || to === from) return value(from);
+  return value(from) + ((value(to) - value(from)) * (y - from)) / (to - from);
+}
+YEARS.forEach((y) => {
+  interestTax.low.push(Math.round(must(deductionAt(y, 1), "interest deduction " + y) * 1000) / 1000);
+  interestTax.high.push(Math.round(must(deductionAt(y, 2), "interest deduction " + y) * 1000) / 1000);
+  interestTax.limit.push(y >= 2012 ? deduction.get(2012)[3] : 0);
+});
+
 const areas = {};
 AREAS.forEach((a) => {
   areas[a.key] = { ...(a.fd ? municipalityPrices(a.fd) : areaPrices(a.dst)), income: areaIncome(a.dst) };
@@ -328,6 +350,14 @@ Dash.HOUSING_APPRECIATION_DATA = {
     limit: ${arr(homeTax.limit)},
     deduct: ${arr(homeTax.deduct)},
     taxValue: ${arr(homeTax.taxValue)},
+  },
+  // The tax deduction on mortgage interest (rentefradrag): the share of the interest a
+  // couple got back in tax, low up to limit kr of interest a year and high above it
+  // (limit 0 = one rate). Sources: tools/data/housing-appreciation/interest-deduction.txt.
+  interestTax: {
+    low: ${arr(interestTax.low)},
+    high: ${arr(interestTax.high)},
+    limit: ${arr(interestTax.limit)},
   },
   areas: {
 `;

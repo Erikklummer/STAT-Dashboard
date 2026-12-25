@@ -63,7 +63,7 @@ window.Dash = window.Dash || {};
   const options = () => ({ area: state.area, buyAge: state.buyAge, refinance: state.refinance, basis: state.basis });
   const nominal = () => state.basis === "nominal";
   const units = () => nominal() ? "nominal kroner" : D().last + " kroner";
-  const mortgageLabel = () => nominal() ? "mortgage interest" : "real mortgage cost";
+  const mortgageLabel = () => nominal() ? "mortgage interest after tax" : "real mortgage cost";
 
   // Keep the selected family and price basis together when a chart is shared.
   function readParams(params) {
@@ -531,8 +531,8 @@ window.Dash = window.Dash || {};
       '<button type="button" class="ha-calc-btn" data-ha-calc>' +
       '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="1.5" width="10" height="13" rx="1"/><path d="M5.5 4.5h5M5.5 7.5h1M9.5 7.5h1M5.5 10h1M9.5 10h1M5.5 12.5h1M9.5 12.5h1"/></svg>' +
       "Show the full calculation, year by year</button>";
-    // The mortgage's real cost: interest, minus what inflation took off the debt.
-    const shrink = c.interest - c.mortgageCost;
+    // The mortgage's real cost: interest, minus the tax saved on it, minus what inflation took off the debt.
+    const shrink = c.interest - c.interestTaxSaved - c.mortgageCost;
     const paidOff = c.paidOff ? "paid off in " + c.paidOff : esc(kr(c.debtLeft)) + " still owed in " + c.lastYear;
     // Keep the original amounts available for comparison in real mode.
     const det = c.path.map((r) => r.detail);
@@ -543,8 +543,9 @@ window.Dash = window.Dash || {};
     const valueNominal = c.value / endFactor;
     const x = (f) => "×" + num(f, 2);
     const mortgageNote = "80% loan at " + num(c.rate, 1) + "%" + esc(refi) + ", " + paidOff + ". " +
-      (nominal() ? "Only interest counts as a cost. Principal payments reduce the debt." :
-        "Interest " + esc(kr(c.interest)) + ", minus " + esc(kr(shrink)) + " in debt relief from inflation.");
+      "Interest " + esc(kr(c.interest)) + ", minus " + esc(kr(c.interestTaxSaved)) + " saved in tax on it" +
+      (nominal() ? ". Principal payments reduce the debt, so they are not a cost." :
+        ", minus " + esc(kr(shrink)) + " in debt relief from inflation.");
     const income = `
       <h3 class="ha-budget-title">Their income, ${span}</h3>
       <p class="ha-budget-sub">${esc(who)}</p>
@@ -572,7 +573,7 @@ window.Dash = window.Dash || {};
         ${rowHtml("Land tax", land, "minus", "Grundskyld, all years")}
         ${rowHtml(c.buyYear < 2000 ? "Tax on its value" : "Property value tax", valueTax, "minus", c.buyYear < 2000 ? "Imputed rent tax to 1999, property value tax from 2000" : "Ejendomsværdiskat")}
         ${rowHtml("Gain after taxes", c.gainAfterTax, "total", rise && c.gain > 0 ? pct(c.propertyTax / c.gain) + " of the increase went in tax" : "")}
-        ${rowHtml(nominal() ? "Mortgage interest" : "Mortgage, real cost", c.mortgageCost, c.mortgageCost >= 0 ? "minus" : "plus", mortgageNote)}
+        ${rowHtml(nominal() ? "Mortgage interest, after tax" : "Mortgage, real cost", c.mortgageCost, c.mortgageCost >= 0 ? "minus" : "plus", mortgageNote)}
         ${rowHtml("Total return on the house", c.totalReturn, "total", "Gain − taxes on the home − " + mortgageLabel())}
       </dl>
       ${c.gain > 0 ? splitHtml(c.gainAfterTax, Math.min(c.propertyTax, c.gain), "is-house", "Kept " + pct(Math.max(0, c.gainAfterTax) / c.gain), "Tax " + pct(c.propertyTax / c.gain)) : ""}
@@ -618,6 +619,7 @@ window.Dash = window.Dash || {};
       valueTax: sum((r) => r.valueTax * r.factor),
       paid: sum((r) => r.payment * r.factor),
       interest: sum((r) => r.interest * r.factor),
+      saved: sum((r) => r.taxSaved * r.factor),
       paidOff: sum((r) => (r.payment - r.interest) * r.factor),
       debtLeft: debtEndNom * endFactor,
       loan: loan * f0,
@@ -625,11 +627,11 @@ window.Dash = window.Dash || {};
     };
     t.gain = t.value - t.price;
     t.taxes = t.land + t.valueTax;
-    t.mortgage = t.paid + t.debtLeft - t.loan;
+    t.mortgage = t.paid - t.saved + t.debtLeft - t.loan;
     t.total = t.gain - t.taxes - t.mortgage;
     // The same family counted as money out of their pocket and money back
     // when they sell (Erik, Dec 2026: "what did they actually pay?").
-    t.out = t.down + t.interest + t.paidOff + t.taxes;
+    t.out = t.down + t.interest + t.paidOff + t.taxes - t.saved;
     t.back = t.value - t.debtLeft;
     t.shrink = t.loan - t.paidOff - t.debtLeft; // what inflation took off the debt
     const ok = (a, b) => (Math.abs(a - b) < 1 ? '<span class="ha-ok" title="Matches the page">✓</span>' : '<span class="ha-bad">≠ ' + k0(b) + "</span>");
@@ -647,15 +649,15 @@ window.Dash = window.Dash || {};
         "<tr" + (r.refinanced ? ' class="is-refi"' : "") + "><td>" + r.year + "</td><td>" + r.age + "</td><td>" + k0(r.income) + "</td><td>" + k0(r.incomeTax) +
         " <i>" + num(r.taxRate * 100, 1) + "%</i></td>" +
         '<td class="is-start">' + num(r.rate, 2) + "%" + (r.refinanced ? " ↻" : "") + "</td><td>" + k0(r.debtStart) + "</td><td>" + k0(r.interest) +
-        "</td><td>" + k0(r.payment - r.interest) + "</td><td>" + k0(r.payment) + "</td><td>" + k0(r.debtEnd) + "</td>" +
+        "</td><td>" + k0(r.taxSaved) + (r.interest ? " <i>" + num((r.taxSaved / r.interest) * 100, 0) + "%</i>" : "") + "</td><td>" + k0(r.payment - r.interest) + "</td><td>" + k0(r.payment) + "</td><td>" + k0(r.debtEnd) + "</td>" +
         '<td class="is-start">' + k0(r.value) + "</td><td>" + k0(r.land) + " <i>" + num(r.landRate, 2) + "‰</i></td><td>" +
         k0(r.valueTax) + " <i>on " + num(r.valuation / 1e6, 2) + "M</i></td>" +
-        '<td class="is-start is-paid">' + k0(r.payment + r.land + r.valueTax) + "</td>" + factorColumn("<td>" + num(r.factor, 3) + "</td>") + "</tr>")
+        '<td class="is-start is-paid">' + k0(r.payment - r.taxSaved + r.land + r.valueTax) + "</td>" + factorColumn("<td>" + num(r.factor, 3) + "</td>") + "</tr>")
       .join("");
     const sumRow =
       '<tr><th scope="row" colspan="2">Sum, ' + units() + '</th><td>' + k0(t.income) + "</td><td>" + k0(t.incomeTax) + '</td><td class="is-start"></td><td></td><td>' +
-      k0(t.interest) + "</td><td>" + k0(t.paidOff) + "</td><td>" + k0(t.paid) + '</td><td></td><td class="is-start"></td><td>' + k0(t.land) + "</td><td>" + k0(t.valueTax) +
-      '</td><td class="is-start is-paid">' + k0(t.paid + t.taxes) + "</td>" + factorColumn("<td></td>") + "</tr>";
+      k0(t.interest) + "</td><td>" + k0(t.saved) + "</td><td>" + k0(t.paidOff) + "</td><td>" + k0(t.paid) + '</td><td></td><td class="is-start"></td><td>' + k0(t.land) + "</td><td>" + k0(t.valueTax) +
+      '</td><td class="is-start is-paid">' + k0(t.paid - t.saved + t.taxes) + "</td>" + factorColumn("<td></td>") + "</tr>";
     const shrinkText = t.shrink >= 0
       ? "inflation took " + k0(t.shrink) + " kr off the debt"
       : "the debt grew " + k0(-t.shrink) + " kr in purchasing power because prices fell";
@@ -671,7 +673,7 @@ window.Dash = window.Dash || {};
             (${num(idxBuy)} in ${c.buyYear} → ${num(idxEnd)} in ${c.lastYear}) = ${k0(valueEndNom)} kr in ${c.lastYear}.</li>
           <li><b>Loan:</b> 80% = ${k0(loan)} kr at ${num(r0 * 100, 2)}%, 30 years, one payment a year:
             loan × r ÷ (1 − (1 + r)<sup>−30</sup>) = ${k0(pay0)} kr a year. ${c.refinances.length ? "New loans (↻) at " + c.refinances.map((x) => num(x.rate, 2) + "% in " + x.year).join(", ") + ": same debt and years left, lower payment." : "No refinancing."}
-            Each year: interest = debt × rate; the rest of the payment pays off debt; debt at end = debt at start − paid off. ${c.paidOff ? "Paid off in " + c.paidOff + "." : "Debt left in " + c.lastYear + ": " + k0(debtEndNom) + " kr."}</li>
+            Each year: interest = debt × rate; the rest of the payment pays off debt; debt at end = debt at start − paid off. Tax saved = interest × the tax value of the interest deduction that year. ${c.paidOff ? "Paid off in " + c.paidOff + "." : "Debt left in " + c.lastYear + ": " + k0(debtEndNom) + " kr."}</li>
           <li><b>Their own money:</b> the other 20% = ${k0(P - loan)} kr, paid when they bought.</li>
           <li><b>Years:</b> ${c.buyYear} to ${c.lastYear - 1} (${rows.length} years), age ${c.buyAge} to ${c.buyAge + rows.length - 1}; pension age ${c.retireAge} in ${c.endYear}${c.complete ? "" : ", counted to " + c.lastYear}.</li>
           <li><b>${nominal() ? "Nominal kroner" : "Real kroner"}.</b> ${nominal()
@@ -682,8 +684,8 @@ window.Dash = window.Dash || {};
         <div class="ha-calc-scroll">
           <table class="ha-calc-table">
             <thead>
-              <tr class="ha-calc-groups"><th colspan="2"></th><th colspan="2">Income</th><th colspan="6" class="is-start">Mortgage</th><th colspan="3" class="is-start">House</th><th class="is-start is-paid">Paid</th>${factorColumn("<th></th>")}</tr>
-              <tr><th>Year</th><th>Age</th><th>Income</th><th>Income tax</th><th class="is-start">Rate</th><th>Debt at start</th><th>Interest</th><th>Paid off debt</th><th>Payment</th><th>Debt at end</th><th class="is-start">Value</th><th>Land tax</th><th title="Imputed rent tax (lejeværdi) to 1999, property value tax (ejendomsværdiskat) from 2000, and the valuation it is paid on">Tax on its value</th><th class="is-start is-paid">Payment + taxes</th>${factorColumn("<th>× to " + d.last + "</th>")}</tr>
+              <tr class="ha-calc-groups"><th colspan="2"></th><th colspan="2">Income</th><th colspan="7" class="is-start">Mortgage</th><th colspan="3" class="is-start">House</th><th class="is-start is-paid">Paid</th>${factorColumn("<th></th>")}</tr>
+              <tr><th>Year</th><th>Age</th><th>Income</th><th>Income tax</th><th class="is-start">Rate</th><th>Debt at start</th><th>Interest</th><th title="The tax deduction on mortgage interest (rentefradrag), and the share of the interest it gave back">Tax saved</th><th>Paid off debt</th><th>Payment</th><th>Debt at end</th><th class="is-start">Value</th><th>Land tax</th><th title="Imputed rent tax (lejeværdi) to 1999, property value tax (ejendomsværdiskat) from 2000, and the valuation it is paid on">Tax on its value</th><th class="is-start is-paid" title="Payment − tax saved on the interest + land tax + tax on its value">Paid that year</th>${factorColumn("<th>× to " + d.last + "</th>")}</tr>
             </thead>
             <tbody>${yearRows}</tbody>
             <tfoot>${sumRow}</tfoot>
@@ -698,10 +700,11 @@ window.Dash = window.Dash || {};
           ${group("2 · What they paid for the home", "Everything that left their pocket, " + c.buyYear + "–" + (c.lastYear - 1) + ".",
             line("Their own money", "20% of the price, " + k0(P - loan) + multiplier(f0), t.down, null) +
             line("Interest", "Σ interest" + adjustment, t.interest, c.interest) +
+            line("Tax saved on the interest", "Σ tax saved" + adjustment, -t.saved, -c.interestTaxSaved, "minus") +
             line("Paid off the debt", "Σ (payment − interest)" + adjustment + ". Recovered at sale, see 3", t.paidOff, null) +
             line("Land tax", "Σ land tax" + adjustment, t.land, null) +
             line("Tax on its value", "Σ tax on its value" + adjustment, t.valueTax, null) +
-            line("Paid in total", "the five above", t.out, null, "total") +
+            line("Paid in total", "their own money + interest − tax saved + paid off + the two taxes", t.out, null, "total") +
             line("Mortgage payments in it", "interest + paid off the debt", t.paid, c.paid, "aside"))}
           ${group("3 · What they get back if they sell in " + c.lastYear, "Selling a home you live in is tax-free. The bank gets what is still owed.",
             line("The house is worth", k0(valueEndNom) + multiplier(endFactor), t.value, c.value) +
@@ -729,9 +732,9 @@ window.Dash = window.Dash || {};
         <p class="ha-calc-note">Paying off the debt is money out every year (${k0(t.paidOff)} kr in all), but it is not lost: every krone paid off
           is a krone less owed when they sell, so it comes back in "Cash from the sale". That is why it is in both places and cancels out.
           ${nominal()
-            ? `The original loan of ${k0(t.loan)} kr equals principal repaid plus remaining debt. The mortgage therefore cost ${k0(t.interest)} kr in interest.`
+            ? `The original loan of ${k0(t.loan)} kr equals principal repaid plus remaining debt. The mortgage therefore cost ${k0(t.interest)} kr in interest, or ${k0(t.mortgage)} after ${k0(t.saved)} saved in tax.`
             : `In ${d.last} kroner they borrowed ${k0(t.loan)}, repaid ${k0(t.paidOff)} in principal and still owe ${k0(t.debtLeft)}. In real terms, ${shrinkText}.
-              The real mortgage cost (${k0(t.mortgage)}) is interest (${k0(t.interest)}) ${t.shrink >= 0 ? "minus" : "plus"} ${k0(Math.abs(t.shrink))}.`}
+              The real mortgage cost (${k0(t.mortgage)}) is interest (${k0(t.interest)}) minus the tax saved on it (${k0(t.saved)}) ${t.shrink >= 0 ? "minus" : "plus"} ${k0(Math.abs(t.shrink))}.`}
           The income tax rate, land tax per 1,000 kr and the tax rules are explained under "How it is calculated" and "How taxes on the home have worked".</p>
       </div>`;
   }
@@ -752,6 +755,9 @@ window.Dash = window.Dash || {};
     lv: { text: "Skatteministeriet, imputed rent rules 1970–1999", url: "https://svmn.dk/tal-og-metode/statistik/arkiv/lejevaerdiregler-en-historisk-oversigt" },
     evs: { text: "Skatteministeriet, property value tax rules from 2000", url: "https://svmn.dk/tal-og-metode/satser/skattehistorik/ejendomsvaerdiskatteregler-en-historisk-oversigt" },
     lvrev: { text: "Skatteministeriet, imputed rent tax revenue 1982–2011", url: "https://svmn.dk/tal-og-metode/statistik/arkiv/lejevaerdiskat-og-ejendomsvaerdiskat-1982-2011" },
+    deduct: { text: "Boligøkonomisk Videncenter with Statistics Denmark, value of the interest deduction 1980–2012", url: "https://bvc.dk/almen-formidling/saadan-blev-rentefradraget-udhulet" },
+    deduct2: { text: "Lex.dk, the interest deduction (1986, 1987 and 2024)", url: "https://lex.dk/rentefradragsret" },
+    deduct3: { text: "Skatteministeriet, interest above 50,000 kr per person", url: "https://www.ft.dk/samling/20201/almdel/sau/spm/436/svar/1796265/2420629.pdf" },
     rabat: { text: "Skatteministeriet, tax rebate under the 2024 rules", url: "https://www.skm.dk/media/Skatteministeriet/Presse/Faktaark/BF17-lovforslag_januar_2023/skatterabat-forhindrer-stigninger-ved-overgang-til-nye-ejendomsskattereg-ler.pdf" },
   };
   function sourceHtml(keys, period) {
@@ -800,7 +806,7 @@ window.Dash = window.Dash || {};
         ${Dash.housingSurface.html({
           view,
           areaControl: segmentedHtml("area3d", "Area", AREAS, state.area),
-          source: sourceHtml(["ej", "fd", "bis", "inc", "tax", "na", "land", "lv", "evs", "nb", "rate", "cpi"], "bought 1970–" + (D().last - MIN_YEARS) + ", followed to pension age or " + D().last),
+          source: sourceHtml(["ej", "fd", "bis", "inc", "tax", "na", "land", "lv", "evs", "nb", "rate", "deduct", "cpi"], "bought 1970–" + (D().last - MIN_YEARS) + ", followed to pension age or " + D().last),
         })}
         <div class="ha-experimental" role="note">
           <span class="sg-badge is-read">Experimental</span>
@@ -832,7 +838,7 @@ window.Dash = window.Dash || {};
             boxKey("After mortgage costs", p.net) +
             boxKey("Pale: bought after the year you picked", Dash.withAlpha(p.textSecondary, 0.35)) +
             "</p>",
-          ["ej", "fd", "bis", "inc", "na", "nb", "rate", "cpi"],
+          ["ej", "fd", "bis", "inc", "na", "nb", "rate", "deduct", "cpi"],
           "bought 1970–" + (D().last - MIN_YEARS) + ", followed to " + D().last,
           460
         )}
@@ -861,7 +867,7 @@ window.Dash = window.Dash || {};
           "How the share grew, year by year",
           pathSub(),
           '<div class="wt-controls">' + segmentedHtml("show", "Show", [{ value: "share", label: "House gain" }, { value: "net", label: "After the mortgage" }, { value: "tax", label: "After taxes" }], state.show) + "</div>",
-          ["ej", "fd", "bis", "inc", "nb", "rate", "cpi"],
+          ["ej", "fd", "bis", "inc", "nb", "rate", "deduct", "cpi"],
           "1970–2025",
           420
         )}
@@ -961,8 +967,12 @@ window.Dash = window.Dash || {};
             median-to-mean ratios for each age group and sex.</li>
           <li><b>The mortgage.</b> 80% of the price is borrowed as a 30-year fixed-rate loan at that year's mortgage
             bond rate; 20% is their own money. With "Refinance" they take a new loan when rates fall 2 points below
-            theirs, as Danish loans allow. Mortgage cost equals payments plus outstanding debt minus the original loan.
-            In nominal kroner this equals interest paid. In real kroner it also reflects changes in the purchasing power of the debt.</li>
+            theirs, as Danish loans allow. Mortgage cost equals payments plus outstanding debt minus the original loan,
+            minus the tax saved on the interest. In nominal kroner this equals interest paid minus that tax. In real kroner it also reflects changes in the purchasing power of the debt.</li>
+          <li><b>The tax deduction on interest</b> (rentefradrag). Danes pay less tax when they pay interest, so part of the
+            interest comes back. The model uses the share a typical borrower got back: about 50% in 1970 (our estimate), 56% in
+            1980 (the median homeowner), 61% in 1982 falling to 41% in 1999 (the rate the ministry reports for this kind
+            of income) and 33% from 2001. Since 2012 a couple's interest above 100,000 kr a year gives less, 25% from 2019.</li>
           <li><b>Real.</b> Convert each amount to ${D().last} kroner before adding or subtracting. Multiply by the consumer
             price index in ${D().last} divided by the index in the year of the transaction (DST PRIS8).</li>
           <li><b>Nominal.</b> Use the kroner of each year. The gain includes increases due to inflation and the income
@@ -994,9 +1004,8 @@ window.Dash = window.Dash || {};
         <ul>
           <li>The rent they did not pay by owning, and the upkeep and insurance they did pay. Property taxes are
             counted only in "after taxes".</li>
-          <li>The tax deduction on mortgage interest (rentefradrag). It was worth far more in the 1970s and 80s than
-            today, so it would make the mortgage cheaper, most of all for the early years. The income tax uses the median
-            person's tax rate, owner or not.</li>
+          <li>The income tax uses the median person's tax rate, owner or not. That rate already includes the deductions of a
+            typical person, so income after tax may be a little too high next to the interest deduction counted in the mortgage.</li>
           <li>Property tax details: the yearly limits on how fast the tax could rise, the discount for pensioners,
             and the exact land value of one house. A tax on the gain when selling is
             not counted: Danish homes are sold tax-free (parcelhusreglen).</li>

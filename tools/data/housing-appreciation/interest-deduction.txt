@@ -1,0 +1,23 @@
+# What the tax deduction on mortgage interest (rentefradrag) was worth, % of the interest paid.
+#   1970      estimate: the middle state tax bracket (30% x 95%), 3-4% social contributions and
+#             a municipal tax just under 20% (Skatteministeriet, "Skatteberegningsreglerne gennem
+#             100 år"; the average municipal tax rate is our own estimate). 1971-1979 a straight line.
+#   1980      56.2%, the median homeowner (Boligøkonomisk Videncenter with Statistics Denmark,
+#             bvc.dk "Sådan blev rentefradraget udhulet"). 1981 in between.
+#   1982-1999 not listed here: the ministry's tax on imputed rent / that rent
+#             (svmn-home-tax-rules.txt), as both were taxed as the same kind of income. It fits
+#             the medians for interest: 61.8% in 1986 and 52.2% in 1987 (lex.dk, "rentefradragsret").
+#   2001-     about 33%, the municipal tax and health contribution in an average municipality
+#             (Skatteministeriet, "Skatteberegningsreglerne for personer"). 2000 in between.
+#   2012-2019 interest above 50,000 kr per person (100,000 kr per couple) fell 1 point a year,
+#             from 33% to 25%, as the health contribution was phased out; below it stayed 33%
+#             (Skatteministeriet, answer SAU 436, 2020-21; 33.1% / 25.1% in 2024).
+# year low% high% limit_kr_couple   (years left out are on a straight line; limit 0 = none)
+1970 50   50   0
+1980 56.2 56.2 0
+1982 -    -    0
+1999 -    -    0
+2001 33   33   0
+2011 33   33   0
+2012 33   32   100000
+2019 33   25   100000

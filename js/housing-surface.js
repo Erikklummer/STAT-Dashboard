@@ -873,7 +873,7 @@ window.Dash = window.Dash || {};
       tip.innerHTML =
         "<b>Bought in " + c.buyYear + ", owned " + r.owned + " years</b><span>If they sold in " + r.year + ", at age " + r.age + "</span>" +
         "<dl><dt>Income, after tax</dt><dd>" + kr(r.incomeAfterTax) + "</dd><dt>House gain, after tax</dt><dd>" + kr(r.gainAfterTax) + "</dd>" +
-        (s.mortgage ? "<dt>" + (nominal() ? "Mortgage interest" : "Mortgage, real cost") + "</dt><dd>" + kr(-r.mortgageCost) + "</dd>" : "") +
+        (s.mortgage ? "<dt>" + (nominal() ? "Mortgage interest, after tax" : "Mortgage, real cost") + "</dt><dd>" + kr(-r.mortgageCost) + "</dd>" : "") +
         "<dt>Gain ÷ income</dt><dd class=\"" + (gain < 0 ? "is-down" : "is-up") + "\">" + pct(grid.share(r), 1) + "</dd></dl><span>Click to follow this family below</span>";
       tip.hidden = false;
       const w = tip.offsetWidth;
