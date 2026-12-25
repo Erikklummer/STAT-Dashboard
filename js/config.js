@@ -296,8 +296,9 @@ Dash.FIRST_YEAR = 1990;
  *   icon:        one of the glyph names in js/icons.js
  *   group:       the category the topic is listed under in the sidebar (Economy,
  *                Population, Niche). Topics with the same group sit together.
- *                A category's first topic is its start page (view: "overview"):
- *                it is the first item, "Overview", in the category's list.
+ *                A category can start with a start page (view: "overview"), shown
+ *                as "Overview" in its list; only Niche has one. The others get
+ *                their glyph from Dash.CATEGORY_ICONS.
  *                Clicking a category's name only shows or hides its list.
  *   standalone:  (optional) true shows the page as its own entry in the sidebar,
  *                not inside a category (Denmark maps, the Singularity index)
@@ -423,21 +424,15 @@ Dash.TOPIC_ALIASES = {
   "tinder-looks": "tinder",
   // The Technology section became the Singularity index (Dec 2026).
   technology: "singularity",
+  // Economy and Population lost their "Overview" start pages (Dec 2026).
+  economy: "worktime",
+  population: "fertility-map",
 };
 
+/* The glyph beside a category's name, for categories without a start page. */
+Dash.CATEGORY_ICONS = { Economy: "coins", Population: "users" };
+
 Dash.TOPICS = [
-  {
-    // The Economy category's start page (js/overview.js): a small chart of
-    // every page under Economy. Each category starts with one of these.
-    id: "economy",
-    label: "Economy",
-    description: "What things cost and what people earn: a quick look at every page",
-    sidebarDescription: "Work, housing, prices, wages and health",
-    icon: "coins",
-    group: "Economy",
-    view: "overview",
-    metrics: [],
-  },
   {
     // Its own pages (js/worktime.js): how many minutes of work it takes to
     // buy groceries, and how much of income goes to food (Erik, Dec 2026).
@@ -735,17 +730,6 @@ Dash.TOPICS = [
     icon: "health",
     group: "Economy",
     view: "us-health",
-    metrics: [],
-  },
-  {
-    // The Population category's start page (js/overview.js).
-    id: "population",
-    label: "Population",
-    description: "Births, ageing, migration and height: a quick look at every page",
-    sidebarDescription: "Fertility, ageing, migration and more",
-    icon: "users",
-    group: "Population",
-    view: "overview",
     metrics: [],
   },
   {
