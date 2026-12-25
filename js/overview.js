@@ -255,6 +255,16 @@ window.Dash = window.Dash || {};
       };
     },
 
+    // Artillery shell production: a year of shells in World War I and today.
+    shells() {
+      return {
+        kind: "bars",
+        bars: Dash.shells.mini(),
+        format: (v) => fixed(v < 20 ? 1 : 0)(v) + "m",
+        caption: "Artillery shells in a year, millions. Historians' estimates, Estonian intelligence and the EU.",
+      };
+    },
+
     // International Housing: homes completed in 2025 against 2007.
     "intl-housing"() {
       return {

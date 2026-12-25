@@ -1,0 +1,56 @@
+/*
+ * shells.css — the "Artillery shell production" pages (js/shells.js).
+ * The cards, charts, switches and source lines reuse the Singularity, Work
+ * time and Baumol classes; this file adds the year of squares. Uses only the
+ * palette's colour names.
+ */
+
+.sh-year {
+  display: block;
+  width: 100%;
+  max-width: 1040px;
+  height: auto;
+}
+
+.sh-year text {
+  fill: var(--muted);
+  font: 400 12px var(--font-axis);
+}
+
+.sh-day {
+  fill: var(--raised);
+}
+
+.sh-day-done {
+  fill: var(--c1);
+}
+
+.sh-day-done.is-new {
+  animation: sh-pop 260ms ease-out backwards;
+}
+
+@keyframes sh-pop {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-day-done.is-new {
+    animation: none;
+  }
+}
+
+.sh-answer {
+  margin: 0;
+  max-width: 78ch;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* Ultrawide: the year of squares spans the page under the two charts' width. */
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .sh-year {
+    max-width: 1000px;
+  }
+}
