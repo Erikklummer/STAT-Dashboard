@@ -56,3 +56,16 @@ test("shared links restore the price basis and family, old links use real kroner
     area: "herlev", pick: 2002, buyAge: 36, refinance: false, show: "tax", basis: "nominal",
   });
 });
+
+test("a rate exactly 2 points lower is refinanced", () => {
+  assert.deepEqual(model.cohort(1989).refinances[0], { year: 1993, rate: 8.16 });
+});
+
+test("homes bought before July 1998 pay the reduced property value tax", () => {
+  const value = () => 2000000; // valuation 1.6M kr
+  const tax = (year, bought) => Math.round(model.homeValueTax(year, value, bought).tax);
+  assert.equal(tax(2010, 1999), 16000);
+  assert.equal(tax(2010, 1990), 16000 - 3200 - 1200);
+  assert.equal(tax(2022, 1990), 14720 - 2880 - 1200);
+  assert.equal(tax(1995, 1990), tax(1995, 1994));
+});
