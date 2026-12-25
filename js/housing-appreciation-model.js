@@ -137,22 +137,32 @@ window.Dash = window.Dash || {};
    *   incomeAfterTax, gainAfterTax, shareAfterTax   the same after those taxes
    *   complete           true when they have reached pension age by the last year
    *   path               the same numbers for each year since buying
+   *
+   * Two more options, for "Your own house" at the 3D landscape:
+   *   until   follow them to this year instead of the pension age
+   *   own     a real house instead of the area's average one: { price, sellPrice
+   *           (kr of the years bought and sold; sold in `until`), rate (% when they bought),
+   *           refinances: [{ year, rate }] }. A missing rate is that year's market rate.
+   *           The value in between follows the area's prices, bent evenly so
+   *           that it ends at the price they sold for.
    */
   function cohort(buyYear, options) {
     const o = { ...DEFAULTS, ...(options || {}) };
     const d = D();
     const area = d.areas[o.area];
     const convert = (kr, year) => money(kr, year, o.basis);
-    const P = at(area.price, buyYear);
+    const own = o.own || null;
+    const P = own ? own.price : at(area.price, buyYear);
     if (P == null || buyYear >= d.last) return null;
     const born = buyYear - o.buyAge;
     const retireAge = pensionAge(born);
     const endYear = born + retireAge; // the year they reach pension age
-    const lastYear = Math.min(endYear, d.last);
+    const lastYear = Math.min(o.until || endYear, d.last);
 
     // The loan: a fixed-rate annuity, paid once a year.
     let balance = P * o.loanShare;
-    let rate = at(d.rate, buyYear) / 100;
+    const firstRate = own && own.rate != null ? own.rate : at(d.rate, buyYear);
+    let rate = firstRate / 100;
     let left = o.years;
     const annuity = (b, r, n) => (n <= 0 ? b : r === 0 ? b / n : (b * r) / (1 - Math.pow(1 + r, -n)));
     let payment = annuity(balance, rate, left);
@@ -170,14 +180,26 @@ window.Dash = window.Dash || {};
     let totalPropertyTax = 0;
     const path = [];
     // The house's value in kr of year y (the same house, following the area's index).
-    const valueIn = (y) => (P * at(area.index, y)) / at(area.index, buyYear);
+    const followed = (y) => (P * at(area.index, y)) / at(area.index, buyYear);
+    const bend = own ? own.sellPrice / followed(lastYear) : 1;
+    const valueIn = (y) => followed(y) * (own ? Math.pow(bend, Math.max(0, Math.min(1, (y - buyYear) / (lastYear - buyYear)))) : 1);
+    // The new loan taken in year y, as a rate in %, or null to keep the old one.
+    function newLoan(y) {
+      if (y === buyYear || left <= 0) return null;
+      if (own) {
+        const r = (own.refinances || []).find((x) => x.year === y);
+        return r ? (r.rate != null ? r.rate : at(d.rate, y)) : null;
+      }
+      return o.refinance && fallen(rate * 100, at(d.rate, y)) >= o.refinanceGap ? at(d.rate, y) : null;
+    }
 
     for (let y = buyYear; y < lastYear; y++) {
       // A Danish fixed-rate loan can be paid off at 100 when rates fall, so a
       // family takes a new loan at the lower rate for the years that are left.
       let refinanced = false;
-      if (o.refinance && y > buyYear && left > 0 && fallen(rate * 100, at(d.rate, y)) >= o.refinanceGap) {
-        rate = at(d.rate, y) / 100;
+      const loan = newLoan(y);
+      if (loan != null) {
+        rate = loan / 100;
         payment = annuity(balance, rate, left);
         refinances.push({ year: y, rate: rate * 100 });
         refinanced = true;
@@ -232,7 +254,7 @@ window.Dash = window.Dash || {};
       };
       // Where they stand at the start of next year.
       const t = y + 1;
-      const value = (P * at(area.index, t)) / at(area.index, buyYear);
+      const value = valueIn(t);
       const valueAmount = convert(value, t);
       const debtAmount = convert(balance, t);
       const gain = valueAmount - priceAmount;
@@ -289,7 +311,7 @@ window.Dash = window.Dash || {};
       incomeAfterTax: end.incomeAfterTax,
       gainAfterTax: end.gainAfterTax,
       shareAfterTax: end.shareAfterTax,
-      rate: at(d.rate, buyYear),
+      rate: firstRate,
       refinances,
       path,
     };

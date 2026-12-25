@@ -9,7 +9,8 @@
  *
  *   3D       on top: the gain after taxes next to the income after tax for every
  *            year of buying and every length of owning, as a landscape you can
- *            turn (js/housing-surface.js)
+ *            turn (js/housing-surface.js), with a calculator that adds your own
+ *            house as a line (js/housing-own.js)
  *   Chart 1  the gain as a share of income, one bar pair per purchase year
  *   Chart 2  (beside chart 1) the picked family year by year: income and the
  *            house's gain added up, before and after income tax and the taxes
@@ -1151,6 +1152,8 @@ window.Dash = window.Dash || {};
       card: $("card-surface"),
       state,
       view,
+      areas: AREAS,
+      onArea: (area) => $("area3d").querySelector('[data-value="' + area + '"]').click(),
       onPick: (year) => {
         state.pick = year;
         selectionChanged();
