@@ -11,6 +11,9 @@
  *   bis-denmark-house-prices.txt          BIS house price index for Denmark, 1970-1992
  *   finansdanmark-bm010.csv               house prices per m² by municipality, 1992-2026
  *   nationalbank-mortgage-bond-yield.txt  mortgage bond yields 1960-2003
+ *   dst-indkp105-medians.txt              median incomes from INDKP105's income bands
+ *                                         (tools/fetch-income-medians.js, 25 December 2026)
+ *   interest-deduction.txt                value of the tax deduction on mortgage interest
  *   svmn-home-tax-rules.txt               Skatteministeriet's history of the tax on
  *                                         owner-occupied homes (lejeværdi, ejendomsværdiskat)
  *
@@ -34,11 +37,13 @@
  *     exactly 1987-2003), 2012 DST MPK3 ordinary mortgage bonds, 2013-2025
  *     DST DNRNURI new fixed-rate (over 10 years) loans to households, minus
  *     the administration rate (bidrag), so every year is the bond rate alone.
- *   Income: DST INDKP105, average income before tax of men and of women by
- *     age and area, 1987-2025, turned into a median with the median/mean
- *     ratio of the same sex and age for all of Denmark (INDKP201, from 1996;
- *     1987-1995 use 1996's ratio). The couple = a man + a woman of the same
- *     age. Before 1987 the 1987 figures move with pay per employee in the
+ *   Income: DST INDKP105, the median income before tax of men and of women by
+ *     age and area, 1987-2025, from the number of people in each income band.
+ *     (Until 25 December 2026: the area's average x Denmark's median/average,
+ *     which made Gentofte, with its many very high incomes, about 20% too rich.)
+ *     All of Denmark uses the published medians (INDKP201) from 1996.
+ *     The couple = a man + a woman of the same age. Before 1987 the 1987
+ *     figures move with pay per employee in the
  *     national accounts (NAHO3 D.1 compensation / NABB10 employees).
  */
 const fs = require("fs");
@@ -54,14 +59,15 @@ const AGES = ["25-29", "30-34", "35-39", "40-44", "45-49", "50-54", "55-59", "60
 // fd: the Finans Danmark code, for areas DST has no house prices for (single
 // municipalities). Their price per m² sets both the level (next to the
 // Copenhagen suburbs' average house) and the index.
+// code: the area in the median incomes; pull: see openMedian() below.
 const AREAS = [
-  { key: "gentofte", dst: "Gentofte", fd: "157" },
-  { key: "herlev", dst: "Herlev", fd: "163" },
-  { key: "rodovre", dst: "Rødovre", fd: "175" },
-  { key: "greve", dst: "Greve", fd: "253" },
-  { key: "omegn", dst: "Province Københavns omegn" },
-  { key: "kbh", dst: "Province Byen København" },
-  { key: "dk", dst: "All Denmark" },
+  { key: "gentofte", dst: "Gentofte", fd: "157", code: "157", pull: 0.84 },
+  { key: "herlev", dst: "Herlev", fd: "163", code: "163", pull: 1.015 },
+  { key: "rodovre", dst: "Rødovre", fd: "175", code: "175", pull: 1.04 },
+  { key: "greve", dst: "Greve", fd: "253", code: "253", pull: 0.954 },
+  { key: "omegn", dst: "Province Københavns omegn", code: "02", pull: 0.867 },
+  { key: "kbh", dst: "Province Byen København", code: "01", pull: 1.043 },
+  { key: "dk", dst: "All Denmark", code: "000", pull: 0.913 },
 ];
 
 // A statbank CSV as rows of objects (header names as keys).
@@ -175,21 +181,53 @@ function municipalityPrices(code) {
 }
 
 /* ---------- Income ---------- */
-const p105 = csv("dst-indkp105.csv");
 const p201 = csv("dst-indkp201.csv");
-// Median / mean for all of Denmark, by sex, age and year (from 1996).
-function medianRatio(sex, age, y) {
-  const yy = Math.max(1996, y);
-  const pick = (unit) => p201.find((r) => r.KOEN === sex && r.ALDER === age + " years" && r.ENHED.startsWith(unit) && r.year === yy);
-  return must(pick("Median").value, "median " + sex + age + yy) / must(pick("Mean").value, "mean " + sex + age + yy);
+const medians = new Map(
+  fs.readFileSync(path.join(DIR, "dst-indkp105-medians.txt"), "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => {
+    const [key, values] = l.split(" ");
+    return [key, values.split(",")];
+  })
+);
+// The normal distribution: the share below z, and the z with a share p below it.
+const below = (z) => {
+  // Abramowitz & Stegun 26.2.17
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const tail = (Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI)) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z > 0 ? 1 - tail : tail;
+};
+function solve(f, lo, hi) {
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (f(mid) > 0) hi = mid;
+    else lo = mid;
+  }
+  return (lo + hi) / 2;
+}
+// The median when more than half earn over 500,000 kr, where the bands end. Incomes are taken
+// as log-normal: the one spread that fits both the share above 500,000 kr and what those people
+// earn on average gives the median. Tried on earlier years, by pretending the bands ended at
+// 300,000-400,000 kr where the true median is known, it overshoots in the richest places, so its
+// distance from 500,000 kr is scaled by each area's `pull`. Checked against INDKP222, whose bands
+// go on to 750,000 kr (ten-year age groups, from 2000): 1-3% too high on average, Gentofte 2.5%.
+function openMedian(share, average, pull) {
+  const K = 500000;
+  const z = solve((x) => below(x) - (1 - share), -4, 4);
+  const spread = solve((s) => (K * Math.exp(-z * s + (s * s) / 2) * below(s - z)) / share - average, 0.02, 3);
+  return K * Math.exp(-z * spread * pull);
 }
 // Pay per employee (national accounts), to move the 1987 incomes back in time.
 const d1 = csv("dst-naho3.csv");
 const emp = csv("dst-nabb10.csv");
 const payPerEmployee = (y) => must(d1.find((r) => r.year === y).value, "D1 " + y) / must(emp.find((r) => r.year === y).value, "employees " + y);
 function personIncome(dstName, sex, age, y) {
-  const r = p105.find((x) => x.OMRÅDE === dstName && x.KOEN === sex && x.ALDER1 === age + " years" && x.year === y);
-  return must(r && r.value, "INDKP105 " + dstName + sex + age + y) * medianRatio(sex, age, y);
+  if (dstName === "All Denmark" && y >= 1996)
+    return must((p201.find((r) => r.KOEN === sex && r.ALDER === age + " years" && r.ENHED.startsWith("Median") && r.year === y) || {}).value, "INDKP201 " + sex + age + y);
+  const area = AREAS.find((a) => a.dst === dstName);
+  const v = (medians.get(area.code + (sex === "Men" ? "M" : "K") + age) || [])[y - 1987];
+  if (!v) throw new Error("missing: median income " + dstName + sex + age + y);
+  if (!v.startsWith("~")) return Number(v);
+  const [share, average] = v.slice(1).split(":").map(Number);
+  return openMedian(share / 10000, average * 1000, area.pull);
 }
 function areaIncome(dstName) {
   const out = {};
