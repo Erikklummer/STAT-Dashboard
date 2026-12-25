@@ -473,12 +473,6 @@ window.Dash = window.Dash || {};
   }
   const LIB_JS = "lib/maplibre-gl.js?v=1";
   const LIB_CSS = "lib/maplibre-gl.css?v=1";
-  const TILES = "https://tiles.openfreemap.org/planet";
-  const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
-  const ATTRIBUTION =
-    '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · ' +
-    '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · ' +
-    '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
   const TABS = { map: "housing", income: "housing-income", market: "housing-market", times: "housing-times-income" };
 
   /* ---------- Small helpers ---------- */
@@ -1291,113 +1285,10 @@ window.Dash = window.Dash || {};
   // The other areas: dimmed about half as much as the land outside them,
   // and less again under the pointer.
   const othersAlpha = () => (view === "start" ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.25, 0.55]);
-  const areasFill = () => (view === "start" ? ["case", ["boolean", ["feature-state", "hover"], false], 0.48, 0.22] : 0);
+  const areasFill = () => (view === "start" ? ["case", ["boolean", ["feature-state", "hover"], false], 0.48, 0.5] : 0);
+  // Pale on the start screen, so the dots stand out from the green land; the accent under the pointer.
+  const areasColor = () => ["case", ["boolean", ["feature-state", "hover"], false], color("--accent"), color("--basemap-plain")];
   const houseRadius = () => ["case", ["boolean", ["feature-state", "hover"], false], ["+", ["get", "r"], 1.5], ["get", "r"]];
-
-  /* The street map's base layers (land, water, roads, names), shared with
-     the Housing Times Income map (js/housing-times.js). opts.hide = city
-     names drawn by the page itself; opts.extra = layers to put above the
-     city names (Housing's region names). */
-  function baseLayers(opts) {
-    opts = opts || {};
-    const c = (n) => color("--basemap-" + n);
-    const line = ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false];
-    const poly = ["match", ["geometry-type"], ["MultiPolygon", "Polygon"], true, false];
-    const roads = (classes) => ["all", line, ["match", ["get", "class"], classes, true, false]];
-    const name = ["coalesce", ["get", "name:latin"], ["get", "name"]];
-    return [
-      { id: "land", type: "background", paint: { "background-color": c("land") } },
-      { id: "park", type: "fill", source: "omt", "source-layer": "park", filter: poly, paint: { "fill-color": c("park") } },
-      { id: "wood", type: "fill", source: "omt", "source-layer": "landcover", filter: ["all", poly, ["match", ["get", "class"], ["wood", "grass"], true, false]], paint: { "fill-color": c("park") } },
-      { id: "water", type: "fill", source: "omt", "source-layer": "water", filter: ["all", poly, ["!=", ["get", "brunnel"], "tunnel"]], paint: { "fill-color": c("water") } },
-      { id: "coast", type: "line", source: "omt", "source-layer": "water", filter: poly, maxzoom: 11,
-        paint: { "line-color": c("coast"), "line-width": 0.85, "line-opacity": 0.65 } },
-      { id: "highways", type: "line", source: "omt", "source-layer": "transportation", filter: roads(["trunk", "motorway", "primary"]), maxzoom: 10,
-        paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.4, 10, 1.6] } },
-      { id: "cities", type: "symbol", source: "omt", "source-layer": "place", minzoom: opts.cityMinZoom || 6, maxzoom: 11,
-        filter: ["all", ["==", ["get", "class"], "city"], ["!", ["in", ["get", "name"], ["literal", opts.hide || []]]]],
-        layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-padding": 10, "text-letter-spacing": 0.04 },
-        paint: { "text-color": c("label"), "text-halo-color": c("land"), "text-halo-width": 1.5 } },
-    ].concat(opts.extra || [], [
-      { id: "waterway", type: "line", source: "omt", "source-layer": "waterway", filter: line, paint: { "line-color": c("water"), "line-width": 1.2 } },
-      {
-        id: "building",
-        type: "fill",
-        source: "omt",
-        "source-layer": "building",
-        minzoom: 13,
-        paint: { "fill-color": c("building"), "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 14.5, 1] },
-      },
-      {
-        id: "rail",
-        type: "line",
-        source: "omt",
-        "source-layer": "transportation",
-        minzoom: 12,
-        filter: ["all", line, ["==", ["get", "class"], "rail"], ["!", ["has", "service"]]],
-        paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 18, 3], "line-dasharray": [3, 2] },
-      },
-      {
-        id: "path",
-        type: "line",
-        source: "omt",
-        "source-layer": "transportation",
-        minzoom: 15,
-        filter: roads(["path"]),
-        paint: { "line-color": c("road-edge"), "line-width": 0.8, "line-dasharray": [2, 2] },
-      },
-      {
-        id: "road-minor",
-        type: "line",
-        source: "omt",
-        "source-layer": "transportation",
-        minzoom: 11,
-        filter: roads(["minor", "service", "track"]),
-        layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.55], ["zoom"], 12, 0.6, 15, 3, 18, 12] },
-      },
-      {
-        id: "road-major-edge",
-        type: "line",
-        source: "omt",
-        "source-layer": "transportation",
-        minzoom: 10,
-        filter: roads(["primary", "secondary", "tertiary", "trunk", "motorway"]),
-        layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": c("road-edge"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 1.5, 15, 7, 18, 22] },
-      },
-      {
-        id: "road-major",
-        type: "line",
-        source: "omt",
-        "source-layer": "transportation",
-        minzoom: 10,
-        filter: roads(["primary", "secondary", "tertiary", "trunk", "motorway"]),
-        layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": c("road"), "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 10, 0.8, 15, 5, 18, 18] },
-      },
-      {
-        id: "road-names",
-        type: "symbol",
-        source: "omt",
-        "source-layer": "transportation_name",
-        minzoom: 14.5,
-        filter: ["all", line, ["match", ["get", "class"], ["primary", "secondary", "tertiary", "trunk", "minor"], true, false]],
-        layout: { "symbol-placement": "line", "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-letter-spacing": 0.02 },
-        paint: { "text-color": c("label"), "text-halo-color": c("land"), "text-halo-width": 1.4 },
-      },
-      {
-        id: "places",
-        type: "symbol",
-        source: "omt",
-        "source-layer": "place",
-        minzoom: 11,
-        filter: ["match", ["get", "class"], ["suburb", "neighbourhood", "quarter", "village", "town", "hamlet"], true, false],
-        layout: { "text-field": name, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.14, "text-max-width": 8 },
-        paint: { "text-color": c("place"), "text-halo-color": c("land"), "text-halo-width": 1.6, "text-opacity": 0.8 },
-      },
-    ]);
-  }
 
   /* The street map's style: OpenFreeMap streets and regional labels. */
   function mapStyle() {
@@ -1405,9 +1296,10 @@ window.Dash = window.Dash || {};
     const fade = (ms) => ({ duration: ms, delay: 0 });
     return {
       version: 8,
-      glyphs: GLYPHS,
+      glyphs: Dash.tiltMap.GLYPHS,
+      light: Dash.tiltMap.light(),
       sources: {
-        omt: { type: "vector", url: TILES, attribution: ATTRIBUTION },
+        ...Dash.tiltMap.sources(),
         regions: { type: "geojson", data: {
           type: "FeatureCollection",
           features: [
@@ -1425,7 +1317,7 @@ window.Dash = window.Dash || {};
         houses: { type: "geojson", data: view === "start" ? EMPTY : housesGeojson() },
       },
       layers: [
-        ...baseLayers({ hide: ["København", "Aalborg", "Aarhus", "Århus"], extra: [
+        ...Dash.tiltMap.baseLayers({ hide: ["København", "Aalborg", "Aarhus", "Århus", "Odense", "Esbjerg"], extra: [
         {
           id: "regions",
           type: "symbol",
@@ -1440,12 +1332,12 @@ window.Dash = window.Dash || {};
         ] }),
         // Everything outside the postcode is shaded dark, names too, so it
         // stands out as the only area in play; it gets a thin ink outline.
-        // On the start screen all areas are tinted green and outlined,
+        // On the start screen all areas are pale and outlined in green,
         // with every house as a small grey dot.
         { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": outsideAlpha(), "fill-opacity-transition": fade(1100) } },
         { id: "others-fill", type: "fill", source: "others", paint: { "fill-color": c("outside"), "fill-opacity": ["*", outsideAlpha(), othersAlpha()], "fill-opacity-transition": fade(600) } },
         { id: "others-line", type: "line", source: "others", paint: { "line-color": color("--accent"), "line-width": 1, "line-opacity": view === "start" ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.9, 0.35], "line-opacity-transition": fade(600) } },
-        { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": color("--accent"), "fill-opacity": areasFill(), "fill-opacity-transition": fade(500) } },
+        { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": areasColor(), "fill-opacity": areasFill(), "fill-opacity-transition": fade(500) } },
         { id: "areas-line", type: "line", source: "areas", paint: { "line-color": color("--accent"), "line-width": 2, "line-opacity": view === "start" ? 1 : 0, "line-opacity-transition": fade(500) } },
         { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--accent"), "line-width": 1.8, "line-opacity": view === "start" ? 0 : 0.85, "line-opacity-transition": fade(900) } },
         { id: "ghosts", type: "circle", source: "ghosts", ...(view === "start" ? {} : { filter: ["!=", ["get", "code"], state.area] }), layout: { "circle-sort-key": ["get", "z"] }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 2, 9, 2.6, 12, 3.6], "circle-color": ["get", "color"], "circle-opacity": view === "start" ? GHOST_ALPHA : OTHER_GHOST_ALPHA, "circle-opacity-transition": fade(600) } },
@@ -1525,8 +1417,8 @@ window.Dash = window.Dash || {};
           bounds: viewBounds(),
           fitBoundsOptions: { padding: viewPadding() },
           attributionControl: false,
-          dragRotate: false,
-          pitchWithRotate: false,
+          // The tilt that grows as you zoom in; drag with the right mouse button to look around.
+          ...Dash.tiltMap.camera(box),
           touchPitch: false,
           maxZoom: 18,
           minZoom: 5,
@@ -1534,6 +1426,7 @@ window.Dash = window.Dash || {};
           canvasContextAttributes: { preserveDrawingBuffer: true },
           preserveDrawingBuffer: true,
         });
+        Dash.tiltMap.attach(map);
         map.touchZoomRotate.disableRotation();
         map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
         map.addControl(new maplibregl.ScaleControl({ maxWidth: 90 }), "bottom-right");
@@ -1548,7 +1441,7 @@ window.Dash = window.Dash || {};
         new ResizeObserver(() => {
           if (!map || !box.isConnected) return;
           map.resize();
-          if (!mapTouched && !selectedId && !map.isMoving()) map.fitBounds(viewBounds(), { padding: viewPadding(), duration: 0 });
+          if (!mapTouched && !selectedId && !map.isMoving()) map.jumpTo(Dash.tiltMap.frame(map, viewBounds(), { padding: viewPadding() }));
         }).observe(box);
         mapState = "ready";
       })
@@ -1666,7 +1559,7 @@ window.Dash = window.Dash || {};
   }
 
   function fitArea() {
-    if (map) map.fitBounds(viewBounds(), { padding: viewPadding(), duration: Dash.motion && Dash.motion.reduced() ? 0 : 600 });
+    if (map) map.easeTo({ ...Dash.tiltMap.frame(map, viewBounds(), { padding: viewPadding() }), duration: reduced() ? 0 : 600 });
   }
 
   function tipHtml(l) {
@@ -1840,13 +1733,13 @@ window.Dash = window.Dash || {};
     map.getSource("houses").setData(view === "start" ? EMPTY : housesGeojson());
     endBloom();
     setPaints();
-    const cam = map.cameraForBounds(viewBounds(), { padding: viewPadding(), bearing: 0 });
-    if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
+    const cam = Dash.tiltMap.frame(map, viewBounds(), { padding: viewPadding() });
+    if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0 });
     mapTouched = false;
   }
 
   // Into one postcode: the other goes dark, the camera swoops in at a tilt
-  // and straightens up, and the houses bloom out from the middle.
+  // and straightens up a little, and the houses bloom out from the middle.
   function flyToArea() {
     if (!map || !map.getSource("outside")) return;
     const token = ++flight;
@@ -1858,21 +1751,22 @@ window.Dash = window.Dash || {};
     map.getSource("ghosts").setData(ghostsGeo());
     map.getSource("area").setData(lineGeo(areaRings(), areaHoles()));
     setPaints();
-    const cam = map.cameraForBounds(areaBounds(), { padding: viewPadding(), bearing: 0 });
+    const cam = Dash.tiltMap.frame(map, areaBounds(), { padding: viewPadding() });
     if (reduced() || !cam) {
       map.getSource("houses").setData(housesGeojson());
       endBloom();
-      if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
+      if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0 });
       mapTouched = false;
       return;
     }
     setBloom(0);
     map.getSource("houses").setData(housesGeojson());
     stamp(R);
-    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, pitch: 28, bearing: R.bearing || -14, duration: 1050, curve: 1.42, essential: true });
+    Dash.tiltMap.swoop(map, 1650);
+    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, bearing: R.bearing || -14, duration: 1050, curve: 1.42, essential: true });
     map.once("moveend", () => {
       if (token !== flight) return;
-      map.easeTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 600, easing: easeInOut, essential: true });
+      map.easeTo({ center: cam.center, zoom: cam.zoom, bearing: 0, duration: 600, easing: easeInOut, essential: true });
       map.once("moveend", () => token === flight && (mapTouched = false));
     });
     animateBloom(token, 720, 880, 0, 1, () => token === flight && endBloom());
@@ -1886,16 +1780,16 @@ window.Dash = window.Dash || {};
     map.getSource("outside").setData(outsideNow());
     map.getSource("ghosts").setData(ghostsGeo());
     setPaints();
-    const cam = map.cameraForBounds(startBounds(), { padding: viewPadding(), bearing: 0 });
+    const cam = Dash.tiltMap.frame(map, startBounds(), { padding: viewPadding() });
     const clear = () => token === flight && (map.getSource("houses").setData(EMPTY), endBloom());
     if (reduced() || !cam) {
       clear();
-      if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
+      if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0 });
       mapTouched = false;
       return;
     }
     animateBloom(token, 0, 500, 1, 0, clear);
-    map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1000, curve: 1.3, essential: true });
+    map.flyTo({ center: cam.center, zoom: cam.zoom, bearing: 0, duration: 1000, curve: 1.3, essential: true });
     map.once("moveend", () => {
       if (token !== flight) return;
       mapTouched = false;
@@ -2996,7 +2890,7 @@ window.Dash = window.Dash || {};
               label: s.textContent.trim(),
             })),
             parts: [{ picture: mapPicture }],
-            source: "Estate agents' listings (9 Dec 2026); Erik's mortgage model; map © OpenFreeMap, OpenMapTiles, OpenStreetMap",
+            source: "Estate agents' listings (9 Dec 2026); Erik's mortgage model; map © OpenFreeMap, OpenMapTiles, OpenStreetMap, ESA WorldCover",
             notes: state.colorBy === "afford" ? ["For a household earning " + kr(incomeYear() / 12) + " a month before tax, with " + kr(state.friv) + " of equity and " + children(state.kids) + "."] : [],
             background: getComputedStyle($("map-wrap").closest(".card")).backgroundColor,
           }),
@@ -3031,7 +2925,7 @@ window.Dash = window.Dash || {};
     // Draws the page for `topicId` (one of the Housing tabs) into `container`.
     render,
     // The street map's pieces, for the Housing Times Income map.
-    mapKit: { loadLib, hasWebGL, baseLayers, TILES, GLYPHS, ATTRIBUTION },
+    mapKit: { loadLib, hasWebGL },
     exportItems,
     mapPicture,
     mini,
