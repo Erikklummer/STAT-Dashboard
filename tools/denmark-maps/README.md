@@ -9,7 +9,7 @@ is only new data.
 can also be run by itself from the work folder.
 
 Needs Python 3 with `numpy pandas scipy shapely pyproj rasterio duckdb pyarrow
-pillow openpyxl s3fs omfiles`, and Node for mapshaper.
+pillow s3fs omfiles`, and Node for mapshaper.
 
 ## Sources (all free, no key)
 
@@ -18,7 +18,7 @@ pillow openpyxl s3fs omfiles`, and Node for mapshaper.
 | [Overture Maps](https://overturemaps.org/) release 2026-12-16.0 | Almost everything: OpenStreetMap things, business listings, the Danish address register, buildings | `get.py` reads the public bucket and keeps only Denmark. Overture deletes old releases, so change the release name in `get.py` when you refresh. |
 | Copernicus DEM, 30 m | Height, low land, steepness | `dem.py`, public bucket |
 | ERA5 through Open-Meteo's public bucket, 2012 to 2021 | Rain, sunshine, temperature, wind | `era.py`, `c8.py` |
-| [Eurostat's LAU lists](https://ec.europa.eu/eurostat/web/nuts/local-administrative-units) | People per municipality (Statistics Denmark's own numbers) | Save the 2025 list as `pop/lau25.xlsx` and the 2020 list as `pop/lau20.xlsx`, then `people.py`, `c9.py` |
+| [Statistics Denmark's StatBank](https://www.statbank.dk/) | People, money, homes, cars, work, crime, elections, sport per municipality (89 maps), and the population maps | `fetch-dst.js`, then `people.py`, `c9.py`, `c10.py`. Each map names its table under Source. |
 | `kommuner.geojson` | Outlines of the 98 municipalities | From the project files (`dashboard/housing/`). Put it in the work folder. |
 
 ## Add a map
@@ -42,4 +42,5 @@ These were tried and dropped because the data has clear holes, so the map would
 be wrong: bus stops, hospitals, kindergartens, plant nurseries, breakwaters,
 JYSK shops, and Meta's and Kontur's population grids (Copenhagen was 50 to 70%
 off). The population density map spreads the official number of people in each
-municipality over its addresses instead.
+municipality over its addresses instead. Farm animals and crops are only counted
+for eleven large areas, not municipalities, so they are left out too.

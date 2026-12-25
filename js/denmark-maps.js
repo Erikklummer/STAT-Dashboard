@@ -29,7 +29,7 @@
 window.Dash = window.Dash || {};
 
 (function () {
-  const VERSION = "1"; // raise when the data files change
+  const VERSION = "2"; // raise when the data files change
   const SIZE = 65535;
   const TOPIC = "denmark";
   const DATA = "js/data/denmark/";

@@ -170,7 +170,8 @@ The US state map in the Singularity index uses the same five steps.
 
 In dark mode the steps flip, so the most is always the strongest against the
 page. Named groups (supermarket chains, power line voltages) use the series
-colours from 3.3 in their order, at most five on a dots map.
+colours from 3.3 in their order, at most five on a dots map and nine on a map
+where each area has one winner (largest party, most common heating).
 
 ## 4. Typography
 
@@ -410,7 +411,7 @@ Drag turns, Shift-drag moves, pinch or + / − zooms, plain scrolling still
 scrolls the page. Always offer the flat views too (from two sides and from
 above), because exact values are hard to read in 3D.
 
-**Denmark map** (Denmark maps, `js/denmark-maps.js`). One template, over 100 maps.
+**Denmark map** (Denmark maps, `js/denmark-maps.js`). One template, over 200 maps.
 Left: a card with the title (one line), one subtitle and a square map: Denmark
 in UTM zone 32, Bornholm in a hairline box top right, a 50 km scale bar bottom
 left, zoom buttons top left. Right: one panel, always in this order: Key, the

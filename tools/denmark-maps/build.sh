@@ -32,10 +32,10 @@ python3 c2a.py & python3 c2b.py & wait
 python3 c3.py & python3 c4.py & python3 c5.py & python3 c6a.py & python3 c6b.py & python3 c8.py & wait
 python3 c7.py
 
-# 4. People: Eurostat's list of municipalities (two files, see README)
-if [ -f pop/lau25.xlsx ] && [ -f pop/lau20.xlsx ]; then
-  python3 readlau.py pop/lau25.xlsx && python3 readlau.py pop/lau20.xlsx && python3 people.py && python3 c9.py
-fi
+# 4. Numbers per municipality from Statistics Denmark (needs c3, c5 and c4 above)
+mkdir -p dst pop
+[ -f dst/dst.json ] || node "$HERE/fetch-dst.js"
+python3 people.py && python3 c9.py && python3 c10.py
 
 # 5. Write js/data/denmark
 python3 "$HERE/assemble.py"

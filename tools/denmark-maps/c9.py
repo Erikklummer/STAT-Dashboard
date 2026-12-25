@@ -1,13 +1,13 @@
-# people: official counts per municipality (Eurostat LAU list, numbers from Statistics Denmark), 1 January 2025
+# people: official counts per municipality (Statistics Denmark), 1 October 2026
 from hd import *
 z=json.load(open('pop/muni.json')); P=np.array(z['P'],float); P0=np.array(z['P0'],float)
-SRC='Statistics Denmark via Eurostat (population of local units, 1 January 2025)'; D_='1 January 2025'
+SRC='Statistics Denmark, table FOLK1A (1 October 2026)'; D_='1 October 2026'; TOT,TOT0=sum(P),sum(P0)
 hi=lambda v:NM[int(np.argmax(v))]; lo=lambda v:NM[int(np.argmin(v))]
 d=P/AREA
-areas('population-density','Population density by municipality','People per km² of land in each municipality','People','people per km²',d,[50,100,250,1000],[f'{5992734/AREA.sum():.0f}','people per km² in the whole country'],f"{hi(d)} is the most crowded: {fi(d.max())} people per km². {lo(d)} has the most room: {fi(d.min())}.",source=SRC,date=D_,dec=0,ml='Lowest')
-areas('population','How many people live where?','People in each municipality','People','people',P,[25000,45000,60000,100000],['5,992,734','people live in Denmark'],f"{hi(P)} has the most: {fi(P.max())}. {lo(P)} has the fewest: {fi(P.min())}.",source=SRC,date=D_,dec=0,ml='Lowest')
+areas('population-density','Population density by municipality','People per km² of land in each municipality','People','people per km²',d,[50,100,250,1000],[f'{TOT/AREA.sum():.0f}','people per km² in the whole country'],f"{hi(d)} is the most crowded: {fi(d.max())} people per km². {lo(d)} has the most room: {fi(d.min())}.",source=SRC,date=D_,dec=0,ml='Lowest')
+areas('population','How many people live where?','People in each municipality','People','people',P,[25000,45000,60000,100000],[fi(TOT),'people live in Denmark'],f"{hi(P)} has the most: {fi(P.max())}. {lo(P)} has the fewest: {fi(P.min())}.",source=SRC,date=D_,dec=0,ml='Lowest')
 g=(P/P0-1)*100
-areas('population-change','Growing and shrinking places','Change in the number of people from January 2020 to January 2025','People','since 2020',g,[-2,0,2,5],[f'{(5992734/5822763-1)*100:+.1f}%','more people in Denmark in five years'],f"{(g>0).sum()} municipalities grew and {(g<0).sum()} shrank. {hi(g)} grew the most ({g.max():.1f}%) and {lo(g)} lost the most ({abs(g.min()):.1f}%).",source=SRC.replace('1 January 2025','1 January 2020 and 2025'),date='2020 to 2025',dec=1,suf='%',ml='Lowest')
+areas('population-change','Growing and shrinking places','Change in the number of people from October 2021 to October 2026','People','since 2021',g,[-2,0,2,5],[f'{(TOT/TOT0-1)*100:+.1f}%','more people in Denmark in five years'],f"{(g>0).sum()} municipalities grew and {(g<0).sum()} shrank. {hi(g)} grew the most ({g.max():.1f}%) and {lo(g)} lost the most ({abs(g.min()):.1f}%).",source=SRC.replace('1 October 2026','1 October 2021 and 2026'),date='2021 to 2026',dec=1,suf='%',ml='Lowest')
 a=pd.read_pickle('cache/addr.pkl'); a=a[a.m>=0].reset_index(drop=True); u=np.bincount(a.m,minlength=98); w=(P/u)[a.m.values]
 R4=300; L=land(R4); c=cells(a.x,a.y,R4,w)
 SP=SRC+' and the Danish address register via Overture Maps'; NT="An estimate: the people of each municipality are spread evenly over its addresses. Areas with many summer houses or offices look fuller than they are."
@@ -26,7 +26,7 @@ def per(id,src,title,sub,theme,unit,fn,big,fact,dec=0,br=None,**k):
     o=json.load(open(OUT+src+'.json')); m=np.array([x or 0 for x in o['m']],float); 
     with np.errstate(divide='ignore'): r=fn(m)
     r=np.where(np.isfinite(r),r,np.nan); ok=np.isfinite(r); T=m.sum()
-    areas(id,title,sub,theme,unit,r,br or nice(r),big(T),fact(NM[int(np.nanargmax(r))],np.nanmax(r),NM[int(np.nanargmin(r))],np.nanmin(r)),source=o['source']+'. People: '+SRC,date='2025 and 2026',dec=dec,ml='Lowest',**k)
+    areas(id,title,sub,theme,unit,r,br or nice(r),big(T),fact(NM[int(np.nanargmax(r))],np.nanmax(r),NM[int(np.nanargmin(r))],np.nanmin(r)),source=o['source']+'. People: '+SRC,date='2026',dec=dec,ml='Lowest',**k)
 S=P.sum()
 per('people-per-church','churches','People per church','People in each municipality for every church building','Culture','people per church',lambda m:P/m,lambda T:[fi(S/T),'people for every church'],lambda a,x,b,y:f"{a} has the most people to share each church: {fi(x)}. On {b} there is one for every {fi(y)}." if b in('Læsø','Samsø','Ærø','Fanø','Bornholm') else f"{a} has the most people to share each church: {fi(x)}. {b} has one for every {fi(y)}.")
 per('hairdressers-per-person','hairdressers','Hairdressers per 10,000 people','Hairdressers and barbers compared with the population','Shops and food','per 10,000 people',lambda m:m/P*1e4,lambda T:[f'{T/S*1e4:.1f}','hairdressers for every 10,000 people'],lambda a,x,b,y:f"{a} has the most ({x:.1f}) and {b} the fewest ({y:.1f}).",dec=1)
