@@ -250,7 +250,7 @@ window.Dash = window.Dash || {};
               footer: o.footer || (() => ""),
             },
           },
-          bmEnd: { format: (pt, ds) => ds.label + " " + o.short(pt.y) },
+          bmEnd: { align: true, format: (pt, ds) => ds.label + " " + o.short(pt.y) },
           bmRefs: { items: o.refs || [] },
           ffWars: o.wars === false ? {} : { color: Dash.withAlpha(p.textSecondary, 0.12), text: p.textSecondary },
         },

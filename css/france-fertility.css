@@ -5,6 +5,11 @@
  * and the list of laws. Uses only the palette's colour names.
  */
 
+/* Lets a chart shrink with its card when the window gets narrower. */
+.ff-page .sg-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .ff-answer {
   margin: 0;
   max-width: 84ch;

@@ -73,7 +73,8 @@ window.Dash = window.Dash || {};
 
   /* ---------- Chart.js plugins used only here ---------- */
 
-  // The newest value (or a name) written at the end of each line.
+  // The newest value (or a name) written at the end of each line (align: true
+  // puts them all in one column right of the chart, for lines that end early).
   const endLabels = {
     id: "bmEnd",
     afterDatasetsDraw(chart, args, o) {
@@ -89,7 +90,7 @@ window.Dash = window.Dash || {};
         while (k >= 0 && (ds.data[k] == null || ds.data[k].y == null)) k--;
         if (k < 0 || !meta.data[k]) return;
         const pt = meta.data[k];
-        labels.push({ text: o.format(ds.data[k], ds), color: ds.borderColor, x: pt.x + 8, y: Math.max(a.top + 6, pt.y + 4) });
+        labels.push({ text: o.format(ds.data[k], ds), color: ds.borderColor, x: (o.align ? a.right : pt.x) + 8, y: Math.max(a.top + 6, pt.y + 4) });
       });
       labels.sort((l1, l2) => l1.y - l2.y);
       for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 14) labels[i].y = labels[i - 1].y + 14;
