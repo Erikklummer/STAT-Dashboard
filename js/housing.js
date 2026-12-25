@@ -919,8 +919,6 @@ window.Dash = window.Dash || {};
   let mapArea = null; // the postcode the street map is showing
   let mapTouched = false; // someone moved the map: stop fitting it to its box
   let flight = 0; // goes up with each camera move, so an older one stops
-  let markers = [];
-  let markerKey = "";
   let areaHover = null;
 
   function mapPageHtml() {
@@ -1249,8 +1247,8 @@ window.Dash = window.Dash || {};
   const viewPadding = () => {
     const box = $("map");
     const small = box && box.clientWidth < 600;
-    // Room above for the postcodes' labels on the start screen.
-    return view === "start" ? (small ? { top: 70, bottom: 44, left: 46, right: 84 } : { top: 84, bottom: 54, left: 90, right: 104 }) : 28;
+    // Room for the zoom buttons and the compass on the start screen.
+    return view === "start" ? (small ? 44 : { top: 40, bottom: 40, left: 64, right: 64 }) : 28;
   };
   const EMPTY = { type: "FeatureCollection", features: [] };
   const WORLD = [
@@ -1288,17 +1286,6 @@ window.Dash = window.Dash || {};
         });
     }),
   });
-  // Where a postcode's name sits on the start screen: on the top edge of
-  // its outline, above the middle of its houses.
-  function labelPoint(code) {
-    const L = AR(code).listings.listings.filter((l) => l.lon != null);
-    const x = avg(L.map((l) => l.lon));
-    // The outline's highest point near that longitude.
-    const pts = ringsOf(code).flat();
-    const near = pts.filter((q) => Math.abs(q[0] - x) < 0.01);
-    const y = Math.max(...(near.length ? near : pts).map((q) => q[1]));
-    return [x, y];
-  }
   // The paint that changes between the start screen and one postcode.
   const outsideAlpha = () => view === "start" ? 0 : parseFloat(color("--basemap-outside-alpha"));
   // The other areas: dimmed about half as much as the land outside them,
@@ -1558,7 +1545,6 @@ window.Dash = window.Dash || {};
         // Until someone moves the map, keep the area in view when the box changes size.
         map.on("dragstart", () => (mapTouched = true));
         map.on("wheel", () => (mapTouched = true));
-        map.on("zoomend", regroupMarkers);
         new ResizeObserver(() => {
           if (!map || !box.isConnected) return;
           map.resize();
@@ -1583,6 +1569,17 @@ window.Dash = window.Dash || {};
       hoverId = fid;
       if (fid != null) map.setFeatureState({ source: "houses", id: fid }, { hover: true });
     };
+    const placeTip = ({ x, y }) => {
+      const w = map.getContainer().clientWidth;
+      tip.style.left = Math.min(Math.max(8, x - tip.offsetWidth / 2), w - tip.offsetWidth - 8) + "px";
+      tip.style.top = (y - tip.offsetHeight - 16 < 4 ? y + 18 : y - tip.offsetHeight - 16) + "px";
+    };
+    const areaTip = (code, point) => {
+      const R = AR(code);
+      tip.innerHTML = "<b>" + esc(R.full) + "</b><span>" + num(R.listings.listings.length) + " " + things(R) + " for sale · click to open</span>";
+      tip.hidden = false;
+      placeTip(point);
+    };
     map.on("mousemove", "houses", (e) => {
       const f = e.features && e.features[0];
       if (!f) return;
@@ -1591,11 +1588,7 @@ window.Dash = window.Dash || {};
       const l = byId(f.properties.id);
       tip.innerHTML = tipHtml(l);
       tip.hidden = false;
-      const w = map.getContainer().clientWidth;
-      const x = e.point.x,
-        y = e.point.y;
-      tip.style.left = Math.min(Math.max(8, x - tip.offsetWidth / 2), w - tip.offsetWidth - 8) + "px";
-      tip.style.top = (y - tip.offsetHeight - 16 < 4 ? y + 18 : y - tip.offsetHeight - 16) + "px";
+      placeTip(e.point);
     });
     map.on("mouseleave", "houses", () => {
       map.getCanvas().style.cursor = "";
@@ -1606,21 +1599,27 @@ window.Dash = window.Dash || {};
       const f = e.features && e.features[0];
       if (f) openHouse(f.properties.id, { fly: false });
     });
-    // The start screen: point at a postcode to light it up, click to fly in.
+    // The start screen has no names on the map (Erik, 25 December 2026: too
+    // cluttered): point at a municipality to light it up and see its name,
+    // click to fly in.
     map.on("mousemove", "areas-fill", (e) => {
       if (view !== "start") return;
       const f = e.features && e.features[0];
       map.getCanvas().style.cursor = f ? "pointer" : "";
       setAreaHover(f ? f.properties.code : null);
+      if (f) areaTip(f.properties.code, e.point);
     });
     map.on("mouseleave", "areas-fill", () => {
       if (view !== "start") return;
       map.getCanvas().style.cursor = "";
       setAreaHover(null);
+      tip.hidden = true;
     });
     map.on("click", "areas-fill", (e) => {
       const f = e.features && e.features[0];
-      if (view === "start" && f) goToArea(f.properties.code);
+      if (view !== "start" || !f) return;
+      tip.hidden = true;
+      goToArea(f.properties.code);
     });
     // Inside an area: point at another area to light it up, click to go there.
     map.on("mousemove", "others-fill", (e) => {
@@ -1630,12 +1629,7 @@ window.Dash = window.Dash || {};
       if (!f) return;
       map.getCanvas().style.cursor = "pointer";
       setOtherHover(f.id);
-      const R = AR(f.properties.code);
-      tip.innerHTML = "<b>" + esc(R.full) + "</b><span>" + num(R.listings.listings.length) + " " + things(R) + " for sale · click to open</span>";
-      tip.hidden = false;
-      const w = map.getContainer().clientWidth;
-      tip.style.left = Math.min(Math.max(8, e.point.x - tip.offsetWidth / 2), w - tip.offsetWidth - 8) + "px";
-      tip.style.top = (e.point.y - tip.offsetHeight - 16 < 4 ? e.point.y + 18 : e.point.y - tip.offsetHeight - 16) + "px";
+      areaTip(f.properties.code, e.point);
     });
     map.on("mouseleave", "others-fill", () => {
       if (view !== "area") return;
@@ -1766,104 +1760,7 @@ window.Dash = window.Dash || {};
       if (code) map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(code) + 1 }, { hover: true });
     }
     areaHover = code;
-    document.querySelectorAll(".hs-pick-area, .hs-pin-btn").forEach((el) => el.dataset.code && el.classList.toggle("is-hover", el.dataset.code === code));
-  }
-
-  // The postcodes' names on the start screen's map, as buttons.
-  function addMarkers(quiet) {
-    removeMarkers(true);
-    if (!map || view !== "start" || !window.maplibregl) return;
-    const groups = pinGroups();
-    markerKey = groups.map((g) => g.join("+")).join("|");
-    markers = groups.map((g, i) => {
-      const el = document.createElement("div");
-      el.className = "hs-pin" + (quiet ? " is-quiet" : "");
-      el.style.setProperty("--i", i);
-      // More than three close together: one pin that zooms in on them.
-      if (g.length > PIN_STACK_MAX) {
-        const big = g[0];
-        const count = num(g.reduce((t, c) => t + AR(c).listings.listings.length, 0));
-        el.innerHTML = `<div class="hs-pin-stack"><button type="button" class="hs-pin-btn hs-pin-group" aria-label="${esc(AR(big).town)} and ${g.length - 1} more areas, ${count} homes for sale. Zoom in">
-          <b>${esc(AR(big).town)} <i>+${g.length - 1} areas</i></b><span>${count}</span></button></div>`;
-        const b = el.querySelector("button");
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          zoomToGroup(g);
-        });
-        b.addEventListener("mouseenter", () => setGroupHover(g));
-        b.addEventListener("mouseleave", () => setGroupHover(null));
-        b.addEventListener("focus", () => setGroupHover(g));
-        b.addEventListener("blur", () => setGroupHover(null));
-        return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(labelPoint(g[0])).addTo(map);
-      }
-      el.innerHTML = '<div class="hs-pin-stack">' + g.map((c) => {
-        const R = AR(c), count = num(R.listings.listings.length);
-        return `<button type="button" class="hs-pin-btn" data-code="${esc(c)}" aria-label="${esc(R.full)}, ${count} ${things(R)} for sale">
-          <b>${esc(R.town)}</b><span>${count}</span></button>`;
-      }).join("") + "</div>";
-      el.querySelectorAll(".hs-pin-btn").forEach((b) => {
-        const c = b.dataset.code;
-        b.classList.toggle("is-hover", c === areaHover);
-        b.addEventListener("click", (e) => {
-          e.stopPropagation();
-          goToArea(c);
-        });
-        b.addEventListener("focus", () => setAreaHover(c));
-        b.addEventListener("blur", () => setAreaHover(null));
-        b.addEventListener("mouseenter", () => setAreaHover(c));
-        b.addEventListener("mouseleave", () => setAreaHover(null));
-      });
-      return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(labelPoint(g[0])).addTo(map);
-    });
-  }
-  // A group of close areas: zoom in until their names have room. If the
-  // outlines already fit at this zoom, go two steps closer instead.
-  const PIN_STACK_MAX = 3;
-  const BIG_CITIES = ["kbh", "aarhus", "odense", "aalborg"];
-  function zoomToGroup(g) {
-    setGroupHover(null);
-    const b = boundsOf(g.flatMap((c) => ringsOf(c)));
-    const cam = map.cameraForBounds(b, { padding: 60 });
-    const zoom = Math.max(cam ? cam.zoom : 0, map.getZoom() + 2);
-    map.easeTo({ center: cam ? cam.center : map.getCenter(), zoom: Math.min(zoom, 13), duration: reduced() ? 0 : 700, essential: true });
-  }
-  let groupHover = [];
-  function setGroupHover(g) {
-    if (!map || !map.getSource("areas")) return;
-    groupHover.forEach((c) => map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(c) + 1 }, { hover: false }));
-    groupHover = g || [];
-    groupHover.forEach((c) => map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(c) + 1 }, { hover: true }));
-  }
-  // Areas whose names would sit on top of each other at this zoom (the four
-  // around Copenhagen, seen from the whole country) share one stacked pin.
-  function pinGroups() {
-    // The four big cities lead, then the areas with most homes: each area joins the first leader whose name is
-    // too close to its own, or leads a pin of its own. Leaders never chain,
-    // so a group stays around one town.
-    const pt = new Map(AREA_CODES.map((c) => [c, map.project(labelPoint(c))]));
-    const size = (c) => (BIG_CITIES.includes(c) ? 1e6 - BIG_CITIES.indexOf(c) : AR(c).listings.listings.length);
-    const groups = [];
-    AREA_CODES.slice().sort((a, b) => size(b) - size(a)).forEach((c) => {
-      const p = pt.get(c);
-      const g = groups.find((x) => Math.abs(pt.get(x[0]).x - p.x) < 170 && Math.abs(pt.get(x[0]).y - p.y) < 82);
-      if (g) g.push(c);
-      else groups.push([c]);
-    });
-    // Stacks read north to south, like the list.
-    return groups.map((g) => [g[0]].concat(g.slice(1).sort((a, b) => AREA_CODES.indexOf(a) - AREA_CODES.indexOf(b))));
-  }
-  function regroupMarkers() {
-    if (!map || view !== "start" || !markers.length) return;
-    if (pinGroups().map((g) => g.join("+")).join("|") !== markerKey) addMarkers(true);
-  }
-  function removeMarkers(now) {
-    const old = markers;
-    markers = [];
-    old.forEach((m) => {
-      if (now || reduced()) return m.remove();
-      m.getElement().classList.add("is-leaving");
-      setTimeout(() => m.remove(), 260);
-    });
+    document.querySelectorAll(".hs-pick-area").forEach((el) => el.dataset.code && el.classList.toggle("is-hover", el.dataset.code === code));
   }
 
   // Start screen or postcode: the paint that differs, fading by itself.
@@ -1945,8 +1842,6 @@ window.Dash = window.Dash || {};
     setPaints();
     const cam = map.cameraForBounds(viewBounds(), { padding: viewPadding(), bearing: 0 });
     if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
-    if (view === "start") addMarkers();
-    else removeMarkers(true);
     mapTouched = false;
   }
 
@@ -1958,7 +1853,6 @@ window.Dash = window.Dash || {};
     map.stop();
     const R = AR();
     mapArea = R.code;
-    removeMarkers();
     setAreaHover(null);
     map.getSource("outside").setData(outsideNow());
     map.getSource("ghosts").setData(ghostsGeo());
@@ -1997,7 +1891,6 @@ window.Dash = window.Dash || {};
     if (reduced() || !cam) {
       clear();
       if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
-      addMarkers();
       mapTouched = false;
       return;
     }
@@ -2005,7 +1898,6 @@ window.Dash = window.Dash || {};
     map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1000, curve: 1.3, essential: true });
     map.once("moveend", () => {
       if (token !== flight) return;
-      addMarkers();
       mapTouched = false;
     });
   }

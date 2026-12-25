@@ -198,13 +198,6 @@
   min-width: 240px;
 }
 
-/* A pin for many areas at once: it zooms in on them. */
-.hs-pin-group i {
-  font-style: normal;
-  font-weight: 500;
-  opacity: 0.8;
-}
-
 .hs-pick-area {
   display: flex;
   align-items: center;
