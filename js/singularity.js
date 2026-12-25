@@ -4,19 +4,10 @@
  * Erik collected pictures of charts that people point to as signs of a
  * "singularity" (Dec 2026). Each one is rebuilt here from its source, as an
  * interactive chart in the dashboard's own look. The pages are tabs of the
- * "Singularity" sidebar entry (see Dash.TOPICS in js/config.js):
+ * "Singularity" sidebar entry (see Dash.TOPICS in js/config.js).
  *
- *   Overview         every curve as a small card; click one to open its tab
- *   The web          AI-written webpages and articles, bot traffic
- *   Games & apps     Steam releases, Steam games disclosing AI, iOS app releases
- *   Math & science   famous problems solved since 2000, open problems in 2026,
- *                    protein structures measured and predicted by AlphaFold
- *   Security & agents cyber incidents, cyber attacks, AI agents' token use,
- *                    estimated weekly spending on tokens
- *
- * The numbers are in js/data/singularity.js, each with its source. Every chart
- * shows its source and period, and says whether the numbers are exact (from
- * the source's own table) or read off the published picture.
+ * The overview compares the raw metrics alongside their combined index.
+ * Data and source notes live in js/data/singularity{,-index}.js.
  */
 window.Dash = window.Dash || {};
 
@@ -60,6 +51,7 @@ window.Dash = window.Dash || {};
     const t = Dash.chartTheme();
     return {
       ...t,
+      paper: color("--panel"),
       green: color("--series-1"),
       orange: color("--series-2"),
       blue: color("--series-3"),
@@ -112,10 +104,10 @@ window.Dash = window.Dash || {};
           if (m.label) {
             ctx.fillStyle = p.textSecondary;
             ctx.font = "500 11px " + font.family;
-            const right = m.side === "left";
+            const right = m.side === "left" && x - a.left > 65;
             ctx.textAlign = right ? "right" : "left";
             const lines = String(m.label).split("\n");
-            const top = m.bottom ? a.bottom - 10 - (lines.length - 1) * 14 : a.top + 14;
+            const top = m.bottom ? a.bottom - 35 - (lines.length - 1) * 14 : a.top + 14;
             lines.forEach((line, i) => ctx.fillText(line, x + (right ? -6 : 6), top + i * 14));
           }
         } else if (m.y != null) {
@@ -157,7 +149,7 @@ window.Dash = window.Dash || {};
         const text = o.format(ds.data[k].y, ds);
         const w = ctx.measureText(text).width;
         const inside = pt.x + 8 + w > chart.width;
-        labels.push({ text, color: ds.borderColor, x: inside ? pt.x - 8 : pt.x + 8, inside, y: Math.max(a.top + 6, inside ? pt.y - 10 : pt.y + 4) });
+        labels.push({ text, color: ds.borderColor, x: inside ? pt.x - 8 : pt.x + (pt.width || 0) / 2 + 8, inside, y: Math.max(a.top + 6, inside ? pt.y - 10 : pt.y + 4) });
       });
       labels.sort((l1, l2) => l1.y - l2.y);
       for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 14) labels[i].y = labels[i - 1].y + 14;
@@ -189,7 +181,7 @@ window.Dash = window.Dash || {};
       const placed = shown.map((m) => {
         const px = scales.x.getPixelForValue(m.x);
         const py = scales.y.getPixelForValue(m.y);
-        return { m, px, py, left: px > a.left + (a.right - a.left) * 0.86, w: ctx.measureText(m.label).width };
+        return { m, px, py, left: px > a.left + (a.right - a.left) * 0.78, w: ctx.measureText(m.label).width };
       });
       const lefts = placed.filter((q) => q.left).sort((q1, q2) => q1.py - q2.py);
       const gap = small ? 13 : 15;
@@ -250,6 +242,11 @@ window.Dash = window.Dash || {};
 
   // A line chart over time. x values are years with decimals.
   function timeOptions(o) {
+    // Limit long histories to the recent window without dropping older points.
+    if (state.history === "recent" && o.xMin < 2021 && !o.keepHistory) {
+      o.xMin = 2021 - (o.offset || 0);
+      o.xStep = 1;
+    }
     const p = palette();
     const ax = axisStyle(p);
     return {
@@ -275,7 +272,8 @@ window.Dash = window.Dash || {};
           ticks: {
             ...ax.ticks,
             maxRotation: 0,
-            autoSkip: false,
+            autoSkip: true,
+            maxTicksLimit: 10,
             callback: (v) => (Number.isInteger(v) ? String(v) : ""),
           },
         },
@@ -313,6 +311,7 @@ window.Dash = window.Dash || {};
       borderColor: c,
       backgroundColor: c,
       borderWidth: 2.25,
+      clip: { top: 6, right: 6, bottom: 6, left: 0 },
       pointRadius: 0,
       pointHoverRadius: 4,
       pointHitRadius: 6,
@@ -326,7 +325,14 @@ window.Dash = window.Dash || {};
 
   // One chart card: title, short explanation, legend, chart, and where the
   // numbers come from. Returns the <section>; the chart is made after.
-  function cardHtml(c) {
+  function cardHtml(c, metric) {
+    const isIndex = c.id === "index";
+    if (isIndex) {
+      const rows = indexData().index;
+      const [x, y] = last(rows);
+      const base = valueAt(rows, x - 1);
+      metric = { value: num(y, y % 1 ? 1 : 0), when: monthName(x), change: signed(y - base, " pts"), comparison: "from " + num(base, base % 1 ? 1 : 0) + " in " + monthName(x - 1) };
+    }
     const badge =
       c.accuracy === "exact"
         ? '<span class="sg-badge is-exact" title="Copied from the source\'s own numbers">Exact numbers</span>'
@@ -339,17 +345,19 @@ window.Dash = window.Dash || {};
       .map((s) => (s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.text) + "</a>" : esc(s.text)))
       .join(" · ");
     return `
-      <section class="card sg-card${c.wide ? " is-wide" : ""}" id="sg-${c.id}" aria-labelledby="sg-${c.id}-title">
+      <section class="card sg-card" id="sg-${c.id}" aria-labelledby="sg-${c.id}-title">
         <div class="card-head">
-          <div class="card-title">
-            <h2 id="sg-${c.id}-title">${esc(c.title)}</h2>
-            <p class="card-sub">${c.sub}</p>
-          </div>
+          <h2 id="sg-${c.id}-title">${esc(c.title)}</h2>
           ${c.controls ? '<div class="segmented sg-seg" role="group" aria-label="' + esc(c.controlsLabel || "View") + '" id="sg-' + c.id + '-seg"></div>' : ""}
         </div>
+        <div class="sg-figures" id="sg-${c.id}-figures">${figures(metric)}</div>
+        <p class="card-sub">${c.sub}</p>
         ${c.legend ? '<p class="chart-legend sg-legend" id="sg-' + c.id + '-legend"></p>' : ""}
         ${c.body || '<div class="sg-chart" style="--sg-h:' + (c.height || 340) + 'px"><canvas id="sg-' + c.id + '-canvas" role="img" aria-label="' + esc(c.title) + '"></canvas></div>'}
-        <p class="sg-source">${badge}<span><b>Source:</b> ${sources}. <b>Period:</b> ${esc(c.period)}.${c.note ? " " + c.note : ""}</span></p>
+        <details class="sg-notes">
+          <summary>${isIndex ? "How the index works" : "Sources and notes"} ${badge}</summary>
+          <p class="sg-source"><span><b>Source:</b> ${sources}. <b>Period:</b> ${esc(c.period)}.${c.note ? " " + c.note : ""}</span></p>
+        </details>
       </section>`;
   }
 
@@ -395,7 +403,7 @@ window.Dash = window.Dash || {};
   const CHARTS = {
     pew: {
       title: "AI-written webpages, by domain",
-      sub: "Share of English-language webpages likely written or substantially edited by AI. Each point is one web snapshot (January and July).",
+      sub: "Share of English pages likely written or substantially edited by AI. The headline tracks .com sites.",
       accuracy: "exact",
       sources: [{ text: "Pew Research Center, “How Much of the Internet Is Written With AI?” (Aug 20, 2026)", url: "https://www.pewresearch.org/data-labs/2026/08/20/how-much-of-the-internet-is-written-with-ai/" }],
       period: "Jan 2021 to Jan 2026 (Common Crawl snapshots)",
@@ -429,8 +437,8 @@ window.Dash = window.Dash || {};
     },
 
     graphite: {
-      title: "AI now writes as many new articles as humans",
-      sub: "Share of new English articles each quarter that are primarily AI-generated or primarily human-written.",
+      title: "AI and human authorship",
+      sub: "Share of new English articles each quarter. The headline tracks AI-generated articles.",
       accuracy: "exact",
       sources: [{ text: "Graphite, “AI Now Writes as Many Online Articles as Humans” (May 15, 2026)", url: "https://graphite.io/research/ai-now-writes-as-many-online-articles-as-humans-do" }],
       period: "Q1 2020 to Q1 2026 (quarters)",
@@ -460,7 +468,7 @@ window.Dash = window.Dash || {};
     },
 
     bots: {
-      title: "Bots now make up more than half of web traffic",
+      title: "Bot and human web traffic",
       sub: "Share of all web traffic from bots and from humans, each year. 2026 is a forecast.",
       accuracy: "exact",
       sources: [
@@ -506,7 +514,7 @@ window.Dash = window.Dash || {};
     },
 
     steam: {
-      title: "New games on Steam, month by month",
+      title: "Monthly Steam releases",
       sub: "Games released on Steam each month. Pick “Historical” for only the games with that tag.",
       accuracy: "read",
       sources: [{ text: "SteamDB, Steam game releases by month", url: "https://steamdb.info/stats/releases/" }],
@@ -518,9 +526,13 @@ window.Dash = window.Dash || {};
         const d = D();
         const pick = state.steam;
         const rows = pick === "hist" ? d.steamHist : d.steamAll;
+        const updateFigures = (r) => {
+          $("steam-figures").innerHTML = figures({ id: "steam", ...annual(r, count) });
+        };
+        updateFigures(rows);
         const set = line(pick === "hist" ? "Games tagged Historical" : "Games released", rows, p.blue, {
           fill: { target: "origin", above: alpha(p.blue, 0.1) },
-          borderWidth: 1.75,
+          borderWidth: 2.25,
         });
         const chart = newChart(ctx, {
           type: "line",
@@ -541,6 +553,7 @@ window.Dash = window.Dash || {};
         segmented($(c.id + "-seg"), [{ key: "all", label: "All games" }, { key: "hist", label: "Historical" }], pick, (key) => {
           state.steam = key;
           const r = key === "hist" ? d.steamHist : d.steamAll;
+          updateFigures(r);
           chart.data.datasets[0].data = pts(r);
           chart.data.datasets[0].label = key === "hist" ? "Games tagged Historical" : "Games released";
           chart.options.animation = Dash.motion.reduced() ? false : { duration: 500, easing: "easeOutQuart" };
@@ -551,7 +564,7 @@ window.Dash = window.Dash || {};
     },
 
     steamAi: {
-      title: "More than half of new Steam games now disclose AI content",
+      title: "Steam games disclosing AI",
       sub: "Games released on Steam each month that tell Valve they contain AI-generated content (Steam's AI disclosure, from January 2024).",
       accuracy: "exact",
       sources: [{ text: "PCGame.com, “AI on Steam in numbers” (data as of Dec 5, 2026), from Steam's public data", url: "https://www.pcgame.com/steam-ai-statistics" }],
@@ -582,6 +595,8 @@ window.Dash = window.Dash || {};
           if (chart) chart.destroy();
           setLegend(key);
           const isShare = key === "share";
+          const rows = d.map((r) => [r[0], isShare ? r[3] : r[2]]);
+          $("steamAi-figures").innerHTML = figures(annual(rows, isShare ? sharePct : count));
           const o = timeOptions({
             animate: anim,
             xMin: isShare ? 2024 : 2023.96,
@@ -613,7 +628,7 @@ window.Dash = window.Dash || {};
     },
 
     ios: {
-      title: "iOS app releases jumped once AI agents could write code",
+      title: "iOS releases, usage and reviews",
       sub: "New iOS apps released, app reviews and apps with significant use each month, as an index: 2024 average = 100.",
       accuracy: "read",
       sources: [
@@ -650,8 +665,8 @@ window.Dash = window.Dash || {};
     },
 
     math: {
-      title: "Famous math problems solved since 2000",
-      sub: "Problems solved so far, counted up. Famous problems from Wikipedia's list, plus Erdős problems from September 2025. Orange names were solved with AI's help, as labelled on the original chart.",
+      title: "Math problems solved since 2000",
+      sub: "Cumulative count from Wikipedia’s list, including Erdős problems from September 2025. Orange labels mark AI assistance.",
       accuracy: "read",
       sources: [{ text: "Chart shared online, built from Wikipedia's list of solved problems and erdosproblems.com (author not named)" }],
       period: "2000 to late 2026",
@@ -698,7 +713,7 @@ window.Dash = window.Dash || {};
           return o;
         };
         const chart = newChart(ctx, { type: "line", data: { datasets: [set] }, options: opts(state.math, animate), plugins: [marks, pointNames] });
-        segmented($(c.id + "-seg"), [{ key: "all", label: "2000–2026" }, { key: "recent", label: "2025–2026" }], state.math, (key) => {
+        segmented($(c.id + "-seg"), [{ key: "all", label: state.history === "recent" ? "2021–2026" : "2000–2026" }, { key: "recent", label: "2025–2026" }], state.math, (key) => {
           state.math = key;
           chart.options = opts(key, !Dash.motion.reduced());
           chart.update();
@@ -708,8 +723,8 @@ window.Dash = window.Dash || {};
     },
 
     proteins: {
-      title: "AI mapped almost every known protein in one go",
-      sub: "Protein structures (the 3D shapes of proteins) known at the end of each year. In 50 years, scientists have measured about 258,000 in the lab. In July 2022, Google DeepMind's AI AlphaFold went from 1 million to 215 million predicted ones in a single release.",
+      title: "Protein structures",
+      sub: "AlphaFold predictions jumped from 1 million to 215 million in July 2022. Lab measurements are shown separately.",
       accuracy: "exact",
       sources: [
         { text: "Protein Data Bank", url: "https://www.rcsb.org/stats/growth/growth-released-structures" },
@@ -739,18 +754,18 @@ window.Dash = window.Dash || {};
           const o = timeOptions({
             animate: anim,
             log: !real,
-            xMin: real ? 1975.4 : 1976,
+            xMin: real ? 1975.4 : 1976, offset: real ? 0.6 : 0,
             xMax: real ? 2026.6 : 2026,
             xStep: 10,
             yMin: real ? 0 : 10,
             yMax: real ? 250e6 : 1e9,
             yStep: real ? 50e6 : undefined,
-            yFormat: short,
+            yFormat: (v) => v >= 1e6 ? num(v / 1e6) + "M" : short(v),
             tipFormat: (v) => num(v),
             title: (x) => (x === 2026 ? "Nov 2026" : "End of " + x),
             endFormat: short,
             padRight: 96,
-            marks: [{ x: real ? 2020.5 : 2021, label: "AlphaFold database\nopens, Jul 2021", side: "left", bottom: true }],
+            marks: state.history === "recent" ? [] : [{ x: real ? 2020.5 : 2021, label: "AlphaFold database\nopens, Jul 2021", side: "left", bottom: true }],
           });
           if (real) {
             o.scales.x.stacked = true;
@@ -777,7 +792,7 @@ window.Dash = window.Dash || {};
     },
 
     openMath: {
-      title: "2026: open math problems solved in ten months vs ten days",
+      title: "Open problems solved in 2026",
       sub: "Erdős problems solved in the Erdős problems database from Jan 1 to Oct 5, 2026, and open problems solved by AI agents on Left to Solve in its first ten days, each proof checked by the Lean proof checker.",
       accuracy: "exact",
       sources: [
@@ -818,7 +833,7 @@ window.Dash = window.Dash || {};
     },
 
     leftDaily: {
-      title: "Proofs checked by Lean each day on Left to Solve",
+      title: "Daily proofs on Left to Solve",
       sub: "Proofs accepted by the proof checker each day since the site opened: open problems, known results and smaller steps together.",
       accuracy: "exact",
       sources: [{ text: "Left to Solve, calendar (read Dec 5, 2026)", url: "https://lefttosolve.com/calendar" }],
@@ -842,7 +857,7 @@ window.Dash = window.Dash || {};
     },
 
     cyber: {
-      title: "Estimated cyber incidents went nearly straight up in late 2026",
+      title: "Estimated cyber incidents",
       sub: "Bridgewater's estimate of total cyber incidents, 60-day average, annualized.",
       accuracy: "read",
       sources: [{ text: "Bridgewater Associates (Nov 13, 2026), chart by Situational Awareness LP" }, { text: "reported by BeInCrypto", url: "https://beincrypto.com/cyber-attacks-go-vertical-ai-hackers/" }],
@@ -942,7 +957,8 @@ window.Dash = window.Dash || {};
       ctx.textBaseline = "middle";
       chart.getDatasetMeta(0).data.forEach((bar, k) => {
         ctx.fillStyle = p.text;
-        ctx.fillText(num(chart.data.datasets[0].data[k]), bar.x + 8, bar.y);
+        const value = chart.data.datasets[0].data[k];
+        ctx.fillText(num(value, Number.isInteger(value) ? 0 : 1), bar.x + 8, bar.y);
       });
       ctx.restore();
     },
@@ -953,7 +969,7 @@ window.Dash = window.Dash || {};
   // One curve over time, shaded underneath, with its newest value at the end.
   function areaChart(ctx, c, p, animate, o) {
     const set = line(o.label, o.rows, p[o.color], {
-      borderWidth: o.width || 2,
+      borderWidth: o.width || 2.5,
       fill: { target: "origin", above: alpha(p[o.color], 0.09) },
     });
     return newChart(ctx, {
@@ -983,7 +999,7 @@ window.Dash = window.Dash || {};
 
   Object.assign(CHARTS, {
     github: {
-      title: "Public code uploads to GitHub jumped in 2026",
+      title: "Public GitHub pushes",
       sub: "Pushes (batches of saved code changes sent to GitHub) to public projects worldwide, each quarter.",
       accuracy: "exact",
       sources: [{ text: "GitHub Innovation Graph, git pushes", url: "https://innovationgraph.github.com/global-metrics/git-pushes" }],
@@ -997,7 +1013,7 @@ window.Dash = window.Dash || {};
     },
 
     cve: {
-      title: "Security holes reported: three times more in a year",
+      title: "Published vulnerabilities (CVEs)",
       sub: "CVE records published each quarter. A CVE is the public ID given to one known security weakness in software.",
       accuracy: "exact",
       sources: [{ text: "CVE Program, published CVE records by quarter", url: "https://www.cve.org/About/Metrics" }],
@@ -1011,7 +1027,7 @@ window.Dash = window.Dash || {};
     },
 
     chips: {
-      title: "World chip sales have more than doubled in a year",
+      title: "Worldwide chip sales",
       sub: "What chip makers billed worldwide each quarter, in US dollars.",
       accuracy: "exact",
       sources: [{ text: "WSTS, Historical Billings Report (October 2026)", url: "https://www.wsts.org/67/Historical-Billings-Report" }],
@@ -1025,8 +1041,8 @@ window.Dash = window.Dash || {};
     },
 
     capex: {
-      title: "Four tech giants now spend $200 billion a quarter",
-      sub: "Cash spent on property and equipment (mostly data centres) by Amazon, Alphabet (Google), Microsoft and Meta, each quarter.",
+      title: "Big Tech capital spending",
+      sub: "Quarterly purchases of property and equipment, including data centers, by four US tech companies.",
       accuracy: "exact",
       sources: [{ text: "The companies' filings with the US SEC", url: "https://www.sec.gov/search-filings" }],
       period: "Q1 2018 to Q3 2026 (calendar quarters)",
@@ -1041,7 +1057,7 @@ window.Dash = window.Dash || {};
         }));
         $(c.id + "-legend").innerHTML = legendHtml(sets.map((x) => ({ label: x.label, color: x.borderColor, box: true })));
         const o = timeOptions({
-          animate, xMin: 2017.875, xMax: 2026.625, yMin: 0, padRight: 12, title: quarterName,
+          animate, xMin: 2017.875, offset: 0.125, xMax: 2026.625, yMin: 0, padRight: 12, title: quarterName,
           yFormat: (v) => "$" + num(v) + "bn", tipFormat: (v) => "$" + num(v, 1) + "bn",
           afterBody: (items) => "Together: $" + num(items.reduce((a, it) => a + it.raw.y, 0), 1) + "bn",
         });
@@ -1053,7 +1069,7 @@ window.Dash = window.Dash || {};
     },
 
     power: {
-      title: "Data centers use a quarter of Virginia's electricity",
+      title: "Data centers’ share of US electricity",
       sub: "Data centers' estimated share of all electricity used in each US state in 2023. For the whole US it is about 4%. Point at a state to see its numbers.",
       accuracy: "exact",
       sources: [
@@ -1129,7 +1145,7 @@ window.Dash = window.Dash || {};
     },
 
     rd: {
-      title: "US companies' research spending keeps climbing",
+      title: "US private R&D spending",
       sub: "US private investment in research and development, at a yearly rate.",
       accuracy: "exact",
       sources: [{ text: "US Bureau of Economic Analysis, via FRED (series Y006RC1Q027SBEA)", url: "https://fred.stlouisfed.org/series/Y006RC1Q027SBEA" }],
@@ -1143,8 +1159,8 @@ window.Dash = window.Dash || {};
     },
 
     spending: {
-      title: "Weekly spending on AI tokens passed $250 million",
-      sub: "Estimated money spent each week on tokens (pieces of text) on OpenRouter, a service that sends requests to many AI models. On the doubling scale, each line up is twice as much money.",
+      title: "Weekly spending on AI tokens",
+      sub: "OpenRouter usage priced at fixed rates. This estimate overstates growth when prices fall.",
       accuracy: "read",
       sources: [
         { text: "Chart shared online, traced from OpenRouter's chart of Dec 18, 2026 (author not named)" },
@@ -1166,7 +1182,7 @@ window.Dash = window.Dash || {};
             log,
             xMin: 2025 + 7 / 12,
             xMax: 2027,
-            xStep: 1 / 12,
+            xStep: 1 / 4,
             yMin: log ? 1 : 0,
             yMax: log ? 300 : undefined,
             yFormat: usd,
@@ -1190,7 +1206,7 @@ window.Dash = window.Dash || {};
         };
         const set = line("Estimated spending", rows, p.blue);
         const chart = newChart(ctx, { type: "line", data: { datasets: [set] }, options: opts(state.spending, animate) });
-        segmented($(c.id + "-seg"), [{ key: "log", label: "Doubling scale" }, { key: "real", label: "Real size" }], state.spending, (key) => {
+        segmented($(c.id + "-seg"), [{ key: "log", label: "Doubling scale" }, { key: "real", label: "Linear scale" }], state.spending, (key) => {
           state.spending = key;
           chart.options = opts(key, !Dash.motion.reduced());
           chart.update();
@@ -1200,8 +1216,8 @@ window.Dash = window.Dash || {};
     },
 
     tokens: {
-      title: "AI use on OpenRouter passed 1,000 trillion tokens a month",
-      sub: "Tokens (pieces of text) processed each month by the 50 most used models of each day on OpenRouter, a service that sends requests to many AI models.",
+      title: "Monthly tokens on OpenRouter",
+      sub: "Trillions of tokens processed each month by the 50 most used models in each day’s rankings.",
       accuracy: "exact",
       sources: [{ text: "OpenRouter rankings, daily figures collected by Interconnects", url: "https://dashboard.interconnects.ai/" }],
       period: "Jan 2025 to Nov 2026 (months)",
@@ -1214,7 +1230,7 @@ window.Dash = window.Dash || {};
     },
 
     wiki: {
-      title: "People are reading Wikipedia less",
+      title: "Wikipedia page views",
       sub: "Page views by people on all language editions of Wikipedia, each month.",
       accuracy: "exact",
       sources: [{ text: "Wikimedia pageviews API", url: "https://stats.wikimedia.org/" }],
@@ -1228,8 +1244,8 @@ window.Dash = window.Dash || {};
     },
 
     jobs: {
-      title: "Customer service jobs are shrinking for the youngest",
-      sub: "People employed as customer service representatives at US firms using ADP payroll, by age. November 2022 (ChatGPT) = 100.",
+      title: "Customer service jobs by age",
+      sub: "People employed as customer service representatives at US firms using ADP payroll, by age. The headline tracks ages 22–25.",
       accuracy: "exact",
       sources: [{ text: "Stanford Digital Economy Lab, Canaries Dashboard (with ADP)", url: "https://digitaleconomy.stanford.edu/project/indicators/canaries-dashboard/" }],
       period: "Dec 2021 to Nov 2026 (months)",
@@ -1257,7 +1273,7 @@ window.Dash = window.Dash || {};
     },
 
     prose: {
-      title: "More people sue in US federal court without a lawyer",
+      title: "Civil cases without a lawyer",
       sub: "Share of new federal civil cases where the person suing represents themselves (prisoner cases left out).",
       accuracy: "exact",
       sources: [
@@ -1291,17 +1307,17 @@ window.Dash = window.Dash || {};
   // The curves that go into the index. quarterly: one number per quarter.
   // falls: going down is the change being measured, so it is turned upside down.
   const INDEX_PARTS = [
-    { name: "Security holes (CVE)", rows: () => D().cve, quarterly: true },
-    { name: "GitHub pushes", rows: () => D().github, quarterly: true },
-    { name: "Chip sales", rows: () => D().chips, quarterly: true },
-    { name: "Tech giants' capital spending", rows: () => sumRows(D().capex), quarterly: true },
-    { name: "US private R&D", rows: () => D().rd, quarterly: true },
-    { name: "AI-written articles", rows: () => D().graphite.ai, quarterly: true },
-    { name: "OpenRouter tokens", rows: () => D().tokens },
-    { name: "New Steam games", rows: () => D().steamAll },
-    { name: "Self-represented court cases", rows: () => D().prose },
-    { name: "Young customer service jobs (fall)", rows: () => D().jobs.a22, falls: true },
-    { name: "Wikipedia views (fall)", rows: () => D().wiki, falls: true },
+    { id: "cve", name: "Security holes (CVE)", rows: () => D().cve, quarterly: true },
+    { id: "github", name: "GitHub pushes", rows: () => D().github, quarterly: true },
+    { id: "chips", name: "Chip sales", rows: () => D().chips, quarterly: true },
+    { id: "capex", name: "Tech giants' capital spending", rows: () => sumRows(D().capex), quarterly: true },
+    { id: "rd", name: "US private R&D", rows: () => D().rd, quarterly: true },
+    { id: "graphite", name: "AI-written articles", rows: () => D().graphite.ai, quarterly: true },
+    { id: "tokens", name: "OpenRouter tokens", rows: () => D().tokens },
+    { id: "steam", name: "New Steam games", rows: () => D().steamAll },
+    { id: "prose", name: "Self-represented court cases", rows: () => D().prose },
+    { id: "jobs", name: "Young customer service jobs (fall)", rows: () => D().jobs.a22, falls: true },
+    { id: "wiki", name: "Wikipedia views (fall)", rows: () => D().wiki, falls: true },
   ];
 
   // Months are counted as whole numbers (year × 12 + month) while calculating.
@@ -1358,34 +1374,48 @@ window.Dash = window.Dash || {};
   }
 
   CHARTS.index = {
-    title: "The Singularity index",
-    sub: "The thick line combines " + INDEX_PARTS.length + " of the curves on these pages into one. Each grey line is one of them: 0 is its lowest point since 2019 and 100 its highest. Hover a grey line to see its name.",
+    title: "Combined index",
+    sub: "The scale runs from 0 to 100, the lowest and highest levels since 2019.",
     accuracy: "calc",
-    sources: [{ text: "Worked out from the charts on these pages; method after singularity-index.org", url: "https://singularity-index.org/" }],
+    sources: [{ text: "Dashboard data, following the method of singularity-index.org", url: "https://singularity-index.org/" }],
     period: "Jan 2019 to Nov 2026 (months)",
-    note: "Read it with care: the curves were picked because they moved a lot, and stretching each to 0–100 makes lines that are at a record end at the top. It shows when they moved, not how close a singularity is. In it: " + INDEX_PARTS.map((q) => q.name).join(", ") + ".",
+    note: "Each series is smoothed and scaled to its own range. Falls in Wikipedia views and young workers’ employment count as increases. We average the available monthly changes, add them up, smooth the result and scale it to 0–100. The series were chosen for large movements. The index cannot predict when AI might start improving itself.",
+    controls: true,
+    controlsLabel: "Index curves",
     legend: true,
-    height: 380,
-    wide: true,
     make(ctx, c, p, animate) {
       const d = indexData();
-      const grey = alpha(p.textSecondary, 0.35);
-      const sets = [line("Index (all combined)", d.index, p.text, { borderWidth: 3.5, order: 0, sgNoEnd: false })].concat(
-        d.parts.map((q) => line(q.name, q.rows, grey, { borderWidth: 1.25, order: 1, sgNoEnd: true }))
-      );
-      $(c.id + "-legend").innerHTML = legendHtml([
-        { label: "Index (all combined)", color: p.text },
-        { label: "Each curve", color: grey },
+      const grey = alpha(p.textSecondary, 0.45);
+      const legend = $("index-legend");
+      legend.innerHTML = legendHtml([
+        { label: "Combined index", color: p.green },
+        { label: "Individual metrics on the same scale", color: grey },
       ]);
-      return newChart(ctx, {
-        type: "line",
-        data: { datasets: sets },
-        options: timeOptions({
-          animate, xMin: 2019, xMax: 2026.9, yMin: 0, yMax: 100, yStep: 25, mode: "nearest",
-          tipFormat: (v) => num(v), endFormat: (v) => num(v), padRight: 36,
-          marks: [{ x: CHATGPT, label: "ChatGPT launches" }],
-        }),
+      legend.hidden = state.index === "solo";
+      const yearAgo = d.index.length - 13;
+      const sets = [line("Combined index", d.index, p.green, {
+        borderWidth: 3.25, clip: false,
+        pointRadius: (pt) => pt.dataIndex === d.index.length - 1 || pt.dataIndex === yearAgo ? 4 : 0,
+        pointBackgroundColor: (pt) => pt.dataIndex === yearAgo ? p.paper : p.green,
+        fill: { target: "origin", above: alpha(p.green, 0.1) },
+      })].concat(d.parts.map((q) => line(q.name, q.rows, grey, {
+        borderWidth: 1.5, order: 1, hidden: state.index === "solo",
+      })));
+      const o = timeOptions({
+        animate, keepHistory: true, xMin: 2019, xMax: 2026.95, yMin: 0, yMax: 100, yStep: 25, mode: "nearest",
+        tipFormat: (v) => num(v, 1), padRight: 10,
+        marks: [{ x: CHATGPT, label: "ChatGPT launches", side: "left" }],
       });
+      // With overlapping lines, pick the closest curve in both dimensions.
+      o.interaction.axis = "xy";
+      const chart = newChart(ctx, { type: "line", data: { datasets: sets }, options: o });
+      segmented($("index-seg"), [{ key: "solo", label: "Index only" }, { key: "all", label: "All curves" }], state.index, (key) => {
+        state.index = key;
+        legend.hidden = key === "solo";
+        d.parts.forEach((_, i) => chart.setDatasetVisibility(i + 1, key === "all"));
+        chart.update("none");
+      });
+      return chart;
     },
   };
 
@@ -1402,166 +1432,248 @@ window.Dash = window.Dash || {};
     "singularity-web": ["pew", "graphite", "bots", "wiki"],
     "singularity-games": ["github", "steam", "steamAi", "ios"],
     "singularity-math": ["math", "proteins", "openMath", "leftDaily"],
-    "singularity-agents": ["cyber", "cve", "checkpoint", "tokens", "spending"],
+    "singularity-agents": ["tokens", "spending", "cyber", "cve", "checkpoint", "agents"],
     "singularity-money": ["chips", "capex", "power", "rd"],
     "singularity-jobs": ["jobs", "prose"],
   };
 
-  const INTRO = {
-    "singularity-web": "How much of what's online is now written, or read, by machines, and what that does to Wikipedia.",
-    "singularity-games": "Writing code, and making a game or an app, takes much less work with AI. The numbers show it.",
-    "singularity-math": "AI systems started solving open math problems in 2025. Proofs checked by computer make the new results easy to verify. In biology, AI had already predicted the shape of almost every known protein in 2022.",
-    "singularity-agents": "AI that can write code can also break into computers, and AI agents now use more AI than people do.",
-    "singularity-money": "The money going into chips, data centers and research, and the electricity the data centers use.",
-    "singularity-jobs": "Early signs outside the tech world: jobs and courts.",
-  };
-
-  // The small cards on the Overview: one per curve.
-  function overviewCards() {
-    const d = D();
-    const pc = d.pcgame;
-    const firstPc = pc[0];
-    const lastPc = pc[pc.length - 1];
-    const end = (rows) => last(rows)[1];
-    const yearBack = (rows, perYear) => rows[rows.length - 1 - perYear][1];
-    const capex = sumRows(d.capex);
-    return [
-      {
-        tab: "singularity-money", label: "World chip sales a quarter", value: "$" + num(end(d.chips)) + "bn",
-        meta: "in " + quarterName(last(d.chips)[0]) + ", from $" + num(yearBack(d.chips, 4)) + "bn a year earlier",
-        rows: d.chips.filter((r) => r[0] >= 2016), color: "purple", accuracy: "exact", source: "WSTS",
-      },
-      {
-        tab: "singularity-money", label: "Spending by four tech giants", value: "$" + num(end(capex)) + "bn",
-        meta: "on equipment and buildings in " + quarterName(last(capex)[0]) + ", from $" + num(yearBack(capex, 4)) + "bn a year earlier",
-        rows: capex, color: "green", accuracy: "exact", source: "SEC filings",
-      },
-      {
-        tab: "singularity-money", label: "US private R&D a year", value: "$" + num(end(d.rd)) + "bn",
-        meta: "at " + quarterName(last(d.rd)[0]) + "'s rate, from $" + num(yearBack(d.rd, 4)) + "bn a year earlier",
-        rows: d.rd.filter((r) => r[0] >= 2016), color: "teal", accuracy: "exact", source: "BEA via FRED",
-      },
-      {
-        tab: "singularity-money", label: "Data centers' share of electricity", value: pct(d.power.Virginia[0], 1),
-        meta: "in Virginia in 2023, the most of any US state. In the whole US: about 4%",
-        bars: [4, d.power.Virginia[0]], color: "green", accuracy: "exact", source: "EPRI",
-      },
-      {
-        tab: "singularity-agents", label: "Tokens a month on OpenRouter", value: num(end(d.tokens)) + " trillion",
-        meta: "in Nov 2026, from " + num(yearBack(d.tokens, 12)) + " trillion a year earlier",
-        rows: d.tokens, color: "blue", accuracy: "exact", source: "OpenRouter",
-      },
-      {
-        tab: "singularity-agents", label: "Weekly spending on AI tokens (est.)", value: "≈ $" + num(end(d.spending)) + "M",
-        meta: "on OpenRouter in mid-Dec 2026, from about $" + num(d.spending[0][1]) + "M in Aug 2025",
-        rows: spendingRows(), color: "blue", accuracy: "read", source: "OpenRouter, via a chart shared online",
-      },
-      {
-        tab: "singularity-agents", label: "Security holes reported (CVE)", value: num(end(d.cve)),
-        meta: "in " + quarterName(last(d.cve)[0]) + ", from " + num(yearBack(d.cve, 4)) + " a year earlier",
-        rows: d.cve.filter((r) => r[0] >= 2016), color: "red", accuracy: "exact", source: "CVE Program",
-      },
-      {
-        tab: "singularity-games", label: "Public GitHub pushes a quarter", value: num(end(d.github)) + " million",
-        meta: "in " + quarterName(last(d.github)[0]) + ", from " + num(yearBack(d.github, 4)) + " million a year earlier",
-        rows: d.github, color: "green", accuracy: "exact", source: "GitHub",
-      },
-      {
-        tab: "singularity-web", label: "Wikipedia views a month", value: num(end(d.wiki), 1) + "bn",
-        meta: "in Nov 2026, from " + num(yearBack(d.wiki, 12), 1) + "bn a year earlier",
-        rows: d.wiki, color: "rust", accuracy: "exact", source: "Wikimedia",
-      },
-      {
-        tab: "singularity-jobs", label: "Young customer service jobs", value: num(end(d.jobs.a22)),
-        meta: "ages 22–25 in Nov 2026, with Nov 2022 = 100",
-        rows: d.jobs.a22, color: "red", accuracy: "exact", source: "Stanford and ADP",
-      },
-      {
-        tab: "singularity-jobs", label: "Federal cases without a lawyer", value: pct(end(d.prose), 1),
-        meta: "of new civil cases in Sep 2026, from " + pct(yearBack(d.prose, 12), 1) + " a year earlier",
-        rows: d.prose.filter((r) => r[0] >= 2016), color: "blue", accuracy: "exact", source: "Federal Judicial Center, via singularity-index.org",
-      },
-      {
-        tab: "singularity-web", label: "AI-written webpages (.com)", value: pct(last(d.pew.com)[1], 1),
-        meta: "of English .com pages in " + halfName(last(d.pew.com)[0]) + ", up from " + pct(d.pew.com[0][1], 1) + " in 2021",
-        rows: d.pew.com, color: "purple", accuracy: "exact", source: "Pew Research Center",
-      },
-      {
-        tab: "singularity-web", label: "New articles written by AI", value: pct(last(d.graphite.ai)[1], 1),
-        meta: "in " + quarterName(last(d.graphite.ai)[0]) + ", up from " + pct(d.graphite.ai[0][1], 1) + " in 2020",
-        rows: d.graphite.ai, color: "blue", accuracy: "exact", source: "Graphite",
-      },
-      {
-        tab: "singularity-web", label: "Web traffic from bots", value: d.bots[d.bots.length - 1].bots + "%",
-        meta: "forecast for 2026, up from " + d.bots[0].bots + "% in 2021",
-        rows: d.bots.map((r) => [r.year, r.bots]), color: "blue", accuracy: "exact", source: "a16z, from NP Digital and others",
-      },
-      {
-        tab: "singularity-games", label: "New Steam games per month", value: num(last(d.steamAll)[1]),
-        meta: "in Nov 2026, about " + num(Math.round(valueAt(d.steamAll, 2025 + 10 / 12) / 100) * 100) + " a year earlier",
-        rows: d.steamAll.filter((r) => r[0] >= 2016), color: "blue", accuracy: "read", source: "SteamDB",
-      },
-      {
-        tab: "singularity-games", label: "New Steam games disclosing AI", value: pct(lastPc[3], 1),
-        meta: "in " + monthName(lastPc[0]) + " (" + num(lastPc[2]) + " games), from " + pct(firstPc[3], 1) + " in Jan 2024",
-        rows: pc.map((r) => [r[0], r[3]]), color: "orange", accuracy: "exact", source: "PCGame.com",
-      },
-      {
-        tab: "singularity-games", label: "New iOS apps (2024 = 100)", value: "≈ " + num(last(d.ios.releases)[1]),
-        meta: "in Feb 2026, while app reviews fell to about " + num(last(d.ios.reviews)[1]),
-        rows: d.ios.releases, color: "blue", accuracy: "read", source: "Demirer et al. (NBER), FT chart",
-      },
-      {
-        tab: "singularity-math", label: "Famous math problems solved since 2000", value: "≈ " + num(last(d.math)[1]),
-        meta: "by late 2026; about " + num(valueAt(d.math, 2025.58) || 93) + " by mid-2025",
-        rows: d.math, color: "blue", accuracy: "read", source: "Wikipedia + erdosproblems.com",
-      },
-      {
-        tab: "singularity-math", label: "Open problems solved by AI agents", value: num(d.openMath.leftToSolve),
-        meta: "in 10 days on Left to Solve, vs " + (d.openMath.erdosTo - d.openMath.erdosFrom) + " Erdős problems in Jan–Oct 2026",
-        bars: [d.openMath.erdosTo - d.openMath.erdosFrom, d.openMath.leftToSolve], color: "rust", accuracy: "exact", source: "Left to Solve, erdosproblems.com",
-      },
-      {
-        tab: "singularity-math", label: "Protein structures predicted by AI", value: num(end(d.proteins.map((r) => [r[0], r[2]])) / 1e6) + " million",
-        meta: "by AlphaFold since 2021. Scientists have measured " + num(last(d.proteins)[1]) + " in 50 years",
-        rows: d.proteins.filter((r) => r[0] >= 2010).map((r) => [r[0], r[2] || 0]), color: "rust", accuracy: "exact", source: "AlphaFold database, Protein Data Bank",
-      },
-      {
-        tab: "singularity-agents", label: "Cyber incidents a year (est.)", value: "≈ " + num(last(d.cyber)[1]),
-        meta: "in Nov 2026, from about " + num(Math.round(valueAt(d.cyber, 2026.5) / 100) * 100) + " in Jul 2026",
-        rows: d.cyber, color: "red", accuracy: "read", source: "Bridgewater Associates",
-      },
-    ];
+  // The overview and the larger charts use the same observations and comparisons.
+  // Never infer growth from the normalised index lines or fill a missing year.
+  const count = (v) => num(v);
+  const sharePct = (v) => pct(v);
+  function annual(rows, format, date = monthName) {
+    const [x, y] = last(rows);
+    const base = valueAt(rows, x - 1);
+    const current = { value: format(y), when: date(x) };
+    if (!(base > 0)) return current;
+    const ratio = y / base;
+    return {
+      ...current, ratio, baseline: x - 1,
+      change: format === sharePct ? signed(y - base, " pp") : signed((ratio - 1) * 100, "%"),
+      comparison: "vs " + format(base) + " in " + date(x - 1),
+    };
   }
 
-  function overviewHtml() {
-    const cards = overviewCards();
+  function metrics() {
+    const d = D();
+    const billions = (v) => "$" + num(v) + "bn";
+    const items = {};
+    function add(id, label, rows, color, format, date = monthName, extra = {}) {
+      items[id] = { id, label, rows, color, format, date, ...annual(rows, format, date), ...extra };
+    }
+    add("tokens", "OpenRouter tokens per month", d.tokens, "blue", (v) => num(v, v < 100 ? 1 : 0) + "T");
+    add("cve", "Published CVEs per quarter", d.cve, "red", count, quarterName);
+    add("steam", "New Steam games per month", d.steamAll, "blue", count);
+    add("chips", "World chip sales per quarter", d.chips, "purple", billions, quarterName);
+    add("capex", "Big Tech capital spending", sumRows(d.capex), "green", billions, quarterName);
+    add("github", "Public GitHub pushes", d.github, "green", (v) => num(v, 1) + "M", quarterName);
+    add("rd", "US private R&D, annual rate", d.rd, "teal", billions, quarterName);
+    add("prose", "Civil cases without a lawyer", d.prose, "blue", sharePct);
+    add("graphite", "AI-written articles", d.graphite.ai, "blue", sharePct, quarterName);
+    add("jobs", "Customer service jobs, ages 22–25", d.jobs.a22, "red", (v) => num(v, 1), monthName, { unit: "Nov 2022 = 100" });
+    add("wiki", "Monthly Wikipedia views", d.wiki, "rust", (v) => num(v, 1) + "bn");
+
+    add("spending", "Weekly AI token spending", spendingRows(), "blue", (v) => "$" + num(v, v < 10 ? 1 : 0) + "M",
+      monthName, { comparison: "vs the same week last year, at fixed prices" });
+    add("cyber", "Cyber incidents, annual rate", d.cyber, "red", count);
+    add("checkpoint", "Weekly attacks per organization", d.checkpoint.map((r, i) => [2026 + i / 12, r.value]), "red", count,
+      monthName, { change: signed(d.checkpoint.at(-1).change, "%"), comparison: "vs Oct 2025" });
+    add("steamAi", "Steam games disclosing AI", d.pcgame.map((r) => [r[0], r[3]]), "orange", sharePct);
+    add("ios", "New iOS apps", d.ios.releases, "blue", count, monthName, { unit: "2024 = 100" });
+    add("pew", "AI-written .com pages", d.pew.com, "purple", sharePct, halfName);
+    add("bots", "Web traffic from bots", d.bots.map((r) => [r.year, r.bots]), "blue", sharePct, String,
+      { when: "2026 forecast", forecast: true });
+    add("math", "Math problems solved since 2000", d.math, "blue", count, monthName,
+      { when: "Late 2026", change: "", comparison: "Up from about " + num(valueAt(d.math, 2025.58)) + " in mid-2025" });
+    add("proteins", "AlphaFold protein predictions", d.proteins.filter((r) => r[2] != null && r[0] <= 2025).map((r) => [r[0], r[2]]),
+      "rust", (v) => num(v / 1e6, 1) + "M", String, { change: "", comparison: "Up from 805,000 in 2021", when: "Sep 2025 count" });
+    const daily = d.leftToSolveDaily;
+    const peak = daily.reduce((best, row) => row.proved > best.proved ? row : best);
+    items.leftDaily = {
+      id: "leftDaily", label: "Lean proofs accepted per day", color: "rust", format: count,
+      rows: daily.map((r, i) => [i, r.proved]), date: (i) => daily[i].day, daily: true,
+      when: daily.at(-1).day + ", 2026", value: count(daily.at(-1).proved),
+      comparison: "Peak of " + num(peak.proved) + " on " + peak.day,
+    };
+    // These are comparisons, not time series.
+    items.power = { id: "power", label: "Data center electricity share", value: sharePct(d.power.Virginia[0]), when: "Virginia, 2023",
+      comparison: "About 4% across the US", bars: [4, d.power.Virginia[0]], names: ["US", "Virginia"], color: "green" };
+    const erdos = d.openMath.erdosTo - d.openMath.erdosFrom;
+    items.openMath = { id: "openMath", label: "Open problems solved by AI", value: num(d.openMath.leftToSolve), when: "10 days in 2026",
+      comparison: erdos + " different Erdős problems in 10 months", bars: [erdos, d.openMath.leftToSolve], names: ["Erdős", "Left to Solve"], color: "rust" };
+    items.agents = { id: "agents", label: "Daily tokens used by AI agents", value: "7.3T", when: "Aug 2026",
+      change: "14×", comparison: "as many as in Sep 2025", bars: [1, 14], names: ["Sep 2025", "Aug 2026"], color: "blue" };
+    return items;
+  }
+
+  function signed(n, unit) {
+    return (n > 0 ? "+" : n < 0 ? "−" : "") + num(Math.abs(n), Number.isInteger(n) || (unit === "%" && Math.abs(n) >= 10) ? 0 : 1) + unit;
+  }
+
+  function figures(k) {
+    // SteamDB prints the latest count, but its year-ago baseline was read from the chart.
+    const approx = CHARTS[k.id]?.accuracy === "read";
+    const approximateChange = approx && k.change ? "≈" : "";
+    const direction = k.change?.startsWith("−") ? "down" : "up";
+    return `<span class="sg-current"><strong>${approx && k.id !== "steam" ? "≈" : ""}${esc(k.value)}</strong>
+      <span>${esc(k.when)}${k.unit ? " · " + esc(k.unit) : ""}</span></span>
+      <span class="sg-comparison">${k.change ? `<b class="sg-${direction}">${approximateChange}${esc(k.change)}</b> ` : ""}${esc(k.comparison)}</span>`;
+  }
+
+  function metricLink(k) {
+    const tab = Object.keys(PAGES).find((key) => PAGES[key].includes(k.id));
+    const params = new URLSearchParams(location.hash.slice(1));
+    params.set("topic", tab);
+    params.set("focus", k.id);
+    return `href="#${esc(params.toString())}"`;
+  }
+
+  function overviewHtml(items) {
+    const parts = INDEX_PARTS.map((part) => items[part.id]).sort((a, b) => (b.ratio ?? -1) - (a.ratio ?? -1));
+    const others = Object.values(items).filter((k) => !parts.includes(k));
+    const grid = (cards) => `<div class="sg-overview">${cards.map((k) => `
+      <a class="card sg-mini" ${metricLink(k)}>
+        <span class="sg-label">${esc(k.label)}${Dash.icon("arrowRight")}</span>
+        ${figures(k)}
+        <span class="sg-spark"><canvas id="sg-spark-${k.id}" aria-hidden="true"></canvas></span>
+        <span class="sg-dates" id="sg-dates-${k.id}"></span>
+      </a>`).join("")}</div>`;
+    const shortNames = { tokens: "OpenRouter tokens", cve: "Published CVEs", steam: "New Steam games", chips: "World chip sales", capex: "Big Tech spending" };
     return `
-      <p class="metric-description sg-intro">The <b>singularity</b> is the idea that AI will one day improve so fast that everything around it speeds up at once.
-      Nobody can say whether that is happening. But at the end of 2026 many curves bent upward at the same time. Here they are, rebuilt from their sources.
-      Click a card to see the full chart.</p>
-      ${cardHtml({ id: "index", ...CHARTS.index })}
-      <div class="sg-overview">
-        ${cards
-          .map(
-            (k, i) => `
-          <a class="card sg-mini" href="#topic=${k.tab}" data-tab="${k.tab}">
-            <span class="kpi-label">${esc(k.label)}</span>
-            <span class="kpi-value sg-mini-value">${esc(k.value)}</span>
-            <span class="kpi-meta">${esc(k.meta)}</span>
-            <span class="sg-spark"><canvas id="sg-spark-${i}" aria-hidden="true"></canvas></span>
-            <span class="sg-mini-foot"><span class="sg-dot ${k.accuracy === "exact" ? "is-exact" : "is-read"}" aria-hidden="true"></span>${k.accuracy === "exact" ? "Exact" : "Read off a chart"} · ${esc(k.source)}</span>
-          </a>`
-          )
-          .join("")}
-        <a class="card sg-mini sg-mini-facts" href="#topic=singularity-agents" data-tab="singularity-agents">
-          <span class="kpi-label">AI agents' tokens a day on OpenRouter</span>
-          <span class="kpi-value sg-mini-value">7.3 trillion</span>
-          <span class="kpi-meta">7-day average in early Aug 2026: 14× more than in Sep 2025. Agents passed people on Feb 6, 2026.</span>
-          <span class="sg-mini-foot"><span class="sg-dot is-exact" aria-hidden="true"></span>Exact · a16z, from openrouter.ai</span>
-        </a>
+      <div class="sg-lead">
+        ${cardHtml({ id: "index", ...CHARTS.index })}
+        <section class="card sg-ranking">
+          <h2>Fastest growth</h2>
+          <p class="card-sub">Top five index metrics vs a year earlier</p>
+          <div class="sg-leaders">${parts.filter((k) => k.ratio > 1).slice(0, 5).map((k) => `
+            <a ${metricLink(k)}>
+              <span><b>${esc(shortNames[k.id] || k.label)}</b><small>${esc(k.when)}</small></span>
+              <span class="sg-trend"><canvas id="sg-trend-${k.id}" aria-hidden="true"></canvas></span>
+              <strong class="sg-up">${CHARTS[k.id].accuracy === "read" ? "≈" : ""}${num(k.ratio, 1)}×</strong>
+            </a>`).join("")}</div>
+          <a class="sg-coding-link" href="#topic=singularity-coding">AI coding in 2025 vs 2026 ${Dash.icon("arrowRight")}</a>
+        </section>
       </div>
-      <p class="sg-legend-note"><span class="sg-dot is-exact" aria-hidden="true"></span><b>Exact</b>: the source's own numbers. <span class="sg-dot is-read" aria-hidden="true"></span><b>Read off a chart</b>: the source only published a picture, so the numbers were measured from it and are close, not exact. Every chart says which, with its source and period.</p>`;
+      <div class="sg-heading"><div><h2>Index metrics</h2>
+        <p class="card-sub">Hollow dots mark a year earlier. Changes in shares use percentage points (pp). ≈ marks estimates.</p></div>
+        ${rangeHtml()}</div>
+      ${grid(parts)}
+      <div class="sg-heading"><div><h2>Other indicators</h2>
+        <p class="card-sub">These metrics are shown for context and excluded from the index.</p></div></div>
+      ${grid(others)}`;
+  }
+
+  const rangeHtml = () => '<div class="segmented sg-seg" role="group" aria-label="Chart history" id="sg-range"></div>';
+
+
+  /* ---------- Model scores and independent examples of AI coding ---------- */
+
+  function codingPage(p, animate) {
+    const { gains, models, examples } = Dash.SINGULARITY_CODING;
+    const multiple = num(gains[1] / gains[0], 1);
+    const example = (item) => `
+      <article class="sg-example">
+        <time>${esc(item.date)}</time>
+        <h3>${esc(item.title)}</h3>
+        <p>${esc(item.text)}</p>
+        <a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.source)}</a>
+        ${item.demo ? `<a href="${item.demo}">Try the chart ${Dash.icon("arrowRight")}</a>` : ""}
+      </article>`;
+
+    root.innerHTML = `<div class="sg-page sg-dashboard">
+      <div class="sg-coding">
+        <section class="card sg-card" aria-labelledby="sg-gains-title">
+          <h2 id="sg-gains-title">How much did scores rise?</h2>
+          <div class="sg-current"><strong class="sg-multiple">${multiple}×</strong> the 2025 gain by December 1, 2026</div>
+          <p class="card-sub">OpenAI’s OECI score compares how well AI models do on a set of tests. Higher is better. Each bar shows how many points the score gained.</p>
+          <div class="sg-chart sg-gains"><canvas id="sg-gains" role="img" aria-label="2025 gained ${gains[0]} points. 2026 gained ${gains[1]} points through December 1."></canvas></div>
+          <p class="sg-takeaway">The score rose by <b>${num(gains[1] - gains[0], 1)} more points</b> in 2026. A bigger gain doesn’t mean the models write code ${multiple} times faster.</p>
+          <p class="sg-source"><span><b>Source:</b> OpenAI ECI v1.3.1 over time. <b>Period:</b> 2025 and Jan 1–Dec 1, 2026. Gains printed on the chart.</span></p>
+        </section>
+        <section class="card sg-card" aria-labelledby="sg-models-title">
+          <h2 id="sg-models-title">Selected model scores</h2>
+          <p class="card-sub">Each dot shows one public OpenAI model. The dates mark an internal rollout or first test, which can come before public release.</p>
+          <div class="sg-chart sg-models"><canvas id="sg-models" role="img" aria-label="Approximate OECI scores. ${models.map(([, score, name]) => esc(name) + ' ' + score).join(', ')}"></canvas></div>
+          <p class="sg-source"><span><b>Source:</b> OpenAI ECI v1.3.1 over time. <b>Period:</b> Dec 2024–Dec 2026. Dates and scores read from the chart. The original shows uncertainty around each score, so small gaps may be inconclusive.</span></p>
+        </section>
+      </div>
+      <div class="sg-heading"><div><h2>What could AI help you build?</h2>
+        <p class="card-sub">Compare examples from the same quarter in each year. The dates show when each example was documented. People guided the work, and the scores above don’t measure these projects directly.</p>
+      </div></div>
+      <div class="card sg-examples">
+        <div class="sg-year"><h2>2025</h2><h2>2026</h2></div>
+        ${examples.map((pair) => `<div class="sg-pair">${pair.map(example).join("")}</div>`).join("")}
+      </div>
+    </div>`;
+
+    const ax = axisStyle(p);
+    charts.set("gains", newChart($("gains"), {
+      type: "bar",
+      data: { labels: ["2025", ["2026", "to Dec 1"]], datasets: [{
+        label: "OECI points gained", data: gains, backgroundColor: [p.blue, p.green], maxBarThickness: 36,
+      }] },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: { right: 51 } },
+        scales: {
+          x: { ...ax, min: 0, max: 25, ticks: { ...ax.ticks, stepSize: 5 } },
+          y: { ...ax, grid: { display: false }, ticks: { ...ax.ticks, color: p.text } },
+        },
+        plugins: { legend: { display: false }, tooltip: { ...Dash.chartTooltipStyle(p) } },
+      },
+      plugins: [barEnds],
+    }));
+
+    const data = models.map(([month, score, label]) => ({ x: 2024 + (11 + month) / 12, y: score, label }));
+    const options = timeOptions({
+      animate, xMin: 2024 + 10 / 12, xMax: 2027, xStep: 0.5, yMin: 140, yMax: 180, yStep: 10,
+      padRight: 12, mode: "nearest", marks: [{ x: 2026 }],
+      title: (x) => "Around " + monthName(x), tipFormat: (v) => "≈" + num(v, 1),
+    });
+    options.scales.x.ticks.callback = (v) => v === 2027 ? "" : Number.isInteger(v) ? String(v) : "Jul";
+    options.interaction.axis = "xy";
+    options.plugins.tooltip.callbacks.label = (it) => it.raw.label + " ≈" + num(it.raw.y, 1) + " points";
+    charts.set("models", newChart($("models"), {
+      type: "scatter",
+      data: { datasets: [{ label: "OECI score", data, pointRadius: 4.5, pointHoverRadius: 6, backgroundColor: data.map((pt) => pt.x >= 2026 ? p.green : p.blue) }] },
+      options,
+      plugins: [{
+        id: "sgModelNames",
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.font = "500 12px " + Dash.chartFont().family;
+          ctx.fillStyle = p.text;
+          const dots = chart.getDatasetMeta(0).data;
+          // Alternate early names above and below their points. Stack the
+          // tightly clustered late-2026 names in score order with leader lines.
+          const cluster = [];
+          dots.forEach(({ x, y }, i) => {
+            const { label, x: date } = data[i];
+            if (date >= 2026.5) {
+              cluster.push({ x, y, label });
+              return;
+            }
+            ctx.textAlign = i === 0 ? "left" : "center";
+            ctx.fillText(label, x, y + (i % 2 ? -12 : 21));
+          });
+          ctx.textAlign = "right";
+          ctx.strokeStyle = alpha(p.textSecondary, 0.65);
+          const right = Math.min(...cluster.map((pt) => pt.x)) - 16;
+          let next = chart.chartArea.top + 10;
+          cluster.sort((a, b) => a.y - b.y).forEach(({ x, y, label }) => {
+            const row = Math.max(y - 8, next);
+            ctx.beginPath();
+            ctx.moveTo(x - 6, y);
+            ctx.lineTo(right + 4, row);
+            ctx.stroke();
+            ctx.fillText(label, right, row + 4);
+            next = row + 17;
+          });
+          ctx.restore();
+        },
+      }],
+    }));
   }
 
   function agentsFactsHtml() {
@@ -1585,7 +1697,7 @@ window.Dash = window.Dash || {};
 
   let root = null;
   const charts = new Map();
-  const state = { steam: "all", steamAi: "share", math: "all", proteins: "real", spending: "log" };
+  const state = { history: "recent", index: "solo", steam: "all", steamAi: "share", math: "all", proteins: "real", spending: "real" };
   let lastKey = "";
   const $ = (id) => root.querySelector("#sg-" + id);
 
@@ -1594,84 +1706,116 @@ window.Dash = window.Dash || {};
     charts.clear();
   }
 
-  function sparkline(canvas, k, p, animate) {
-    const col = p[k.color] || p.blue;
+  function sparkline(canvas, k, p, compact) {
+    const col = p[k.color];
     const ax = { display: false };
     const common = {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: animate ? { duration: 800, easing: "easeOutQuart" } : false,
-      events: [],
-      layout: { padding: { top: 6, bottom: 2, left: 2, right: 6 } },
+      responsive: true, maintainAspectRatio: false, animation: false,
+      layout: { padding: { top: 7, bottom: 5, left: 3, right: 6 } },
+      interaction: { mode: "nearest", axis: "x", intersect: false },
       plugins: { legend: { display: false }, tooltip: { enabled: false } },
     };
+    const dates = compact ? null : $("dates-" + k.id);
     if (k.bars) {
+      dates.innerHTML = k.names.map((name) => "<span>" + esc(name) + "</span>").join("");
+      dates.classList.add("sg-bar-dates");
       return newChart(canvas, {
         type: "bar",
-        data: { labels: ["a", "b"], datasets: [{ data: k.bars, backgroundColor: [alpha(col, 0.35), col], borderWidth: 0, barPercentage: 0.85 }] },
-        options: { ...common, indexAxis: "y", scales: { x: { ...ax, min: 0 }, y: ax } },
+        data: { labels: k.names, datasets: [{ data: k.bars, backgroundColor: [alpha(col, 0.4), col], borderWidth: 0, barPercentage: 0.75 }] },
+        options: { ...common, scales: { x: ax, y: { ...ax, min: 0 } } },
       });
     }
-    const data = pts(k.rows.filter((r) => r[1] != null));
+    const end = last(k.rows)[0];
+    const start = compact ? end - 1 : state.history === "recent" ? 2021 : -Infinity;
+    const rows = k.daily ? k.rows : k.rows.filter(([x]) => x >= start - 0.001 && x <= end);
+    const data = pts(rows);
+    // A hollow point marks the comparison period and a solid one marks today.
+    const baseline = !compact && k.change && k.baseline != null ? data.findIndex((pt) => Math.abs(pt.x - k.baseline) < 0.01) : -1;
+    if (dates) {
+      dates.innerHTML = [rows[0][0], end].map((x) => "<span>" + esc(k.date(x)) + "</span>").join("");
+      common.plugins.tooltip = {
+        ...Dash.chartTooltipStyle(p), displayColors: false,
+        callbacks: {
+          title: ([it]) => k.date(it.raw.x) + (k.forecast && it.raw.x === end ? " forecast" : ""),
+          label: (it) => k.format(it.raw.y),
+        },
+      };
+    }
     return newChart(canvas, {
       type: "line",
-      data: {
-        datasets: [{
-          data,
-          borderColor: col,
-          borderWidth: 2,
-          pointRadius: data.map((_, i) => (i === data.length - 1 ? 3 : 0)),
-          pointBackgroundColor: col,
-          fill: { target: "origin", above: alpha(col, 0.1) },
-          tension: 0,
-        }],
-      },
-      options: { ...common, scales: { x: { type: "linear", ...ax, min: data[0].x, max: data[data.length - 1].x }, y: { ...ax, beginAtZero: true } } },
+      data: { datasets: [{
+        data, clip: false, borderColor: col, borderWidth: compact ? 2 : 2.5,
+        pointRadius: (pt) => pt.dataIndex === data.length - 1 ? (compact ? 2 : 3.5) : pt.dataIndex === baseline ? 3.5 : 0,
+        pointBackgroundColor: (pt) => pt.dataIndex === baseline ? p.paper : col,
+        pointHoverRadius: compact ? 0 : 4,
+        segment: k.forecast ? { borderDash: (s) => s.p1DataIndex === data.length - 1 ? [4, 4] : [] } : undefined,
+        fill: { target: "origin", above: alpha(col, 0.1) },
+      }] },
+      options: { ...common, scales: {
+        x: { type: "linear", ...ax, min: data[0].x, max: end },
+        y: { ...ax, min: 0, max: Math.max(...rows.map((r) => r[1])) },
+      } },
     });
   }
 
-  function render(container, topicId) {
+  function render(container, topicId, focus) {
     root = container;
     const mode = document.documentElement.dataset.mode || document.documentElement.dataset.theme || "";
-    const key = topicId + "|" + mode;
-    if (key === lastKey && charts.size) return; // nothing changed
-    // Animate the first time a page is shown, not when only the colours change.
-    const animate = !Dash.motion.reduced() && key.split("|")[0] !== lastKey.split("|")[0];
+    const key = [topicId, mode, focus].join("|");
+    if (key === lastKey && charts.size) return;
+    const changed = topicId !== lastKey.split("|")[0];
+    // Links from the overview represent all Steam releases and the AI share.
+    if (changed && focus === "steam") state.steam = "all";
+    if (changed && focus === "steamAi") state.steamAi = "share";
+    const animate = !Dash.motion.reduced() && changed;
     lastKey = key;
     destroyAll();
     const p = palette();
-
-    if (!PAGES[topicId]) {
-      root.innerHTML = '<div class="sg-page">' + overviewHtml() + "</div>";
-      const ix = { id: "index", ...CHARTS.index };
-      charts.set("index", ix.make($("index-canvas"), ix, p, animate));
-      overviewCards().forEach((k, i) => charts.set("spark" + i, sparkline(root.querySelector("#sg-spark-" + i), k, p, animate)));
-      root.querySelectorAll(".sg-mini").forEach((a) =>
-        a.addEventListener("click", (e) => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !Dash.goToTopic) return;
-          e.preventDefault();
-          Dash.goToTopic(a.dataset.tab);
-        })
-      );
-      return;
-    }
-
+    if (topicId === "singularity-coding") return codingPage(p, animate);
+    const items = metrics();
     const ids = PAGES[topicId];
-    root.innerHTML =
-      '<div class="sg-page"><p class="metric-description sg-intro">' + esc(INTRO[topicId]) + '</p><div class="sg-charts">' +
-      ids.map((id) => cardHtml({ id, ...CHARTS[id] })).join("") +
-      (topicId === "singularity-agents" ? agentsFactsHtml() : "") +
-      "</div></div>";
-    ids.forEach((id) => {
-      const c = { id, ...CHARTS[id] };
-      const canvas = $(id + "-canvas");
-      const chart = c.make(canvas, c, p, animate);
-      if (!charts.has(id)) charts.set(id, chart);
-    });
+    if (!ids) {
+      root.innerHTML = '<div class="sg-page sg-dashboard">' + overviewHtml(items) + "</div>";
+      charts.set("index", CHARTS.index.make($("index-canvas"), CHARTS.index, p, animate));
+      Object.values(items).forEach((k) => {
+        const trend = $("trend-" + k.id);
+        if (trend) charts.set("trend-" + k.id, sparkline(trend, k, p, true));
+      });
+    } else {
+      // A linked metric comes first, so even a chart from the last row opens in view.
+      const order = ids.includes(focus) ? [focus, ...ids.filter((id) => id !== focus)] : ids;
+      const hasHistory = ids.some((id) => !items[id].daily && items[id].rows?.[0][0] < 2021);
+      root.innerHTML = `<div class="sg-page sg-dashboard">
+        <div class="sg-heading"><h2>${esc(Dash.TOPICS.find((t) => t.id === topicId).tab)}</h2>${hasHistory ? rangeHtml() : ""}</div>
+        <div class="sg-charts">${order.map((id) => id === "agents" ? agentsFactsHtml() : cardHtml({ id, ...CHARTS[id] }, items[id])).join("")}</div>
+      </div>`;
+    }
+    function draw(anim) {
+      if (!ids) {
+        Object.values(items).forEach((k) => {
+          const key = "spark-" + k.id;
+          charts.get(key)?.destroy();
+          charts.set(key, sparkline($(key), k, p, false));
+        });
+      } else {
+        ids.forEach((id) => {
+          if (id === "agents") return;
+          const c = { id, ...CHARTS[id] };
+          charts.get(id)?.destroy();
+          charts.set(id, c.make($(id + "-canvas"), c, p, anim));
+        });
+      }
+    }
+    draw(animate);
+    if (changed && ids?.includes(focus)) document.getElementById("main").scrollIntoView({ block: "start" });
+    if ($("range")) {
+      segmented($("range"), [{ key: "recent", label: "Since 2021" }, { key: "all", label: "Full history" }], state.history, (key) => {
+        if (key === state.history) return;
+        state.history = key;
+        draw(false);
+      });
+    }
   }
 
-  Dash.singularity = {
-    // Draws the page for `topicId` (one of the Singularity tabs) into `container`.
-    render,
-  };
+  Dash.singularity = { render };
 })();
