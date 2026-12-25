@@ -994,3 +994,289 @@
   color: var(--down);
   font-weight: 600;
 }
+
+/* ---------- "Your own house" (js/housing-own.js; Erik, Dec 2026) ----------
+   A calculator button at the end of the tools opens a small box under it. */
+.hs3-own-btn {
+  display: grid;
+  place-items: center;
+}
+
+.hs3-own-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.hs3-own {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 292px;
+  max-height: calc(100% - 40px);
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.hs3-own[hidden] {
+  display: none;
+}
+
+.hs3-own p {
+  margin: 0;
+}
+
+.hs3-own-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.hs3-own-head h3 {
+  margin: 0;
+  font-family: var(--font-heading, inherit);
+  font-size: 0.875rem;
+}
+
+.hs3-own-head button,
+.hs3-own-drop {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hs3-own-head button:hover,
+.hs3-own-drop:hover {
+  color: var(--text);
+}
+
+.hs3-own form,
+.hs3-own-loans {
+  display: grid;
+  gap: 8px;
+}
+
+.hs3-own-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.hs3-own-row.is-loan {
+  grid-template-columns: 92px minmax(0, 1fr) 26px;
+  align-items: end;
+}
+
+.hs3-own-row.is-loan .hs3-own-drop {
+  height: 32px;
+}
+
+.hs3-own-field {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hs3-own-field > span:first-child {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.hs3-own select,
+.hs3-own-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.hs3-own select:disabled {
+  opacity: 0.55;
+}
+
+.hs3-own-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hs3-own-input input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.hs3-own-input input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.hs3-own-input i {
+  color: var(--text-secondary);
+  font-style: normal;
+}
+
+.hs3-own-input:focus-within,
+.hs3-own select:focus-visible {
+  border-color: var(--text);
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.hs3-own-input:has([aria-invalid="true"]),
+.hs3-own select[aria-invalid="true"] {
+  border-color: var(--down);
+}
+
+.hs3-own-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.hs3-own-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.hs3-own-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.hs3-own-error {
+  color: var(--down);
+}
+
+.hs3-own-error:empty {
+  display: none;
+}
+
+.hs3-own-go {
+  height: 34px;
+  border: 1px solid var(--fill, var(--text));
+  background: var(--fill, var(--text));
+  color: var(--on-fill, var(--panel));
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hs3-own .hs3-own-note {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.hs3-own .hs3-own-text {
+  margin-top: 8px;
+}
+
+.hs3-own-verdict {
+  font-size: 0.875rem;
+}
+
+.hs3-own-verdict b {
+  display: block;
+  font-family: var(--font-number, inherit);
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+.hs3-own-verdict .is-up {
+  color: var(--up);
+}
+
+.hs3-own-verdict .is-down {
+  color: var(--down);
+}
+
+.hs3-own table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+
+.hs3-own th,
+.hs3-own td {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hs3-own th:first-child {
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.hs3-own td {
+  font-family: var(--font-axis, inherit);
+  font-size: 0.75rem;
+}
+
+.hs3-own thead i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 5px;
+  background: var(--text);
+  vertical-align: middle;
+}
+
+.hs3-own thead .is-own {
+  background: var(--c2);
+}
+
+.hs3-own .is-total th,
+.hs3-own .is-total td {
+  border-top: 1px solid var(--text-secondary);
+  border-bottom: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hs3-own .hs3-own-text + .hs3-own-note {
+  margin-top: 8px;
+}
+
+.hs3-own-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}

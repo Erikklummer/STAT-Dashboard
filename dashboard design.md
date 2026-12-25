@@ -407,6 +407,12 @@ with a hard edge and a 1.4px `--text` break-even line where the value is 0
 `--c3` lines with a name tag saying what caused them; `--panel` hairlines, one per year;
 walls and floor in `--border`, the zero line in `--muted`. What a step points
 at is a 2.4px `--text` line, faint where a hill hides it, with a square name tag.
+A calculator icon ends the tools (top right corner) and opens a 292px box on
+`--panel` under it (the guide folds away meanwhile): a short form with grey
+typical numbers as placeholders, then the answer: one big `--up` / `--down`
+number, a small yours / typical table and two text links. The reader's own line
+is 4px `--c2` with a `--panel` halo, the typical one 2.4px `--text`, the gap
+between them filled with `--c2` at 30%, always drawn on top of the hill.
 Drag turns, Shift-drag moves, pinch or + / − zooms, plain scrolling still
 scrolls the page. Always offer the flat views too (from two sides and from
 above), because exact values are hard to read in 3D.
