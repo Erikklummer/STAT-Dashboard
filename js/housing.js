@@ -2819,7 +2819,7 @@ window.Dash = window.Dash || {};
           lineSet("Denmark", S["Hele landet"], color("--series-8"), 1.75, "Denmark"),
         ]
       ),
-      { animate, zero: true, format: (val) => num(val) + " kr/m²", endFormat: k, tick: (val) => k(val), endRoom: 132, yTitle: "kr per m²" }
+      { animate, zero: true, format: (val) => num(val) + " kr/m²", endFormat: k, tick: (val) => k(val), endRoom: 152, yTitle: "kr per m²" }
     );
     $("discount-legend").innerHTML = [
       ["First asking price", color("--series-8"), "4 3"],
