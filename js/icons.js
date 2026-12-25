@@ -76,6 +76,12 @@ window.Dash = window.Dash || {};
     map: '<path d="m3.5 6.5 5.7-2.5 5.6 2.5 5.7-2.5v13.5l-5.7 2.5-5.6-2.5-5.7 2.5V6.5Z"/><path d="M9.2 4v13.5M14.8 6.5V20"/>',
     // Four corners: show everything again.
     fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+    // Two arrows pulling apart: open the full screen graph.
+    expand: '<path d="M14 4h6v6M20 4l-6.5 6.5"/><path d="M10 20H4v-6M4 20l6.5-6.5"/>',
+    // A gear: a graph's settings.
+    gear:
+      '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.6M12 17.9v2.6M3.5 12h2.6M17.9 12h2.6M6 6l1.8 1.8M16.2 16.2 18 18M18 6l-1.8 1.8M7.8 16.2 6 18"/><circle cx="12" cy="12" r="6"/>',
+    minus: '<path d="M6 12h12"/>',
     close: '<path d="M7 7l10 10M17 7 7 17"/>',
     plus: '<path d="M12 6v12M6 12h12"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',

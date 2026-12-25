@@ -1,0 +1,518 @@
+/*
+ * graph-view.css — the full screen graph (js/graph-view.js): the small button
+ * on each graph's card, and the view it opens. Juice style: square corners,
+ * hairlines, no shadows, one green accent. Colours come only from the tokens.
+ */
+
+/* ---------- The button on a card ---------- */
+
+.gv-open {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.gv-open .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* A card without a heading row: in its top right corner. */
+.gv-has-open {
+  position: relative;
+}
+
+.gv-has-open > .gv-open {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  background: var(--panel);
+}
+
+@media (hover: hover) {
+  .gv-open:hover {
+    border-color: var(--text);
+    color: var(--text);
+  }
+}
+
+/* ---------- The view ---------- */
+
+.gv-locked {
+  overflow: hidden;
+}
+
+.gv {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 16px 20px 10px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.gv [hidden] {
+  display: none;
+}
+
+.gv-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.gv-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gv-title h2 {
+  margin: 0 0 3px;
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gv-title .card-sub {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.gv-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.gv-tools .segmented {
+  flex-wrap: nowrap;
+}
+
+.gv .segmented button {
+  min-height: 32px;
+  white-space: nowrap;
+}
+
+.gv-zoom button {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text) !important;
+}
+
+.gv-zoom .icon,
+.gv-icon .icon,
+.gv-exit .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.gv-level {
+  min-width: 58px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gv-icon,
+.gv .gv-exit {
+  height: 34px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.gv-icon {
+  width: 34px;
+}
+
+.gv-icon[aria-expanded="true"] {
+  background: var(--bg);
+  box-shadow: inset 0 -2px 0 var(--fill);
+}
+
+.gv .gv-exit {
+  padding: 0 12px 0 9px;
+  font-size: 0.75rem;
+}
+
+@media (hover: hover) {
+  .gv-icon:hover,
+  .gv .gv-exit:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.gv-key {
+  margin: 0;
+}
+
+.gv-body {
+  display: flex;
+  flex: 1;
+  gap: 16px;
+  min-height: 0;
+}
+
+.gv-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gv-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: var(--plot);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.gv-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.gv-stage canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.gv-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.gv[data-tool="box"] .gv-stage {
+  cursor: crosshair;
+}
+
+.gv[data-tool="measure"] .gv-stage {
+  cursor: ew-resize;
+}
+
+/* The box you drag with "Zoom box". */
+.gv-box {
+  position: absolute;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+}
+
+/* What changed over the measured span. */
+.gv .gv-measure {
+  width: max-content;
+  max-width: min(440px, 60%);
+  max-height: calc(100% - 60px);
+  overflow: hidden;
+}
+
+.gv-measure .measure-title {
+  margin: 0 0 6px;
+}
+
+.gv-measure .measure-value {
+  min-width: 62px;
+  text-align: right;
+}
+
+.gv-from-to {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gv-more {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* The whole period, with a window over the part you see. */
+.gv-strip {
+  position: relative;
+  flex: none;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: var(--plot);
+  touch-action: none;
+  user-select: none;
+}
+
+.gv-strip canvas {
+  position: absolute;
+  top: 0;
+}
+
+.gv-win {
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  cursor: grab;
+}
+
+.gv-win:active {
+  cursor: grabbing;
+}
+
+/* The part outside the window is washed out. */
+.gv-win::before,
+.gv-win::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 100vw;
+  background: color-mix(in srgb, var(--plot) 65%, transparent);
+  pointer-events: none;
+}
+
+.gv-win::before {
+  right: 100%;
+}
+
+.gv-win::after {
+  left: 100%;
+}
+
+.gv-win i {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: 10px;
+  cursor: ew-resize;
+}
+
+.gv-win i[data-edge="0"] {
+  left: -5px;
+}
+
+.gv-win i[data-edge="1"] {
+  right: -5px;
+}
+
+.gv-win i::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 18px;
+  translate: 0 -50%;
+  background: var(--accent);
+}
+
+/* ---------- Settings ---------- */
+
+.gv-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+  width: 292px;
+  padding: 16px 18px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  scrollbar-width: thin;
+}
+
+.gv-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.gv-panel-head h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.gv-panel .setting-group {
+  align-items: stretch;
+  flex: none;
+}
+
+.gv-panel .setting-label {
+  font-family: var(--font-heading);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+.gv-panel .segmented {
+  display: flex;
+}
+
+.gv-panel .segmented button {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding-inline: 6px;
+}
+
+.gv-panel .switch-row {
+  min-height: 32px;
+  font-size: 0.8125rem;
+}
+
+.gv-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.gv-base {
+  margin: -10px 0 0;
+}
+
+.gv-lines {
+  max-height: 236px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-block: 1px solid var(--rule);
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.gv-lines li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.gv-lines button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 29px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gv-lines button[aria-pressed="false"] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.gv-lines button[aria-pressed="false"] .swatch {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+
+.gv-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.gv-range input,
+.gv-range select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gv-range .select-button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.gv button:focus-visible,
+.gv input:focus-visible,
+.gv select:focus-visible,
+.gv a:focus-visible,
+.gv-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gv-lines button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- The bottom line ---------- */
+
+.gv-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.gv-source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gv-source * {
+  display: inline;
+  font-size: inherit;
+}
+
+.gv-source a {
+  color: inherit;
+}
+
+.gv-hint {
+  flex: none;
+  margin: 0;
+}

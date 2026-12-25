@@ -614,6 +614,7 @@ window.Dash = window.Dash || {};
       // box's stretched size while the bigger chart was in it).
       chart.resize(before.w, before.h);
       chart.update("none");
+      if (o.restore) o.restore(); // the full screen graph puts its own size back
     }
   }
 
@@ -672,7 +673,7 @@ window.Dash = window.Dash || {};
 
   function partPicture(part, box, o) {
     if (part.picture) return withRemap(o.remap, () => part.picture(box, o.scale));
-    return part.el instanceof HTMLCanvasElement ? chartPicture(part.el, box, o) : svgPicture(part.el, box, o);
+    return part.el instanceof HTMLCanvasElement ? chartPicture(part.el, box, part.restore ? Object.assign({}, o, { restore: part.restore }) : o) : svgPicture(part.el, box, o);
   }
 
   // The lines (or colours) in the chart that can get a colour of their own:
@@ -1812,6 +1813,8 @@ window.Dash = window.Dash || {};
       const out = await compose(spec, edit, edit.size / UNIT, (i, box, o) => partPicture(spec.parts[i], box, o));
       return out.canvas;
     },
+    // Opens the editor for one chart (used by the full screen graph, js/graph-view.js).
+    open,
     pageItems: () => (current ? PAGES[current]() : []),
     get editor() {
       return ed;
