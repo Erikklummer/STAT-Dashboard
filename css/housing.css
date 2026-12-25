@@ -146,7 +146,7 @@
   font-size: 0.8125rem;
 }
 
-/* Forty areas: the list scrolls inside the panel, region by region. */
+/* 98 areas: the list scrolls inside the panel, region by region. */
 .hs-pick-list {
   display: grid;
   flex: 1 1 0;
@@ -182,7 +182,12 @@
   text-transform: none;
 }
 
-/* The area switch: "All areas" and a list of the forty, by region. */
+.hs-loading {
+  margin: 48px 0;
+  color: var(--muted);
+}
+
+/* The area switch: "All areas" and a list of them all, by region. */
 .hs-area-pick {
   display: flex;
   align-items: center;

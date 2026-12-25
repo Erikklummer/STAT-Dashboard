@@ -21,10 +21,9 @@
     aarhus: { 2000: 239147, 2010: 307490, today: 429022 },
     odense: { 2000: 238567, 2010: 306807, today: 433178 },
   };
-  function medianSize(area) {
-    const values = area.listings.listings.map(l => l.m2).sort((a, b) => a - b);
-    return (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2;
-  }
+  // Median size (m²) of the listed apartments in js/data/housing-kbh.js and
+  // housing-aarhus.js: update both when those listings are refreshed.
+  const MEDIAN_SIZE = { copenhagen: 84, aarhus: 75 };
   function apartment(id, sqm) {
     const pair = year => [Math.round(sqm * BM010[id][year].reduce((a, b) => a + b) / 4), INDKF122[id][year]];
     return { today: pair("today"), 2010: pair(2010), 2000: pair(2000), sqm };
@@ -39,8 +38,8 @@
       price: "Median apartment size × mean sale price per m²", income: "Median family income before tax in the municipality",
       sources: [["Boligsiden", "https://www.boligsiden.dk/"], ["Finans Danmark · BM010", "https://rkr.statistikbank.dk/statbank5a/SelectVarVal/Define.asp?MainTable=BM010"], ["Statistics Denmark · INDKF122", "https://www.statistikbanken.dk/INDKF122"]],
       cities: [
-        city("copenhagen", "Copenhagen", 12.57, 55.68, apartment("copenhagen", medianSize(Dash.HOUSING_DATA_KBH))),
-        city("aarhus", "Aarhus", 10.2, 56.16, apartment("aarhus", medianSize(Dash.HOUSING_DATA_AARHUS))),
+        city("copenhagen", "Copenhagen", 12.57, 55.68, apartment("copenhagen", MEDIAN_SIZE.copenhagen)),
+        city("aarhus", "Aarhus", 10.2, 56.16, apartment("aarhus", MEDIAN_SIZE.aarhus)),
         // No Odense listings: 75 m², the median size of the Aarhus listings.
         city("odense", "Odense", 10.39, 55.4, apartment("odense", 75)),
       ],

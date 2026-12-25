@@ -1,8 +1,7 @@
 /*
- * housing.js — the "Housing" pages: homes for sale in Aalborg, Aarhus,
- * Gentofte, 2730 Herlev, Copenhagen or 2670 Greve (a switch at the top of
- * each page; Gentofte and Copenhagen also by postcode), and which of them a
- * household could borrow for.
+ * housing.js — the "Housing" pages: homes for sale in all 98 Danish
+ * municipalities (a list at the top of each page; Gentofte and Copenhagen also
+ * by postcode), and which of them a household could borrow for.
  *
  * Made from Erik's own house-price map ("Kan vi låne til huset?", December
  * 2026), redesigned in the dashboard's look. The pages are tabs of the
@@ -22,8 +21,8 @@
  * the right and kept in this browser only (localStorage "stat-housing").
  * The sums are Erik's mortgage model (js/housing-model.js); the numbers are
  * in js/data/housing.js (everything the areas share) and one file per area
- * (js/data/housing-gentofte.js, -2730, -kbh, -2670, -aarhus, -aalborg,
- * -frederiksberg, -rodovre, -odense). The street map is MapLibre (lib/maplibre-gl.js,
+ * (js/data/housing-<code>.js). js/housing-load.js fetches them and this file
+ * the first time they are needed. The street map is MapLibre (lib/maplibre-gl.js,
  * loaded the first time the map opens) with OpenFreeMap's free tiles, drawn
  * using the --basemap-* colours in css/themes.css.
  */
@@ -68,38 +67,6 @@ window.Dash = window.Dash || {};
         ["Lyngby-Taarbæk", "Lyngby-Taarbæk", "Lyngby"],
         ["Gladsaxe", "Gladsaxe", "Gladsaxe"],
         ["Rudersdal", "Rudersdal", "Rudersdal"],
-      ],
-    },
-    2670: {
-      code: "2670",
-      town: "Greve",
-      full: "2670 Greve",
-      where: "South-west of Copenhagen, on Køge Bay",
-      near: "on Køge Bay",
-      bearing: 14,
-      regionKey: "Region Sjælland",
-      region: "Region Zealand",
-      regionShort: "Region Zealand",
-      compare: [
-        ["Greve Kommune", "Greve municipality", "Greve"],
-        ["Solrød", "Solrød", "Solrød"],
-        ["Ishøj", "Ishøj", "Ishøj"],
-      ],
-    },
-    2730: {
-      code: "2730",
-      town: "Herlev",
-      full: "2730 Herlev",
-      where: "North-west of Copenhagen, by Herlev Hospital",
-      near: "north-west of Copenhagen",
-      bearing: 12,
-      regionKey: "Region Hovedstaden",
-      region: "the Capital Region",
-      regionShort: "Capital Region",
-      compare: [
-        ["Herlev Kommune", "Herlev municipality", "Herlev"],
-        ["Ballerup", "Ballerup", "Ballerup"],
-        ["Gladsaxe", "Gladsaxe", "Gladsaxe"],
       ],
     },
     // The whole municipality (not Frederiksberg), and apartments, not houses.
@@ -252,8 +219,8 @@ window.Dash = window.Dash || {};
       ],
     },
   };
-  // 31 more municipalities, all villas and terraced houses, which brought
-  // the map to 40 areas (Erik, 25 December 2026). One row each: code, tag,
+  // The other 91 municipalities, all villas and terraced houses, which brought
+  // the map to all 98 (Erik, 25 December 2026). One row each: code, tag,
   // name, region, dot size, where, near, and the neighbours its prices are
   // compared with ([Finans Danmark name, name, line label]).
   const REGIONS = {
@@ -261,6 +228,7 @@ window.Dash = window.Dash || {};
     S: ["Region Sjælland", "Region Zealand", "Region Zealand"],
     D: ["Region Syddanmark", "the Region of Southern Denmark", "Southern Denmark"],
     M: ["Region Midtjylland", "the Central Denmark Region", "Central Denmark"],
+    N: ["Region Nordjylland", "the North Denmark Region", "North Denmark"],
   };
   [
     ["gladsaxe", "GLA", "Gladsaxe", "H", 6, "North-west of Copenhagen, around Bagsværd and Søborg", "north-west of Copenhagen", [["Gentofte","Gentofte","Gentofte"],["Lyngby-Taarbæk","Lyngby-Taarbæk","Lyngby"],["Herlev","Herlev","Herlev"]]],
@@ -294,6 +262,68 @@ window.Dash = window.Dash || {};
     ["herning", "HER", "Herning", "M", 5, "Central Jutland, the heath's big town", "in Central Jutland", [["Silkeborg","Silkeborg","Silkeborg"],["Viborg","Viborg","Viborg"],["Esbjerg","Esbjerg","Esbjerg"]]],
     ["randers", "RAN", "Randers", "M", 5, "East Jutland, on the Gudenå river", "north of Aarhus", [["Aarhus","Aarhus","Aarhus"],["Viborg","Viborg","Viborg"],["Aalborg","Aalborg","Aalborg"]]],
     ["viborg", "VIB", "Viborg", "M", 5, "Central Jutland, the old cathedral town", "in Central Jutland", [["Silkeborg","Silkeborg","Silkeborg"],["Randers","Randers","Randers"],["Herning","Herning","Herning"]]],
+    // The other 60 (Erik, 25 December 2026: "all 98 municipalities"). Herlev and
+    // Greve were the postcodes 2730 and 2670 before.
+    ["herlev", "HRL", "Herlev", "H", 6, "North-west of Copenhagen, by Herlev Hospital", "north-west of Copenhagen", [["Gladsaxe", "Gladsaxe", "Gladsaxe"], ["Rødovre", "Rødovre", "Rødovre"], ["Ballerup", "Ballerup", "Ballerup"]]],
+    ["ishoj", "ISH", "Ishøj", "H", 6, "South-west of Copenhagen, on Køge Bay", "south-west of Copenhagen", [["Vallensbæk", "Vallensbæk", "Vallensbæk"], ["Greve", "Greve", "Greve"], ["Høje-Taastrup", "Høje-Taastrup", "Taastrup"]]],
+    ["vallensbaek", "VAL", "Vallensbæk", "H", 6, "South-west of Copenhagen, between Brøndby and Ishøj", "south-west of Copenhagen", [["Ishøj", "Ishøj", "Ishøj"], ["Brøndby", "Brøndby", "Brøndby"], ["Albertslund", "Albertslund", "Albertslund"]]],
+    ["allerod", "ALL", "Allerød", "H", 5, "North Zealand, around Lillerød and Lynge", "in North Zealand", [["Hillerød", "Hillerød", "Hillerød"], ["Furesø", "Furesø", "Furesø"], ["Egedal", "Egedal", "Egedal"]]],
+    ["egedal", "EGE", "Egedal", "H", 5, "North-west of Copenhagen, around Stenløse and Ølstykke", "north-west of Copenhagen", [["Ballerup", "Ballerup", "Ballerup"], ["Frederikssund", "Frederikssund", "Frederikssund"], ["Furesø", "Furesø", "Furesø"]]],
+    ["fredensborg", "FRE", "Fredensborg", "H", 5, "North Zealand, from Lake Esrum to the Øresund coast", "in North Zealand", [["Hørsholm", "Hørsholm", "Hørsholm"], ["Helsingør", "Helsingør", "Helsingør"], ["Hillerød", "Hillerød", "Hillerød"]]],
+    ["frederikssund", "FSU", "Frederikssund", "H", 5, "North Zealand, on Roskilde Fjord", "in North Zealand", [["Egedal", "Egedal", "Egedal"], ["Halsnæs", "Halsnæs", "Halsnæs"], ["Hillerød", "Hillerød", "Hillerød"]]],
+    ["gribskov", "GRI", "Gribskov", "H", 5, "The north coast of Zealand, around Gilleleje and Helsinge", "in North Zealand", [["Halsnæs", "Halsnæs", "Halsnæs"], ["Helsingør", "Helsingør", "Helsingør"], ["Hillerød", "Hillerød", "Hillerød"]]],
+    ["halsnaes", "HAL", "Halsnæs", "H", 5, "North Zealand, around Frederiksværk and Hundested", "in North Zealand", [["Gribskov", "Gribskov", "Gribskov"], ["Frederikssund", "Frederikssund", "Frederikssund"], ["Odsherred", "Odsherred", "Odsherred"]]],
+    ["bornholm", "BOR", "Bornholm", "H", 5, "The island in the Baltic Sea, east of the rest of Denmark", "in the Baltic Sea", [["Lolland", "Lolland", "Lolland"], ["Langeland", "Langeland", "Langeland"], ["Svendborg", "Svendborg", "Svendborg"]]],
+    ["greve", "GRE", "Greve", "S", 6, "South-west of Copenhagen, on Køge Bay", "on Køge Bay", [["Solrød", "Solrød", "Solrød"], ["Ishøj", "Ishøj", "Ishøj"], ["Roskilde", "Roskilde", "Roskilde"]]],
+    ["solrod", "SOL", "Solrød", "S", 6, "South-west of Copenhagen, on Køge Bay", "on Køge Bay", [["Greve", "Greve", "Greve"], ["Køge", "Køge", "Køge"], ["Roskilde", "Roskilde", "Roskilde"]]],
+    ["lejre", "LEJ", "Lejre", "S", 5, "Zealand, the countryside west of Roskilde", "west of Roskilde", [["Roskilde", "Roskilde", "Roskilde"], ["Holbæk", "Holbæk", "Holbæk"], ["Ringsted", "Ringsted", "Ringsted"]]],
+    ["odsherred", "ODS", "Odsherred", "S", 5, "North-west Zealand, summer house country", "in North-west Zealand", [["Holbæk", "Holbæk", "Holbæk"], ["Kalundborg", "Kalundborg", "Kalundborg"], ["Halsnæs", "Halsnæs", "Halsnæs"]]],
+    ["kalundborg", "KAL", "Kalundborg", "S", 5, "West Zealand, by the Great Belt", "in West Zealand", [["Holbæk", "Holbæk", "Holbæk"], ["Slagelse", "Slagelse", "Slagelse"], ["Odsherred", "Odsherred", "Odsherred"]]],
+    ["ringsted", "RIN", "Ringsted", "S", 5, "The middle of Zealand", "in central Zealand", [["Sorø", "Sorø", "Sorø"], ["Køge", "Køge", "Køge"], ["Næstved", "Næstved", "Næstved"]]],
+    ["soro", "SOR", "Sorø", "S", 5, "Central Zealand, around the old academy town", "in central Zealand", [["Ringsted", "Ringsted", "Ringsted"], ["Slagelse", "Slagelse", "Slagelse"], ["Næstved", "Næstved", "Næstved"]]],
+    ["stevns", "STE", "Stevns", "S", 5, "East Zealand, by the white cliffs", "in East Zealand", [["Køge", "Køge", "Køge"], ["Faxe", "Faxe", "Faxe"], ["Næstved", "Næstved", "Næstved"]]],
+    ["faxe", "FAX", "Faxe", "S", 5, "South-east Zealand, around Haslev and Faxe", "in South-east Zealand", [["Stevns", "Stevns", "Stevns"], ["Næstved", "Næstved", "Næstved"], ["Vordingborg", "Vordingborg", "Vordingborg"]]],
+    ["vordingborg", "VOR", "Vordingborg", "S", 5, "South Zealand and the island of Møn", "in South Zealand", [["Næstved", "Næstved", "Næstved"], ["Guldborgsund", "Guldborgsund", "Guldborgsund"], ["Faxe", "Faxe", "Faxe"]]],
+    ["guldborgsund", "GUL", "Guldborgsund", "S", 5, "The island of Falster and eastern Lolland", "on Falster", [["Lolland", "Lolland", "Lolland"], ["Vordingborg", "Vordingborg", "Vordingborg"], ["Næstved", "Næstved", "Næstved"]]],
+    ["lolland", "LOL", "Lolland", "S", 5, "The west of the island of Lolland, around Nakskov and Maribo", "on Lolland", [["Guldborgsund", "Guldborgsund", "Guldborgsund"], ["Langeland", "Langeland", "Langeland"], ["Vordingborg", "Vordingborg", "Vordingborg"]]],
+    ["middelfart", "MID", "Middelfart", "D", 5, "West Funen, by the Little Belt bridges", "on Funen", [["Fredericia", "Fredericia", "Fredericia"], ["Assens", "Assens", "Assens"], ["Nordfyns", "Nordfyns", "Nordfyns"]]],
+    ["assens", "ASS", "Assens", "D", 5, "South-west Funen, by the Little Belt", "on Funen", [["Middelfart", "Middelfart", "Middelfart"], ["Faaborg-Midtfyn", "Faaborg-Midtfyn", "Faaborg"], ["Odense", "Odense", "Odense"]]],
+    ["faaborgmidtfyn", "FMF", "Faaborg-Midtfyn", "D", 5, "South Funen, from Faaborg to Ringe", "on Funen", [["Svendborg", "Svendborg", "Svendborg"], ["Assens", "Assens", "Assens"], ["Odense", "Odense", "Odense"]]],
+    ["kerteminde", "KER", "Kerteminde", "D", 5, "North-east Funen, around Kerteminde and Munkebo", "on Funen", [["Nyborg", "Nyborg", "Nyborg"], ["Odense", "Odense", "Odense"], ["Nordfyns", "Nordfyns", "Nordfyns"]]],
+    ["nyborg", "NYB", "Nyborg", "D", 5, "East Funen, by the Great Belt bridge", "on Funen", [["Kerteminde", "Kerteminde", "Kerteminde"], ["Svendborg", "Svendborg", "Svendborg"], ["Odense", "Odense", "Odense"]]],
+    ["nordfyns", "NFY", "Nordfyns", "D", 5, "The north coast of Funen, around Bogense and Otterup", "on Funen", [["Odense", "Odense", "Odense"], ["Middelfart", "Middelfart", "Middelfart"], ["Kerteminde", "Kerteminde", "Kerteminde"]]],
+    ["langeland", "LAN", "Langeland", "D", 5, "The long island south-east of Funen", "south-east of Funen", [["Svendborg", "Svendborg", "Svendborg"], ["Ærø", "Ærø", "Ærø"], ["Lolland", "Lolland", "Lolland"]]],
+    ["aero", "ÆRØ", "Ærø", "D", 5, "The island south of Funen", "south of Funen", [["Langeland", "Langeland", "Langeland"], ["Svendborg", "Svendborg", "Svendborg"], ["Faaborg-Midtfyn", "Faaborg-Midtfyn", "Faaborg"]]],
+    ["haderslev", "HAD", "Haderslev", "D", 5, "South Jutland, on Haderslev Fjord", "in South Jutland", [["Kolding", "Kolding", "Kolding"], ["Aabenraa", "Aabenraa", "Aabenraa"], ["Vejen", "Vejen", "Vejen"]]],
+    ["billund", "BIL", "Billund", "D", 5, "Central Jutland, the home of Lego", "in central Jutland", [["Vejle", "Vejle", "Vejle"], ["Varde", "Varde", "Varde"], ["Vejen", "Vejen", "Vejen"]]],
+    ["tonder", "TØN", "Tønder", "D", 5, "South-west Jutland, by the German border", "in South Jutland", [["Aabenraa", "Aabenraa", "Aabenraa"], ["Haderslev", "Haderslev", "Haderslev"], ["Esbjerg", "Esbjerg", "Esbjerg"]]],
+    ["fano", "FAN", "Fanø", "D", 6, "The Wadden Sea island off Esbjerg", "in the Wadden Sea", [["Esbjerg", "Esbjerg", "Esbjerg"], ["Varde", "Varde", "Varde"], ["Tønder", "Tønder", "Tønder"]]],
+    ["varde", "VAR", "Varde", "D", 5, "West Jutland, from Varde to Blåvand", "in West Jutland", [["Esbjerg", "Esbjerg", "Esbjerg"], ["Billund", "Billund", "Billund"], ["Ringkøbing-Skjern", "Ringkøbing-Skjern", "Ringkøbing"]]],
+    ["vejen", "VJN", "Vejen", "D", 5, "South Jutland, between Kolding and Esbjerg", "in South Jutland", [["Kolding", "Kolding", "Kolding"], ["Esbjerg", "Esbjerg", "Esbjerg"], ["Haderslev", "Haderslev", "Haderslev"]]],
+    ["aabenraa", "AAB", "Aabenraa", "D", 5, "South Jutland, on Aabenraa Fjord", "in South Jutland", [["Haderslev", "Haderslev", "Haderslev"], ["Sønderborg", "Sønderborg", "Sønderborg"], ["Tønder", "Tønder", "Tønder"]]],
+    ["hedensted", "HED", "Hedensted", "M", 5, "East Jutland, between Horsens and Vejle", "in East Jutland", [["Horsens", "Horsens", "Horsens"], ["Vejle", "Vejle", "Vejle"], ["Skanderborg", "Skanderborg", "Skanderborg"]]],
+    ["skanderborg", "SKA", "Skanderborg", "M", 5, "East Jutland, among the lakes south-west of Aarhus", "south-west of Aarhus", [["Aarhus", "Aarhus", "Aarhus"], ["Silkeborg", "Silkeborg", "Silkeborg"], ["Horsens", "Horsens", "Horsens"]]],
+    ["odder", "ODD", "Odder", "M", 5, "East Jutland, on the coast south of Aarhus", "south of Aarhus", [["Skanderborg", "Skanderborg", "Skanderborg"], ["Aarhus", "Aarhus", "Aarhus"], ["Horsens", "Horsens", "Horsens"]]],
+    ["samso", "SAM", "Samsø", "M", 6, "The island in the Kattegat, between Jutland and Zealand", "in the Kattegat", [["Odder", "Odder", "Odder"], ["Kalundborg", "Kalundborg", "Kalundborg"], ["Syddjurs", "Syddjurs", "Syddjurs"]]],
+    ["favrskov", "FAV", "Favrskov", "M", 5, "East Jutland, around Hadsten, Hinnerup and Hammel", "north-west of Aarhus", [["Aarhus", "Aarhus", "Aarhus"], ["Randers", "Randers", "Randers"], ["Silkeborg", "Silkeborg", "Silkeborg"]]],
+    ["syddjurs", "SYD", "Syddjurs", "M", 5, "The south of the Djursland peninsula, around Ebeltoft", "on Djursland", [["Norddjurs", "Norddjurs", "Norddjurs"], ["Aarhus", "Aarhus", "Aarhus"], ["Randers", "Randers", "Randers"]]],
+    ["norddjurs", "NOR", "Norddjurs", "M", 5, "The north of the Djursland peninsula, around Grenaa", "on Djursland", [["Syddjurs", "Syddjurs", "Syddjurs"], ["Randers", "Randers", "Randers"], ["Aarhus", "Aarhus", "Aarhus"]]],
+    ["ikastbrande", "IKA", "Ikast-Brande", "M", 5, "Central Jutland, between Herning and Silkeborg", "in central Jutland", [["Herning", "Herning", "Herning"], ["Silkeborg", "Silkeborg", "Silkeborg"], ["Billund", "Billund", "Billund"]]],
+    ["holstebro", "HOB", "Holstebro", "M", 5, "West Jutland, on the river Storå", "in West Jutland", [["Struer", "Struer", "Struer"], ["Herning", "Herning", "Herning"], ["Lemvig", "Lemvig", "Lemvig"]]],
+    ["struer", "STR", "Struer", "M", 5, "North-west Jutland, on the Limfjord", "in North-west Jutland", [["Holstebro", "Holstebro", "Holstebro"], ["Lemvig", "Lemvig", "Lemvig"], ["Skive", "Skive", "Skive"]]],
+    ["lemvig", "LEM", "Lemvig", "M", 5, "West Jutland, between the Limfjord and the North Sea", "in West Jutland", [["Struer", "Struer", "Struer"], ["Holstebro", "Holstebro", "Holstebro"], ["Ringkøbing-Skjern", "Ringkøbing-Skjern", "Ringkøbing"]]],
+    ["ringkobingskjern", "RKS", "Ringkøbing-Skjern", "M", 5, "West Jutland, around Ringkøbing Fjord", "in West Jutland", [["Herning", "Herning", "Herning"], ["Varde", "Varde", "Varde"], ["Holstebro", "Holstebro", "Holstebro"]]],
+    ["skive", "SKI", "Skive", "M", 5, "The Salling peninsula, on the Limfjord", "in Salling", [["Viborg", "Viborg", "Viborg"], ["Struer", "Struer", "Struer"], ["Morsø", "Morsø", "Morsø"]]],
+    ["morso", "MOR", "Morsø", "N", 5, "The island of Mors in the Limfjord", "in the Limfjord", [["Thisted", "Thisted", "Thisted"], ["Skive", "Skive", "Skive"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
+    ["thisted", "THI", "Thisted", "N", 5, "Thy, between the North Sea and the Limfjord", "in North-west Jutland", [["Morsø", "Morsø", "Morsø"], ["Jammerbugt", "Jammerbugt", "Jammerbugt"], ["Struer", "Struer", "Struer"]]],
+    ["vesthimmerlands", "VHI", "Vesthimmerlands", "N", 5, "Himmerland, around Aars and Løgstør", "in Himmerland", [["Rebild", "Rebild", "Rebild"], ["Mariagerfjord", "Mariagerfjord", "Mariagerfjord"], ["Aalborg", "Aalborg", "Aalborg"]]],
+    ["rebild", "REB", "Rebild", "N", 5, "Himmerland, just south of Aalborg", "south of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Mariagerfjord", "Mariagerfjord", "Mariagerfjord"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
+    ["mariagerfjord", "MAR", "Mariagerfjord", "N", 5, "Himmerland, around Hobro and Hadsund", "in Himmerland", [["Randers", "Randers", "Randers"], ["Rebild", "Rebild", "Rebild"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
+    ["jammerbugt", "JAM", "Jammerbugt", "N", 5, "The coast north-west of Aalborg, around Aabybro", "north-west of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Brønderslev", "Brønderslev", "Brønderslev"], ["Hjørring", "Hjørring", "Hjørring"]]],
+    ["bronderslev", "BRS", "Brønderslev", "N", 5, "Vendsyssel, north of Aalborg", "north of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Hjørring", "Hjørring", "Hjørring"], ["Frederikshavn", "Frederikshavn", "Frederikshavn"]]],
+    ["hjorring", "HJØ", "Hjørring", "N", 5, "Vendsyssel, on the north-west coast", "in Vendsyssel", [["Frederikshavn", "Frederikshavn", "Frederikshavn"], ["Brønderslev", "Brønderslev", "Brønderslev"], ["Jammerbugt", "Jammerbugt", "Jammerbugt"]]],
+    ["frederikshavn", "FRH", "Frederikshavn", "N", 5, "The top of Jutland, up to Skagen", "in Vendsyssel", [["Hjørring", "Hjørring", "Hjørring"], ["Læsø", "Læsø", "Læsø"], ["Brønderslev", "Brønderslev", "Brønderslev"]]],
+    ["laeso", "LÆS", "Læsø", "N", 6, "The island in the Kattegat, off Frederikshavn", "in the Kattegat", [["Frederikshavn", "Frederikshavn", "Frederikshavn"], ["Hjørring", "Hjørring", "Hjørring"], ["Samsø", "Samsø", "Samsø"]]],
   ].forEach(([code, tag, name, reg, dotR, where, near, compare]) => {
     const [regionKey, region, regionShort] = REGIONS[reg];
     AREA_INFO[code] = { code, tag, short: name, label: name, town: name, full: name + " Municipality", unit: "municipality", dotR, where, near, regionKey, region, regionShort, priceTable: "BM010", tables: "BM020/BM030", compare };
@@ -309,7 +339,7 @@ window.Dash = window.Dash || {};
     a.dotR = a.dotR || 7;
   });
   // Each area's data file (js/data/housing.js holds what the areas share).
-  const AREA_FILES = { gentofte: "HOUSING_DATA_GENTOFTE", 2670: "HOUSING_DATA_2670", 2730: "HOUSING_DATA_2730", kbh: "HOUSING_DATA_KBH" };
+  const AREA_FILES = {};
   Object.keys(AREA_INFO).forEach((c) => (AREA_FILES[c] = AREA_FILES[c] || "HOUSING_DATA_" + c.toUpperCase()));
   // Region by region (the order of the lists), then by name. An area whose
   // data file is missing is left out.
@@ -317,8 +347,10 @@ window.Dash = window.Dash || {};
   const AREA_CODES = Object.keys(AREA_INFO)
     .filter((c) => Dash[AREA_FILES[c]])
     .sort((a, b) => REGION_ORDER.indexOf(AREA_INFO[a].regionKey) - REGION_ORDER.indexOf(AREA_INFO[b].regionKey) || AREA_INFO[a].town.localeCompare(AREA_INFO[b].town, "da"));
-  // 2820 was an area of its own until it became one of Gentofte's postcodes.
-  const areaCode = (c) => (c === "2820" ? "gentofte-2820" : AREA_CODES.includes(c) || districtInfo(c) ? c : AREA_CODES.includes("gentofte") ? "gentofte" : AREA_CODES[0]);
+  // Postcodes that were areas of their own before: 2820 is one of Gentofte's
+  // postcodes now, 2730 and 2670 became the whole of Herlev and Greve.
+  const OLD_CODES = { 2820: "gentofte-2820", 2730: "herlev", 2670: "greve" };
+  const areaCode = (c) => (OLD_CODES[c] ? OLD_CODES[c] : AREA_CODES.includes(c) || districtInfo(c) ? c : AREA_CODES.includes("gentofte") ? "gentofte" : AREA_CODES[0]);
 
   // Copenhagen can also be picked one postal district at a time (Erik,
   // 13 December 2026): "kbh-2100" and so on, with the central numbers
@@ -475,7 +507,18 @@ window.Dash = window.Dash || {};
     const n = s.length;
     return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
   };
-  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  // Quarters with too few sales to publish (Læsø, Ærø) are empty: averages skip them.
+  const avg = (a) => {
+    const b = a.filter((x) => x != null);
+    return b.reduce((x, y) => x + y, 0) / b.length;
+  };
+  // The newest quarter with a published sale price: { v: kr/m², q: "2026K2" }.
+  const lastSale = (R) => {
+    const P = R.pris.realiseret_handelspris;
+    let i = P.length - 1;
+    while (i > 0 && P[i] == null) i--;
+    return { v: P[i], q: R.kvartaler[i] };
+  };
   const color = (name) => Dash.cssColor(name) || "#888";
   const ordinal = (n) => {
     const r = n % 100;
@@ -660,7 +703,7 @@ window.Dash = window.Dash || {};
   function areaSwitchHtml(tab) {
     const R = AR();
     const cur = tab === "map" && view === "start" ? "both" : R.parent || R.code;
-    // Forty areas: a list grouped by region (Erik, 25 December 2026).
+    // A list grouped by region (Erik, 25 December 2026).
     const groups = REGION_ORDER.map((k) => AREA_CODES.filter((c) => AREA_INFO[c].regionKey === k)).filter((g) => g.length);
     const select =
       '<span class="select-button hs-area-select"><select data-area-select aria-labelledby="hs-area-' + tab + '-label">' +
@@ -1011,7 +1054,7 @@ window.Dash = window.Dash || {};
   function pickAreaHtml(c, count) {
     const R = AR(c),
       total = R.listings.listings.length,
-      price = R.pris.realiseret_handelspris.slice(-1)[0],
+      price = lastSale(R).v,
       share = total ? (count / total) * 100 : 0;
     return `<button type="button" class="hs-pick-area" data-code="${esc(c)}">
       ${outlineSvg(c)}
@@ -1054,15 +1097,15 @@ window.Dash = window.Dash || {};
   function startKpis(can) {
     const areas = AREA_CODES.map((c) => AR(c));
     const n = (R) => R.listings.listings.length;
-    const last = (R) => R.pris.realiseret_handelspris[R.pris.realiseret_handelspris.length - 1];
-    const q = (R) => quarterName(R.kvartaler[R.kvartaler.length - 1]);
+    const last = (R) => lastSale(R).v;
+    const q = (R) => quarterName(lastSale(R).q);
     const byPrice = areas.slice().sort((x, y) => last(y) - last(x));
     const hi = byPrice[0],
       lo = byPrice[byPrice.length - 1];
     const all = areas.reduce((t, R) => t + n(R), 0);
     const canAll = can.reduce((t, x) => t + x, 0);
     return [
-      { label: cap(allThings()) + " for sale", value: num(all), meta: areas.length + " areas · " + startWhen() },
+      { label: cap(allThings()) + " for sale", value: num(all), meta: areas.length + " municipalities · " + startWhen() },
       { label: "Within budget", value: num(canAll) + " of " + num(all), tone: canAll ? "is-up" : "is-down", meta: kr(incomeYear() / 12) + "/month before tax" },
       { label: "Lowest average price", value: num(last(lo)) + " kr/m²", meta: lo.town + " · " + q(lo) },
       { label: "Highest average price", value: num(last(hi)) + " kr/m²", meta: hi.town + " · " + q(hi) },
@@ -1176,7 +1219,9 @@ window.Dash = window.Dash || {};
   // breaks the shape.
   const nested = (ring, code) => AREA_CODES.some((o) => o !== code && ringsOf(o).some((r) => ring.filter((q) => inRing(q, r)).length > 0.9 * ring.length));
   const startRings = () => AREA_CODES.flatMap((c) => ringsOf(c).filter((r) => !nested(r, c)));
-  const viewBounds = () => (view === "start" ? boundsOf(startRings()) : areaBounds());
+  let allB = null;
+  const allBounds = () => (allB = allB || boundsOf(AREA_CODES.flatMap((c) => ringsOf(c))));
+  const viewBounds = () => (view === "start" ? allBounds() : areaBounds());
   // Inside one area, the other areas stay on the map, a little dimmed, so
   // you can pan over and click one (Erik, 17 December 2026). In a postcode
   // that includes the other postcodes of the same municipality.
@@ -1194,7 +1239,7 @@ window.Dash = window.Dash || {};
           features: otherCodes().map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
         };
   // Everything outside every area: the dark shade.
-  // With forty areas side by side the shade is worked out ahead of time
+  // With 98 areas side by side the shade is worked out ahead of time
   // (js/data/housing-outside.js), as long as it was made from these areas.
   const outsideReady = () => {
     const o = Dash.HOUSING_OUTSIDE;
@@ -1649,12 +1694,12 @@ window.Dash = window.Dash || {};
     const rows = ranked();
     const med = median(rows.map((x) => x.req));
     const inc = incomeYear();
-    const P = AR().pris.realiseret_handelspris;
+    const sale = lastSale(AR());
     return [
       { label: "Within budget", value: num(ok) + " of " + num(all.length), tone: ok ? "is-up" : "is-down", meta: kr(inc / 12) + "/month before tax" },
       { label: "Typical " + thing() + " needs", value: med ? kr(med / 12) : "–", meta: "Monthly income before tax" },
       { label: "Your income", value: pctTxt(M().percentil(inc, A())).replace(" percentile", ""), meta: "Percentile among Danish families" },
-      { label: "Average sale price", value: num(P[P.length - 1]) + " kr/m²", meta: MR().short + (AR().parent && !AR().own ? " citywide" : "") + " · " + quarterName(AR().kvartaler.slice(-1)[0]) },
+      { label: "Average sale price", value: num(sale.v) + " kr/m²", meta: MR().short + (AR().parent && !AR().own ? " citywide" : "") + " · " + quarterName(sale.q) },
     ];
   }
   const quarterName = (q) => String(q).replace(/(\d{4})K(\d)/, "Q$2 $1");
@@ -1964,7 +2009,7 @@ window.Dash = window.Dash || {};
       mapTouched = false;
     });
   }
-  const startBounds = () => boundsOf(startRings());
+  const startBounds = allBounds;
 
   function goToArea(code) {
     code = areaCode(code);
@@ -2582,6 +2627,10 @@ window.Dash = window.Dash || {};
   }
 
   function thenHtml() {
+    if (AR().pris2000.every((x) => x == null)) {
+      $("then-sub").textContent = "Finans Danmark has no sale prices for " + MR().short + " in 2000: too few homes were sold to publish one.";
+      return "";
+    }
     const Y = AREA().aar2000,
       P = AREA().personer_25_39;
     const m2v = LIST().map((l) => l.m2).filter(Boolean).sort((a, b) => a - b);
@@ -2667,7 +2716,7 @@ window.Dash = window.Dash || {};
               <p class="card-sub">Average price per m² in ${thing(R)} sales each quarter, ${R.short} against its neighbours, ${R.region} and Denmark.</p>
             </div></div>
             <div class="sg-chart" style="--sg-h:360px"><canvas id="hs-areas-canvas" role="img" aria-label="Sale price per m² by quarter in ${esc([R.full].concat(R.compare.map((c) => c[1]), [R.region, "Denmark"]).join(", "))}"></canvas></div>
-            ${sourceHtml([SRC.fd], period + " Quarterly numbers jump around, so the headline numbers use averages of four quarters.")}
+            ${sourceHtml([SRC.fd], period + " Quarterly numbers jump around, so the headline numbers use averages of four quarters." + (AR().pris.realiseret_handelspris.includes(null) ? " Quarters with too few sales in " + MR().short + " have no published price, so the line skips them." : ""))}
           </section>
           <section class="card sg-card" aria-labelledby="hs-discount-title">
             <div class="card-head"><div class="card-title">
@@ -2731,9 +2780,11 @@ window.Dash = window.Dash || {};
       const labels = [];
       chart.data.datasets.forEach((ds, i) => {
         const meta = chart.getDatasetMeta(i);
-        const pt = meta.data[meta.data.length - 1];
+            let n = ds.data.length - 1;
+        while (n > 0 && ds.data[n] == null) n--;
+        const pt = meta.data[n];
         if (!pt) return;
-        labels.push({ text: (ds.short || ds.label) + " " + o.format(ds.data[ds.data.length - 1]), color: ds.borderColor, bold: ds.borderWidth > 2, x: pt.x + 8, y: pt.y + 4 });
+        labels.push({ text: (ds.short || ds.label) + " " + o.format(ds.data[n]), color: ds.borderColor, bold: ds.borderWidth > 2, x: pt.x + 8, y: pt.y + 4 });
       });
       labels.sort((l1, l2) => l1.y - l2.y);
       for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 14) labels[i].y = labels[i - 1].y + 14;
@@ -2789,6 +2840,7 @@ window.Dash = window.Dash || {};
   }
 
   const lineSet = (label, data, c, width, short, dash) => ({
+    spanGaps: true,
     label,
     short,
     data,
@@ -2877,11 +2929,12 @@ window.Dash = window.Dash || {};
       .join("");
     $("energy-key").textContent = "Energy labels, A best: " + labels.map((x, i) => x + " " + cnt[i]).join(" · ");
     const R = MR(),
-      last = R.pris.realiseret_handelspris.slice(-1)[0],
+      sale = lastSale(R),
+      last = sale.v,
       gap = (1 - last / kvm) * 100;
     $("stock-note").textContent =
       num(bad) + " of " + num(known) + " " + things() + " have energy label D or worse, and " + num(old) + " of " + num(yrs.length) + " were built before 1950, so expect costs for insulation and heating on top of the price. " +
-      "The " + things() + " for sale now ask a median " + num(kvm) + " kr/m², while sales in " + quarterName(R.kvartaler[R.kvartaler.length - 1]) + " averaged " + num(last) + " kr/m². " +
+      "The " + things() + " for sale now ask a median " + num(kvm) + " kr/m², while sales in " + quarterName(sale.q) + " averaged " + num(last) + " kr/m². " +
       (gap > A().afslag.q3_pct + 2
         ? "That gap is bigger than the usual discount, which suggests the priciest " + things() + " stay on the market longest."
         : "That gap is about the usual discount of " + nf1.format(A().afslag.median_pct) + "%.");
@@ -3082,6 +3135,7 @@ window.Dash = window.Dash || {};
   }
 
   Dash.housing = {
+    ready: () => Promise.resolve(),
     // Draws the page for `topicId` (one of the Housing tabs) into `container`.
     render,
     // The street map's pieces, for the Housing Times Income map.
