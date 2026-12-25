@@ -81,3 +81,38 @@ test("part of the mortgage interest comes back as a tax deduction", () => {
   assert(Math.abs(without.mortgageCost - c.interestTaxSaved - c.mortgageCost) < 0.01);
   assert.equal(c.gainAfterTax, without.gainAfterTax);
 });
+
+test("your own house: same numbers as the typical one when it is the typical one", () => {
+  const typical = model.cohort(1995, { until: 2015 });
+  const d = Dash.HOUSING_APPRECIATION_DATA;
+  const i = (y) => d.areas.gentofte.index[y - d.first];
+  const price = typical.pricePaid;
+  const own = model.cohort(1995, { until: 2015, own: { price, sellPrice: (price * i(2015)) / i(1995), refinances: typical.refinances } });
+  assert.equal(own.path.length, typical.path.length);
+  for (const key of ["gain", "propertyTax", "mortgageCost", "totalReturn", "income"]) assert(Math.abs(own[key] - typical[key]) < 0.01, key);
+});
+
+test("your own house: ends at the price it sold for, with your own loan", () => {
+  const own = { price: 2000000, sellPrice: 5000000, rate: 6, refinances: [{ year: 2010, rate: 4 }] };
+  const c = model.cohort(2002, { basis: "nominal", until: 2020, loanShare: 0.5, own });
+  assert.equal(c.path.length, 18);
+  assert.equal(Math.round(c.gain), 3000000);
+  assert.equal(c.loan, 1000000);
+  assert.deepEqual(c.path.filter((r) => r.detail.refinanced).map((r) => [r.detail.year, Number(r.detail.rate.toFixed(6))]), [[2010, 4]]);
+  // Past the pension age too: bought 1970 at 32, sold in 2015.
+  assert.equal(model.cohort(1970, { until: 2015 }).lastYear, 2015);
+});
+
+test("your own house: reads prices and rates the way people write them", () => {
+  require("../js/housing-own.js");
+  const { readKr, readPct, check } = Dash.housingOwn;
+  for (const text of ["2500000", "2,500,000", "2.500.000 kr", "2.500.000,00", "2,5 mio", "2.5 million"]) assert.equal(readKr(text), 2500000, text);
+  assert.equal(readKr(""), null);
+  assert.equal(readPct("5,5 %"), 5.5);
+  assert.equal(readPct(""), null);
+  assert(Number.isNaN(readPct("abc")));
+  const draft = { bought: 2000, price: "2 mio", sold: 2010, sellPrice: "4 mio", still: false, down: "20", rate: "", loans: [] };
+  assert.equal(check(draft).mine.price, 2000000);
+  assert.equal(check({ ...draft, sold: 2000 }).field, "sold");
+  assert.equal(check({ ...draft, loans: [{ year: 2010, rate: "" }] }).field, "loan0");
+});

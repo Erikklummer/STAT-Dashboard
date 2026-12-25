@@ -12,8 +12,10 @@
  *
  * Drawn on a plain 2D canvas, no 3D library: every small square of the surface
  * is drawn from the far side to the near side, so near ones cover far ones.
+ * The calculator button opens "Your own house" (js/housing-own.js): your numbers
+ * become a line next to the typical house bought the same year.
  * Sums: js/housing-appreciation-model.js. Used by js/housing-appreciation.js:
- *   const s = Dash.housingSurface.create({ card, state, view, onPick }); s.update(); s.destroy();
+ *   const s = Dash.housingSurface.create({ card, state, view, areas, onPick, onArea }); s.update(); s.destroy();
  */
 window.Dash = window.Dash || {};
 
@@ -67,6 +69,7 @@ window.Dash = window.Dash || {};
       up: get("--up"), // green: the house made money (the site's colour for a rise)
       down: get("--down"), // red: it lost money
       income: get("--c5"), // purple, as in the charts below
+      own: get("--c2"), // ochre: your own house
       ridge: get("--c3"), // blue: the ridges, readable on both green and red
     };
   }
@@ -103,7 +106,7 @@ window.Dash = window.Dash || {};
 
   /* ---------- One landscape ---------- */
 
-  function create({ card, state, view, onPick }) {
+  function create({ card, state, view, areas, onPick, onArea }) {
     const $ = (sel) => card.querySelector(sel);
     const canvas = $("canvas");
     const stage = $(".hs3-stage");
@@ -122,6 +125,8 @@ window.Dash = window.Dash || {};
     let W = 0;
     let H = 0;
     let guide = 0; // how far the guide reaches in from the left
+    let aside = 0; // how far the calculator reaches in from the right
+    let reach = 1; // how much of your own house's line is drawn, 0 to 1
     let grid = null; // the numbers: see build()
     let from = null; // the surface it is changing from
     let morph = 1;
@@ -161,7 +166,13 @@ window.Dash = window.Dash || {};
       const have = vals.filter((v) => v != null);
       const lo = Math.min(0, ...have);
       const hi = Math.max(0, ...have);
-      g.ticks = niceTicks(lo, s.mode === "both" ? Math.max(...incomes) : hi, 7);
+      // Your own house: its height each year, for as long as the typical family is there.
+      const two = own.pair();
+      const i = two ? two.own.buyYear - g.first : -1;
+      const mine = two ? two.own.path.filter((r) => g.row(i, r.owned - MIN_OWNED)).map((r) => ({ j: r.owned - MIN_OWNED, year: r.year, v: height(r) })) : [];
+      g.mine = mine.length ? { i, points: mine } : null;
+      const seen = mine.map((q) => q.v);
+      g.ticks = niceTicks(Math.min(lo, ...seen), Math.max(s.mode === "both" ? Math.max(...incomes) : hi, ...seen), 7);
       g.lo = g.ticks[0];
       g.hi = g.ticks[g.ticks.length - 1];
       const z = (v) => (v - g.lo) / (g.hi - g.lo);
@@ -170,6 +181,8 @@ window.Dash = window.Dash || {};
       g.valueHi = hi;
       g.most = most;
       g.zOf = z;
+      mine.forEach((q) => (q.z = z(q.v)));
+      g.height = height;
       g.z = vals.map((v) => (v == null ? null : z(v)));
       g.c = vals.map((v) => (v == null ? null : v / most));
       // Above the house: the income surface, only when both are shown.
@@ -240,7 +253,7 @@ window.Dash = window.Dash || {};
       // The guide lies over the top left corner. The hill mostly passes beside it;
       // a flat view fills the whole canvas, so it starts to the right of the box.
       const beside = clamp(0.3 + (1500 - W) / 2000, 0.3, 0.6); // more on a laptop, where the corner is small
-      const pad = { l: 74 + guide * lerp(beside, 1, cam.flat), r: 44, t: 52, b: 66 };
+      const pad = { l: 74 + guide * lerp(beside, 1, cam.flat), r: 44 + aside, t: 52, b: 66 };
       // Seen flat from one side the picture may be stretched to fill the canvas.
       const sx = (W - pad.l - pad.r) / (x1 - x0);
       const sy = (H - pad.t - pad.b) / (y1 - y0);
@@ -454,9 +467,9 @@ window.Dash = window.Dash || {};
       const st = steps()[s.step];
       const h = st && !s.free ? st.mark : null;
       const add = (m) => m && out.push(m);
-      if (ridgesOn()) grid.ridges.forEach((r) => add({ sold: r.year, ridge: true, tags: [{ text: r.year + ": " + r.name, node: r.node }] }));
+      if (ridgesOn()) grid.ridges.forEach((r) => add({ sold: r.year, ridge: true, tags: s.free && grid.mine ? [] : [{ text: r.year + ": " + r.name, node: r.node }] }));
       if (h) h.forEach(add);
-      if (s.free) add({ year: state.pick, text: "Picked: " + state.pick });
+      if (s.free && !(grid.mine && state.pick === grid.first + grid.mine.i)) add({ year: state.pick, text: "Picked: " + state.pick });
       if (hover) add({ year: grid.first + hover.i, soft: true });
       return out;
     }
@@ -550,12 +563,45 @@ window.Dash = window.Dash || {};
         const n = nodes(m).map(([i, j]) => pts.z[i * ny + j]);
         if (n.length > 1) stroke(n, css(m.ridge ? p.ridge : p.text, m.ridge ? 0.4 : 0.28), m.soft ? 1 : 1.6);
       });
+      const mine = drawMine(at, pts.z);
       drawLabels(at);
-      drawNames(list, pts, ny);
+      drawNames(mine.concat(list), pts, ny);
       if (hover) {
         const q = pts.z[hover.i * ny + hover.j];
         if (q) dot(q, 5);
       }
+    }
+
+    // Your own house: a thick line above or below the typical one bought the
+    // same year, with the difference between them filled in. Always on top, as
+    // half of it would hide inside the hill when it did worse. Returns the names.
+    function drawMine(at, Z) {
+      const m = grid.mine;
+      if (!m) return [];
+      const old = morph < 1 && from && from.mine && from.mine.i === m.i && from.mine.points.length === m.points.length ? from.mine.points : null;
+      const n = Math.max(1, Math.ceil(m.points.length * reach));
+      const a = m.points.slice(0, n).map((q, k) => at(wx(m.i), wy(q.j), wz(old ? lerp(old[k].z, q.z, ease(morph)) : q.z)));
+      const b = m.points.slice(0, n).map((q) => Z[m.i * grid.ny + q.j]);
+      if (n > 1) {
+        path(a.concat(b.slice().reverse()));
+        ctx.closePath();
+        ctx.fillStyle = css(p.own, 0.3);
+        ctx.fill();
+        m.points.slice(0, n).forEach((q, k) => q.j % 5 === 0 && stroke([a[k], b[k]], css(p.own, 0.8), 1));
+        stroke(b, css(p.paper, 0.9), 5);
+        stroke(b, css(p.text), 2.4);
+        stroke(a, css(p.paper, 0.95), 7);
+        stroke(a, css(p.own), 4);
+      }
+      if (reach < 1) return [];
+      const e = m.points[n - 1];
+      const typical = grid.height(grid.row(m.i, e.j));
+      const f = s.mode === "share" ? (v) => pct(v) : kr;
+      const up = a[n - 1][1] <= b[n - 1][1];
+      return [
+        { own: true, tags: [{ q: a[n - 1], text: "Your house, " + e.year + ": " + f(e.v), below: !up }] },
+        { tags: [{ q: b[n - 1], text: "Typical: " + f(typical), below: up }] },
+      ];
     }
 
     function dot(q, r, colour) {
@@ -574,12 +620,12 @@ window.Dash = window.Dash || {};
       list.forEach((m) => {
         (m.tags || (m.text ? [{ text: m.text }] : [])).forEach((t) => {
           let node = t.node;
-          if (!node) {
+          if (!node && !t.q) {
             const n = nodes(m);
             node = n[n.length - 1];
           }
-          const q = node && pts.z[node[0] * ny + node[1]];
-          if (q) tags.push({ q, text: t.text, below: t.below, colour: m.ridge ? p.ridge : p.text });
+          const q = t.q || (node && pts.z[node[0] * ny + node[1]]);
+          if (q) tags.push({ q, text: t.text, below: t.below, colour: m.own ? p.own : m.ridge ? p.ridge : p.text });
         });
       });
       ctx.font = "600 12px " + bodyFont;
@@ -590,7 +636,7 @@ window.Dash = window.Dash || {};
         const w = ctx.measureText(t.text).width + 14;
         // Above the point, or below it when the guide's box is in the way.
         if (guide && t.q[0] - w / 2 < guide && t.q[1] - 38 < $(".hs3-guide").offsetHeight + 4) t.below = true;
-        let x = clamp(t.q[0] - w / 2, 4, W - w - 4);
+        let x = clamp(t.q[0] - w / 2, 4, Math.max(4, W - aside - w - 4));
         let y = clamp(t.q[1] + (t.below ? 16 : -38), 4, H - 26);
         // Two tags never lie on top of each other.
         for (let n = 0; n < 6 && boxes.some((b) => x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + 26 && y + 26 > b.y); n++) y = clamp(y + (t.below ? 26 : -26), 4, H - 26);
@@ -609,7 +655,7 @@ window.Dash = window.Dash || {};
 
     // The same view drawn anew in any size, for the download button (js/export.js).
     function picture(box, scale) {
-      const keep = { ctx, W, H, guide, drawn, hover };
+      const keep = { ctx, W, H, guide, aside, drawn, hover };
       const out = document.createElement("canvas");
       out.width = Math.max(1, Math.round(box.w * scale));
       out.height = Math.max(1, Math.round(box.h * scale));
@@ -618,17 +664,18 @@ window.Dash = window.Dash || {};
         W = box.w;
         H = box.h;
         guide = 0; // not in the picture
+        aside = 0;
         hover = null;
         draw(scale);
       } finally {
-        ({ ctx, W, H, guide, drawn, hover } = keep);
+        ({ ctx, W, H, guide, aside, drawn, hover } = keep);
       }
       return { image: out, w: box.w, h: box.h };
     }
     const legend = () => [
       { kind: "box", color: css(shade(p, 0.7)), label: "Made money" },
       { kind: "box", color: css(shade(p, -0.7)), label: "Lost money" },
-    ].concat(ridgesOn() ? [{ kind: "line", color: css(p.ridge), label: "Housing booms, by year of selling" }] : [], s.mode === "both" ? [{ kind: "box", color: css(mix(p.paper, p.income, 0.4)), label: "Income after tax" }] : []);
+    ].concat(ridgesOn() ? [{ kind: "line", color: css(p.ridge), label: "Housing booms, by year of selling" }] : [], grid.mine ? [{ kind: "line", color: css(p.own), label: "Your house" }, { kind: "line", color: css(p.text), label: "Typical house bought the same year" }] : [], s.mode === "both" ? [{ kind: "box", color: css(mix(p.paper, p.income, 0.4)), label: "Income after tax" }] : []);
 
     const redraw = () => {
       if (!raf && !dead) raf = requestAnimationFrame(tick);
@@ -803,7 +850,7 @@ window.Dash = window.Dash || {};
       $(".hs3-hi").textContent = f(s.mode === "share" ? grid.valueHi : Math.round(grid.valueHi / 1e5) * 1e5);
       $(".hs3-ramp-label").textContent = "House gain after " + costs() + (s.mode === "share" ? ", share of income after tax" + (nominal() ? " (nominal)" : " (after inflation)") : ", " + units());
       $(".hs3-income-key").hidden = s.mode !== "both";
-      canvas.setAttribute("aria-label", "3D landscape of the house's gain by year bought and years owned. " + st.title + ". " + $(".hs3-text").textContent);
+      canvas.setAttribute("aria-label", "3D landscape of the house's gain by year bought and years owned. " + st.title + ". " + $(".hs3-text").textContent + (grid.mine ? " Your own house is drawn as a line next to the typical one bought in " + (grid.first + grid.mine.i) + "." : ""));
     }
 
     function goTo(i, ms) {
@@ -874,7 +921,9 @@ window.Dash = window.Dash || {};
         "<b>Bought in " + c.buyYear + ", owned " + r.owned + " years</b><span>If they sold in " + r.year + ", at age " + r.age + "</span>" +
         "<dl><dt>Income, after tax</dt><dd>" + kr(r.incomeAfterTax) + "</dd><dt>House gain, after tax</dt><dd>" + kr(r.gainAfterTax) + "</dd>" +
         (s.mortgage ? "<dt>" + (nominal() ? "Mortgage interest, after tax" : "Mortgage, real cost") + "</dt><dd>" + kr(-r.mortgageCost) + "</dd>" : "") +
-        "<dt>Gain ÷ income</dt><dd class=\"" + (gain < 0 ? "is-down" : "is-up") + "\">" + pct(grid.share(r), 1) + "</dd></dl><span>Click to follow this family below</span>";
+        "<dt>Gain ÷ income</dt><dd class=\"" + (gain < 0 ? "is-down" : "is-up") + "\">" + pct(grid.share(r), 1) + "</dd>" +
+        (grid.mine && grid.mine.i === h.i && grid.mine.points[h.j] ? "<dt>Your house</dt><dd>" + (s.mode === "share" ? pct(grid.mine.points[h.j].v, 1) : kr(grid.mine.points[h.j].v)) + "</dd>" : "") +
+        "</dl><span>Click to follow this family below</span>";
       tip.hidden = false;
       const w = tip.offsetWidth;
       const hh = tip.offsetHeight;
@@ -1030,6 +1079,47 @@ window.Dash = window.Dash || {};
     }
     fold(!!s.closed);
 
+    /* ----- Your own house: the calculator in the right corner (js/housing-own.js) ----- */
+
+    const own = Dash.housingOwn.create({
+      card,
+      state,
+      view: s,
+      areas,
+      // New numbers from the calculator, or only another area.
+      onShow(mine, area) {
+        if (area && area !== state.area) onArea(area);
+        if (!mine) return;
+        s.mode = "gain"; // money earned, in kroner
+        s.mortgage = true;
+        free();
+        if (mine.bought <= D().last - MIN_OWNED) onPick(mine.bought);
+        rebuild();
+        writePanel();
+        if (!grid.mine) return;
+        reach = 0;
+        // Turned so that the side where the line stands is nearest.
+        flyTo({ az: grid.mine.i > grid.nx / 2 ? 62 : -48, el: 24, flat: 0.2, zoom: 1 }, 1100);
+        animate("mine", 1500, (t) => (reach = ease(t)));
+      },
+      onRemove() {
+        rebuild();
+        writePanel();
+      },
+      // The guide folds away while the calculator is open: one box at a time.
+      onToggle(open) {
+        if (open && !s.closed) {
+          s.unfold = true;
+          fold(true);
+        } else if (!open && s.unfold) {
+          s.unfold = false;
+          if (s.closed) fold(false);
+        }
+        const a = aside;
+        animate("aside", 500, (t) => (aside = lerp(a, own.width(), ease(t))));
+      },
+    });
+
     /* ----- Full screen: the card with its switches, and the graph in all the rest ----- */
 
     // Browsers without it for a card (iPhone) get the card laid over the page.
@@ -1072,6 +1162,7 @@ window.Dash = window.Dash || {};
       W = r.width;
       H = r.height;
       guide = s.closed ? 0 : $(".hs3-guide").offsetWidth;
+      aside = own.width();
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       // Right away: changing the size empties the canvas.
@@ -1092,11 +1183,13 @@ window.Dash = window.Dash || {};
           this.key = key;
           rebuild();
           writePanel();
+          own.refresh();
         }
         redraw();
       },
       // The first time: come down from above to the first step.
       open(fly) {
+        own.open();
         if (s.free) showView("");
         else goTo(s.step, 0);
         if (!fly) return;
@@ -1163,12 +1256,14 @@ window.Dash = window.Dash || {};
               <div class="segmented" role="group" aria-label="Look at it">${VIEW_BUTTONS.map(([v, t]) => '<button type="button" data-hs3-view="' + v + '" aria-pressed="false">' + t + "</button>").join("")}</div>
               <div class="segmented" role="group" aria-label="Zoom"><button type="button" data-hs3-zoom="0.8" aria-label="Zoom out">−</button><button type="button" data-hs3-zoom="1.25" aria-label="Zoom in">+</button></div>
               <div class="segmented"><button type="button" class="hs3-full" aria-pressed="false" title="Full screen (F)">Full screen</button></div>
+              ${Dash.housingOwn.button()}
             </div>
+            ${Dash.housingOwn.html()}
           </div>
-        <p class="hs3-help">Drag to turn it. Hold Shift and drag to move it. Pinch or use + and − to zoom. Click a line to follow that family in the charts below. Not counted: the rent they saved and the upkeep they paid.</p>
+        <p class="hs3-help">Drag to turn it. Hold Shift and drag to move it. Pinch or use + and − to zoom. Click a line to follow that family in the charts below. The calculator button in the corner adds your own house. Not counted: the rent they saved and the upkeep they paid.</p>
         ${source}
       </div>`;
   }
 
-  Dash.housingSurface = { create, html, start: () => ({ step: 0, mode: "share", mortgage: false, free: false, closed: false, cam: null }) };
+  Dash.housingSurface = { create, html, start: () => ({ step: 0, mode: "share", mortgage: false, free: false, closed: false, cam: null, mine: null, draft: null, ownOpen: false }) };
 })();
