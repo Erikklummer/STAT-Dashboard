@@ -746,7 +746,7 @@ window.Dash = window.Dash || {};
     bis: { text: "BIS house prices for Denmark (1970–1992)", url: "https://fred.stlouisfed.org/series/QDKN628BIS" },
     nb: { text: "Danmarks Nationalbank, Abildgren (2005), mortgage bond yields 1960–2003", url: "https://www.nationalbanken.dk/da/publikationer/Documents/2005/02/WP_24.pdf" },
     rate: { text: "DST DNRENTA, MPK3, DNRNURI (2004–2025)", url: "https://www.statbank.dk/DNRNURI" },
-    inc: { text: "DST INDKP105 + INDKP201 (income by age and sex, 1987–2025)", url: "https://www.statbank.dk/INDKP105" },
+    inc: { text: "DST INDKP105 + INDKP201 (income bands and medians by age and sex, 1987–2025)", url: "https://www.statbank.dk/INDKP105" },
     na: { text: "DST NAHO3 + NABB10 (pay per employee, before 1987)", url: "https://www.statbank.dk/NAHO3" },
     cpi: { text: "DST PRIS8 (consumer prices)", url: "https://www.statbank.dk/PRIS8" },
     age: { text: "DST Analyse 2024:01, first-time buyers", url: "https://www.dst.dk/da/Statistik/udgivelser/analyser/52915-hver-anden-boligkoeber-er-foerstegangskoeber" },
@@ -964,8 +964,10 @@ window.Dash = window.Dash || {};
             (67 for those born before 1939, 65 for 1939–1953, rising to 70 for those born from 1971). Families that are
             not there yet are followed to ${D().last} and shown pale.</li>
           <li><b>Income.</b> The couple's income before tax in each year from buying to the year before pension age:
-            two estimated individual medians, one for each partner. The model adjusts local averages using national
-            median-to-mean ratios for each age group and sex.</li>
+            the median man's plus the median woman's income in the area, at the couple's age. The medians come from how many
+            people Statistics Denmark counts in each income band. Its bands end at 500,000 kr, so where more than half
+            earn more than that (mostly Gentofte in later years) the median is estimated from how many do and what they
+            earn on average. Checked against a table with bands up to 750,000 kr, those estimates are 1–3% too high on average.</li>
           <li><b>The mortgage.</b> 80% of the price is borrowed as a 30-year fixed-rate loan at that year's mortgage
             bond rate; 20% is their own money. With "Refinance" they take a new loan when rates fall 2 points below
             theirs, as Danish loans allow. Mortgage cost equals payments plus outstanding debt minus the original loan,
@@ -1015,7 +1017,9 @@ window.Dash = window.Dash || {};
           <li>Before 1992 Statistics Denmark has no house prices by area, so the area's 1992 price is moved back with
             the price index for all of Denmark. Before 1987 incomes move with pay per employee in the national accounts,
             which does not see that fewer women worked in the 1970s, so early incomes are probably too high.</li>
-          <li>Incomes and prices are averages turned into a typical family, not one real family's numbers.</li>
+          <li>The typical family is put together from a median man and a median woman, not one real family. In Gentofte
+            people with high incomes often live together, so since 2015 a typical real couple there has earned about 12%
+            more than this family (our estimate from DST INDKF122). In Herlev, Rødovre and Greve the difference is small.</li>
         </ul>
         <h2>Sources</h2>
         <ul class="ha-sources">
