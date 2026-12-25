@@ -827,6 +827,7 @@ window.Dash = window.Dash || {};
     const zones = work
       ? { up: { text: "MORE WORK TO BUY", color: p.down }, down: { text: "LESS WORK TO BUY", color: p.up } }
       : { up: { text: "MORE EXPENSIVE", color: p.down }, down: { text: "CHEAPER", color: p.up } };
+    if (Dash.deslop) for (const z of [zones.up, zones.down]) z.text = z.text[0] + z.text.slice(1).toLowerCase(); // js/deslop.js
     const opts = yearOptions({
       animate,
       padRight: trendNameRoom(),

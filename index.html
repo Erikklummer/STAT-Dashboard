@@ -42,6 +42,9 @@
     <link rel="stylesheet" href="css/housing-parents.css?v=1" />
     <link rel="stylesheet" href="css/housing-appreciation.css?v=14" />
     <link rel="stylesheet" href="css/denmark-maps.css?v=1" />
+    <!-- Preview of another look (?look=deslop). Off unless asked for. -->
+    <link rel="stylesheet" href="css/deslop.css?v=1" />
+    <script src="js/deslop.js?v=1"></script>
     <!-- The light / dark switch. These two load first (not at the bottom) so the
          page shows the right colours from the start. See js/theme.js. -->
     <script src="js/theme.js?v=13"></script>
@@ -336,6 +339,7 @@
 
     <!-- Chart.js draws the charts. A copy lives in lib/ so the page works without extra downloads. -->
     <script src="lib/chart.umd.min.js"></script>
+    <script>if (Dash.deslopCharts) Dash.deslopCharts(); // the preview look, js/deslop.js</script>
     <script src="js/data/population.js?v=14"></script>
     <script src="js/config.js?v=63"></script>
     <script src="js/icons.js?v=30"></script>
