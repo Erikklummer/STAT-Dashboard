@@ -1,0 +1,2 @@
+/* Made by tools/denmark-maps (see its README). Do not edit by hand. */
+Dash.denmarkMaps.data("bell-towers",{"groups":[{"label":null,"n":75,"p":"DiV6mVcvJrZANMmbDh/kbkIpZ3E3HyeNRDPgbo00zW/cNTd/qEJ2oAJEm4FORI1/IEAeekJMf2ZnMG86bVM/2XZkUOTObb7fHmuS2ZZnlKXgViho0FaKam1coIq3aF5aNGvXQnpsOTuDb6c6FXDBiL1kKB+SZb4ci5Ps316vnLqcx/bqwHf9f3p6OH7wdPkTV3QxFwd42RZUdqMb4XqXGIJ7bhVEfbIcvn3BF39/TxvLhRGQkYq5jpGKuY5Eg/8iYYdZBCWYq2r3rCmkRtDopdXWStV/2Vmqms9fiEzdy6Ij2hOUyeAhnCzeDqOR30ueBOH/o7jhYaY34zejl+T3olPlTqJT5U6iZOZ5omTm3aLz54GlFOKdmibjX5/e4gSJZ+WuhQPm/RAq70kE"}]});

@@ -300,7 +300,7 @@ Dash.FIRST_YEAR = 1990;
  *                it is the first item, "Overview", in the category's list.
  *                Clicking a category's name only shows or hides its list.
  *   standalone:  (optional) true shows the page as its own entry in the sidebar,
- *                not inside a category (the Singularity index)
+ *                not inside a category (Denmark maps, the Singularity index)
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
@@ -333,6 +333,7 @@ Dash.FIRST_YEAR = 1990;
  *                "housing-parents" compares the income needed for the same home then and now,
  *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
  *                "intl-housing" real house prices, homes completed and net migration (js/intl-housing.js),
+ *                "denmark" the map of the day and the gallery of Denmark maps (js/denmark-maps.js),
  *                "overview" a category's start page: small charts of every page
  *                in the category (js/overview.js)
  *   firstYear:   (optional) the first year the charts show, when the topic's
@@ -856,6 +857,34 @@ Dash.TOPICS = [
     icon: "bell",
     group: "Population",
     view: "normal",
+    metrics: [],
+  },
+  {
+    // Its own pages (js/denmark-maps.js): a new map of Denmark every day and a
+    // gallery of them all, every one drawn with the same template (Erik, Dec
+    // 2026). Data: js/data/denmark/, made by tools/denmark-maps.
+    id: "denmark",
+    label: "Denmark maps",
+    aka: "map of the day Danmark danmarkskort kort municipalities kommuner",
+    standalone: true,
+    description: "A new map of Denmark every day, always drawn the same way",
+    sidebarDescription: "A new map of Denmark every day",
+    icon: "map",
+    group: "Denmark maps",
+    family: "denmark",
+    tab: "Map of the day",
+    view: "denmark",
+    metrics: [],
+  },
+  {
+    id: "denmark-all",
+    family: "denmark",
+    tab: "All maps",
+    label: "All Denmark maps",
+    description: "Every map in the collection. Pick a theme, search, and click a map to open it",
+    icon: "map",
+    group: "Denmark maps",
+    view: "denmark",
     metrics: [],
   },
   {
