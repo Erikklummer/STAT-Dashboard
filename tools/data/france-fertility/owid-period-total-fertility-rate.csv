@@ -1,0 +1,948 @@
+country,year,value
+France,1946,3.00
+France,1947,3.04
+France,1948,3.02
+France,1949,3.00
+France,1950,2.95
+France,1951,2.81
+France,1952,2.78
+France,1953,2.70
+France,1954,2.71
+France,1955,2.68
+France,1956,2.67
+France,1957,2.69
+France,1958,2.68
+France,1959,2.75
+France,1960,2.74
+France,1961,2.83
+France,1962,2.80
+France,1963,2.90
+France,1964,2.92
+France,1965,2.85
+France,1966,2.80
+France,1967,2.67
+France,1968,2.59
+France,1969,2.53
+France,1970,2.48
+France,1971,2.50
+France,1972,2.42
+France,1973,2.31
+France,1974,2.11
+France,1975,1.93
+France,1976,1.83
+France,1977,1.86
+France,1978,1.82
+France,1979,1.86
+France,1980,1.95
+France,1981,1.95
+France,1982,1.91
+France,1983,1.78
+France,1984,1.80
+France,1985,1.81
+France,1986,1.83
+France,1987,1.80
+France,1988,1.81
+France,1989,1.79
+France,1990,1.78
+France,1991,1.77
+France,1992,1.73
+France,1993,1.66
+France,1994,1.66
+France,1995,1.71
+France,1996,1.73
+France,1997,1.73
+France,1998,1.76
+France,1999,1.79
+France,2000,1.88
+France,2001,1.88
+France,2002,1.86
+France,2003,1.87
+France,2004,1.90
+France,2005,1.92
+France,2006,1.98
+France,2007,1.96
+France,2008,1.99
+France,2009,1.99
+France,2010,2.02
+France,2011,2.00
+France,2012,1.99
+France,2013,1.97
+France,2014,1.98
+France,2015,1.93
+France,2016,1.89
+France,2017,1.86
+France,2018,1.84
+France,2019,1.83
+France,2020,1.78
+France,2021,1.79
+France,2022,1.74
+France,2023,1.62
+Germany,1956,2.22
+Germany,1957,2.27
+Germany,1958,2.28
+Germany,1959,2.37
+Germany,1960,2.37
+Germany,1961,2.44
+Germany,1962,2.44
+Germany,1963,2.51
+Germany,1964,2.54
+Germany,1965,2.50
+Germany,1966,2.51
+Germany,1967,2.45
+Germany,1968,2.36
+Germany,1969,2.21
+Germany,1970,2.03
+Germany,1971,1.97
+Germany,1972,1.73
+Germany,1973,1.56
+Germany,1974,1.53
+Germany,1975,1.48
+Germany,1976,1.51
+Germany,1977,1.51
+Germany,1978,1.50
+Germany,1979,1.50
+Germany,1980,1.56
+Germany,1981,1.53
+Germany,1982,1.51
+Germany,1983,1.43
+Germany,1984,1.39
+Germany,1985,1.37
+Germany,1986,1.41
+Germany,1987,1.43
+Germany,1988,1.46
+Germany,1989,1.42
+Germany,1990,1.46
+Germany,1991,1.33
+Germany,1992,1.30
+Germany,1993,1.28
+Germany,1994,1.25
+Germany,1995,1.26
+Germany,1996,1.33
+Germany,1997,1.38
+Germany,1998,1.37
+Germany,1999,1.38
+Germany,2000,1.40
+Germany,2001,1.37
+Germany,2002,1.36
+Germany,2003,1.36
+Germany,2004,1.38
+Germany,2005,1.36
+Germany,2006,1.36
+Germany,2007,1.40
+Germany,2008,1.41
+Germany,2009,1.39
+Germany,2010,1.42
+Germany,2011,1.39
+Germany,2012,1.41
+Germany,2013,1.42
+Germany,2014,1.48
+Germany,2015,1.50
+Germany,2016,1.60
+Germany,2017,1.57
+United Kingdom,1974,1.91
+United Kingdom,1975,1.80
+United Kingdom,1976,1.74
+United Kingdom,1977,1.68
+United Kingdom,1978,1.75
+United Kingdom,1979,1.86
+United Kingdom,1980,1.89
+United Kingdom,1981,1.82
+United Kingdom,1982,1.78
+United Kingdom,1983,1.77
+United Kingdom,1984,1.77
+United Kingdom,1985,1.79
+United Kingdom,1986,1.78
+United Kingdom,1987,1.81
+United Kingdom,1988,1.82
+United Kingdom,1989,1.79
+United Kingdom,1990,1.83
+United Kingdom,1991,1.82
+United Kingdom,1992,1.79
+United Kingdom,1993,1.76
+United Kingdom,1994,1.74
+United Kingdom,1995,1.71
+United Kingdom,1996,1.73
+United Kingdom,1997,1.73
+United Kingdom,1998,1.71
+United Kingdom,1999,1.69
+United Kingdom,2000,1.64
+United Kingdom,2001,1.63
+United Kingdom,2002,1.63
+United Kingdom,2003,1.70
+United Kingdom,2004,1.75
+United Kingdom,2005,1.76
+United Kingdom,2006,1.82
+United Kingdom,2007,1.87
+United Kingdom,2008,1.91
+United Kingdom,2009,1.89
+United Kingdom,2010,1.92
+United Kingdom,2011,1.91
+United Kingdom,2012,1.91
+United Kingdom,2013,1.82
+United Kingdom,2014,1.80
+United Kingdom,2015,1.78
+United Kingdom,2016,1.76
+United Kingdom,2017,1.70
+United Kingdom,2018,1.64
+United Kingdom,2019,1.59
+United Kingdom,2020,1.51
+United Kingdom,2021,1.54
+United Kingdom,2022,1.48
+Italy,1954,2.37
+Italy,1955,2.35
+Italy,1956,2.35
+Italy,1957,2.35
+Italy,1958,2.33
+Italy,1959,2.41
+Italy,1960,2.44
+Italy,1961,2.44
+Italy,1962,2.50
+Italy,1963,2.59
+Italy,1964,2.74
+Italy,1965,2.70
+Italy,1966,2.66
+Italy,1967,2.56
+Italy,1968,2.52
+Italy,1969,2.54
+Italy,1970,2.45
+Italy,1971,2.44
+Italy,1972,2.39
+Italy,1973,2.37
+Italy,1974,2.35
+Italy,1975,2.23
+Italy,1976,2.13
+Italy,1977,1.99
+Italy,1978,1.89
+Italy,1979,1.77
+Italy,1980,1.70
+Italy,1981,1.60
+Italy,1982,1.60
+Italy,1983,1.54
+Italy,1984,1.48
+Italy,1985,1.45
+Italy,1986,1.37
+Italy,1987,1.35
+Italy,1988,1.38
+Italy,1989,1.35
+Italy,1990,1.36
+Italy,1991,1.32
+Italy,1992,1.32
+Italy,1993,1.26
+Italy,1994,1.22
+Italy,1995,1.19
+Italy,1996,1.22
+Italy,1997,1.23
+Italy,1998,1.21
+Italy,1999,1.23
+Italy,2000,1.26
+Italy,2001,1.25
+Italy,2002,1.27
+Italy,2003,1.29
+Italy,2004,1.34
+Italy,2005,1.33
+Italy,2006,1.37
+Italy,2007,1.39
+Italy,2008,1.44
+Italy,2009,1.44
+Italy,2010,1.44
+Italy,2011,1.42
+Italy,2012,1.42
+Italy,2013,1.39
+Italy,2014,1.39
+Italy,2015,1.37
+Italy,2016,1.36
+Italy,2017,1.34
+Italy,2018,1.31
+Italy,2019,1.27
+Italy,2020,1.25
+Italy,2021,1.25
+Italy,2022,1.24
+Italy,2023,1.21
+Spain,1922,4.10
+Spain,1923,4.10
+Spain,1924,4.00
+Spain,1925,3.88
+Spain,1926,3.93
+Spain,1927,3.73
+Spain,1928,3.84
+Spain,1929,3.72
+Spain,1930,3.69
+Spain,1931,3.56
+Spain,1932,3.63
+Spain,1933,3.57
+Spain,1934,3.36
+Spain,1935,3.29
+Spain,1936,3.14
+Spain,1937,2.86
+Spain,1938,2.55
+Spain,1939,2.12
+Spain,1940,3.07
+Spain,1941,2.46
+Spain,1942,2.52
+Spain,1943,2.86
+Spain,1944,2.82
+Spain,1945,2.89
+Spain,1946,2.69
+Spain,1947,2.66
+Spain,1948,2.88
+Spain,1949,2.67
+Spain,1950,2.47
+Spain,1951,2.46
+Spain,1952,2.54
+Spain,1953,2.50
+Spain,1954,2.44
+Spain,1955,2.51
+Spain,1956,2.53
+Spain,1957,2.69
+Spain,1958,2.72
+Spain,1959,2.73
+Spain,1960,2.79
+Spain,1961,2.77
+Spain,1962,2.81
+Spain,1963,2.88
+Spain,1964,3.02
+Spain,1965,2.94
+Spain,1966,2.93
+Spain,1967,2.99
+Spain,1968,2.93
+Spain,1969,2.92
+Spain,1970,2.90
+Spain,1971,2.92
+Spain,1972,2.89
+Spain,1973,2.86
+Spain,1974,2.90
+Spain,1975,2.77
+Spain,1976,2.77
+Spain,1977,2.65
+Spain,1978,2.54
+Spain,1979,2.37
+Spain,1980,2.22
+Spain,1981,2.04
+Spain,1982,1.94
+Spain,1983,1.80
+Spain,1984,1.73
+Spain,1985,1.64
+Spain,1986,1.56
+Spain,1987,1.49
+Spain,1988,1.45
+Spain,1989,1.40
+Spain,1990,1.36
+Spain,1991,1.33
+Spain,1992,1.31
+Spain,1993,1.26
+Spain,1994,1.19
+Spain,1995,1.15
+Spain,1996,1.14
+Spain,1997,1.15
+Spain,1998,1.12
+Spain,1999,1.16
+Spain,2000,1.21
+Spain,2001,1.23
+Spain,2002,1.25
+Spain,2003,1.30
+Spain,2004,1.31
+Spain,2005,1.33
+Spain,2006,1.36
+Spain,2007,1.38
+Spain,2008,1.45
+Spain,2009,1.38
+Spain,2010,1.37
+Spain,2011,1.34
+Spain,2012,1.32
+Spain,2013,1.27
+Spain,2014,1.32
+Spain,2015,1.33
+Spain,2016,1.33
+Spain,2017,1.31
+Spain,2018,1.26
+Spain,2019,1.23
+Spain,2020,1.18
+Spain,2021,1.18
+Spain,2022,1.16
+Spain,2023,1.12
+England and Wales,1938,1.83
+England and Wales,1939,1.82
+England and Wales,1940,1.75
+England and Wales,1941,1.72
+England and Wales,1942,1.93
+England and Wales,1943,2.03
+England and Wales,1944,2.23
+England and Wales,1945,2.03
+England and Wales,1946,2.47
+England and Wales,1947,2.69
+England and Wales,1948,2.39
+England and Wales,1949,2.27
+England and Wales,1950,2.18
+England and Wales,1951,2.14
+England and Wales,1952,2.15
+England and Wales,1953,2.21
+England and Wales,1954,2.21
+England and Wales,1955,2.21
+England and Wales,1956,2.35
+England and Wales,1957,2.44
+England and Wales,1958,2.52
+England and Wales,1959,2.55
+England and Wales,1960,2.68
+England and Wales,1961,2.76
+England and Wales,1962,2.85
+England and Wales,1963,2.88
+England and Wales,1964,2.93
+England and Wales,1965,2.85
+England and Wales,1966,2.75
+England and Wales,1967,2.65
+England and Wales,1968,2.57
+England and Wales,1969,2.47
+England and Wales,1970,2.40
+England and Wales,1971,2.36
+England and Wales,1972,2.17
+England and Wales,1973,2.00
+England and Wales,1974,1.89
+England and Wales,1975,1.77
+England and Wales,1976,1.71
+England and Wales,1977,1.66
+England and Wales,1978,1.73
+England and Wales,1979,1.84
+England and Wales,1980,1.88
+England and Wales,1981,1.80
+England and Wales,1982,1.76
+England and Wales,1983,1.75
+England and Wales,1984,1.75
+England and Wales,1985,1.78
+England and Wales,1986,1.77
+England and Wales,1987,1.81
+England and Wales,1988,1.82
+England and Wales,1989,1.80
+England and Wales,1990,1.84
+England and Wales,1991,1.82
+England and Wales,1992,1.80
+England and Wales,1993,1.76
+England and Wales,1994,1.75
+England and Wales,1995,1.72
+England and Wales,1996,1.74
+England and Wales,1997,1.73
+England and Wales,1998,1.72
+England and Wales,1999,1.70
+England and Wales,2000,1.65
+England and Wales,2001,1.64
+England and Wales,2002,1.64
+England and Wales,2003,1.72
+England and Wales,2004,1.77
+England and Wales,2005,1.77
+England and Wales,2006,1.83
+England and Wales,2007,1.88
+England and Wales,2008,1.92
+England and Wales,2009,1.90
+England and Wales,2010,1.94
+England and Wales,2011,1.93
+England and Wales,2012,1.93
+England and Wales,2013,1.83
+England and Wales,2014,1.80
+England and Wales,2015,1.79
+England and Wales,2016,1.77
+England and Wales,2017,1.71
+England and Wales,2018,1.65
+England and Wales,2019,1.60
+England and Wales,2020,1.52
+England and Wales,2021,1.54
+England and Wales,2022,1.49
+West Germany,1956,2.19
+West Germany,1957,2.28
+West Germany,1958,2.29
+West Germany,1959,2.37
+West Germany,1960,2.37
+West Germany,1961,2.45
+West Germany,1962,2.44
+West Germany,1963,2.52
+West Germany,1964,2.55
+West Germany,1965,2.51
+West Germany,1966,2.54
+West Germany,1967,2.49
+West Germany,1968,2.39
+West Germany,1969,2.21
+West Germany,1970,1.99
+West Germany,1971,1.92
+West Germany,1972,1.72
+West Germany,1973,1.54
+West Germany,1974,1.51
+West Germany,1975,1.45
+West Germany,1976,1.46
+West Germany,1977,1.40
+West Germany,1978,1.38
+West Germany,1979,1.38
+West Germany,1980,1.45
+West Germany,1981,1.43
+West Germany,1982,1.41
+West Germany,1983,1.33
+West Germany,1984,1.29
+West Germany,1985,1.28
+West Germany,1986,1.34
+West Germany,1987,1.36
+West Germany,1988,1.42
+West Germany,1989,1.39
+West Germany,1990,1.46
+West Germany,1991,1.43
+West Germany,1992,1.41
+West Germany,1993,1.40
+West Germany,1994,1.36
+West Germany,1995,1.35
+West Germany,1996,1.41
+West Germany,1997,1.46
+West Germany,1998,1.43
+West Germany,1999,1.42
+West Germany,2000,1.44
+West Germany,2001,1.40
+West Germany,2002,1.39
+West Germany,2003,1.38
+West Germany,2004,1.40
+West Germany,2005,1.38
+West Germany,2006,1.36
+West Germany,2007,1.40
+West Germany,2008,1.40
+West Germany,2009,1.38
+West Germany,2010,1.41
+West Germany,2011,1.38
+West Germany,2012,1.40
+West Germany,2013,1.41
+West Germany,2014,1.47
+West Germany,2015,1.50
+West Germany,2016,1.60
+West Germany,2017,1.58
+East Germany,1956,2.29
+East Germany,1957,2.24
+East Germany,1958,2.22
+East Germany,1959,2.36
+East Germany,1960,2.35
+East Germany,1961,2.42
+East Germany,1962,2.42
+East Germany,1963,2.48
+East Germany,1964,2.48
+East Germany,1965,2.48
+East Germany,1966,2.42
+East Germany,1967,2.33
+East Germany,1968,2.29
+East Germany,1969,2.23
+East Germany,1970,2.19
+East Germany,1971,2.13
+East Germany,1972,1.78
+East Germany,1973,1.57
+East Germany,1974,1.54
+East Germany,1975,1.54
+East Germany,1976,1.64
+East Germany,1977,1.85
+East Germany,1978,1.90
+East Germany,1979,1.90
+East Germany,1980,1.94
+East Germany,1981,1.86
+East Germany,1982,1.86
+East Germany,1983,1.79
+East Germany,1984,1.74
+East Germany,1985,1.74
+East Germany,1986,1.70
+East Germany,1987,1.74
+East Germany,1988,1.67
+East Germany,1989,1.58
+East Germany,1990,1.51
+East Germany,1991,1.00
+East Germany,1992,0.84
+East Germany,1993,0.78
+East Germany,1994,0.78
+East Germany,1995,0.85
+East Germany,1996,0.97
+East Germany,1997,1.06
+East Germany,1998,1.11
+East Germany,1999,1.18
+East Germany,2000,1.25
+East Germany,2001,1.24
+East Germany,2002,1.25
+East Germany,2003,1.28
+East Germany,2004,1.33
+East Germany,2005,1.31
+East Germany,2006,1.32
+East Germany,2007,1.39
+East Germany,2008,1.44
+East Germany,2009,1.43
+East Germany,2010,1.49
+East Germany,2011,1.46
+East Germany,2012,1.49
+East Germany,2013,1.49
+East Germany,2014,1.55
+East Germany,2015,1.56
+East Germany,2016,1.65
+East Germany,2017,1.62
+Sweden,1891,4.14
+Sweden,1892,3.97
+Sweden,1893,4.04
+Sweden,1894,4.02
+Sweden,1895,4.08
+Sweden,1896,4.05
+Sweden,1897,3.98
+Sweden,1898,4.04
+Sweden,1899,3.93
+Sweden,1900,4.01
+Sweden,1901,4.01
+Sweden,1902,3.93
+Sweden,1903,3.81
+Sweden,1904,3.81
+Sweden,1905,3.80
+Sweden,1906,3.79
+Sweden,1907,3.75
+Sweden,1908,3.75
+Sweden,1909,3.73
+Sweden,1910,3.57
+Sweden,1911,3.45
+Sweden,1912,3.40
+Sweden,1913,3.29
+Sweden,1914,3.23
+Sweden,1915,3.03
+Sweden,1916,2.96
+Sweden,1917,2.90
+Sweden,1918,2.80
+Sweden,1919,2.71
+Sweden,1920,3.20
+Sweden,1921,2.90
+Sweden,1922,2.63
+Sweden,1923,2.52
+Sweden,1924,2.40
+Sweden,1925,2.31
+Sweden,1926,2.19
+Sweden,1927,2.08
+Sweden,1928,2.05
+Sweden,1929,1.93
+Sweden,1930,1.93
+Sweden,1931,1.85
+Sweden,1932,1.80
+Sweden,1933,1.69
+Sweden,1934,1.68
+Sweden,1935,1.68
+Sweden,1936,1.73
+Sweden,1937,1.75
+Sweden,1938,1.80
+Sweden,1939,1.86
+Sweden,1940,1.82
+Sweden,1941,1.89
+Sweden,1942,2.16
+Sweden,1943,2.38
+Sweden,1944,2.57
+Sweden,1945,2.59
+Sweden,1946,2.54
+Sweden,1947,2.48
+Sweden,1948,2.45
+Sweden,1949,2.37
+Sweden,1950,2.28
+Sweden,1951,2.20
+Sweden,1952,2.23
+Sweden,1953,2.25
+Sweden,1954,2.18
+Sweden,1955,2.25
+Sweden,1956,2.29
+Sweden,1957,2.28
+Sweden,1958,2.26
+Sweden,1959,2.25
+Sweden,1960,2.20
+Sweden,1961,2.23
+Sweden,1962,2.26
+Sweden,1963,2.34
+Sweden,1964,2.48
+Sweden,1965,2.42
+Sweden,1966,2.36
+Sweden,1967,2.27
+Sweden,1968,2.07
+Sweden,1969,1.93
+Sweden,1970,1.92
+Sweden,1971,1.96
+Sweden,1972,1.91
+Sweden,1973,1.87
+Sweden,1974,1.88
+Sweden,1975,1.77
+Sweden,1976,1.68
+Sweden,1977,1.65
+Sweden,1978,1.60
+Sweden,1979,1.66
+Sweden,1980,1.68
+Sweden,1981,1.64
+Sweden,1982,1.63
+Sweden,1983,1.61
+Sweden,1984,1.66
+Sweden,1985,1.74
+Sweden,1986,1.80
+Sweden,1987,1.84
+Sweden,1988,1.97
+Sweden,1989,2.02
+Sweden,1990,2.14
+Sweden,1991,2.11
+Sweden,1992,2.08
+Sweden,1993,1.98
+Sweden,1994,1.88
+Sweden,1995,1.73
+Sweden,1996,1.60
+Sweden,1997,1.53
+Sweden,1998,1.52
+Sweden,1999,1.51
+Sweden,2000,1.56
+Sweden,2001,1.58
+Sweden,2002,1.67
+Sweden,2003,1.73
+Sweden,2004,1.77
+Sweden,2005,1.79
+Sweden,2006,1.87
+Sweden,2007,1.89
+Sweden,2008,1.92
+Sweden,2009,1.94
+Sweden,2010,1.99
+Sweden,2011,1.90
+Sweden,2012,1.91
+Sweden,2013,1.89
+Sweden,2014,1.88
+Sweden,2015,1.85
+Sweden,2016,1.85
+Sweden,2017,1.78
+Sweden,2018,1.76
+Sweden,2019,1.71
+Sweden,2020,1.67
+Sweden,2021,1.67
+Sweden,2022,1.52
+Sweden,2023,1.45
+Sweden,2024,1.43
+Netherlands,1950,3.10
+Netherlands,1951,3.05
+Netherlands,1952,3.09
+Netherlands,1953,3.03
+Netherlands,1954,3.03
+Netherlands,1955,3.03
+Netherlands,1956,3.05
+Netherlands,1957,3.08
+Netherlands,1958,3.11
+Netherlands,1959,3.17
+Netherlands,1960,3.12
+Netherlands,1961,3.22
+Netherlands,1962,3.17
+Netherlands,1963,3.19
+Netherlands,1964,3.17
+Netherlands,1965,3.04
+Netherlands,1966,2.90
+Netherlands,1967,2.81
+Netherlands,1968,2.71
+Netherlands,1969,2.75
+Netherlands,1970,2.57
+Netherlands,1971,2.36
+Netherlands,1972,2.15
+Netherlands,1973,1.90
+Netherlands,1974,1.77
+Netherlands,1975,1.66
+Netherlands,1976,1.63
+Netherlands,1977,1.58
+Netherlands,1978,1.58
+Netherlands,1979,1.56
+Netherlands,1980,1.60
+Netherlands,1981,1.56
+Netherlands,1982,1.50
+Netherlands,1983,1.47
+Netherlands,1984,1.49
+Netherlands,1985,1.51
+Netherlands,1986,1.55
+Netherlands,1987,1.56
+Netherlands,1988,1.54
+Netherlands,1989,1.55
+Netherlands,1990,1.62
+Netherlands,1991,1.61
+Netherlands,1992,1.59
+Netherlands,1993,1.57
+Netherlands,1994,1.57
+Netherlands,1995,1.53
+Netherlands,1996,1.53
+Netherlands,1997,1.56
+Netherlands,1998,1.63
+Netherlands,1999,1.65
+Netherlands,2000,1.72
+Netherlands,2001,1.71
+Netherlands,2002,1.73
+Netherlands,2003,1.75
+Netherlands,2004,1.73
+Netherlands,2005,1.71
+Netherlands,2006,1.72
+Netherlands,2007,1.72
+Netherlands,2008,1.77
+Netherlands,2009,1.79
+Netherlands,2010,1.80
+Netherlands,2011,1.76
+Netherlands,2012,1.72
+Netherlands,2013,1.68
+Netherlands,2014,1.71
+Netherlands,2015,1.66
+Netherlands,2016,1.66
+Netherlands,2017,1.62
+Netherlands,2018,1.59
+Netherlands,2019,1.57
+Netherlands,2020,1.54
+Netherlands,2021,1.62
+Netherlands,2022,1.49
+Netherlands,2023,1.43
+Switzerland,1932,1.94
+Switzerland,1933,1.89
+Switzerland,1934,1.88
+Switzerland,1935,1.84
+Switzerland,1936,1.80
+Switzerland,1937,1.74
+Switzerland,1938,1.78
+Switzerland,1939,1.79
+Switzerland,1940,1.82
+Switzerland,1941,2.05
+Switzerland,1942,2.27
+Switzerland,1943,2.40
+Switzerland,1944,2.50
+Switzerland,1945,2.60
+Switzerland,1946,2.62
+Switzerland,1947,2.56
+Switzerland,1948,2.54
+Switzerland,1949,2.44
+Switzerland,1950,2.40
+Switzerland,1951,2.30
+Switzerland,1952,2.32
+Switzerland,1953,2.29
+Switzerland,1954,2.28
+Switzerland,1955,2.30
+Switzerland,1956,2.35
+Switzerland,1957,2.40
+Switzerland,1958,2.40
+Switzerland,1959,2.42
+Switzerland,1960,2.44
+Switzerland,1961,2.53
+Switzerland,1962,2.59
+Switzerland,1963,2.67
+Switzerland,1964,2.67
+Switzerland,1965,2.60
+Switzerland,1966,2.52
+Switzerland,1967,2.41
+Switzerland,1968,2.30
+Switzerland,1969,2.19
+Switzerland,1970,2.10
+Switzerland,1971,2.04
+Switzerland,1972,1.91
+Switzerland,1973,1.81
+Switzerland,1974,1.73
+Switzerland,1975,1.61
+Switzerland,1976,1.55
+Switzerland,1977,1.53
+Switzerland,1978,1.51
+Switzerland,1979,1.52
+Switzerland,1980,1.55
+Switzerland,1981,1.55
+Switzerland,1982,1.56
+Switzerland,1983,1.52
+Switzerland,1984,1.53
+Switzerland,1985,1.52
+Switzerland,1986,1.53
+Switzerland,1987,1.52
+Switzerland,1988,1.57
+Switzerland,1989,1.56
+Switzerland,1990,1.59
+Switzerland,1991,1.60
+Switzerland,1992,1.58
+Switzerland,1993,1.51
+Switzerland,1994,1.49
+Switzerland,1995,1.48
+Switzerland,1996,1.50
+Switzerland,1997,1.48
+Switzerland,1998,1.47
+Switzerland,1999,1.48
+Switzerland,2000,1.50
+Switzerland,2001,1.38
+Switzerland,2002,1.39
+Switzerland,2003,1.39
+Switzerland,2004,1.42
+Switzerland,2005,1.42
+Switzerland,2006,1.44
+Switzerland,2007,1.46
+Switzerland,2008,1.48
+Switzerland,2009,1.50
+Switzerland,2010,1.52
+Switzerland,2011,1.52
+Switzerland,2012,1.53
+Switzerland,2013,1.52
+Switzerland,2014,1.54
+Switzerland,2015,1.54
+Switzerland,2016,1.55
+Switzerland,2017,1.52
+Switzerland,2018,1.52
+Switzerland,2019,1.48
+Switzerland,2020,1.47
+Switzerland,2021,1.52
+Switzerland,2022,1.39
+Switzerland,2023,1.33
+Switzerland,2024,1.29
+Belgium,1947,2.49
+Belgium,1948,2.48
+Belgium,1949,2.42
+Belgium,1950,2.38
+Belgium,1951,2.31
+Belgium,1952,2.36
+Belgium,1953,2.35
+Belgium,1954,2.39
+Belgium,1955,2.40
+Belgium,1956,2.42
+Belgium,1957,2.46
+Belgium,1958,2.51
+Belgium,1959,2.58
+Belgium,1960,2.54
+Belgium,1961,2.63
+Belgium,1962,2.59
+Belgium,1963,2.69
+Belgium,1964,2.72
+Belgium,1965,2.63
+Belgium,1966,2.54
+Belgium,1967,2.43
+Belgium,1968,2.33
+Belgium,1969,2.29
+Belgium,1970,2.26
+Belgium,1971,2.21
+Belgium,1972,2.10
+Belgium,1973,1.96
+Belgium,1974,1.84
+Belgium,1975,1.76
+Belgium,1976,1.75
+Belgium,1977,1.74
+Belgium,1978,1.72
+Belgium,1979,1.72
+Belgium,1980,1.70
+Belgium,1981,1.68
+Belgium,1982,1.61
+Belgium,1983,1.56
+Belgium,1984,1.53
+Belgium,1985,1.50
+Belgium,1986,1.53
+Belgium,1987,1.53
+Belgium,1988,1.56
+Belgium,1989,1.58
+Belgium,1990,1.62
+Belgium,1991,1.65
+Belgium,1992,1.65
+Belgium,1993,1.61
+Belgium,1994,1.56
+Belgium,1995,1.56
+Belgium,1996,1.59
+Belgium,1997,1.60
+Belgium,1998,1.60
+Belgium,1999,1.61
+Belgium,2000,1.65
+Belgium,2001,1.65
+Belgium,2002,1.62
+Belgium,2003,1.65
+Belgium,2004,1.70
+Belgium,2005,1.74
+Belgium,2006,1.79
+Belgium,2007,1.83
+Belgium,2008,1.86
+Belgium,2009,1.84
+Belgium,2010,1.84
+Belgium,2011,1.80
+Belgium,2012,1.78
+Belgium,2013,1.75
+Belgium,2014,1.73
+Belgium,2015,1.69
+Belgium,2016,1.67
+Belgium,2017,1.64
+Belgium,2018,1.61
+Belgium,2019,1.59
+Belgium,2020,1.54
+Belgium,2021,1.59
+Belgium,2022,1.53

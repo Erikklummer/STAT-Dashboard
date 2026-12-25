@@ -336,6 +336,12 @@ window.Dash = window.Dash || {};
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
 
+  // France's early fertility decline tabs (js/france-fertility.js): one item per chart card.
+  PAGES["france-fertility"] = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='france-fertility'] .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+
   // International Housing (js/intl-housing.js): one item per chart card.
   PAGES["intl-housing"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='intl-housing'] .sg-card"))

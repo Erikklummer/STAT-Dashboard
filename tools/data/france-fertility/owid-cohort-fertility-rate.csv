@@ -1,0 +1,528 @@
+country,year,value
+France,1931,2.63
+France,1932,2.63
+France,1933,2.62
+France,1934,2.60
+France,1935,2.59
+France,1936,2.55
+France,1937,2.53
+France,1938,2.49
+France,1939,2.45
+France,1940,2.42
+France,1941,2.37
+France,1942,2.31
+France,1943,2.29
+France,1944,2.27
+France,1945,2.23
+France,1946,2.17
+France,1947,2.13
+France,1948,2.12
+France,1949,2.11
+France,1950,2.12
+France,1951,2.11
+France,1952,2.12
+France,1953,2.12
+France,1954,2.12
+France,1955,2.13
+France,1956,2.14
+France,1957,2.14
+France,1958,2.14
+France,1959,2.12
+France,1960,2.12
+France,1961,2.09
+France,1962,2.08
+France,1963,2.07
+France,1964,2.05
+France,1965,2.04
+France,1966,2.02
+France,1967,2.02
+France,1968,2.01
+France,1969,2.00
+France,1970,2.00
+France,1971,1.99
+France,1972,1.99
+France,1973,2.00
+Germany,1941,1.92
+Germany,1942,1.86
+Germany,1943,1.83
+Germany,1944,1.80
+Germany,1945,1.79
+Germany,1946,1.79
+Germany,1947,1.77
+Germany,1948,1.75
+Germany,1949,1.74
+Germany,1950,1.72
+Germany,1951,1.69
+Germany,1952,1.69
+Germany,1953,1.68
+Germany,1954,1.66
+Germany,1955,1.68
+Germany,1956,1.67
+Germany,1957,1.66
+Germany,1958,1.66
+Germany,1959,1.66
+Germany,1960,1.66
+Germany,1961,1.64
+Germany,1962,1.62
+Germany,1963,1.59
+Germany,1964,1.57
+Germany,1965,1.56
+Germany,1966,1.53
+Germany,1967,1.51
+United Kingdom,1959,1.98
+United Kingdom,1960,1.98
+United Kingdom,1961,1.95
+United Kingdom,1962,1.93
+United Kingdom,1963,1.93
+United Kingdom,1964,1.93
+United Kingdom,1965,1.92
+United Kingdom,1966,1.91
+United Kingdom,1967,1.91
+United Kingdom,1968,1.91
+United Kingdom,1969,1.91
+United Kingdom,1970,1.90
+United Kingdom,1971,1.90
+United Kingdom,1972,1.88
+Italy,1939,2.21
+Italy,1940,2.19
+Italy,1941,2.15
+Italy,1942,2.15
+Italy,1943,2.14
+Italy,1944,2.09
+Italy,1945,2.08
+Italy,1946,2.08
+Italy,1947,2.02
+Italy,1948,1.97
+Italy,1949,1.94
+Italy,1950,1.92
+Italy,1951,1.90
+Italy,1952,1.88
+Italy,1953,1.86
+Italy,1954,1.85
+Italy,1955,1.83
+Italy,1956,1.80
+Italy,1957,1.77
+Italy,1958,1.74
+Italy,1959,1.72
+Italy,1960,1.70
+Italy,1961,1.66
+Italy,1962,1.63
+Italy,1963,1.61
+Italy,1964,1.57
+Italy,1965,1.55
+Italy,1966,1.53
+Italy,1967,1.53
+Italy,1968,1.51
+Italy,1969,1.49
+Italy,1970,1.49
+Italy,1971,1.48
+Italy,1972,1.47
+Italy,1973,1.45
+Spain,1907,3.06
+Spain,1908,3.01
+Spain,1909,2.94
+Spain,1910,2.85
+Spain,1911,2.77
+Spain,1912,2.70
+Spain,1913,2.63
+Spain,1914,2.58
+Spain,1915,2.55
+Spain,1916,2.53
+Spain,1917,2.52
+Spain,1918,2.52
+Spain,1919,2.52
+Spain,1920,2.51
+Spain,1921,2.52
+Spain,1922,2.52
+Spain,1923,2.53
+Spain,1924,2.53
+Spain,1925,2.53
+Spain,1926,2.53
+Spain,1927,2.54
+Spain,1928,2.56
+Spain,1929,2.58
+Spain,1930,2.60
+Spain,1931,2.63
+Spain,1932,2.66
+Spain,1933,2.67
+Spain,1934,2.68
+Spain,1935,2.68
+Spain,1936,2.67
+Spain,1937,2.66
+Spain,1938,2.65
+Spain,1939,2.62
+Spain,1940,2.59
+Spain,1941,2.54
+Spain,1942,2.51
+Spain,1943,2.48
+Spain,1944,2.45
+Spain,1945,2.42
+Spain,1946,2.38
+Spain,1947,2.32
+Spain,1948,2.28
+Spain,1949,2.22
+Spain,1950,2.15
+Spain,1951,2.12
+Spain,1952,2.09
+Spain,1953,2.03
+Spain,1954,1.97
+Spain,1955,1.93
+Spain,1956,1.91
+Spain,1957,1.87
+Spain,1958,1.82
+Spain,1959,1.79
+Spain,1960,1.75
+Spain,1961,1.71
+Spain,1962,1.68
+Spain,1963,1.66
+Spain,1964,1.64
+Spain,1965,1.60
+Spain,1966,1.57
+Spain,1967,1.55
+Spain,1968,1.53
+Spain,1969,1.50
+Spain,1970,1.48
+Spain,1971,1.45
+Spain,1972,1.42
+Spain,1973,1.40
+England and Wales,1923,2.10
+England and Wales,1924,2.12
+England and Wales,1925,2.16
+England and Wales,1926,2.20
+England and Wales,1927,2.21
+England and Wales,1928,2.24
+England and Wales,1929,2.30
+England and Wales,1930,2.35
+England and Wales,1931,2.35
+England and Wales,1932,2.36
+England and Wales,1933,2.39
+England and Wales,1934,2.41
+England and Wales,1935,2.41
+England and Wales,1936,2.40
+England and Wales,1937,2.38
+England and Wales,1938,2.37
+England and Wales,1939,2.37
+England and Wales,1940,2.34
+England and Wales,1941,2.28
+England and Wales,1942,2.25
+England and Wales,1943,2.25
+England and Wales,1944,2.21
+England and Wales,1945,2.14
+England and Wales,1946,2.13
+England and Wales,1947,2.13
+England and Wales,1948,2.09
+England and Wales,1949,2.06
+England and Wales,1950,2.05
+England and Wales,1951,2.04
+England and Wales,1952,2.05
+England and Wales,1953,2.04
+England and Wales,1954,2.02
+England and Wales,1955,2.01
+England and Wales,1956,2.02
+England and Wales,1957,2.01
+England and Wales,1958,1.98
+England and Wales,1959,1.98
+England and Wales,1960,1.98
+England and Wales,1961,1.95
+England and Wales,1962,1.93
+England and Wales,1963,1.93
+England and Wales,1964,1.92
+England and Wales,1965,1.92
+England and Wales,1966,1.91
+England and Wales,1967,1.91
+England and Wales,1968,1.92
+England and Wales,1969,1.91
+England and Wales,1970,1.91
+England and Wales,1971,1.90
+England and Wales,1972,1.89
+West Germany,1941,1.90
+West Germany,1942,1.85
+West Germany,1943,1.81
+West Germany,1944,1.78
+West Germany,1945,1.77
+West Germany,1946,1.78
+West Germany,1947,1.75
+West Germany,1948,1.73
+West Germany,1949,1.71
+West Germany,1950,1.70
+West Germany,1951,1.66
+West Germany,1952,1.65
+West Germany,1953,1.63
+West Germany,1954,1.61
+West Germany,1955,1.62
+West Germany,1956,1.62
+West Germany,1957,1.60
+West Germany,1958,1.61
+West Germany,1959,1.61
+West Germany,1960,1.61
+West Germany,1961,1.59
+West Germany,1962,1.57
+West Germany,1963,1.55
+West Germany,1964,1.54
+West Germany,1965,1.53
+West Germany,1966,1.51
+West Germany,1967,1.49
+East Germany,1941,1.95
+East Germany,1942,1.90
+East Germany,1943,1.89
+East Germany,1944,1.87
+East Germany,1945,1.86
+East Germany,1946,1.87
+East Germany,1947,1.84
+East Germany,1948,1.83
+East Germany,1949,1.80
+East Germany,1950,1.79
+East Germany,1951,1.79
+East Germany,1952,1.80
+East Germany,1953,1.81
+East Germany,1954,1.81
+East Germany,1955,1.82
+East Germany,1956,1.81
+East Germany,1957,1.83
+East Germany,1958,1.82
+East Germany,1959,1.82
+East Germany,1960,1.80
+East Germany,1961,1.76
+East Germany,1962,1.73
+East Germany,1963,1.68
+East Germany,1964,1.64
+East Germany,1965,1.61
+East Germany,1966,1.57
+East Germany,1967,1.57
+Sweden,1876,3.47
+Sweden,1877,3.40
+Sweden,1878,3.34
+Sweden,1879,3.27
+Sweden,1880,3.20
+Sweden,1881,3.17
+Sweden,1882,3.10
+Sweden,1883,3.01
+Sweden,1884,2.95
+Sweden,1885,2.88
+Sweden,1886,2.79
+Sweden,1887,2.72
+Sweden,1888,2.67
+Sweden,1889,2.58
+Sweden,1890,2.51
+Sweden,1891,2.45
+Sweden,1892,2.38
+Sweden,1893,2.31
+Sweden,1894,2.24
+Sweden,1895,2.17
+Sweden,1896,2.10
+Sweden,1897,2.05
+Sweden,1898,1.99
+Sweden,1899,1.93
+Sweden,1900,1.89
+Sweden,1901,1.86
+Sweden,1902,1.82
+Sweden,1903,1.80
+Sweden,1904,1.80
+Sweden,1905,1.79
+Sweden,1906,1.81
+Sweden,1907,1.82
+Sweden,1908,1.82
+Sweden,1909,1.84
+Sweden,1910,1.87
+Sweden,1911,1.88
+Sweden,1912,1.91
+Sweden,1913,1.94
+Sweden,1914,1.96
+Sweden,1915,1.98
+Sweden,1916,1.99
+Sweden,1917,2.00
+Sweden,1918,2.02
+Sweden,1919,2.03
+Sweden,1920,2.03
+Sweden,1921,2.02
+Sweden,1922,2.04
+Sweden,1923,2.04
+Sweden,1924,2.04
+Sweden,1925,2.05
+Sweden,1926,2.07
+Sweden,1927,2.09
+Sweden,1928,2.10
+Sweden,1929,2.11
+Sweden,1930,2.12
+Sweden,1931,2.15
+Sweden,1932,2.15
+Sweden,1933,2.14
+Sweden,1934,2.16
+Sweden,1935,2.14
+Sweden,1936,2.11
+Sweden,1937,2.11
+Sweden,1938,2.08
+Sweden,1939,2.06
+Sweden,1940,2.05
+Sweden,1941,2.03
+Sweden,1942,2.00
+Sweden,1943,1.99
+Sweden,1944,1.99
+Sweden,1945,1.97
+Sweden,1946,1.99
+Sweden,1947,2.00
+Sweden,1948,1.99
+Sweden,1949,2.00
+Sweden,1950,2.01
+Sweden,1951,2.00
+Sweden,1952,2.01
+Sweden,1953,2.02
+Sweden,1954,2.02
+Sweden,1955,2.04
+Sweden,1956,2.04
+Sweden,1957,2.05
+Sweden,1958,2.06
+Sweden,1959,2.05
+Sweden,1960,2.06
+Sweden,1961,2.03
+Sweden,1962,2.04
+Sweden,1963,2.03
+Sweden,1964,2.01
+Sweden,1965,2.01
+Sweden,1966,2.00
+Sweden,1967,2.00
+Sweden,1968,2.00
+Sweden,1969,1.99
+Sweden,1970,2.00
+Sweden,1971,1.98
+Sweden,1972,1.98
+Sweden,1973,1.96
+Sweden,1974,1.97
+Netherlands,1935,2.50
+Netherlands,1936,2.43
+Netherlands,1937,2.41
+Netherlands,1938,2.32
+Netherlands,1939,2.27
+Netherlands,1940,2.21
+Netherlands,1941,2.18
+Netherlands,1942,2.12
+Netherlands,1943,2.08
+Netherlands,1944,2.05
+Netherlands,1945,2.00
+Netherlands,1946,1.95
+Netherlands,1947,1.92
+Netherlands,1948,1.92
+Netherlands,1949,1.89
+Netherlands,1950,1.90
+Netherlands,1951,1.88
+Netherlands,1952,1.88
+Netherlands,1953,1.87
+Netherlands,1954,1.88
+Netherlands,1955,1.87
+Netherlands,1956,1.87
+Netherlands,1957,1.87
+Netherlands,1958,1.87
+Netherlands,1959,1.85
+Netherlands,1960,1.86
+Netherlands,1961,1.83
+Netherlands,1962,1.83
+Netherlands,1963,1.81
+Netherlands,1964,1.79
+Netherlands,1965,1.78
+Netherlands,1966,1.78
+Netherlands,1967,1.77
+Netherlands,1968,1.77
+Netherlands,1969,1.76
+Netherlands,1970,1.76
+Netherlands,1971,1.75
+Netherlands,1972,1.76
+Netherlands,1973,1.77
+Switzerland,1917,2.21
+Switzerland,1918,2.23
+Switzerland,1919,2.21
+Switzerland,1920,2.22
+Switzerland,1921,2.22
+Switzerland,1922,2.21
+Switzerland,1923,2.23
+Switzerland,1924,2.21
+Switzerland,1925,2.19
+Switzerland,1926,2.22
+Switzerland,1927,2.19
+Switzerland,1928,2.19
+Switzerland,1929,2.19
+Switzerland,1930,2.17
+Switzerland,1931,2.18
+Switzerland,1932,2.19
+Switzerland,1933,2.20
+Switzerland,1934,2.20
+Switzerland,1935,2.17
+Switzerland,1936,2.19
+Switzerland,1937,2.17
+Switzerland,1938,2.16
+Switzerland,1939,2.12
+Switzerland,1940,2.08
+Switzerland,1941,2.03
+Switzerland,1942,1.97
+Switzerland,1943,1.92
+Switzerland,1944,1.89
+Switzerland,1945,1.85
+Switzerland,1946,1.85
+Switzerland,1947,1.82
+Switzerland,1948,1.81
+Switzerland,1949,1.81
+Switzerland,1950,1.80
+Switzerland,1951,1.77
+Switzerland,1952,1.76
+Switzerland,1953,1.76
+Switzerland,1954,1.75
+Switzerland,1955,1.75
+Switzerland,1956,1.76
+Switzerland,1957,1.74
+Switzerland,1958,1.75
+Switzerland,1959,1.77
+Switzerland,1960,1.78
+Switzerland,1961,1.77
+Switzerland,1962,1.75
+Switzerland,1963,1.72
+Switzerland,1964,1.70
+Switzerland,1965,1.67
+Switzerland,1966,1.67
+Switzerland,1967,1.66
+Switzerland,1968,1.65
+Switzerland,1969,1.66
+Switzerland,1970,1.65
+Switzerland,1971,1.64
+Switzerland,1972,1.65
+Switzerland,1973,1.65
+Switzerland,1974,1.65
+Belgium,1932,2.29
+Belgium,1933,2.28
+Belgium,1934,2.28
+Belgium,1935,2.27
+Belgium,1936,2.23
+Belgium,1937,2.22
+Belgium,1938,2.19
+Belgium,1939,2.15
+Belgium,1940,2.18
+Belgium,1941,2.14
+Belgium,1942,2.09
+Belgium,1943,2.03
+Belgium,1944,1.99
+Belgium,1945,1.94
+Belgium,1946,1.90
+Belgium,1947,1.88
+Belgium,1948,1.87
+Belgium,1949,1.85
+Belgium,1950,1.87
+Belgium,1951,1.83
+Belgium,1952,1.84
+Belgium,1953,1.83
+Belgium,1954,1.84
+Belgium,1955,1.83
+Belgium,1956,1.85
+Belgium,1957,1.84
+Belgium,1958,1.85
+Belgium,1959,1.85
+Belgium,1960,1.87
+Belgium,1961,1.85
+Belgium,1962,1.85
+Belgium,1963,1.83
+Belgium,1964,1.82
+Belgium,1965,1.82
+Belgium,1966,1.81
+Belgium,1967,1.82
+Belgium,1968,1.82
+Belgium,1969,1.83
+Belgium,1970,1.82
+Belgium,1971,1.82
+Belgium,1972,1.84
