@@ -327,9 +327,12 @@ Mono address, the price in Roboto Slab, a grid of facts split by hairlines, and
 money rows (name left, kroner right, 1px `--rule` between, totals bold). A household panel
 (the settings card) runs down the right with square inputs (34px, 1px
 `--border`) and a − n + stepper.
-A page that covers more than one place (Housing: Aalborg, Aarhus, Gentofte and Copenhagen Municipality, 2730 Herlev and 2670 Greve)
-has an "Area" segmented switch at the very top, above the intro and the
-numbers; it switches every tab at once and is remembered in the browser.
+A page that covers more than one place (Housing: 40 Danish areas)
+has an "Area" switch at the very top, above the intro and the numbers; it
+switches every tab at once and is remembered in the browser. A few places are a
+segmented switch; many are a select grouped by region, each with its count.
+Name tags that would overlap on the map share one: up to three stack, more
+become "Town +N areas", which zooms in when clicked.
 On the Map tab the switch starts with "All areas", the start screen shown each
 time Housing is opened: one map with every postcode tinted in `--accent` and
 labelled with square name tags on a stem, every house as a small grey dot, and

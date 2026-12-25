@@ -1774,6 +1774,7 @@ window.Dash = window.Dash || {};
   // A group of close areas: zoom in until their names have room. If the
   // outlines already fit at this zoom, go two steps closer instead.
   const PIN_STACK_MAX = 3;
+  const BIG_CITIES = ["kbh", "aarhus", "odense", "aalborg"];
   function zoomToGroup(g) {
     setGroupHover(null);
     const b = boundsOf(g.flatMap((c) => ringsOf(c)));
@@ -1791,11 +1792,11 @@ window.Dash = window.Dash || {};
   // Areas whose names would sit on top of each other at this zoom (the four
   // around Copenhagen, seen from the whole country) share one stacked pin.
   function pinGroups() {
-    // The biggest areas lead: each area joins the first leader whose name is
+    // The four big cities lead, then the areas with most homes: each area joins the first leader whose name is
     // too close to its own, or leads a pin of its own. Leaders never chain,
     // so a group stays around one town.
     const pt = new Map(AREA_CODES.map((c) => [c, map.project(labelPoint(c))]));
-    const size = (c) => AR(c).listings.listings.length;
+    const size = (c) => (BIG_CITIES.includes(c) ? 1e6 - BIG_CITIES.indexOf(c) : AR(c).listings.listings.length);
     const groups = [];
     AREA_CODES.slice().sort((a, b) => size(b) - size(a)).forEach((c) => {
       const p = pt.get(c);
