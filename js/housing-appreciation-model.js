@@ -26,6 +26,7 @@ window.Dash = window.Dash || {};
     years: 30, // the loan is paid back over 30 years
     refinance: true, // take a new loan when rates fall 2 points below theirs
     refinanceGap: 2,
+    interestDeduction: true, // count the tax they got back on the interest (rentefradrag)
   };
 
   // The state pension age (folkepension) by the year you were born, rounded
@@ -109,6 +110,14 @@ window.Dash = window.Dash || {};
     return { tax: Math.max(0, fresh - rebate), base };
   }
 
+  // The tax a couple got back on the mortgage interest they paid in `year` (kr of that year).
+  function interestTaxSaved(year, interest) {
+    const t = D().interestTax;
+    const limit = at(t.limit, year);
+    if (!limit) return interest * at(t.low, year);
+    return Math.min(interest, limit) * at(t.low, year) + Math.max(0, interest - limit) * at(t.high, year);
+  }
+
   /*
    * One family that bought in `buyYear`. Returns null when there is no price
    * for that year or they haven't owned the house a full year yet.
@@ -118,7 +127,9 @@ window.Dash = window.Dash || {};
    *   income             the couple's income before tax from buying to the end
    *   share              gain / income (the page's main number)
    *   mortgageCost       the cost of the mortgage: all payments and
-   *                      the debt still left at the end, minus the loan
+   *                      the debt still left at the end, minus the loan and
+   *                      minus the tax they got back on the interest
+   *   interestTaxSaved   that tax (the deduction on mortgage interest, rentefradrag)
    *   netGain, netShare  the same after the mortgage cost
    *   incomeTax          income tax paid on that income
    *   propertyTax        tax on the home paid in those years: land tax + imputed rent tax /
@@ -154,6 +165,7 @@ window.Dash = window.Dash || {};
     let totalIncome = 0;
     let totalPaid = 0;
     let totalInterest = 0;
+    let totalTaxSaved = 0;
     let totalIncomeTax = 0;
     let totalPropertyTax = 0;
     const path = [];
@@ -185,6 +197,7 @@ window.Dash = window.Dash || {};
       // This year's mortgage payment.
       let interest = 0;
       let pay = 0;
+      let taxSaved = 0;
       if (left > 0) {
         interest = balance * rate;
         pay = Math.min(payment, balance + interest);
@@ -192,6 +205,8 @@ window.Dash = window.Dash || {};
         left--;
         totalPaid += convert(pay, y);
         totalInterest += convert(interest, y);
+        if (o.interestDeduction) taxSaved = interestTaxSaved(y, interest);
+        totalTaxSaved += convert(taxSaved, y);
       }
       // Every number of the year in kroner of that year, for "Show the calculation".
       const detail = {
@@ -204,6 +219,7 @@ window.Dash = window.Dash || {};
         refinanced,
         debtStart,
         interest,
+        taxSaved,
         payment: pay,
         principal: pay - interest,
         debtEnd: balance,
@@ -220,7 +236,7 @@ window.Dash = window.Dash || {};
       const valueAmount = convert(value, t);
       const debtAmount = convert(balance, t);
       const gain = valueAmount - priceAmount;
-      const mortgageCost = totalPaid + debtAmount - loanAmount;
+      const mortgageCost = totalPaid - totalTaxSaved + debtAmount - loanAmount;
       path.push({
         year: t,
         owned: t - buyYear,
@@ -258,9 +274,10 @@ window.Dash = window.Dash || {};
       share: end.share,
       mortgageCost: end.mortgageCost,
       interest: totalInterest,
+      interestTaxSaved: totalTaxSaved,
       paid: totalPaid, // all mortgage payments
       loan: loanAmount, // the loan
-      debtLeft: end.mortgageCost - totalPaid + loanAmount, // debt still left at the end
+      debtLeft: end.mortgageCost + totalTaxSaved - totalPaid + loanAmount, // debt still left at the end
       paidOff: (() => { const r = path.find((x) => x.detail.debtEnd <= 0.5); return r ? r.detail.year : null; })(),
       endFactor: convert(1, lastYear),
       totalReturn: end.gain - totalPropertyTax - end.mortgageCost, // gain − taxes on the home − mortgage cost
@@ -288,5 +305,5 @@ window.Dash = window.Dash || {};
     return out;
   }
 
-  Dash.housingAppreciationModel = { DEFAULTS, pensionAge, cohort, cohorts, real, money, homeValueTax };
+  Dash.housingAppreciationModel = { DEFAULTS, pensionAge, cohort, cohorts, real, money, homeValueTax, interestTaxSaved };
 })();
