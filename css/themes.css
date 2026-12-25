@@ -38,6 +38,10 @@
   --basemap-coast:#81ADB5; --basemap-sea-name:#507E89;
   --basemap-building:#E3E4DB; --basemap-road:#FFFFFF; --basemap-road-edge:#D3D3C7;
   --basemap-label:#777D73; --basemap-place:#42564D; --basemap-outside:#405C58; --basemap-outside-alpha:0.21;
+  /* Denmark maps (js/denmark-maps.js): the same five green steps, dot colour
+     and land on every map, whatever it shows. */
+  --dk-1:#D3E4D3; --dk-2:#9CC7A6; --dk-3:#5B9F79; --dk-4:#2D6A4F; --dk-5:#0F2E21;
+  --dk-dot:#1F5740; --dk-land:#EBEBE7; --dk-border:#D3D3CE; --dk-coast:#A9ABA5;
   /* Energy labels A (best) to G, the EU label's own colours. */
   --energy-a:#2E9E4F; --energy-b:#69B84A; --energy-c:#B5D34A; --energy-d:#E9D94A;
   --energy-e:#F2AE3D; --energy-f:#EC7A35; --energy-g:#DC402E; --energy-ink:#1A1A1A;
@@ -64,6 +68,9 @@
   --basemap-coast:#376272; --basemap-sea-name:#77A4B8;
   --basemap-building:#32403B; --basemap-road:#404F49; --basemap-road-edge:#37423D;
   --basemap-label:#99A99F; --basemap-place:#C0CCC7; --basemap-outside:#050F14; --basemap-outside-alpha:0.48;
+  /* Denmark maps, flipped for the dark page: the most is the brightest. */
+  --dk-1:#22392E; --dk-2:#2F6049; --dk-3:#42906B; --dk-4:#6CC498; --dk-5:#CFF5DD;
+  --dk-dot:#74D3A2; --dk-land:#262A27; --dk-border:#373D38; --dk-coast:#565E57;
   --energy-a:#3FAE5F; --energy-b:#78C25A; --energy-c:#BBD65A; --energy-d:#E3D35A;
   --energy-e:#EDAA4A; --energy-f:#E57F45; --energy-g:#D9513F; --energy-ink:#1A1A1A;
   --price-1:#F0D27A; --price-2:#E89A5A; --price-3:#D8685C; --price-4:#B9579A; --price-5:#9670E0;

@@ -72,6 +72,10 @@ window.Dash = window.Dash || {};
 
     // Interface icons
     logo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 15.5v-3M12 15.5v-7M16 15.5v-5"/>',
+    // A folded map (Denmark maps).
+    map: '<path d="m3.5 6.5 5.7-2.5 5.6 2.5 5.7-2.5v13.5l-5.7 2.5-5.6-2.5-5.7 2.5V6.5Z"/><path d="M9.2 4v13.5M14.8 6.5V20"/>',
+    // Four corners: show everything again.
+    fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     close: '<path d="M7 7l10 10M17 7 7 17"/>',
     plus: '<path d="M12 6v12M6 12h12"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
