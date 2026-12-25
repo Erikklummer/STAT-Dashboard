@@ -329,7 +329,7 @@ Dash.FIRST_YEAR = 1990;
  *                "us-health" US healthcare next to other rich countries: spending, doctor pay, company profits (js/us-health.js),
  *                "shells" artillery shell production, World War I next to today (js/shells.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
- *                "housing" homes for sale in Aalborg, Aarhus, Copenhagen (apartments), Gentofte, 2730 Herlev or 2670 Greve on a map (js/housing.js),
+ *                "housing" homes for sale in 40 Danish areas on a map (js/housing.js),
  *                "housing-parents" compares the income needed for the same home then and now,
  *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
  *                "intl-housing" real house prices, homes completed and net migration (js/intl-housing.js),
@@ -477,7 +477,7 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // Its own pages (js/housing.js): homes for sale in Aalborg, Aarhus, Copenhagen, Gentofte, 2730 Herlev or 2670 Greve on a
+    // Its own pages (js/housing.js): homes for sale in 40 Danish areas on a
     // street map, and which of them a household could borrow for. Made from
     // Erik's own house-price map (Dec 2026). Numbers: js/data/housing.js;
     // the mortgage sums: js/housing-model.js.
@@ -497,7 +497,7 @@ Dash.TOPICS = [
     family: "housing",
     tab: "Who can buy",
     label: "Housing: who can buy",
-    description: "What a household must earn to buy each home for sale in Aalborg, Aarhus, Copenhagen, Gentofte, Herlev or Greve, by price or by size, and how few families earn that",
+    description: "What a household must earn to buy each home for sale in 40 Danish areas, by price or by size, and how few families earn that",
     icon: "house",
     group: "Economy",
     view: "housing",
@@ -508,7 +508,7 @@ Dash.TOPICS = [
     family: "housing",
     tab: "Prices and market",
     label: "Housing: prices and market",
-    description: "Prices per m² in Aalborg, Aarhus, Copenhagen, Gentofte, Herlev or Greve against other areas and Denmark, and how fast homes sell",
+    description: "Prices per m² in 40 Danish areas against their neighbours and Denmark, and how fast homes sell",
     icon: "house",
     group: "Economy",
     view: "housing",
