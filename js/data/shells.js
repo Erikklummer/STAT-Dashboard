@@ -54,6 +54,7 @@ Dash.SHELLS_DATA = {
     { id: "rus", name: "Russia", year: 2025, v: 7.0, big: 3.4, what: "2025, made", note: "Shells, mortar rounds and rockets of 100 mm and up; 3.4 million are howitzer shells (122, 152 and 203 mm). Estonian intelligence estimate" },
     { id: "ukr", name: "Ukraine", year: 2024, v: 2.4, big: null, what: "2024, made", note: "Shells and mortar rounds of all sizes, says President Zelenskyy" },
     { id: "eu", name: "EU", year: 2026, v: 2.0, big: 2.0, what: "2026, capacity", note: "What EU factories can make of 155 mm shells, says the EU. Outside estimates have been lower" },
+    { id: "prk", name: "North Korea", year: 2026, v: 1.5, range: [1, 2], big: null, what: "2026, capacity", note: "Ukrainian military intelligence, July 2026: between 1 and 2 million shells a year. The size is not given. North Korea publishes no numbers" },
     { id: "usa", name: "United States", year: 2026, v: 0.432, big: 0.432, what: "March 2026 pace", note: "36,000 shells of 155 mm a month. The goal was 100,000 a month by October 2025" },
     { id: "fra", name: "France", year: 2026, v: 0.06, big: 0.06, what: "2026, capacity", note: "155 mm shells from KNDS, the main French maker. Also part of the EU's number" },
   ],
@@ -83,6 +84,16 @@ Dash.SHELLS_DATA = {
   usa: [
     [2022.0, 0.168, "Before 2022", "14,000 a month, Pentagon inspector general"],
     [2026.2, 0.432, "Mar 2026", "36,000 a month, Pentagon inspector general"],
+  ],
+
+  // North Korea: only one estimate, a range, so no growth over time.
+  // (Ukrainian military intelligence via Kyiv Post, 8 July 2026. It also gives
+  // "a minimum" of 30,000 to 50,000 a month. A South Korean expert said about
+  // 2 million a year of 152 mm in 2023, via Wikipedia. State media claimed four
+  // times the usual output in May 2025, without numbers.)
+  northKorea: [
+    [2026.52, 2, "July 2026, high end", "Ukrainian military intelligence"],
+    [2026.52, 1, "July 2026, low end", "Ukrainian military intelligence"],
   ],
 
   // Shell makers in the EU: [2025, 2026, later], later = [value, year].
