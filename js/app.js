@@ -255,12 +255,16 @@
     if (state.topicId === "housing-times-income") hash += Dash.housingTimes.hash();
     // Denmark maps: a map from the collection (#map=forest) or an earlier day (#day=2026-12-25).
     if (state.topicId === "denmark") hash += Dash.denmarkMaps.hashOptions();
+    // Retain links to individual charts while on their Singularity tab.
+    const before = new URLSearchParams(location.hash.slice(1));
+    if (topic().view === "singularity" && before.get("topic") === state.topicId && before.has("focus")) {
+      hash += "&focus=" + encodeURIComponent(before.get("focus"));
+    }
     if (location.hash === hash) return;
     // A new page (another topic, tab or statistic) gets its own step in the
     // browser's history, so the Back button (or the mouse's back button)
     // goes to the page before instead of leaving the dashboard. Smaller
     // changes (countries, years, settings) just update the current step.
-    const before = new URLSearchParams(location.hash.slice(1));
     const after = new URLSearchParams(hash.slice(1));
     const newPage =
       before.has("topic") &&
@@ -1595,7 +1599,7 @@
     if (t.view === "spain") Dash.spain.render(viewBox("spain"));
     if (t.view === "milestones") Dash.milestones.render(viewBox("milestones"));
     if (t.view === "immigration") Dash.immigration.render(viewBox("immigration"));
-    if (t.view === "singularity") Dash.singularity.render(viewBox("singularity"), t.id);
+    if (t.view === "singularity") Dash.singularity.render(viewBox("singularity"), t.id, new URLSearchParams(location.hash.slice(1)).get("focus"));
     if (t.view === "worktime") Dash.worktime.render(viewBox("worktime"), t.id);
     if (t.view === "baumol") Dash.baumol.render(viewBox("baumol"), t.id);
     if (t.view === "oil") Dash.oil.render(viewBox("oil"), t.id);
