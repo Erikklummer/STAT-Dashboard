@@ -1747,9 +1747,16 @@
     min-height: 0;
   }
 
+  /* Under the map there is no panel height to fill, so the list sets its own. */
   .hs-pick-list {
+    flex: none;
+    max-height: 420px;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     column-gap: 24px;
+  }
+
+  .hs-pick-region {
+    grid-column: 1 / -1;
   }
 
   .hs-settings .setting-group {
