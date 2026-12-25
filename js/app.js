@@ -94,7 +94,7 @@
     { key: "normal", label: "Normal", px: 2 },
     { key: "bold", label: "Bold", px: 3 },
   ];
-  const DEFAULT_SHAPE = Dash.deslop ? "straight" : "smooth"; // js/deslop.js
+  const DEFAULT_SHAPE = "smooth";
   const DEFAULT_WIDTH = "normal";
 
   const countryName = Object.fromEntries(Dash.COUNTRIES.map((c) => [c.code, c.name]));

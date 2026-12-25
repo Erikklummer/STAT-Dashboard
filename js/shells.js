@@ -150,7 +150,7 @@ window.Dash = window.Dash || {};
       ctx.fillStyle = o.color;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      o.rows.forEach((r, i) => r.header && ctx.fillText(Dash.deslop ? r.name : r.name.toUpperCase(), 2, scales.y.getPixelForValue(i)));
+      o.rows.forEach((r, i) => r.header && ctx.fillText(Dash.taste ? r.name : r.name.toUpperCase(), 2, scales.y.getPixelForValue(i)));
       ctx.restore();
     },
   };

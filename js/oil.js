@@ -505,7 +505,7 @@ window.Dash = window.Dash || {};
         })
         .sort((a, b) => b.v - a.v);
       if (!items.length) return;
-      rows.push({ header: true, name: Dash.deslop ? g.short : g.short.toUpperCase(), group: g.id, v: null });
+      rows.push({ header: true, name: Dash.taste ? g.short : g.short.toUpperCase(), group: g.id, v: null });
       rows.push(...items);
     });
     return { rows, missing };

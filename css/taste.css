@@ -1,0 +1,944 @@
+/*
+ * taste.css: PREVIEW of the site redrawn after the "taste-skill" rules
+ * (github.com/Leonxlnx/taste-skill, design-taste-frontend). It only does
+ * something when <html> has data-look="taste" (js/taste.js sets that).
+ *
+ * The ideas:
+ *   - the answer comes first: one very large number on a deep green panel,
+ *     the other numbers as a short list beside it
+ *   - one typeface (Instrument Sans) in few, clearly different sizes
+ *   - white rounded panels on a grey-green ground, no frames or hairlines
+ *   - larger text and larger buttons
+ */
+
+html[data-look="taste"][data-palette="juice"][data-mode] {
+  --font-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: var(--font-body);
+  --font-number: var(--font-body);
+  --font-axis: var(--font-body);
+  --radius: 16px;
+  --radius-card: 20px;
+  --radius-sm: 10px;
+  --radius-xs: 8px;
+  --sidebar-width: 272px;
+  --outline: transparent;
+}
+
+html[data-look="taste"][data-palette="juice"][data-mode="light"] {
+  --bg: #E7EBE7; --panel: #FFFFFF; --surface: #FFFFFF; --raised: #EDF0ED; --border: #D3D9D4;
+  --plot: #FFFFFF; --rule: #E4E8E4; --tint: #E3F0E8;
+  --text: #15201B; --muted: #55615B; --accent: #1F6A4A;
+  --ts-track: #D8DED9; --ts-pick: #FFFFFF;
+  --ts-band: #123A2A; --ts-band-text: #FFFFFF; --ts-band-muted: #B9D0C4;
+  --ts-lift: 0 1px 2px rgb(21 32 27 / 0.12), 0 2px 6px rgb(21 32 27 / 0.08);
+  --shadow-popover: 0 2px 6px rgb(21 32 27 / 0.1), 0 16px 40px rgb(21 32 27 / 0.18);
+}
+
+html[data-look="taste"][data-palette="juice"][data-mode="dark"] {
+  --bg: #0D1210; --panel: #1A211D; --surface: #1A211D; --raised: #262E29; --border: #36403A;
+  --plot: #1A211D; --rule: #29322D; --tint: #1D3529;
+  --text: #EDF2EE; --muted: #A5B0A9; --accent: #7FD0A6;
+  --ts-track: #1E2621; --ts-pick: #3A453F;
+  --ts-band: #1B4A36; --ts-band-text: #FFFFFF; --ts-band-muted: #B9D6C7;
+  --ts-lift: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-popover: 0 0 0 1px var(--border), 0 16px 40px rgb(0 0 0 / 0.6);
+}
+
+/* Everything is measured in rem, so this makes all small text larger at once. */
+@media (min-width: 1400px) {
+  html[data-look="taste"] {
+    font-size: 17px;
+  }
+}
+
+/* ---------- Words ---------- */
+
+[data-look="taste"] body {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+[data-look="taste"] body :not([class*="sp-"], h1, h2, .brand, .kpi-value) {
+  letter-spacing: normal !important;
+}
+
+[data-look="taste"] body :not([class*="sp-"]) {
+  text-transform: none !important;
+}
+
+[data-look="taste"] h1 {
+  font-size: 2.625rem;
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+[data-look="taste"] .card h2:not(.country-bar-title),
+[data-look="taste"] .custom-view h2:not([class*="sp-"]) {
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+[data-look="taste"] .card h2.country-bar-title,
+[data-look="taste"] .setting-label,
+[data-look="taste"] .wt-control-label,
+[data-look="taste"] .stat-role {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+[data-look="taste"] .topic-subtitle {
+  max-width: 62ch;
+  margin-top: 10px;
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+
+[data-look="taste"] .card-sub {
+  max-width: 68ch;
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+[data-look="taste"] .sg-intro,
+[data-look="taste"] .metric-description {
+  max-width: 68ch;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+/* ---------- Sidebar: words straight on the ground, the open page on white ---------- */
+
+[data-look="taste"] .sidebar {
+  padding: 28px 12px 24px 20px;
+  gap: 20px;
+  border-right: 0;
+  background: var(--bg);
+}
+
+[data-look="taste"] .sidebar-head {
+  padding-inline: 12px;
+}
+
+[data-look="taste"] .brand {
+  font-size: 1.375rem;
+}
+
+[data-look="taste"] .topic-search {
+  height: 44px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+[data-look="taste"] .nav-group + .nav-group,
+[data-look="taste"] .nav-cat + .nav-cat {
+  margin-top: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+[data-look="taste"] .nav-cat:not(:has(.cat-heading)) + .nav-cat:not(:has(.cat-heading)) {
+  margin-top: 0;
+}
+
+[data-look="taste"] .cat-heading,
+[data-look="taste"] .topic-link.is-standalone,
+[data-look="taste"] .topic-link.is-standalone[aria-current="page"] {
+  width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 0;
+  border-radius: 10px;
+}
+
+[data-look="taste"] .cat-name,
+[data-look="taste"] .topic-link.is-standalone .topic-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+[data-look="taste"] .cat-body {
+  margin-left: 0;
+}
+
+[data-look="taste"] .cat-list {
+  background: none;
+}
+
+[data-look="taste"] .cat-list .topic-link,
+[data-look="taste"] .cat-list .topic-link[aria-current="page"] {
+  margin: 0;
+  padding: 5px 12px 5px 40px;
+  border-left: 0;
+  border-radius: 10px;
+}
+
+[data-look="taste"] .cat-list .topic-label {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+[data-look="taste"] .topic-link[aria-current="page"] .topic-label {
+  font-weight: 600;
+}
+
+[data-look="taste"] .topic-link[aria-current="page"] {
+  background: var(--ts-pick);
+  box-shadow: var(--ts-lift);
+}
+
+@supports (anchor-name: --a) and (position-anchor: --a) {
+  /* The white shape slides to the page you open. */
+  [data-look="taste"] .topic-nav::before {
+    inset-inline-end: anchor(self-end);
+    width: auto;
+    border-radius: 10px;
+    background: var(--ts-pick);
+    box-shadow: var(--ts-lift);
+  }
+  [data-look="taste"] .cat-list .topic-link[aria-current="page"] {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (hover: hover) {
+  [data-look="taste"] .topic-link:not([aria-current="page"]):hover,
+  [data-look="taste"] .cat-heading:hover {
+    transform: none;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+}
+
+[data-look="taste"] #view-mode-label,
+[data-look="taste"] .sidebar-foot {
+  display: none;
+}
+
+/* ---------- Top of the page ---------- */
+
+[data-look="taste"] .content {
+  padding: 0 40px 72px 28px;
+}
+
+[data-look="taste"] .topbar {
+  align-items: flex-start;
+  padding: 36px 0 0;
+  border-bottom: 0;
+}
+
+[data-look="taste"] .family-tabs,
+[data-look="taste"] .metric-tabs {
+  gap: 4px 28px;
+  border: 0;
+}
+
+[data-look="taste"] .family-tabs {
+  margin-top: 22px;
+}
+
+[data-look="taste"] .family-tab,
+[data-look="taste"] .family-tabs[data-family="singularity"] .family-tab,
+[data-look="taste"] .tab {
+  margin: 0;
+  padding: 8px 0 9px;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+[data-look="taste"] .family-tab[aria-current="page"],
+[data-look="taste"] .family-tabs[data-family="singularity"] .family-tab[aria-current="page"],
+[data-look="taste"] .tab[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  font-weight: 500;
+}
+
+[data-look="taste"] .metric-tabs::before {
+  display: none !important;
+}
+
+@media (hover: hover) {
+  [data-look="taste"] .family-tab:not([aria-current]):hover,
+  [data-look="taste"] .tab:not([aria-pressed="true"]):hover {
+    border-bottom-color: var(--border);
+  }
+}
+
+[data-look="taste"] .panel {
+  padding-top: 24px;
+  gap: 24px;
+}
+
+[data-look="taste"] :is(.fade-group, .sg-page) {
+  gap: 24px;
+}
+
+/* The one filled button of a page: download the chart. */
+[data-look="taste"] .export-button {
+  width: auto;
+  height: 44px;
+  padding: 0 18px 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--on-fill);
+  font: 500 0.9375rem/1 var(--font-body);
+}
+
+[data-look="taste"] .export-button::after {
+  content: "Download";
+}
+
+@media (hover: hover) {
+  [data-look="taste"] .export-button:hover {
+    background: color-mix(in srgb, var(--fill) 86%, var(--panel));
+    color: var(--on-fill);
+  }
+}
+
+[data-look="taste"] :is(button, .button):active:not(:disabled) {
+  scale: 0.98;
+}
+
+/* ---------- "Read more" on a long introduction, "Sources and notes" ---------- */
+
+html:not([data-look="taste"]) .ts-only {
+  display: none !important;
+}
+
+[data-look="taste"] .ts-rest:not(.is-open) {
+  display: none;
+}
+
+[data-look="taste"] .ts-link,
+[data-look="taste"] .ts-source > summary {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 500 inherit;
+  font-family: var(--font-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+[data-look="taste"] .ts-link {
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+[data-look="taste"] .ts-source > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+[data-look="taste"] .ts-source > summary::-webkit-details-marker {
+  display: none;
+}
+
+[data-look="taste"] :is(.ts-link, .ts-source > summary .ts-word):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+[data-look="taste"] :is(.ts-link, .ts-more, .ts-source > summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+[data-look="taste"] .sg-badge.is-exact,
+[data-look="taste"] .ts-source .sg-badge {
+  display: none;
+}
+
+[data-look="taste"] .ts-source > summary .sg-badge {
+  display: inline-block;
+}
+
+[data-look="taste"] .sg-badge {
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+}
+
+[data-look="taste"] .ts-source :is(.sg-source, .map-note, .hs-note) {
+  max-width: 90ch;
+  margin-top: 10px;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+[data-look="taste"] .panel-foot {
+  padding-top: 0;
+  border-top: 0;
+  font-size: 0.875rem;
+}
+
+/* ---------- The answer: one large number, the others beside it ---------- */
+
+html[data-look="taste"][data-mode] .content .kpis.kpis:not(.card *, .nd-kpis, #nd-grip-kpis) {
+  --text: var(--ts-band-text);
+  --text-secondary: var(--ts-band-muted);
+  --muted: var(--ts-band-muted);
+  --up: #8FE5B6;
+  --down: #FFB4AB;
+  --revised: #FFB4AB;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) fit-content(17rem) minmax(0, 5fr);
+  gap: 18px 28px;
+  align-items: center;
+  margin: 0;
+  padding: 32px 36px;
+  border-radius: var(--radius-card);
+  background: var(--ts-band);
+  color: var(--text);
+}
+
+[data-look="taste"] .content .kpis:not(.card *, .nd-kpis, #nd-grip-kpis) > .kpi {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  gap: 0 28px;
+  padding: 0;
+  border: 0;
+}
+
+[data-look="taste"] .content .kpis:not(.card *, .nd-kpis, #nd-grip-kpis) > .kpi > * {
+  grid-column: 2;
+}
+
+[data-look="taste"] .content .kpis:not(.card *, .nd-kpis, #nd-grip-kpis) > .kpi > .kpi-value {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+
+[data-look="taste"] .kpi-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+[data-look="taste"] .kpi-meta {
+  min-height: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+[data-look="taste"] .kpi-delta {
+  font-size: 0.875rem;
+}
+
+[data-look="taste"] .kpi-value {
+  font-size: 2rem;
+  line-height: 1.05;
+  font-weight: 600;
+  font-stretch: 86%;
+  letter-spacing: -0.02em;
+}
+
+/* The first number carries the page. */
+[data-look="taste"] .content .kpis:not(.card *, .nd-kpis, #nd-grip-kpis) > .kpi:first-child {
+  grid-column: 1;
+  grid-row: 1 / span var(--ts-rows, 3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  align-self: center;
+}
+
+[data-look="taste"] .content .kpis:not(.card *, .nd-kpis, #nd-grip-kpis) > .kpi:first-child > .kpi-value {
+  align-self: flex-start;
+  font-size: calc(5.75rem * var(--ts-fit, 1));
+  line-height: 0.96;
+  font-weight: 600;
+  font-stretch: 80%;
+  letter-spacing: -0.035em;
+}
+
+[data-look="taste"] .content .kpis:not(.card *, .nd-kpis, #nd-grip-kpis) > .kpi:first-child > .kpi-label {
+  font-size: 1.0625rem;
+}
+
+[data-look="taste"] .content .kpis:not(.card *, .nd-kpis, #nd-grip-kpis) > .kpi:first-child > .kpi-meta {
+  max-width: 34ch;
+  font-size: 1rem;
+}
+
+[data-look="taste"] .kpis:has(> .kpi:only-child) { --ts-rows: 1; }
+[data-look="taste"] .kpis:has(> .kpi:nth-child(2):last-child) { --ts-rows: 1; }
+[data-look="taste"] .kpis:has(> .kpi:nth-child(3):last-child) { --ts-rows: 2; }
+[data-look="taste"] .kpis:has(> .kpi:nth-child(5):last-child) { --ts-rows: 4; }
+[data-look="taste"] .kpis:has(> .kpi:nth-child(6):last-child) { --ts-rows: 5; }
+
+/* The country's dot gets a light edge, so dark colours show on the green. */
+[data-look="taste"] .content #kpis .kpi-meta > :is(.dot, .swatch, .chip-dot, i) {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
+}
+
+/* One number per country (Normal distributions): equal white panels. */
+[data-look="taste"] :is(.nd-kpis, #nd-grip-kpis) {
+  gap: 16px;
+}
+
+[data-look="taste"] :is(.nd-kpis, #nd-grip-kpis) .kpi {
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+/* Numbers inside a panel stay quiet. */
+[data-look="taste"] .card .kpi {
+  padding: 0;
+  border: 0;
+}
+
+/* ---------- Panels ---------- */
+
+[data-look="taste"] .card {
+  padding: 28px 32px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+[data-look="taste"] :is(.sg-charts, .ha-pair, .sg-lead, .sg-overview, .ms-grid, .im-grid, .nd-grid, .dk-grid, .chart-grid, .hs-layout) {
+  gap: 24px;
+}
+
+[data-look="taste"] .line-card .chart-box,
+[data-look="taste"] #box-compare {
+  padding: 8px 0 0;
+  border: 0;
+}
+
+[data-look="taste"] .status:not(:empty),
+[data-look="taste"] .story-example {
+  border: 0;
+  border-radius: 12px;
+}
+
+/* ---------- Controls ---------- */
+
+[data-look="taste"] .segmented {
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ts-track);
+}
+
+[data-look="taste"] :is(.card, .hs-panel) .segmented {
+  background: var(--raised);
+}
+
+[data-look="taste"] .segmented button,
+[data-look="taste"] .segmented button[aria-pressed="true"],
+[data-look="taste"] .view-mode .segmented button {
+  min-height: 34px;
+  padding: 4px 13px;
+  border-radius: 9px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+[data-look="taste"] .segmented button + button {
+  border-left: 0;
+}
+
+[data-look="taste"] .segmented::before {
+  display: none !important;
+}
+
+[data-look="taste"] .segmented button[aria-pressed="true"] {
+  background: var(--ts-pick);
+  box-shadow: var(--ts-lift);
+}
+
+[data-look="taste"] :is(.button, .ts-more) {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  font: 500 0.875rem/1.3 var(--font-body);
+  cursor: pointer;
+}
+
+[data-look="taste"] .ts-more {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+[data-look="taste"] :is(.button, .ts-more):hover {
+  background: var(--surface-hover);
+}
+
+[data-look="taste"] .select-button select {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+}
+
+[data-look="taste"] .settings-download {
+  font-size: 0.875rem;
+}
+
+[data-look="taste"] .country-chip {
+  min-height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  font-size: 0.9375rem;
+}
+
+[data-look="taste"] .chip-remove {
+  border-radius: 6px;
+}
+
+[data-look="taste"] :is(.country-search, .search-field) {
+  min-height: 38px;
+  border-color: transparent;
+  border-radius: 10px;
+  background: var(--raised);
+}
+
+[data-look="taste"] :is(.country-options, .map-tip, .measure-box, .export-menu) {
+  border: 0;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+[data-look="taste"] .switch-row input,
+[data-look="taste"] .switch-row input::before {
+  border-radius: 999px;
+}
+
+[data-look="taste"] .wt-pick,
+[data-look="taste"] .wt-pick[aria-pressed="true"] {
+  min-height: 34px;
+  border-color: transparent;
+  border-radius: 9px;
+  background: var(--raised);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+[data-look="taste"] .wt-pick[aria-pressed="false"] {
+  background: transparent;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  [data-look="taste"] .wt-pick:hover {
+    border-color: transparent;
+    background: var(--raised);
+    color: var(--text);
+  }
+}
+
+[data-look="taste"] .wt-picks[data-ts-more="closed"] .wt-pick[aria-pressed="false"],
+[data-look="taste"] .wt-rows[data-ts-more="closed"] > .wt-row:nth-child(n + 13) {
+  display: none;
+}
+
+/* The narrow column of settings. */
+[data-look="taste"] .chart-grid:has(> .settings) {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+[data-look="taste"] .settings {
+  padding: 28px 24px;
+}
+
+[data-look="taste"] :is(.settings, .hs-settings) .segmented button {
+  padding-inline: 8px;
+}
+
+[data-look="taste"] .hs-layout:not(.hs-map-page *) {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+[data-look="taste"] .hs-settings {
+  padding: 28px 24px;
+}
+
+/* ---------- Work time's rows ---------- */
+
+[data-look="taste"] .wt-rows {
+  gap: 0 56px;
+}
+
+[data-look="taste"] .wt-row {
+  padding: 10px 0;
+  border-bottom: 0;
+}
+
+[data-look="taste"] .wt-name b {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+[data-look="taste"] :is(.wt-fill, .wt-bar i) {
+  border-radius: 0 4px 4px 0;
+}
+
+/* ---------- Pieces of single pages ---------- */
+
+[data-look="taste"] .map-years-divider {
+  width: 0;
+  margin-inline: 4px;
+}
+
+[data-look="taste"] .map-above-toggle {
+  min-height: 40px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+[data-look="taste"] .map-ranks-table :is(th, td) {
+  border-bottom-color: var(--rule);
+}
+
+/* Lists of tabs that don't fit go on to a second line. */
+[data-look="taste"] .family-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+/* The parts of a long page (International Housing, Subcontinent immigration)
+   get a real heading. */
+[data-look="taste"] .td-section {
+  gap: 24px;
+}
+
+[data-look="taste"] .td-section + .td-section {
+  margin-top: 48px;
+}
+
+[data-look="taste"] .td-step.wt-control-label {
+  margin-bottom: -14px;
+  font-size: 1.875rem;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.025em !important;
+  color: var(--text);
+}
+
+[data-look="taste"] .td-toc a {
+  color: var(--accent);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* Boxes that sit straight on the ground are white. */
+[data-look="taste"] :is(.select-button select, .hs-select select, .button):not(.card *, .settings *, .hs-side *, .hp *) {
+  background: var(--panel);
+}
+
+[data-look="taste"] .nd-add.nd-add {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+/* Panels of single pages, in the same shape as the cards. */
+[data-look="taste"] :is(.ha-budget, .ov-card) {
+  padding: 26px 28px;
+  border-color: transparent;
+  border-radius: var(--radius-card);
+}
+
+[data-look="taste"] .ov-card-title.ov-card-title.ov-card-title {
+  font-size: 1.1875rem;
+}
+
+[data-look="taste"] .dk-thumb {
+  overflow: hidden;
+  border-color: transparent;
+  border-radius: 14px;
+}
+
+@media (hover: hover) {
+  [data-look="taste"] :is(.ov-card, .dk-thumb):hover {
+    border-color: transparent;
+    box-shadow: var(--ts-lift);
+  }
+}
+
+[data-look="taste"] :is(.ha-experimental, .ha-budget-big, .hs3-guide, .td-calc, .hp aside, .hs-map-note, .vd-stage) {
+  border-color: transparent;
+  border-radius: 14px;
+}
+
+[data-look="taste"] :is(.ha-experimental, .td-calc) {
+  padding: 16px 20px;
+}
+
+[data-look="taste"] .hs3-guide {
+  padding: 14px 16px;
+  box-shadow: var(--ts-lift);
+}
+
+[data-look="taste"] :is(.ha-calc-btn, .hs-edit, .hp-options label, .hp select, .hp-field input, .hp button) {
+  border-radius: 12px;
+}
+
+[data-look="taste"] :is(.ha-calc-btn, .hs-edit) {
+  min-height: 44px;
+  border-color: transparent;
+  background: var(--raised);
+}
+
+[data-look="taste"] .hs-map-page .hs-layout {
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-card);
+}
+
+[data-look="taste"] .hs-map-page .hs-side {
+  border-left: 0;
+}
+
+[data-look="taste"] .hs-map-page :is(.hs-map-card, .hs-side .card) {
+  border-radius: 0;
+}
+
+[data-look="taste"] :is(.hs-map-wrap, .im-map, .hs-facts) {
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+[data-look="taste"] .hs-map-buttons {
+  overflow: hidden;
+  border-color: transparent;
+  border-radius: 10px;
+  box-shadow: var(--ts-lift);
+}
+
+[data-look="taste"] .hs-pin-btn {
+  border-radius: 8px;
+}
+
+[data-look="taste"] .ht-bar {
+  border-radius: 8px;
+}
+
+[data-look="taste"] .ht-bar[aria-pressed="true"] {
+  box-shadow: none;
+}
+
+[data-look="taste"] .hs-facts {
+  border-color: transparent;
+}
+
+[data-look="taste"] .hs-stepper {
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+}
+
+[data-look="taste"] .hs-quart-strip {
+  border-color: transparent;
+  border-radius: 10px;
+}
+
+[data-look="taste"] .hs-quart-tag {
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--panel);
+}
+
+[data-look="taste"] .hs-quart-tag b {
+  color: inherit;
+}
+
+[data-look="taste"] .hs-quart-label {
+  font-size: 0.75rem;
+}
+
+/* ---------- Ultrawide: the numbers sit in a narrow column ---------- */
+
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  html[data-look="taste"][data-mode] .content #kpis.kpis.kpis {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 26px 28px;
+  }
+
+  [data-look="taste"] .content #kpis.kpis.kpis > .kpi {
+    grid-area: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  [data-look="taste"] .content #kpis.kpis.kpis > .kpi > .kpi-value {
+    align-self: flex-start;
+  }
+
+  [data-look="taste"] .content #kpis.kpis.kpis > .kpi:not(:first-child) > .kpi-value {
+    font-size: 1.5rem;
+  }
+}
+
+/* ---------- The preview's own old / new switch ---------- */
+
+.ts-switch {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #15201B;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+  font: 500 14px/1.2 system-ui, sans-serif;
+}
+
+.ts-switch button {
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ts-switch button[aria-pressed="true"] {
+  background: #ffffff;
+  color: #15201B;
+}
