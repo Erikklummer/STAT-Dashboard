@@ -982,7 +982,8 @@ window.Dash = window.Dash || {};
             <i>imputed rent</i> (lejeværdi, e.g. 2.5% of the valuation in 1982–1993, more above a limit) was added to
             taxable income, taxed at the average rate the ministry reports on it (61% in 1982 falling to 41% in 1999);
             from 2000 the <i>property value tax</i> (ejendomsværdiskat), 1% of the valuation and 3% above a limit
-            (3,040,000 kr from 2002; 0.92% in 2021–2023), with the valuation frozen from 2002 (skattestop) at the 2001 level + 5%.
+            (3,040,000 kr from 2002; 0.92% in 2021–2023), less 0.2% and up to 1,200 kr a year for homes bought before 1998
+            (the law's limit is 1 July 1998), with the valuation frozen from 2002 (skattestop) at the 2001 level + 5%.
             Before 2024 the valuation is taken as 80% of the house's price, as official valuations sat below market prices.
             From 2024 the new rules: 0.51% (1.4% above 9.2 mio. kr) of 80% of a new valuation close to the market price
             (the valuation of two years before); a family that owned the house in 2023 keeps a fixed rebate equal to the rise
@@ -996,8 +997,8 @@ window.Dash = window.Dash || {};
           <li>The tax deduction on mortgage interest (rentefradrag). It was worth far more in the 1970s and 80s than
             today, so it would make the mortgage cheaper, most of all for the early years. The income tax uses the median
             person's tax rate, owner or not.</li>
-          <li>Property tax details: the yearly limits on how fast the tax could rise, the discounts for pensioners and
-            for homes bought before July 1998, and the exact land value of one house. A tax on the gain when selling is
+          <li>Property tax details: the yearly limits on how fast the tax could rise, the discount for pensioners,
+            and the exact land value of one house. A tax on the gain when selling is
             not counted: Danish homes are sold tax-free (parcelhusreglen).</li>
           <li>Moving to a bigger house, divorces, and the loans of the 1970s that were partly from banks or the seller.
             Mortgage administration fees (bidrag) are not counted.</li>

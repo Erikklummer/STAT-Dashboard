@@ -71,6 +71,9 @@ window.Dash = window.Dash || {};
    *   2000-2001   property value tax (ejendomsværdiskat) on that year's valuation
    *   2002-2023   the same on a frozen valuation (skattestop): the lower of the 2001
    *               valuation + 5% and the current one; 0.92% instead of 1% in 2021-2023
+   *               Homes bought by 1 July 1998 pay less for as long as they are owned
+   *               (ejendomsværdiskatteloven §§ 6-7): 0.2% of the valuation, and for a
+   *               house another 0.4%, at most 1,200 kr (0.18% and 0.37% in 2021-2023).
    *   2024-       the new system on the new valuation. Owners who owned the home in
    *               2023 get a fixed rebate (skatterabat): the rise from 2023 to 2024,
    *               kept for as long as they own it. Later rises are paid.
@@ -92,7 +95,12 @@ window.Dash = window.Dash || {};
     if (year < NEW_SYSTEM) {
       let base = VALUATION * value(year);
       if (year >= 2002) base = Math.min(base, VALUATION * Math.min(value(2001) * 1.05, value(2002)));
-      return { tax: tiers(year, base), base };
+      let tax = tiers(year, base);
+      if (buyYear < 1998) {
+        const [cut, houseCut] = year >= 2021 ? [0.0018, 0.0037] : [0.002, 0.004];
+        tax = Math.max(0, tax - cut * base - Math.min(1200, houseCut * base));
+      }
+      return { tax, base };
     }
     const base = NEW_SHARE * value(valuationYear(year));
     const fresh = tiers(year, base);
@@ -138,6 +146,8 @@ window.Dash = window.Dash || {};
     const annuity = (b, r, n) => (n <= 0 ? b : r === 0 ? b / n : (b * r) / (1 - Math.pow(1 + r, -n)));
     let payment = annuity(balance, rate, left);
     const refinances = [];
+    // Points the rate has fallen, in whole hundredths: 10.16 − 8.16 is exactly 2.
+    const fallen = (from, to) => Math.round((from - to) * 100) / 100;
 
     const priceAmount = convert(P, buyYear);
     const loanAmount = convert(P * o.loanShare, buyYear);
@@ -154,7 +164,7 @@ window.Dash = window.Dash || {};
       // A Danish fixed-rate loan can be paid off at 100 when rates fall, so a
       // family takes a new loan at the lower rate for the years that are left.
       let refinanced = false;
-      if (o.refinance && y > buyYear && left > 0 && at(d.rate, y) / 100 <= rate - o.refinanceGap / 100) {
+      if (o.refinance && y > buyYear && left > 0 && fallen(rate * 100, at(d.rate, y)) >= o.refinanceGap) {
         rate = at(d.rate, y) / 100;
         payment = annuity(balance, rate, left);
         refinances.push({ year: y, rate: rate * 100 });
