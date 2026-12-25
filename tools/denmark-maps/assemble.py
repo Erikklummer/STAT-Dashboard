@@ -9,12 +9,12 @@ for f in sorted(glob.glob('out/*.json')):
     if 'groups' in heavy: o['key']=[g['label'] for g in heavy['groups']]; o['n']=[g['n'] for g in heavy['groups']]
     if 'lines' in heavy: o['key']=[g['label'] for g in heavy['lines']]
     if heavy: open(R+f'maps/{o["id"]}.js','w').write(head+f'Dash.denmarkMaps.data("{o["id"]}",'+json.dumps(heavy,ensure_ascii=False,separators=(',',':'))+');\n')
-    if o['id'] in DA: o['da']=DA[o['id']]
+    if o['id'] in DA and 'da' not in o: o['da']=DA[o['id']]
     # small wording fixes for all maps in one place
     x=o['fact'].replace('1 of the 98 municipalities have none','1 of the 98 municipalities has none').replace(': 0.0%',': under 0.1%').replace('28 km off, in Halsnæs','28 km off, on the small island of Hesselø').replace('27 km off, in Halsnæs','27 km off, on the small island of Hesselø')
     x=re.sub(r'(6\d|96) km off, in Norddjurs',r'\1 km off, on the island of Anholt',x); o['fact']=re.sub(r'(?<![\d])1 1 of','1 of',x)
     M[o['id']]=o
-FIRST=['people-grid','wind-turbines','churches','motorways','height','supermarkets','names-rup','forest','to-mcdonalds','hundred-people','power-lines','population-change','bunkers','gods-streets','ferries','to-the-sea']
+FIRST=['people-grid','wind-turbines','income','churches','electric-cars','height','largest-party','supermarkets','average-age','names-rup','commute','forest','house-values','to-mcdonalds','motorways','abroad','hundred-people','burglaries','power-lines','favourite-sport','population-change','bunkers','renters','gods-streets','university','ferries','to-the-sea']
 FIRST=[x for x in FIRST if x in M]
 # the order of the days: mixed so that two maps in a row never share a theme (or a kind, when possible)
 rest=[k for k in M if k not in FIRST]; random.Random(2026).shuffle(rest); order=FIRST[:]
