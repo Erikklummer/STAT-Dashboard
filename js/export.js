@@ -330,6 +330,12 @@ window.Dash = window.Dash || {};
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
 
+  // Artillery shell production tabs (js/shells.js): one item per chart card.
+  PAGES.shells = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='shells'] .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+
   // International Housing (js/intl-housing.js): one item per chart card.
   PAGES["intl-housing"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='intl-housing'] .sg-card"))

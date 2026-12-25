@@ -47,6 +47,8 @@ window.Dash = window.Dash || {};
     tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0L3.5 12.2Z"/><circle cx="8" cy="8" r="1.4"/>',
     // Oil and Africa: an oil drop
     drop: '<path d="M12 3.5c3 4 6 7.4 6 10.8a6 6 0 0 1-12 0c0-3.4 3-6.8 6-10.8Z"/><path d="M9.2 14.5a2.9 2.9 0 0 0 2.6 2.8"/>',
+    // Artillery shell production: a shell standing up
+    shell: '<path d="M8 20.5V11c0-3.2 1.6-5.8 4-7.5 2.4 1.7 4 4.3 4 7.5v9.5H8Z"/><path d="M8 11.5h8M8 17.5h8"/>',
     // US Healthcare: a medical cross
     health: '<path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6v-6Z"/>',
     // Videos: a film frame with a play mark
