@@ -12,6 +12,7 @@ Python, or a prompt for an AI tool. Every value here is read from the live code
 | `css/style.css` | Layout, derived tokens, motion ("flow" transition), download button |
 | `js/charts.js`, `js/compare.js` | Chart.js styling shared by every chart |
 | `js/export.js` | The download editor and the picture layout with the "Chart by @Statisticus_eng" line |
+| `js/graph-view.js` | The full screen graph: zoom, move, measure, settings |
 | `js/motion.js` | Animation timing |
 
 Juice is the only design in the code. The older designs (Mono Ledger and Quiet
@@ -301,6 +302,27 @@ the open one bold ink with a 2px green underline, sitting on a 1px rule.
 `--outline`, `--raised` background, download icon. If a page has several charts
 it opens a small square menu ("Download which chart?"). Either way it then opens
 the download editor (section 9).
+
+**Full screen graph** (`js/graph-view.js`, `css/graph-view.css`; Erik, Dec 2026).
+One standard view for every Chart.js graph, so a new graph gets it by itself.
+A 32px square button with two arrows (1px `--border`, `--text` on hover) sits in
+the card's top right corner. It opens the graph on `--panel` over the whole
+screen, always laid out the same way:
+- Top: title and subtitle left; tools right, in this order: **Move / Zoom box /
+  Measure** (segmented), **− / 100% / +** (the middle one shows it all again),
+  the **gear**, download, Exit. Every tool is 34px high with a 1px `--outline`.
+- Middle: the graph on `--plot` with a 1px `--rule` frame. Under graphs over time
+  a 52px strip shows the whole period, with an `--accent` window (9% fill) you
+  drag or stretch; the rest is washed out.
+- The gear opens a 292px panel on the right. Its groups always come in the same
+  order, and one that makes no sense for the graph is left out: Lines (or Bars,
+  Groups), Years, Values (as they are / start = 100 / change in %), Line shape and
+  thickness (or bar thickness, dot size), Text size, Scrolling zooms, Show.
+- Bottom: the source left, a one-line reminder of the controls right (12px `--muted`).
+Scrolling zooms at the pointer, dragging moves, double-click zooms in, and 0
+shows it all. Names at the line ends get a round dot in the line's colour. The graph
+on the page never changes. The maps, the bell curves and the 3D landscape are not
+Chart.js graphs and don't have this view.
 
 **Cards.** `--panel` paper, 1px `--border` frame, square, no shadow.
 

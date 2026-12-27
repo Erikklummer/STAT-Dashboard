@@ -293,7 +293,7 @@ window.Dash = window.Dash || {};
           filter: (item) => item.raw && item.raw.y != null && !item.dataset.sgNoTip,
           callbacks: {
             title: (items) => (items.length ? (o.title || monthName)(items[0].raw.x) : ""),
-            label: (item) => " " + item.dataset.label + ": " + (o.tipFormat || o.yFormat || num)(item.raw.y, item),
+            label: (item) => " " + item.dataset.label + ": " + (o.tipFormat || o.yFormat || ((v) => num(v)))(item.raw.y, item),
             afterBody: o.afterBody,
           },
         },
