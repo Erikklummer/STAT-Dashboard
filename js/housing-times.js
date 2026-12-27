@@ -1,7 +1,7 @@
 /*
  * Housing Times Income: home prices in years of income for 18 cities.
  * The map is the same street map as the Housing map (MapLibre with
- * OpenFreeMap tiles, styled by Dash.housing.mapKit.baseLayers): drag to pan,
+ * OpenFreeMap tiles, styled by js/tilt-map.js): drag to pan,
  * scroll or use + / − to zoom, click a city to see its figures, click another
  * country to fly there. Country outlines: js/data/housing-countries.js.
  */
@@ -199,7 +199,7 @@
     const sources = [...c.sources];
     if (group.some(item => item?.long)) sources.push(jst);
     if (group.some(item => item?.usesOECD)) sources.push(oecd);
-    find(".ht-source").innerHTML = `<span>${sources.map(link).join(" · ")} · Map © OpenFreeMap, OpenMapTiles, OpenStreetMap · Outlines by Natural Earth</span>`;
+    find(".ht-source").innerHTML = `<span>${sources.map(link).join(" · ")} · Map © OpenFreeMap, OpenMapTiles, OpenStreetMap, ESA WorldCover · Outlines by Natural Earth</span>`;
     all("[data-year]").forEach(b => updateBar(b, history[years.indexOf(b.dataset.year)], year === b.dataset.year, max));
     find(".ht-comparison h2").textContent = "All 18 cities · " + title(year);
     const figures = new Map(codes.flatMap(k => countries[k].cities.map(p => [p.id, figure(k, p, year)])));
@@ -249,10 +249,9 @@
   }
   // Room for the name tags above the cities and the buttons on the left.
   const padding = () => ({ top: 110, bottom: 60, left: 90, right: 90 });
-  const camera = k => map.cameraForBounds(bounds(k), { padding: padding(), bearing: 0, maxZoom: 7.6 });
+  const camera = k => Dash.tiltMap.frame(map, bounds(k), { padding: padding(), maxZoom: 7.6 });
 
   function mapStyle() {
-    const kit = Dash.housing.mapKit;
     const c = n => color("--basemap-" + n);
     const alpha = parseFloat(color("--basemap-outside-alpha")) || 0.3;
     const hover = ["boolean", ["feature-state", "hover"], false];
@@ -261,15 +260,16 @@
     const fade = ms => ({ duration: ms, delay: 0 });
     return {
       version: 8,
-      glyphs: kit.GLYPHS,
+      glyphs: Dash.tiltMap.GLYPHS,
+      light: Dash.tiltMap.light(),
       sources: {
-        omt: { type: "vector", url: kit.TILES, attribution: kit.ATTRIBUTION },
+        ...Dash.tiltMap.sources(),
         outside: { type: "geojson", data: outsideGeo() },
         others: { type: "geojson", data: othersGeo() },
         country: { type: "geojson", data: countryGeo() },
       },
       layers: [
-        ...kit.baseLayers({ hide: OSM_NAMES, cityMinZoom: 4.5 }),
+        ...Dash.tiltMap.baseLayers({ hide: OSM_NAMES, cityMinZoom: 4.5 }),
         { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": byZoom(alpha) } },
         { id: "others-fill", type: "fill", source: "others", paint: { "fill-color": c("outside"), "fill-opacity": byZoom(["*", alpha, ["case", hover, 0.25, 0.55]]), "fill-opacity-transition": fade(600) } },
         { id: "others-line", type: "line", source: "others", paint: { "line-color": color("--accent"), "line-width": 1, "line-opacity": byZoom(["case", hover, 0.9, 0.35]) } },
@@ -317,8 +317,7 @@
         bounds: bounds(code),
         fitBoundsOptions: { padding: padding(), maxZoom: 7.6 },
         attributionControl: false,
-        dragRotate: false,
-        pitchWithRotate: false,
+        ...Dash.tiltMap.camera(box),
         touchPitch: false,
         renderWorldCopies: false,
         maxZoom: 16,
@@ -327,6 +326,7 @@
         canvasContextAttributes: { preserveDrawingBuffer: true },
         preserveDrawingBuffer: true,
       });
+      Dash.tiltMap.attach(map);
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
       map.addControl(new maplibregl.ScaleControl({ maxWidth: 90 }), "bottom-right");
@@ -414,8 +414,8 @@
     if (!cam) return;
     flight++;
     mapTouched = false;
-    if (animate && !reduced()) map.easeTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 600 });
-    else map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
+    if (animate && !reduced()) map.easeTo({ center: cam.center, zoom: cam.zoom, bearing: 0, duration: 600 });
+    else map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0 });
   }
 
   const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -426,13 +426,14 @@
     const token = ++flight;
     map.stop();
     mapTouched = false;
-    if (reduced()) return map.jumpTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0 });
+    if (reduced()) return map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0 });
     const far = from && Math.hypot(countries[from].cities[0].lon - place.lon, countries[from].cities[0].lat - place.lat) > 25;
     stamp();
-    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, pitch: 28, bearing: -14, duration: far ? 2400 : 1050, curve: 1.42, essential: true });
+    Dash.tiltMap.swoop(map, (far ? 2400 : 1050) + 600);
+    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, bearing: -14, duration: far ? 2400 : 1050, curve: 1.42, essential: true });
     map.once("moveend", () => {
       if (token !== flight) return;
-      map.easeTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 600, easing: easeInOut, essential: true });
+      map.easeTo({ center: cam.center, zoom: cam.zoom, bearing: 0, duration: 600, easing: easeInOut, essential: true });
       map.once("moveend", () => token === flight && (mapTouched = false));
     });
   }

@@ -253,11 +253,14 @@ window.Dash = window.Dash || {};
     const defs = el("defs", {}, svg);
     layers = {
       defs,
+      sea: el("g", { class: "im-sea" }, svg),
       land: el("g", { class: "im-land" }, svg),
       lines: el("g", { class: "im-lines" }, svg),
       drops: el("g", { class: "im-drops" }, svg),
       marks: el("g", { class: "im-marks" }, svg),
     };
+    // The sea goes on past the edge of the world: you can drag the map.
+    layers.sea.innerHTML = Dash.mapSea([-s.width, -s.width, 3 * s.width, 3 * s.width], Object.values(s.shapes).join(""));
     Object.entries(s.shapes).forEach(([code, d]) => {
       const p = el("path", { d, "data-code": code }, layers.land);
       if (CLICKABLE.has(code)) p.classList.add("is-pickable");

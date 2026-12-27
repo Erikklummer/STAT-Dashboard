@@ -1918,8 +1918,40 @@ h3,
   touch-action: manipulation;
 }
 
+/* The sea behind the drawn maps (Dash.mapSea in js/tilt-map.js): water, a
+   lighter rim along the coasts, and the small shadow the land throws. */
+.map-sea {
+  fill: var(--map-sea);
+}
+.map-shore {
+  fill: var(--map-shore);
+  stroke: var(--map-shore);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.map-abroad {
+  fill: var(--map-abroad);
+  stroke: var(--map-abroad);
+  stroke-width: 1.5;
+}
+.map-inset {
+  fill: var(--map-sea);
+  stroke: var(--map-sea-ink);
+  stroke-width: 1;
+}
+.map-shade {
+  fill: var(--map-shade);
+}
+.map-sea,
+.map-shore,
+.map-abroad,
+.map-inset,
+.map-shade {
+  pointer-events: none;
+}
+
 .map-countries path {
-  stroke: var(--panel, var(--surface));
+  stroke: var(--map-line);
   stroke-width: 0.5;
   stroke-linejoin: round;
   cursor: pointer;
@@ -4402,23 +4434,22 @@ h3,
 
 /* ---------- Immigration flow map (js/immigration.js) ---------- */
 
-/* The map's colours, made from the palette: land in quiet greys, the
-   countries you can click a touch darker, the countries people came from
+/* The map's colours: the sea and land of the drawn maps (--map-* in
+   css/themes.css), the countries you can click a touch darker, the countries people came from
    tinted with the accent (stronger = more people), and the picked country
    in the selected-state blue. The flow lines and droplets use the accent. */
 [data-palette] {
   --im-loss: var(--down);
-  --im-sea: var(--surface);
-  --im-land: color-mix(in srgb, var(--raised) 70%, var(--surface));
-  --im-pickable: color-mix(in srgb, var(--border-strong) 45%, var(--raised));
+  --im-sea: var(--map-sea);
+  --im-land: var(--map-land);
+  --im-pickable: color-mix(in srgb, var(--map-sea-ink) 22%, var(--map-land));
   --im-origin: var(--c2);
   --im-dest: var(--fill);
   --im-line: var(--c1);
   --im-drop: var(--fill);
 }
 [data-palette][data-mode="dark"] {
-  --im-land: color-mix(in srgb, var(--raised) 60%, var(--surface));
-  --im-pickable: color-mix(in srgb, var(--border-strong) 55%, var(--raised));
+  --im-pickable: color-mix(in srgb, var(--map-sea-ink) 26%, var(--map-land));
   --im-line: var(--accent);
   --im-drop: color-mix(in srgb, var(--accent) 35%, var(--text));
 }
@@ -4476,9 +4507,16 @@ h3,
   touch-action: manipulation;
 }
 
+.im-sea .map-shore {
+  stroke-width: 2.2;
+}
+.im-sea .map-shade {
+  transform: translate(0.5px, 0.7px);
+}
+
 .im-land path {
   fill: var(--im-land);
-  stroke: var(--im-sea);
+  stroke: var(--map-line);
   stroke-width: 0.35;
   stroke-linejoin: round;
 }

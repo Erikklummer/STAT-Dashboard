@@ -74,7 +74,7 @@ in CSS"). Hex values live in one place, `css/themes.css`.
 | `--fill` | `#143628` | `#52B788` | **The green accent**: selected bar/underline, switch on |
 | `--on-fill` | `#FFFFFF` | `#0E1A13` | Text on `--fill` |
 | `--accent` | `#2D6A4F` | `#74C69D` | Links, focus rings, measuring shade |
-| `--tick-off` | `#CFCFCF` | `#3A403A` | Switch track when off |
+| `--tick-off` | `#CFC9BD` | `#46506A` | Switch track when off |
 | `--up` | `#2D7A4F` | `#6FCF97` | **Rises (green)** |
 | `--down` (= `--revised`) | `#A8333A` | `#F2959A` | **Falls (red)** |
 
@@ -125,34 +125,49 @@ Fixed steps, so a colour means the same size of fall whatever year is shown.
 | `--map-3` | 10–20% | `#81454E` | `#BA7578` |
 | `--map-4` | 20–30% | `#5A2438` plum | `#DA97A8` |
 | `--map-5` | 30% or more | `#2B0F1C` near-black plum | `#F5C2D6` light pink |
-| `--map-none` | no fall / a rise | `#E0E0DE` | `#2E332E` |
+| `--map-none` | no fall / a rise | `#EBE5D9` | `#39445F` |
 | `--map-nodata` | no data (also tiny countries) | `#CFCFCF` | `#3A403A` |
-| `--map-nodata-bg` | sea / empty area | `#EFEFED` | `#1B1D1B` |
+| `--map-nodata-bg` | behind the "no data" stripes | `#F4F1ED` | `#20283C` |
 | `--map-above` | above replacement level | `--up` mixed 78% with `--surface` | same |
 | `--map-below` | below replacement level | `var(--map-none)` | same |
 
-### 3.5 Street map colours (Housing map)
+### 3.5 Street map colours (Housing, Housing Times Income)
 
-The street map under the Housing page is drawn from OpenFreeMap's tiles in
-quiet greys, so the coloured houses carry all the colour. Outside the area the
-map is washed with `--basemap-outside` at 62%, and the area gets a 1.25px ink
-outline.
+The look of tiltshiftmaps.com (Erik, Dec 2026): sky-blue water, green
+countryside, grey streets and small 3D buildings with a soft shadow, almost flat
+over a country and tilted more the closer you zoom. `js/tilt-map.js` draws it
+from OpenFreeMap's tiles and Tiltshift's land-cover tiles (ESA WorldCover); the
+colours and layer order are ported from Tiltshift's MIT-licensed code. Dark mode
+is its night: navy land, dark blue water, copper main roads. All tokens are
+`--basemap-*` in `css/themes.css`; the main ones:
 
 | Token | Used for | Light | Dark |
 | --- | --- | --- | --- |
-| `--basemap-land` | land | `#F3F3F1` | `#1C1F1C` |
-| `--basemap-water` | sea, lakes, streams | `#D5DDE0` | `#111517` |
-| `--basemap-park` | parks, woods, grass | `#E4EAE3` | `#1F2620` |
-| `--basemap-building` | buildings (from zoom 13) | `#E7E7E4` | `#232723` |
-| `--basemap-road` / `--basemap-road-edge` | roads / their edge, railways | `#FFFFFF` / `#DDDDDA` | `#2B302B` / `#202420` |
-| `--basemap-label` / `--basemap-place` | street names / area names | `#8A8A86` / `#4A4A47` | `#7E867E` / `#B9C0B9` |
-| `--basemap-outside` | wash outside the area | `#F7F7F6` | `#141514` |
+| `--basemap-plain` / `--basemap-land` | land from far away / up close | `#F4F1ED` / `#F4F0E7` | `#20283C` / `#324A77` |
+| `--basemap-ocean` / `--basemap-water` / `--basemap-pond` | sea from far away / water up close / lakes | `#74C6ED` / `#58BCDF` / `#55AFAB` | `#102842` / `#0C347A` / `#0F4262` |
+| `--basemap-park` / `--basemap-wood` | parks and grass / woods | `#B7D991` / `#8EC784` | `#206365` / `#1A595A` |
+| `--basemap-house` | buildings (from zoom 12, in 3D; nine more for brick, sand and so on) | `#D2D0CE` | `#21355E` |
+| `--basemap-road-lane` … `--basemap-road-express` | streets, small to big | `#B8BDC1` … `#919BA6` | `#40547B` … `#B67F60` |
+| `--basemap-label` / `--basemap-place` | city names / smaller places | `#23344B` / `#4F5565` | `#FFF5E6` / `#C1CBE1` |
+| `--basemap-outside` | wash outside the area, 32% / 50% | `#17607F` | `#050B18` |
 
 Houses are dots (radius 5.5–12px by asking price, 1.5px `--plot` edge):
 `--up` if the household could buy, `--down` if not; or by price per m² in five
 steps `--price-1` (ochre) to `--price-5` (purple). The picked house gets a 2px
 `--text` ring. Energy labels use `--energy-a` … `--energy-g` (the EU label's
 colours) with `--energy-ink` text.
+
+**The drawn maps** (fertility, immigration, Denmark maps, the US states) stand
+in the same sea. `Dash.mapSea` puts it under an SVG map: water, a lighter rim
+along the coast, neighbouring land in grey, and a small shadow under the land.
+
+| Token | Used for | Light | Dark |
+| --- | --- | --- | --- |
+| `--map-sea` / `--map-shore` | sea / rim along the coast | `#74C6ED` / `#A6DDF5` | `#102842` / `#1D4367` |
+| `--map-land` / `--map-abroad` | land without a value / land that isn't part of the map | `#F4F1ED` / `#DDE3E1` | `#2B354E` / `#1A2740` |
+| `--map-line` | lines between areas | `#FFFFFF` | `#0B1A2E` |
+| `--map-sea-ink` | text and frames on the water | `#15607D` | `#8FC3DF` |
+| `--map-shade` | the shadow under the land | `rgb(35 82 110 / .38)` | `rgb(3 8 18 / .55)` |
 
 ### 3.6 Denmark maps colours
 
@@ -164,7 +179,7 @@ never gets its own colours.
 | --- | --- | --- | --- |
 | `--dk-1` … `--dk-5` | five steps, least to most | `#D3E4D3` `#9CC7A6` `#5B9F79` `#2D6A4F` `#0F2E21` | `#22392E` `#2F6049` `#42906B` `#6CC498` `#CFF5DD` |
 | `--dk-dot` | dots and lines when there is one kind | `#1F5740` | `#74D3A2` |
-| `--dk-land` / `--dk-border` / `--dk-coast` | land / municipality borders / coast | `#EBEBE7` / `#D3D3CE` / `#A9ABA5` | `#262A27` / `#373D38` / `#565E57` |
+| `--dk-land` / `--dk-border` / `--dk-coast` | land / municipality borders / coast | `#F4F0E7` / `#D6D0C2` / `#8FA9A8` | `#26324C` / `#3A4866` / `#4C6A8C` |
 
 The US state map in the Singularity index uses the same five steps.
 
@@ -335,10 +350,10 @@ segmented switch; many are a select grouped by region, each with its count.
 A map with many places has no name tags (they clutter it when you zoom):
 pointing at a place lights it up and shows its name in the tooltip.
 On the Map tab the switch starts with "All areas", the start screen shown each
-time Housing is opened: one map with every municipality tinted in `--accent`,
+time Housing is opened: one map with every municipality pale (`--basemap-plain` at 50%) and outlined in `--accent`,
 no names on it, every house as a small dot, and
 "Pick an area" cards in place of the household panel. Picking one flies the
-map in (a tilted swoop that straightens up), shows the postcode's number big
+map in (a tilted swoop that straightens up a little), shows the postcode's number big
 for a moment, darkens everything else and lets the houses grow from the middle
 out. Reduced motion jumps straight there.
 An area that is not a postcode gets a short tag instead of a number (Copenhagen

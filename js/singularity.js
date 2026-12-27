@@ -1104,6 +1104,8 @@ window.Dash = window.Dash || {};
         const box = $("power-map");
         box.innerHTML =
           '<svg viewBox="0 0 ' + geo.width + " " + geo.height + '" role="img" aria-label="Map of the US: data centers\' share of each state\'s electricity in 2023. Highest: Virginia 25.6%, North Dakota 15.4%, Nebraska 11.7%, Iowa 11.4%, Oregon 11.4%.">' +
+          // Alaska and Hawaii are moved in under the others: they get a box of their own.
+          Dash.mapSea([0, 0, geo.width, geo.height], names.map((n) => geo.states[n][0]).join(""), Dash.MAP_NEIGHBOURS.us, "M-2 454H208V514H340V612H-2Z") +
           names.map((n) => '<path class="sg-state" data-state="' + n + '" d="' + geo.states[n][0] + '" style="fill:' + fill(bin(n)) + '"/>').join("") +
           names
             .filter((n) => d[n] && !NO_LABEL.includes(n))

@@ -20,6 +20,7 @@
  *   js/data/denmark/catalogue.js   every map's words and its number for each
  *                                  municipality, and the order of the days
  *   js/data/denmark/maps/<id>.js   the dots, lines or squares of one map
+ * The coasts of Germany, Sweden and Norway: js/data/map-neighbours.js.
  * All positions are whole numbers from 0 to 65535 in a 360 × 360 km square
  * (UTM zone 32), so 1 is about 5.5 metres.
  *
@@ -116,7 +117,8 @@ window.Dash = window.Dash || {};
     const borders = new Path2D();
     const coast = new Path2D();
     arcs.forEach((arc, i) => trace(inner.has(i) ? borders : coast, arc, false, true));
-    shapes = { names: raw.names, codes: raw.codes, areas, land, borders, coast };
+    const abroad = new Path2D((Dash.MAP_NEIGHBOURS || {}).denmark || "");
+    shapes = { names: raw.names, codes: raw.codes, areas, land, borders, coast, abroad };
   }
 
   function readMap(id, raw) {
@@ -170,7 +172,7 @@ window.Dash = window.Dash || {};
   function colours(map) {
     const step = [1, 2, 3, 4, 5].map((i) => css("--dk-" + i));
     const group = GROUPS.map(css);
-    return { land: css("--dk-land"), border: css("--dk-border"), coast: css("--dk-coast"), text: css("--text"), muted: css("--muted"), rule: css("--border"), paper: css("--plot"), step, group, one: css("--dk-dot"), nodata: css("--map-nodata"), map };
+    return { land: css("--dk-land"), border: css("--dk-border"), coast: css("--dk-coast"), text: css("--text"), muted: css("--muted"), rule: css("--border"), paper: css("--plot"), step, group, one: css("--dk-dot"), nodata: css("--map-nodata"), sea: css("--map-sea"), shore: css("--map-shore"), abroad: css("--map-abroad"), ink: css("--map-sea-ink"), line: css("--map-line"), shade: css("--map-shade"), map };
   }
   const single = (map) => !map.key || map.key.length < 2;
   // The colour of part i of a map (a group of dots, a kind of line, a step).
@@ -222,7 +224,27 @@ window.Dash = window.Dash || {};
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
+    // The sea, with a lighter rim along the coasts, and the land next door.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = c.sea;
+    ctx.fillRect(0, 0, w, w);
     place();
+    ctx.strokeStyle = c.shore;
+    ctx.lineWidth = (7 * px * grow) / s;
+    ctx.stroke(shapes.abroad);
+    ctx.stroke(shapes.coast);
+    ctx.fillStyle = ctx.strokeStyle = c.abroad;
+    ctx.fill(shapes.abroad);
+    ctx.lineWidth = 300; // closes the gap to the more exact Danish border
+    ctx.stroke(shapes.abroad);
+    // The land throws a small shadow, like a model on a table.
+    if (!thumb) {
+      const off = (2 * px * grow) / s;
+      ctx.translate(off * 0.8, off);
+      ctx.fillStyle = c.shade;
+      ctx.fill(shapes.land, "nonzero");
+      place();
+    }
     ctx.fillStyle = c.land;
     if (map.kind === "areas") {
       shapes.areas.forEach((path, i) => {
@@ -243,7 +265,7 @@ window.Dash = window.Dash || {};
     // Borders between municipalities (not on the smallest pictures).
     if (!thumb) {
       ctx.lineWidth = ((map.kind === "areas" ? 0.7 : 0.6) * px) / s;
-      ctx.strokeStyle = map.kind === "areas" ? c.paper : c.border;
+      ctx.strokeStyle = map.kind === "areas" ? c.line : c.border;
       ctx.stroke(shapes.borders);
     }
     if (map.kind !== "grid" || !thumb) {
@@ -291,11 +313,11 @@ window.Dash = window.Dash || {};
     // Bornholm's box: the island lies 150 km further east.
     place();
     ctx.lineWidth = (0.8 * Math.max(px, 0.7)) / s;
-    ctx.strokeStyle = c.rule;
+    ctx.strokeStyle = c.ink;
     ctx.strokeRect(54950, 280, 7830, 9150);
     if (!thumb) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = c.muted;
+      ctx.fillStyle = c.ink;
       ctx.font = "400 " + Math.max(10 * px, view ? 9 * Math.min(3, window.devicePixelRatio || 1) : w / 56) + "px " + (css("--font-axis") || "monospace");
       ctx.textBaseline = "top";
       ctx.fillText("Bornholm", (54950 - v.x) * s, (9650 - v.y) * s);
@@ -308,7 +330,7 @@ window.Dash = window.Dash || {};
     const len = (50 / 360) * w;
     const y = w - 16 * px;
     const x = 14 * px;
-    ctx.strokeStyle = c.muted;
+    ctx.strokeStyle = c.ink;
     ctx.lineWidth = px;
     ctx.beginPath();
     ctx.moveTo(x, y - 4 * px);
