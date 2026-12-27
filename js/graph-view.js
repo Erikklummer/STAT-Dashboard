@@ -135,6 +135,8 @@ window.Dash = window.Dash || {};
     const named = datasets.filter((d) => d.label && !d.$noLabel);
     const values = datasets.flatMap((d) => d.data.map(valueOf)).filter(Number.isFinite);
     const positive = values.length > 0 && Math.min(...values) > 0;
+    // The Ranks graph: two columns of places, 1 at the top. It only moves up and down.
+    const isRanks = src.plugins.some((p) => p.id === "rankLabels") && Boolean((src.options.plugins.rankLabels || {}).enabled);
     const hasStrip = !isDots && !sideways && Math.max(0, ...datasets.map((d) => d.data.length)) > 3;
 
     /* ----- Settings ----- */
@@ -174,8 +176,10 @@ window.Dash = window.Dash || {};
 
     const card = canvas.closest(".card, section") || canvas.parentElement;
     const textOf = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
-    const title = textOf(card.querySelector("h2")) || textOf(document.getElementById("topic-title"));
-    const sub = textOf(card.querySelector(".card-sub"));
+    const above = canvas.parentElement.previousElementSibling; // the name over each of "Two charts"
+    const title = (above && above.matches(".split-label:not([hidden])") && textOf(above)) || textOf(card.querySelector("h2")) || textOf(document.getElementById("topic-title"));
+    // Without the sentences about clicking on the page's own graph.
+    const sub = textOf(card.querySelector(".card-sub")).split(/(?<=[.!?])\s+/).filter((t) => !/\b(click|press play)\b/i.test(t)).join(" ");
     const pageKey = card.querySelector(".chart-legend");
     const source = card.querySelector(".sg-source") || document.getElementById("panel-foot");
 
@@ -481,7 +485,9 @@ window.Dash = window.Dash || {};
             const f = sc.ticks[k];
             if (typeof f === "function") sc.ticks[k] = (c, x) => f(Object.assign(Object.create(c), { index: c.tick ? c.tick.value : c.index }), x);
           });
-          if (s.axis === "x") sc.ticks.autoSkip = true;
+          const rows = a && a.win ? a.win[1] - a.win[0] + 1 : (labels || []).length;
+          const squeezed = stage.clientHeight / zoomText / Math.max(1, rows) < 12.5;
+          if (s.axis === "x" || squeezed) sc.ticks.autoSkip = true;
         } else if (changed || (a && a.win)) {
           sc.afterBuildTicks = ownTicks(s.axis, s.id);
           delete sc.ticks.stepSize;
@@ -502,13 +508,15 @@ window.Dash = window.Dash || {};
       // Room for the names at the line ends.
       const pad = typeof o.layout === "object" && o.layout ? o.layout.padding : 0;
       const p = typeof pad === "number" ? { top: pad, right: pad, bottom: pad, left: pad } : Object.assign({}, isPlain(pad) ? pad : {});
-      if (isLine) p.right = Math.max(nameRoom(), 18);
+      if (isLine && !isRanks) p.right = Math.max(nameRoom(), 18);
       p.top = Math.max(p.top || 0, 14);
       o.layout = Object.assign({}, o.layout, { padding: p });
 
       o.plugins = o.plugins || {};
       REPLACED.forEach((id) => delete o.plugins[id]);
       const tip = (o.plugins.tooltip = o.plugins.tooltip || {});
+      const foot = tip.callbacks && tip.callbacks.footer;
+      if (foot) tip.callbacks.footer = function (items) { const f = foot.call(this, items); return typeof f === "string" && /^Click/.test(f) ? "" : f; };
       if (S.values !== "as") {
         tip.callbacks = {
           title: (items) => (items.length ? stepText(stepOf(items[0].raw, items[0].dataIndex)) + (S.values === "index" ? " (" + baseText() + " = 100)" : ", change since " + baseText()) : ""),
@@ -536,7 +544,7 @@ window.Dash = window.Dash || {};
             const a = c.chartArea;
             c.ctx.save();
             c.ctx.beginPath();
-            if (sideways) c.ctx.rect(0, a.top, c.width, a.bottom - a.top);
+            if (sideways || isRanks) c.ctx.rect(0, a.top, c.width, a.bottom - a.top);
             else c.ctx.rect(a.left, 0, a.right - a.left, a.bottom);
             c.ctx.clip();
             try {
@@ -553,7 +561,7 @@ window.Dash = window.Dash || {};
 
     const NAME_FONT = () => "600 12px " + Dash.chartFont().family;
     const noName = (d) => !d.label || d.$noLabel || d.bmNoEnd || d.wtNoEnd || d.sgNoEnd || (d.type && d.type !== "line");
-    const pageNames = src.plugins.some((p) => p.id === "tdLabels"); // a page with names beside its lines
+    const pageNames = src.plugins.some((p) => p.id === "tdLabels") || isRanks; // a page with names beside its lines
     const withNames = () => isLine && !pageNames && S.names && !stacked && datasets.filter((d, i) => !S.hidden.has(i) && !noName(d)).length > 1;
     function nameRoom() {
       if (!withNames()) return 0;
@@ -572,6 +580,8 @@ window.Dash = window.Dash || {};
         if (!withNames()) return;
         const { ctx, chartArea: a } = c;
         const list = [];
+        // A second axis on the right: the names go after its numbers.
+        const past = Object.values(c.scales).reduce((w, sc) => (sc.axis === "y" && sc.position === "right" && sc.options.display !== false ? w + sc.width : w), 0);
         datasets.forEach((d, i) => {
           if (S.hidden.has(i) || noName(d)) return;
           const pts = c.getDatasetMeta(i).data;
@@ -586,7 +596,7 @@ window.Dash = window.Dash || {};
             x = a.right;
           }
           if (x < a.left || y < a.top - 2 || y > a.bottom + 2) return;
-          list.push({ text: d.label, x: x + 9, y, color: solid(d) || Dash.cssColor("--text") });
+          list.push({ text: d.label, x: (past ? a.right + past : x) + 9, y, color: solid(d) || Dash.cssColor("--text") });
         });
         list.sort((p, q) => p.y - q.y);
         const gap = 15;
@@ -697,7 +707,8 @@ window.Dash = window.Dash || {};
           }
         }
         if (isDots && typeof b.pointRadius === "number") d.pointRadius = b.pointRadius * { small: 0.65, normal: 1.15, large: 1.8 }[S.dotSize];
-        if (isBar) {
+        // (A bar a few pixels thick is a line between two dots: it stays one.)
+        if (isBar && !(b.barThickness < 8)) {
           delete d.barThickness;
           d.maxBarThickness = 90;
           d.barPercentage = BARS[S.bars] || b.barPercentage;
@@ -726,7 +737,7 @@ window.Dash = window.Dash || {};
       const level = (a.home[1] - a.home[0]) / (w[1] - w[0] || 1);
       const c = axes[cross][0];
       const levelC = (c.home[1] - c.home[0]) / (win(c)[1] - win(c)[0] || 1);
-      const shown = S.scroll === "both" ? Math.sqrt(level * levelC) : level;
+      const shown = isRanks ? levelC : S.scroll === "both" ? Math.sqrt(level * levelC) : level;
       $(".gv-level").textContent = Math.round(shown * 100) + "%";
       root.classList.toggle("is-zoomed", !(atHome("x") && atHome("y")));
       drawStrip();
@@ -910,7 +921,7 @@ window.Dash = window.Dash || {};
     }
     // Rows on a sideways bar chart run from the top down.
     const flip = (axis, f) => (axis === "y" && axes.y[0].type === "category" ? 1 - f : f);
-    const directions = (over) => (over ? [over] : S.scroll === "both" ? ["x", "y"] : [main]);
+    const directions = (over) => (isRanks ? ["y"] : over ? [over] : S.scroll === "both" ? ["x", "y"] : [main]);
     function hideTip() {
       chart.setActiveElements([]);
       chart.tooltip.setActiveElements([], { x: 0, y: 0 });
@@ -924,7 +935,7 @@ window.Dash = window.Dash || {};
         const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1;
         const f = share(place(e));
         const dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit;
-        if (Math.abs(dx) > Math.abs(e.shiftKey ? 0 : e.deltaY * unit)) panAxis("x", dx / (stage.clientWidth || 1));
+        if (!isRanks && Math.abs(dx) > Math.abs(e.shiftKey ? 0 : e.deltaY * unit)) panAxis("x", dx / (stage.clientWidth || 1));
         else {
           const k = Math.exp(-clamp(e.deltaY * unit, -240, 240) * (e.ctrlKey ? 0.01 : 0.0016));
           directions(f.over).forEach((axis) => zoomAxis(axis, k, flip(axis, f[axis])));
@@ -979,7 +990,7 @@ window.Dash = window.Dash || {};
         const sx = -(p.x - me.start.x) / (area.right - area.left);
         const sy = (p.y - me.start.y) / (area.bottom - area.top);
         // Bars keep their baseline in view unless you zoomed the values too.
-        const dirs = me.over ? [me.over] : S.scroll === "both" || (me.crossed && !(isLine && !stacked)) ? ["x", "y"] : [main];
+        const dirs = isRanks ? ["y"] : me.over ? [me.over] : S.scroll === "both" || (me.crossed && !(isLine && !stacked)) ? ["x", "y"] : [main];
         if (dirs.includes("x")) panAxis("x", sx);
         else axes.x.forEach((a) => setWin(a, win(a)));
         if (dirs.includes("y")) panAxis("y", flip("y", 1) === 1 ? sy : -sy);
@@ -1004,7 +1015,8 @@ window.Dash = window.Dash || {};
         y0: clamp(Math.min(p.y, q.y), a.top, a.bottom),
         y1: clamp(Math.max(p.y, q.y), a.top, a.bottom),
       };
-      if (S.scroll === "main") Object.assign(b, main === "x" ? { y0: a.top, y1: a.bottom } : { x0: a.left, x1: a.right });
+      if (isRanks) Object.assign(b, { x0: a.left, x1: a.right });
+      else if (S.scroll === "main") Object.assign(b, main === "x" ? { y0: a.top, y1: a.bottom } : { x0: a.left, x1: a.right });
       return b;
     }
 
@@ -1155,7 +1167,7 @@ window.Dash = window.Dash || {};
       if (panel.hidden) return;
       const top = panel.scrollTop;
       const listed = datasets.map((d, i) => ({ d, i })).filter(({ d }) => d.label);
-      const canChange = isLine && !stacked && positive && hasStrip;
+      const canChange = isLine && !isRanks && !stacked && positive && hasStrip;
       const group = (label, inner) => (inner ? `<div class="setting-group"><span class="setting-label">${label}</span>${inner}</div>` : "");
       const lineWord = isLine ? "Lines" : isBar ? "Bars" : "Groups";
       panel.innerHTML =
@@ -1172,17 +1184,18 @@ window.Dash = window.Dash || {};
         rangeHtml() +
         (canChange ? pick("values", "Values", [["as", "As they are"], ["index", "Start = 100"], ["change", "Change in %"]], S.values) : "") +
         (canChange && S.values !== "as" ? `<p class="setting-hint gv-base">Starts at ${esc(baseText())}. <button type="button" class="gv-link" data-do="base">Start at the left edge</button></p>` : "") +
-        (isLine ? pick("shape", "Line shape", [["smooth", "Smooth"], ["straight", "Straight"]], S.shape || pageShape()) + pick("width", "Line thickness", [["thin", "Thin"], ["normal", "Normal"], ["bold", "Bold"]], S.width || "normal") : "") +
+        (isLine && !isRanks ? pick("shape", "Line shape", [["smooth", "Smooth"], ["straight", "Straight"]], S.shape || pageShape()) : "") +
+        (isLine ? pick("width", "Line thickness", [["thin", "Thin"], ["normal", "Normal"], ["bold", "Bold"]], S.width || "normal") : "") +
         (isBar ? pick("bars", "Bar thickness", [["thin", "Thin"], ["normal", "Normal"], ["wide", "Wide"]], S.bars) : "") +
         (isDots ? pick("dotSize", "Dot size", [["small", "Small"], ["normal", "Normal"], ["large", "Large"]], S.dotSize) : "") +
         pick("text", "Text size", [["small", "Small"], ["normal", "Normal"], ["large", "Large"]], S.text) +
-        pick("scroll", "Scrolling zooms", [["both", "Both ways"], ["main", sideways ? "Up and down" : "Sideways"]], S.scroll) +
+        (isRanks ? "" : pick("scroll", "Scrolling zooms", [["both", "Both ways"], ["main", sideways ? "Up and down" : "Sideways"]], S.scroll)) +
         group(
           "Show",
           '<div class="switches">' +
-            (isLine && !stacked && S.values !== "change" && (positive || isLog()) ? flick("log", "Log scale", isLog()) : "") +
-            (isLine && !stacked && !isLog() ? flick("zero", "Start at zero", isZero()) : "") +
-            (isLine ? flick("dots", "Dots on the points", S.dots != null ? S.dots : pageDots()) : "") +
+            (isLine && !stacked && !isRanks && S.values !== "change" && (positive || isLog()) ? flick("log", "Log scale", isLog()) : "") +
+            (isLine && !stacked && !isRanks && !isLog() ? flick("zero", "Start at zero", isZero()) : "") +
+            (isLine && !isRanks ? flick("dots", "Dots on the points", S.dots != null ? S.dots : pageDots()) : "") +
             (isLine && !stacked && !pageNames && listed.length > 1 ? flick("names", "Names at the line ends", S.names) : "") +
             flick("gridY", "Horizontal gridlines", S.gridY != null ? S.gridY : pageGrid("y")) +
             flick("gridX", "Vertical gridlines", S.gridX != null ? S.gridX : pageGrid("x")) +
@@ -1197,7 +1210,7 @@ window.Dash = window.Dash || {};
       const key = $(".gv-key");
       const own = pageKey && pageKey.getClientRects().length && textOf(pageKey);
       if (own) key.innerHTML = pageKey.innerHTML;
-      else if (!isLine && named.length > 1) key.innerHTML = named.filter((d) => solid(d)).map((d) => `<span><i class="wt-swatch" style="background:${esc(solid(d))}"></i>${esc(d.label)}</span>`).join("");
+      else if (!isLine && named.length > 1 && named.length <= 14) key.innerHTML = named.filter((d) => solid(d)).map((d) => `<span><i class="wt-swatch" style="background:${esc(solid(d))}"></i>${esc(d.label)}</span>`).join("");
       if (own) key.className = "gv-key " + pageKey.className;
       key.hidden = !key.childNodes.length || (isLine && withNames());
       key.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
@@ -1334,8 +1347,8 @@ window.Dash = window.Dash || {};
       const keys = {
         "+": actions.in, "=": actions.in, "-": actions.out, "−": actions.out, 0: actions.fit,
         s: actions.settings, v: () => setTool("move"), z: () => setTool("box"), m: () => hasStrip && setTool("measure"),
-        ArrowLeft: () => glideTo(() => panAxis("x", -0.2)),
-        ArrowRight: () => glideTo(() => panAxis("x", 0.2)),
+        ArrowLeft: () => !isRanks && glideTo(() => panAxis("x", -0.2)),
+        ArrowRight: () => !isRanks && glideTo(() => panAxis("x", 0.2)),
         ArrowUp: () => glideTo(() => panAxis("y", flip("y", 1) === 1 ? 0.2 : -0.2)),
         ArrowDown: () => glideTo(() => panAxis("y", flip("y", 1) === 1 ? -0.2 : 0.2)),
       };
@@ -1396,6 +1409,15 @@ window.Dash = window.Dash || {};
     size();
     stage.focus({ preventScroll: true });
 
+    // More rows than fit (a country on each): open on the top ones, big enough to read.
+    const rowsOnPage = isRanks ? datasets.length : sideways && mainType === "category" ? (labels || []).length : 0;
+    const rowsHere = Math.floor(stage.clientHeight / zoomText / 20);
+    if (stage.clientHeight / zoomText / Math.max(1, rowsOnPage) < 12.5) {
+      const a = axes.y[0];
+      setWin(a, [a.home[0], a.home[0] + rowsHere - 1]);
+      drawNow();
+    }
+
     const watcher = new ResizeObserver(() => size());
     watcher.observe(stage);
     document.addEventListener("keydown", onKey);
@@ -1443,26 +1465,41 @@ window.Dash = window.Dash || {};
   function addButtons() {
     document.querySelectorAll("#main .card, #main section").forEach((card) => {
       if (card.querySelector(":scope .card, :scope section")) return; // only the innermost box
-      if (card.querySelector(".gv-open")) return;
-      const find = () => [...card.querySelectorAll("canvas")].find(usable);
-      if (!find()) return;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "icon-button gv-open";
-      b.innerHTML = Dash.icon("expand");
-      b.title = "Open full screen: zoom, move and change the graph";
-      b.setAttribute("aria-label", "Open this graph full screen");
-      b.addEventListener("click", () => {
-        const c = find();
-        if (c && !view) view = create(c, b) || null;
-      });
-      const head = card.querySelector(".card-head");
-      if (head) head.append(b);
-      else {
-        card.classList.add("gv-has-open");
-        card.append(b);
+      const graphs = [...card.querySelectorAll("canvas")].filter(usable);
+      if (!graphs.length) return;
+      if (!card.querySelector(".gv-open.is-first")) {
+        // It opens the first graph showing in the card (a card can switch graphs).
+        const b = openButton(() => [...card.querySelectorAll("canvas")].find(usable));
+        b.classList.add("is-first");
+        const head = card.querySelector(".card-head");
+        if (head) head.append(b);
+        else corner(card, b);
       }
+      // Two graphs in one card ("Two charts"): the second gets its own button.
+      graphs.slice(1).forEach((c) => {
+        const box = c.parentElement;
+        if (!box.querySelector(".gv-open")) corner(box, openButton(() => c));
+      });
     });
+  }
+
+  function corner(box, b) {
+    box.classList.add("gv-has-open");
+    box.append(b);
+  }
+
+  function openButton(find) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "icon-button gv-open";
+    b.innerHTML = Dash.icon("expand");
+    b.title = "Open full screen: zoom, move and change the graph";
+    b.setAttribute("aria-label", "Open this graph full screen");
+    b.addEventListener("click", () => {
+      const c = find();
+      if (c && !view) view = create(c, b) || null;
+    });
+    return b;
   }
 
   let timer = 0;
