@@ -454,6 +454,19 @@ Drag turns, Shift-drag moves, pinch or + / − zooms, plain scrolling still
 scrolls the page. Always offer the flat views too (from two sides and from
 above), because exact values are hard to read in 3D.
 
+**Block map** (Housing, `js/housing-blocks.js`; Erik, Dec 2026, after a video by
+@zxckjp on X). Denmark as small 3D blocks, 2.5 × 2.5 km each, floating over
+paper that turns grey towards the bottom (`--hb-paper` to `--hb-floor`), with one
+soft shadow down to the right. This is the one place with shadows and with many
+colours: each number has its own seven steps (`--hb-<number>`, least to most;
+flipped in dark mode), and the top of a block is exactly the colour in the key.
+Height follows the same number. Between two numbers the blocks open from the
+middle, swirl into a small object that stands for the next number (house, coins,
+windmill, hourglass, price tag, bars; 0.5 s) and fly out again, 2.7 s in all; with
+"reduce motion" the maps change at once. Seen 30° from above; drag turns,
+double-click turns back. The key is bottom left; right of the map the seven
+highest and lowest municipalities, which light up on the map under the mouse.
+
 **Denmark map** (Denmark maps, `js/denmark-maps.js`). One template, over 200 maps.
 Left: a card with the title (one line), one subtitle and a square map: Denmark
 in UTM zone 32, Bornholm in a hairline box top right, a 50 km scale bar bottom
