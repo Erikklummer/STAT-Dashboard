@@ -57,6 +57,15 @@
      and land on every map, whatever it shows. */
   --dk-1:#D3E4D3; --dk-2:#9CC7A6; --dk-3:#5B9F79; --dk-4:#2D6A4F; --dk-5:#0F2E21;
   --dk-dot:#1F5740; --dk-land:#F4F0E7; --dk-border:#D6D0C2; --dk-coast:#8FA9A8;
+  /* Block map (js/housing-blocks.js, Dec 2026): one set of seven steps per
+     number, least to most. The little objects' colours are at the bottom. */
+  --hb-homes:#DFE6FB,#B7C6F6,#8AA0EF,#5F72E4,#4A45CC,#6A22AC,#A3125F;
+  --hb-price:#FBE9A9,#FBCB62,#F79B45,#EC6A58,#CB3F85,#8A2D9B,#471F82;
+  --hb-age:#F5E8C6,#ECCD90,#DFA75F,#CB7B45,#AA5135,#7E3029,#4B1A22;
+  --hb-days:#D3F4E5,#97E2CE,#55C6C0,#2B9EBE,#2A70C0,#3A43AE,#38207C;
+  --hb-cut:#FCE1DC,#F9B9B1,#F28681,#E24C5E,#C02651,#8C1549,#540E38;
+  --hb-since:#E6F3B8,#C2E17D,#8ECB5C,#50AF53,#208C58,#106859,#0B4150;
+  --hb-none:#C9C9C5; --hb-paper:#FBFBFA; --hb-floor:#E3E4E2;
   /* Energy labels A (best) to G, the EU label's own colours. */
   --energy-a:#2E9E4F; --energy-b:#69B84A; --energy-c:#B5D34A; --energy-d:#E9D94A;
   --energy-e:#F2AE3D; --energy-f:#EC7A35; --energy-g:#DC402E; --energy-ink:#1A1A1A;
@@ -99,6 +108,14 @@
   /* Denmark maps, flipped for the dark page: the most is the brightest. */
   --dk-1:#22392E; --dk-2:#2F6049; --dk-3:#42906B; --dk-4:#6CC498; --dk-5:#CFF5DD;
   --dk-dot:#74D3A2; --dk-land:#26324C; --dk-border:#3A4866; --dk-coast:#4C6A8C;
+  /* Block map, flipped for the dark page: the most is the brightest. */
+  --hb-homes:#2C3560,#3B4C96,#4C6BD0,#6F8CF2,#A58DF5,#E08AE8,#FFC2DC;
+  --hb-price:#43306E,#6D3796,#A63E99,#DB507F,#F57E58,#FBB351,#FFE98C;
+  --hb-age:#46302E,#6E3F34,#9B543B,#C6744A,#E09C62,#EFC68C,#FBEBC4;
+  --hb-days:#2B2F66,#34489C,#3270C2,#339DC4,#55C6C0,#97E2CE,#DDF8EC;
+  --hb-cut:#4F2340,#7F2A52,#B0345A,#DD5563,#F28681,#F9B9B1,#FFE7E2;
+  --hb-since:#1C4650,#1E6460,#2A8961,#50AF5B,#8ECB5C,#C2E17D,#F0F9C6;
+  --hb-none:#4A4F4A; --hb-paper:#1B1D1B; --hb-floor:#0F100F;
   --energy-a:#3FAE5F; --energy-b:#78C25A; --energy-c:#BBD65A; --energy-d:#E3D35A;
   --energy-e:#EDAA4A; --energy-f:#E57F45; --energy-g:#D9513F; --energy-ink:#1A1A1A;
   --price-1:#F0D27A; --price-2:#E89A5A; --price-3:#D8685C; --price-4:#B9579A; --price-5:#9670E0;
@@ -113,4 +130,8 @@
   --font-axis:'Roboto Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --map-above: color-mix(in srgb, var(--up) 78%, var(--surface));
   --map-below: var(--map-none);
+  /* Block map: the little objects between two maps, the same day and night. */
+  --hb-house:#F4EBDD,#CF4A36,#2D6A4F,#6FB6DE,#A8503A; --hb-coins:#F6C23C,#D9962A,#FCE38B;
+  --hb-windmill:#F5F0E4,#5B4636,#8A4B32,#2D6A4F,#E9DCC3; --hb-hourglass:#A3633C,#CDEBF2,#EDB64C;
+  --hb-tag:#E24C5E,#FFFFFF; --hb-bars:#C2E17D,#8ECB5C,#50AF53,#208C58,#F2A13C;
 }

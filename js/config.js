@@ -332,6 +332,7 @@ Dash.FIRST_YEAR = 1990;
  *                "france-fertility" France's early fertility decline (js/france-fertility.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" homes for sale in all 98 Danish municipalities on a map (js/housing.js),
+ *                "housing-blocks" Denmark in small 3D blocks, one number at a time (js/housing-blocks.js),
  *                "housing-parents" compares the income needed for the same home then and now,
  *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
  *                "intl-housing" real house prices, homes completed and net migration (js/intl-housing.js),
@@ -486,6 +487,21 @@ Dash.TOPICS = [
     family: "housing",
     tab: "Map",
     view: "housing",
+    metrics: [],
+  },
+  {
+    // Its own page (js/housing-blocks.js): Denmark built from small 3D blocks
+    // that swirl from one number to the next, after a video by @zxckjp on X
+    // (Erik, Dec 2026). Numbers: js/data/housing-blocks.js.
+    id: "housing-blocks",
+    family: "housing",
+    tab: "Block map",
+    label: "Housing: block map",
+    aka: "3D blocks voxel map homes for sale asking price age days to sell discount since 2000",
+    description: "Denmark built from small 3D blocks, showing six numbers about the housing market",
+    icon: "house",
+    group: "Economy",
+    view: "housing-blocks",
     metrics: [],
   },
   {
