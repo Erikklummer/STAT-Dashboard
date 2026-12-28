@@ -132,7 +132,7 @@ Fixed steps, so a colour means the same size of fall whatever year is shown.
 | `--map-above` | above replacement level | `--up` mixed 78% with `--surface` | same |
 | `--map-below` | below replacement level | `var(--map-none)` | same |
 
-### 3.5 Street map colours (Housing, Housing Times Income)
+### 3.5 Street map colours (Housing Times Income)
 
 The look of tiltshiftmaps.com (Erik, Dec 2026): sky-blue water, green
 countryside, grey streets and small 3D buildings with a soft shadow, almost flat
@@ -356,8 +356,8 @@ in the settings panel is 11px capitals.
 **Tooltips and floating boxes.** `--surface` (or `--bg`) background, 1px
 `--border`, the popover shadow, square.
 
-**Map with a drawer** (Housing). The map sits in a card with square zoom
-buttons (32px, top left). Every house is the same size of dot (radius 7px):
+**Map with a drawer** (Housing). The map sits in a card with square buttons
+(32px, top right: zoom in, zoom out, everything, north up). Every home is the same size of block:
 colour carries the meaning, size carries none. Hovering a house shows the popover box; clicking it
 slides a 420px drawer in over the right of the map: a bar with the address in
 small grey capitals and a square close button, then the photo, a badge, Roboto
@@ -372,28 +372,19 @@ segmented switch; many are a select grouped by region, each with its count.
 A map with many places has no name tags (they clutter it when you zoom):
 pointing at a place lights it up and shows its name in the tooltip.
 On the Map tab the switch starts with "All areas", the start screen shown each
-time Housing is opened: one map with every municipality pale (`--basemap-plain` at 50%) and outlined in `--accent`,
-no names on it, every house as a small dot, and
-"Pick an area" cards in place of the household panel. Picking one flies the
-map in (a tilted swoop that straightens up a little), shows the postcode's number big
-for a moment, darkens everything else and lets the houses grow from the middle
-out. Reduced motion jumps straight there.
+time Housing is opened: Denmark in blocks (see Block map), with the
+municipalities as a list in place of the household panel, ordered by the number
+on show (most first, or least first). The card keeps its size when you go in and
+out, and the page doesn't scroll by itself, so nothing but the map moves.
 An area that is not a postcode gets a short tag instead of a number (Copenhagen
 = "KBH"), and its words follow what is for sale there ("apartments", not
-"houses"); a hole in an outline (Frederiksberg inside Copenhagen) is shaded
-like the rest of the outside. A big area can be split further (Copenhagen and
+"houses"). A big area can be split further (Copenhagen and
 Gentofte by postcode): a second "Postcode" switch under the Area switch, each box
 the postcode in the number font with its name and count in small muted text
-under it, "All" first. Inside an area, land outside every area is shaded
-dark, while the other areas (and, in a district, the other districts of the
-same city) get a lighter shade (`--basemap-outside` at 55% of its alpha, 25%
-under the pointer), a thin `--accent` outline at 35% and their homes as small
-dots at 45%; pointing at one shows its name, clicking it flies there, so you
-can pan over and switch without going back to "All areas" (official postcode
-outlines, clipped to the city). The pick cards list their facts as rows (name
-left, number right) so four fit beside the map; with more than four areas each
-card shrinks to two lines (tag, name and sale price; how many for sale and how
-many you could buy).
+under it, "All" first. Inside an area the land around it stays, pale; pointing at another
+area brings its colours out and shows its name, clicking it goes there, so you
+can switch without going back to "All areas" (official postcode outlines,
+clipped to the city).
 A bar chart of many homes can be re-sorted with a "Sort by" segmented switch
 (Income needed / Size); sorted by size, the bars become the floor areas
 (y axis in m²) from the smallest to the biggest, still green for the ones you
@@ -460,12 +451,24 @@ paper that turns grey towards the bottom (`--hb-paper` to `--hb-floor`), with on
 soft shadow down to the right. This is the one place with shadows and with many
 colours: each number has its own seven steps (`--hb-<number>`, least to most;
 flipped in dark mode), and the top of a block is exactly the colour in the key.
-Height follows the same number. Between two numbers the blocks lift off from the
-middle, swirl once around the map while they change colour, and land as the next
-map, 1.7 s in all (no objects in between: Erik, 28 Dec 2026); with "reduce
-motion" the maps change at once. Seen 30° from above; drag turns,
-double-click turns back. The key is bottom left; right of the map the seven
-highest and lowest municipalities, which light up on the map under the mouse.
+Height follows the same number. It starts with the asking price per m². Between
+two numbers the blocks lift off from the middle, swirl once around the map while
+they change colour, and land as the next map, 1.7 s in all (no objects in
+between: Erik, 28 Dec 2026). The key is bottom left.
+Going into a municipality (click, or scroll until it fills the picture) is one
+flight of at most 1.9 s: out, across and in along one smooth curve, while the
+municipality's blocks break into small squares that sink to flat land and the
+homes drop onto it from the middle out. The land is quiet so the homes stand
+out: `--hb-land-field`, `-park`, `-town`, `-wood` (a little higher, uneven),
+`-lake` and `-road`; the neighbours are the same land mixed 55% with paper. Homes
+are blocks in `--up` / `--down`, piled up to five on one spot. Town names stand
+on paper at 80%, only as many as there is room for.
+Movement, for this and any later 3D map: the camera glides towards a goal and
+never jumps. The ground under the pointer stays under it while you drag and
+zoom; a drag you let go of glides on; the view never re-centres by itself while
+you move. Drag moves, the wheel zooms, right-drag or Shift-drag turns (0 to 62°
+from above), and the same is on the keyboard. With "reduce motion" everything
+changes at once.
 
 **Denmark map** (Denmark maps, `js/denmark-maps.js`). One template, over 200 maps.
 Left: a card with the title (one line), one subtitle and a square map: Denmark

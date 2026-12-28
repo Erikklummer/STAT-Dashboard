@@ -331,8 +331,7 @@ Dash.FIRST_YEAR = 1990;
  *                "shells" artillery shell production, World War I next to today (js/shells.js),
  *                "france-fertility" France's early fertility decline (js/france-fertility.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
- *                "housing" homes for sale in all 98 Danish municipalities on a map (js/housing.js),
- *                "housing-blocks" Denmark in small 3D blocks, one number at a time (js/housing-blocks.js),
+ *                "housing" Denmark in 3D blocks and every home for sale in its 98 municipalities (js/housing.js),
  *                "housing-parents" compares the income needed for the same home then and now,
  *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
  *                "intl-housing" real house prices, homes completed and net migration (js/intl-housing.js),
@@ -417,6 +416,8 @@ Dash.LATEST_NATIONAL_FERTILITY = {
  * "fertility-since-2020" its "Since 2020" tab (both removed Dec 2026).
  */
 Dash.TOPIC_ALIASES = {
+  // The block map and the street map became one (Dec 2026).
+  "housing-blocks": "housing",
   fertility: "fertility-map",
   "fertility-since-2020": "fertility-map",
   "europe-population": "europe-great-powers",
@@ -474,12 +475,13 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // Its own pages (js/housing.js): homes for sale in all 98 Danish municipalities on a
-    // street map, and which of them a household could borrow for. Made from
+    // Its own pages (js/housing.js): Denmark in small 3D blocks (js/housing-blocks.js),
+    // the homes for sale in all 98 municipalities, and which of them a household could borrow for. Made from
     // Erik's own house-price map (Dec 2026). Numbers: js/data/housing.js;
     // the mortgage sums: js/housing-model.js.
     id: "housing",
     label: "Housing",
+    aka: "3D blocks block map asking price homes for sale age days to sell discount since 2000",
     description: "Explore homes for sale in Denmark and see what your household could afford.",
     sidebarDescription: "Danish homes for sale and home prices relative to income in six countries",
     icon: "house",
@@ -487,21 +489,6 @@ Dash.TOPICS = [
     family: "housing",
     tab: "Map",
     view: "housing",
-    metrics: [],
-  },
-  {
-    // Its own page (js/housing-blocks.js): Denmark built from small 3D blocks
-    // that swirl from one number to the next, after a video by @zxckjp on X
-    // (Erik, Dec 2026). Numbers: js/data/housing-blocks.js.
-    id: "housing-blocks",
-    family: "housing",
-    tab: "Block map",
-    label: "Housing: block map",
-    aka: "3D blocks voxel map homes for sale asking price age days to sell discount since 2000",
-    description: "Denmark built from small 3D blocks, showing six numbers about the housing market",
-    icon: "house",
-    group: "Economy",
-    view: "housing-blocks",
     metrics: [],
   },
   {

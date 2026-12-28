@@ -7,9 +7,12 @@
  * 2026), redesigned in the dashboard's look. The pages are tabs of the
  * "Housing" sidebar entry (see Dash.TOPICS in js/config.js):
  *
- *   Map                every house for sale on a quiet street map, coloured by
- *                      whether the household passes the bank's tests (or by
- *                      price per m²). Click a house for the full calculation.
+ *   Map                Denmark in small 3D blocks, one number at a time (the
+ *                      asking price per m² first). Click or scroll into a
+ *                      municipality to see every home for sale in it as a
+ *                      block, coloured by whether the household passes the
+ *                      bank's tests (or by price per m²). Click a home for the
+ *                      full calculation. The map is js/housing-blocks.js.
  *   Who can buy        the income each house needs, how few Danish families
  *                      earn that, and the same sum for the year 2000
  *   Housing Times Income  international city price-to-income maps (housing-times.js)
@@ -22,9 +25,8 @@
  * The sums are Erik's mortgage model (js/housing-model.js); the numbers are
  * in js/data/housing.js (everything the areas share) and one file per area
  * (js/data/housing-<code>.js). js/housing-load.js fetches them and this file
- * the first time they are needed. The street map is MapLibre (lib/maplibre-gl.js,
- * loaded the first time the map opens) with OpenFreeMap's free tiles, drawn
- * using the --basemap-* colours in css/themes.css.
+ * the first time they are needed. The street map of Housing Times Income is
+ * MapLibre (lib/maplibre-gl.js, loaded the first time it opens).
  */
 window.Dash = window.Dash || {};
 
@@ -54,10 +56,8 @@ window.Dash = window.Dash || {};
       town: "Gentofte",
       full: "Gentofte Municipality",
       unit: "municipality",
-      dotR: 5,
       where: "North of Copenhagen, from Hellerup to Klampenborg",
       near: "north of Copenhagen",
-      bearing: -14,
       regionKey: "Region Hovedstaden",
       region: "the Capital Region",
       regionShort: "Capital Region",
@@ -79,10 +79,8 @@ window.Dash = window.Dash || {};
       full: "Copenhagen Municipality",
       unit: "municipality",
       kind: "apartment",
-      dotR: 4,
       where: "The city itself, without Frederiksberg",
       near: "without Frederiksberg",
-      bearing: -10,
       regionKey: "Region Hovedstaden",
       region: "the Capital Region",
       regionShort: "Capital Region",
@@ -105,10 +103,8 @@ window.Dash = window.Dash || {};
       full: "Aarhus Municipality",
       unit: "municipality",
       kind: "apartment",
-      dotR: 5,
       where: "Denmark's second city, in East Jutland",
       near: "in East Jutland",
-      bearing: 12,
       regionKey: "Region Midtjylland",
       region: "the Central Denmark Region",
       regionShort: "Central Denmark",
@@ -129,10 +125,8 @@ window.Dash = window.Dash || {};
       full: "Aalborg Municipality",
       unit: "municipality",
       kind: "apartment",
-      dotR: 5,
       where: "On the Limfjord, in North Jutland",
       near: "in North Jutland",
-      bearing: -12,
       regionKey: "Region Nordjylland",
       region: "the North Denmark Region",
       regionShort: "North Denmark",
@@ -156,10 +150,8 @@ window.Dash = window.Dash || {};
       full: "Frederiksberg Municipality",
       unit: "municipality",
       kind: "apartment",
-      dotR: 5,
       where: "The city inside the city, ringed by Copenhagen",
       near: "inside Copenhagen",
-      bearing: 12,
       regionKey: "Region Hovedstaden",
       region: "the Capital Region",
       regionShort: "Capital Region",
@@ -179,10 +171,8 @@ window.Dash = window.Dash || {};
       town: "Rødovre",
       full: "Rødovre Municipality",
       unit: "municipality",
-      dotR: 6,
       where: "West of Copenhagen, along Roskildevej",
       near: "west of Copenhagen",
-      bearing: -12,
       regionKey: "Region Hovedstaden",
       region: "the Capital Region",
       regionShort: "Capital Region",
@@ -203,10 +193,8 @@ window.Dash = window.Dash || {};
       full: "Odense Municipality",
       unit: "municipality",
       kind: "apartment",
-      dotR: 5,
       where: "Denmark's third city, on Funen",
       near: "on Funen",
-      bearing: 12,
       regionKey: "Region Syddanmark",
       region: "the Region of Southern Denmark",
       regionShort: "Southern Denmark",
@@ -231,102 +219,102 @@ window.Dash = window.Dash || {};
     N: ["Region Nordjylland", "the North Denmark Region", "North Denmark"],
   };
   [
-    ["gladsaxe", "GLA", "Gladsaxe", "H", 6, "North-west of Copenhagen, around Bagsværd and Søborg", "north-west of Copenhagen", [["Gentofte","Gentofte","Gentofte"],["Lyngby-Taarbæk","Lyngby-Taarbæk","Lyngby"],["Herlev","Herlev","Herlev"]]],
-    ["lyngby", "LYN", "Lyngby-Taarbæk", "H", 6, "North of Copenhagen, around Lyngby and Virum", "north of Copenhagen", [["Gentofte","Gentofte","Gentofte"],["Rudersdal","Rudersdal","Rudersdal"],["Gladsaxe","Gladsaxe","Gladsaxe"]]],
-    ["rudersdal", "RUD", "Rudersdal", "H", 6, "North of Copenhagen, from Holte to Vedbæk", "north of Copenhagen", [["Hørsholm","Hørsholm","Hørsholm"],["Lyngby-Taarbæk","Lyngby-Taarbæk","Lyngby"],["Furesø","Furesø","Furesø"]]],
-    ["hvidovre", "HVI", "Hvidovre", "H", 6, "South-west of Copenhagen, by Kalveboderne", "south-west of Copenhagen", [["Rødovre","Rødovre","Rødovre"],["Brøndby","Brøndby","Brøndby"],["København","Copenhagen","Copenhagen"]]],
-    ["taarnby", "TÅR", "Tårnby", "H", 6, "Amager, by the airport", "on Amager", [["Dragør","Dragør","Dragør"],["København","Copenhagen","Copenhagen"],["Hvidovre","Hvidovre","Hvidovre"]]],
-    ["ballerup", "BAL", "Ballerup", "H", 6, "West of Copenhagen, around Ballerup and Skovlunde", "west of Copenhagen", [["Herlev","Herlev","Herlev"],["Furesø","Furesø","Furesø"],["Glostrup","Glostrup","Glostrup"]]],
-    ["glostrup", "GLO", "Glostrup", "H", 6, "West of Copenhagen, along the ring road", "west of Copenhagen", [["Albertslund","Albertslund","Albertslund"],["Brøndby","Brøndby","Brøndby"],["Rødovre","Rødovre","Rødovre"]]],
-    ["brondby", "BRØ", "Brøndby", "H", 6, "South-west of Copenhagen, from Brøndby Strand inland", "south-west of Copenhagen", [["Hvidovre","Hvidovre","Hvidovre"],["Glostrup","Glostrup","Glostrup"],["Albertslund","Albertslund","Albertslund"]]],
-    ["albertslund", "ALB", "Albertslund", "H", 6, "West of Copenhagen, a planned 1960s town", "west of Copenhagen", [["Glostrup","Glostrup","Glostrup"],["Høje-Taastrup","Høje-Taastrup","Taastrup"],["Ballerup","Ballerup","Ballerup"]]],
-    ["hojetaastrup", "HTÅ", "Høje-Taastrup", "H", 6, "West of Copenhagen, around Taastrup", "west of Copenhagen", [["Albertslund","Albertslund","Albertslund"],["Roskilde","Roskilde","Roskilde"],["Ballerup","Ballerup","Ballerup"]]],
-    ["furesoe", "FUR", "Furesø", "H", 6, "North-west of Copenhagen, around Farum and Værløse", "north-west of Copenhagen", [["Ballerup","Ballerup","Ballerup"],["Rudersdal","Rudersdal","Rudersdal"],["Lyngby-Taarbæk","Lyngby-Taarbæk","Lyngby"]]],
-    ["horsholm", "HØR", "Hørsholm", "H", 6, "North Zealand, by the Øresund coast", "in North Zealand", [["Rudersdal","Rudersdal","Rudersdal"],["Helsingør","Helsingør","Helsingør"],["Hillerød","Hillerød","Hillerød"]]],
-    ["dragor", "DRA", "Dragør", "H", 6, "The south-east tip of Amager", "on Amager", [["Tårnby","Tårnby","Tårnby"],["København","Copenhagen","Copenhagen"],["Gentofte","Gentofte","Gentofte"]]],
-    ["helsingor", "HEL", "Helsingør", "H", 5, "North Zealand, across the water from Sweden", "in North Zealand", [["Hørsholm","Hørsholm","Hørsholm"],["Hillerød","Hillerød","Hillerød"],["Rudersdal","Rudersdal","Rudersdal"]]],
-    ["hillerod", "HIL", "Hillerød", "H", 5, "North Zealand, around Frederiksborg Castle", "in North Zealand", [["Helsingør","Helsingør","Helsingør"],["Furesø","Furesø","Furesø"],["Hørsholm","Hørsholm","Hørsholm"]]],
-    ["roskilde", "ROS", "Roskilde", "S", 5, "Zealand, at the end of Roskilde Fjord", "west of Copenhagen", [["Høje-Taastrup","Høje-Taastrup","Taastrup"],["Køge","Køge","Køge"],["Holbæk","Holbæk","Holbæk"]]],
-    ["koge", "KØG", "Køge", "S", 5, "Zealand, on Køge Bay south of Copenhagen", "south of Copenhagen", [["Roskilde","Roskilde","Roskilde"],["Næstved","Næstved","Næstved"],["Høje-Taastrup","Høje-Taastrup","Taastrup"]]],
-    ["holbaek", "HOL", "Holbæk", "S", 5, "West Zealand, on Holbæk Fjord", "in West Zealand", [["Roskilde","Roskilde","Roskilde"],["Slagelse","Slagelse","Slagelse"],["Køge","Køge","Køge"]]],
-    ["slagelse", "SLA", "Slagelse", "S", 5, "West Zealand, from Korsør to Skælskør", "in West Zealand", [["Næstved","Næstved","Næstved"],["Holbæk","Holbæk","Holbæk"],["Odense","Odense","Odense"]]],
-    ["naestved", "NÆS", "Næstved", "S", 5, "South Zealand, on the Suså river", "in South Zealand", [["Slagelse","Slagelse","Slagelse"],["Køge","Køge","Køge"],["Holbæk","Holbæk","Holbæk"]]],
-    ["svendborg", "SVE", "Svendborg", "D", 5, "South Funen, with Tåsinge and Thurø", "on Funen", [["Odense","Odense","Odense"],["Fredericia","Fredericia","Fredericia"],["Sønderborg","Sønderborg","Sønderborg"]]],
-    ["sonderborg", "SØN", "Sønderborg", "D", 5, "South Jutland, on Als by the German border", "in South Jutland", [["Svendborg","Svendborg","Svendborg"],["Kolding","Kolding","Kolding"],["Esbjerg","Esbjerg","Esbjerg"]]],
-    ["esbjerg", "ESB", "Esbjerg", "D", 5, "West Jutland, Denmark's North Sea port", "in West Jutland", [["Kolding","Kolding","Kolding"],["Vejle","Vejle","Vejle"],["Herning","Herning","Herning"]]],
-    ["fredericia", "FRC", "Fredericia", "D", 5, "East Jutland, by the Little Belt", "in East Jutland", [["Kolding","Kolding","Kolding"],["Vejle","Vejle","Vejle"],["Odense","Odense","Odense"]]],
-    ["kolding", "KOL", "Kolding", "D", 5, "East Jutland, at the head of Kolding Fjord", "in East Jutland", [["Fredericia","Fredericia","Fredericia"],["Vejle","Vejle","Vejle"],["Esbjerg","Esbjerg","Esbjerg"]]],
-    ["vejle", "VEJ", "Vejle", "D", 5, "East Jutland, at the head of Vejle Fjord", "in East Jutland", [["Horsens","Horsens","Horsens"],["Fredericia","Fredericia","Fredericia"],["Kolding","Kolding","Kolding"]]],
-    ["horsens", "HOR", "Horsens", "M", 5, "East Jutland, south of Aarhus", "south of Aarhus", [["Vejle","Vejle","Vejle"],["Aarhus","Aarhus","Aarhus"],["Silkeborg","Silkeborg","Silkeborg"]]],
-    ["silkeborg", "SIL", "Silkeborg", "M", 5, "Central Jutland, among the lakes", "west of Aarhus", [["Aarhus","Aarhus","Aarhus"],["Herning","Herning","Herning"],["Viborg","Viborg","Viborg"]]],
-    ["herning", "HER", "Herning", "M", 5, "Central Jutland, the heath's big town", "in Central Jutland", [["Silkeborg","Silkeborg","Silkeborg"],["Viborg","Viborg","Viborg"],["Esbjerg","Esbjerg","Esbjerg"]]],
-    ["randers", "RAN", "Randers", "M", 5, "East Jutland, on the Gudenå river", "north of Aarhus", [["Aarhus","Aarhus","Aarhus"],["Viborg","Viborg","Viborg"],["Aalborg","Aalborg","Aalborg"]]],
-    ["viborg", "VIB", "Viborg", "M", 5, "Central Jutland, the old cathedral town", "in Central Jutland", [["Silkeborg","Silkeborg","Silkeborg"],["Randers","Randers","Randers"],["Herning","Herning","Herning"]]],
+    ["gladsaxe", "GLA", "Gladsaxe", "H", "North-west of Copenhagen, around Bagsværd and Søborg", "north-west of Copenhagen", [["Gentofte","Gentofte","Gentofte"],["Lyngby-Taarbæk","Lyngby-Taarbæk","Lyngby"],["Herlev","Herlev","Herlev"]]],
+    ["lyngby", "LYN", "Lyngby-Taarbæk", "H", "North of Copenhagen, around Lyngby and Virum", "north of Copenhagen", [["Gentofte","Gentofte","Gentofte"],["Rudersdal","Rudersdal","Rudersdal"],["Gladsaxe","Gladsaxe","Gladsaxe"]]],
+    ["rudersdal", "RUD", "Rudersdal", "H", "North of Copenhagen, from Holte to Vedbæk", "north of Copenhagen", [["Hørsholm","Hørsholm","Hørsholm"],["Lyngby-Taarbæk","Lyngby-Taarbæk","Lyngby"],["Furesø","Furesø","Furesø"]]],
+    ["hvidovre", "HVI", "Hvidovre", "H", "South-west of Copenhagen, by Kalveboderne", "south-west of Copenhagen", [["Rødovre","Rødovre","Rødovre"],["Brøndby","Brøndby","Brøndby"],["København","Copenhagen","Copenhagen"]]],
+    ["taarnby", "TÅR", "Tårnby", "H", "Amager, by the airport", "on Amager", [["Dragør","Dragør","Dragør"],["København","Copenhagen","Copenhagen"],["Hvidovre","Hvidovre","Hvidovre"]]],
+    ["ballerup", "BAL", "Ballerup", "H", "West of Copenhagen, around Ballerup and Skovlunde", "west of Copenhagen", [["Herlev","Herlev","Herlev"],["Furesø","Furesø","Furesø"],["Glostrup","Glostrup","Glostrup"]]],
+    ["glostrup", "GLO", "Glostrup", "H", "West of Copenhagen, along the ring road", "west of Copenhagen", [["Albertslund","Albertslund","Albertslund"],["Brøndby","Brøndby","Brøndby"],["Rødovre","Rødovre","Rødovre"]]],
+    ["brondby", "BRØ", "Brøndby", "H", "South-west of Copenhagen, from Brøndby Strand inland", "south-west of Copenhagen", [["Hvidovre","Hvidovre","Hvidovre"],["Glostrup","Glostrup","Glostrup"],["Albertslund","Albertslund","Albertslund"]]],
+    ["albertslund", "ALB", "Albertslund", "H", "West of Copenhagen, a planned 1960s town", "west of Copenhagen", [["Glostrup","Glostrup","Glostrup"],["Høje-Taastrup","Høje-Taastrup","Taastrup"],["Ballerup","Ballerup","Ballerup"]]],
+    ["hojetaastrup", "HTÅ", "Høje-Taastrup", "H", "West of Copenhagen, around Taastrup", "west of Copenhagen", [["Albertslund","Albertslund","Albertslund"],["Roskilde","Roskilde","Roskilde"],["Ballerup","Ballerup","Ballerup"]]],
+    ["furesoe", "FUR", "Furesø", "H", "North-west of Copenhagen, around Farum and Værløse", "north-west of Copenhagen", [["Ballerup","Ballerup","Ballerup"],["Rudersdal","Rudersdal","Rudersdal"],["Lyngby-Taarbæk","Lyngby-Taarbæk","Lyngby"]]],
+    ["horsholm", "HØR", "Hørsholm", "H", "North Zealand, by the Øresund coast", "in North Zealand", [["Rudersdal","Rudersdal","Rudersdal"],["Helsingør","Helsingør","Helsingør"],["Hillerød","Hillerød","Hillerød"]]],
+    ["dragor", "DRA", "Dragør", "H", "The south-east tip of Amager", "on Amager", [["Tårnby","Tårnby","Tårnby"],["København","Copenhagen","Copenhagen"],["Gentofte","Gentofte","Gentofte"]]],
+    ["helsingor", "HEL", "Helsingør", "H", "North Zealand, across the water from Sweden", "in North Zealand", [["Hørsholm","Hørsholm","Hørsholm"],["Hillerød","Hillerød","Hillerød"],["Rudersdal","Rudersdal","Rudersdal"]]],
+    ["hillerod", "HIL", "Hillerød", "H", "North Zealand, around Frederiksborg Castle", "in North Zealand", [["Helsingør","Helsingør","Helsingør"],["Furesø","Furesø","Furesø"],["Hørsholm","Hørsholm","Hørsholm"]]],
+    ["roskilde", "ROS", "Roskilde", "S", "Zealand, at the end of Roskilde Fjord", "west of Copenhagen", [["Høje-Taastrup","Høje-Taastrup","Taastrup"],["Køge","Køge","Køge"],["Holbæk","Holbæk","Holbæk"]]],
+    ["koge", "KØG", "Køge", "S", "Zealand, on Køge Bay south of Copenhagen", "south of Copenhagen", [["Roskilde","Roskilde","Roskilde"],["Næstved","Næstved","Næstved"],["Høje-Taastrup","Høje-Taastrup","Taastrup"]]],
+    ["holbaek", "HOL", "Holbæk", "S", "West Zealand, on Holbæk Fjord", "in West Zealand", [["Roskilde","Roskilde","Roskilde"],["Slagelse","Slagelse","Slagelse"],["Køge","Køge","Køge"]]],
+    ["slagelse", "SLA", "Slagelse", "S", "West Zealand, from Korsør to Skælskør", "in West Zealand", [["Næstved","Næstved","Næstved"],["Holbæk","Holbæk","Holbæk"],["Odense","Odense","Odense"]]],
+    ["naestved", "NÆS", "Næstved", "S", "South Zealand, on the Suså river", "in South Zealand", [["Slagelse","Slagelse","Slagelse"],["Køge","Køge","Køge"],["Holbæk","Holbæk","Holbæk"]]],
+    ["svendborg", "SVE", "Svendborg", "D", "South Funen, with Tåsinge and Thurø", "on Funen", [["Odense","Odense","Odense"],["Fredericia","Fredericia","Fredericia"],["Sønderborg","Sønderborg","Sønderborg"]]],
+    ["sonderborg", "SØN", "Sønderborg", "D", "South Jutland, on Als by the German border", "in South Jutland", [["Svendborg","Svendborg","Svendborg"],["Kolding","Kolding","Kolding"],["Esbjerg","Esbjerg","Esbjerg"]]],
+    ["esbjerg", "ESB", "Esbjerg", "D", "West Jutland, Denmark's North Sea port", "in West Jutland", [["Kolding","Kolding","Kolding"],["Vejle","Vejle","Vejle"],["Herning","Herning","Herning"]]],
+    ["fredericia", "FRC", "Fredericia", "D", "East Jutland, by the Little Belt", "in East Jutland", [["Kolding","Kolding","Kolding"],["Vejle","Vejle","Vejle"],["Odense","Odense","Odense"]]],
+    ["kolding", "KOL", "Kolding", "D", "East Jutland, at the head of Kolding Fjord", "in East Jutland", [["Fredericia","Fredericia","Fredericia"],["Vejle","Vejle","Vejle"],["Esbjerg","Esbjerg","Esbjerg"]]],
+    ["vejle", "VEJ", "Vejle", "D", "East Jutland, at the head of Vejle Fjord", "in East Jutland", [["Horsens","Horsens","Horsens"],["Fredericia","Fredericia","Fredericia"],["Kolding","Kolding","Kolding"]]],
+    ["horsens", "HOR", "Horsens", "M", "East Jutland, south of Aarhus", "south of Aarhus", [["Vejle","Vejle","Vejle"],["Aarhus","Aarhus","Aarhus"],["Silkeborg","Silkeborg","Silkeborg"]]],
+    ["silkeborg", "SIL", "Silkeborg", "M", "Central Jutland, among the lakes", "west of Aarhus", [["Aarhus","Aarhus","Aarhus"],["Herning","Herning","Herning"],["Viborg","Viborg","Viborg"]]],
+    ["herning", "HER", "Herning", "M", "Central Jutland, the heath's big town", "in Central Jutland", [["Silkeborg","Silkeborg","Silkeborg"],["Viborg","Viborg","Viborg"],["Esbjerg","Esbjerg","Esbjerg"]]],
+    ["randers", "RAN", "Randers", "M", "East Jutland, on the Gudenå river", "north of Aarhus", [["Aarhus","Aarhus","Aarhus"],["Viborg","Viborg","Viborg"],["Aalborg","Aalborg","Aalborg"]]],
+    ["viborg", "VIB", "Viborg", "M", "Central Jutland, the old cathedral town", "in Central Jutland", [["Silkeborg","Silkeborg","Silkeborg"],["Randers","Randers","Randers"],["Herning","Herning","Herning"]]],
     // The other 60 (Erik, 25 December 2026: "all 98 municipalities"). Herlev and
     // Greve were the postcodes 2730 and 2670 before.
-    ["herlev", "HRL", "Herlev", "H", 6, "North-west of Copenhagen, by Herlev Hospital", "north-west of Copenhagen", [["Gladsaxe", "Gladsaxe", "Gladsaxe"], ["Rødovre", "Rødovre", "Rødovre"], ["Ballerup", "Ballerup", "Ballerup"]]],
-    ["ishoj", "ISH", "Ishøj", "H", 6, "South-west of Copenhagen, on Køge Bay", "south-west of Copenhagen", [["Vallensbæk", "Vallensbæk", "Vallensbæk"], ["Greve", "Greve", "Greve"], ["Høje-Taastrup", "Høje-Taastrup", "Taastrup"]]],
-    ["vallensbaek", "VAL", "Vallensbæk", "H", 6, "South-west of Copenhagen, between Brøndby and Ishøj", "south-west of Copenhagen", [["Ishøj", "Ishøj", "Ishøj"], ["Brøndby", "Brøndby", "Brøndby"], ["Albertslund", "Albertslund", "Albertslund"]]],
-    ["allerod", "ALL", "Allerød", "H", 5, "North Zealand, around Lillerød and Lynge", "in North Zealand", [["Hillerød", "Hillerød", "Hillerød"], ["Furesø", "Furesø", "Furesø"], ["Egedal", "Egedal", "Egedal"]]],
-    ["egedal", "EGE", "Egedal", "H", 5, "North-west of Copenhagen, around Stenløse and Ølstykke", "north-west of Copenhagen", [["Ballerup", "Ballerup", "Ballerup"], ["Frederikssund", "Frederikssund", "Frederikssund"], ["Furesø", "Furesø", "Furesø"]]],
-    ["fredensborg", "FRE", "Fredensborg", "H", 5, "North Zealand, from Lake Esrum to the Øresund coast", "in North Zealand", [["Hørsholm", "Hørsholm", "Hørsholm"], ["Helsingør", "Helsingør", "Helsingør"], ["Hillerød", "Hillerød", "Hillerød"]]],
-    ["frederikssund", "FSU", "Frederikssund", "H", 5, "North Zealand, on Roskilde Fjord", "in North Zealand", [["Egedal", "Egedal", "Egedal"], ["Halsnæs", "Halsnæs", "Halsnæs"], ["Hillerød", "Hillerød", "Hillerød"]]],
-    ["gribskov", "GRI", "Gribskov", "H", 5, "The north coast of Zealand, around Gilleleje and Helsinge", "in North Zealand", [["Halsnæs", "Halsnæs", "Halsnæs"], ["Helsingør", "Helsingør", "Helsingør"], ["Hillerød", "Hillerød", "Hillerød"]]],
-    ["halsnaes", "HAL", "Halsnæs", "H", 5, "North Zealand, around Frederiksværk and Hundested", "in North Zealand", [["Gribskov", "Gribskov", "Gribskov"], ["Frederikssund", "Frederikssund", "Frederikssund"], ["Odsherred", "Odsherred", "Odsherred"]]],
-    ["bornholm", "BOR", "Bornholm", "H", 5, "The island in the Baltic Sea, east of the rest of Denmark", "in the Baltic Sea", [["Lolland", "Lolland", "Lolland"], ["Langeland", "Langeland", "Langeland"], ["Svendborg", "Svendborg", "Svendborg"]]],
-    ["greve", "GRE", "Greve", "S", 6, "South-west of Copenhagen, on Køge Bay", "on Køge Bay", [["Solrød", "Solrød", "Solrød"], ["Ishøj", "Ishøj", "Ishøj"], ["Roskilde", "Roskilde", "Roskilde"]]],
-    ["solrod", "SOL", "Solrød", "S", 6, "South-west of Copenhagen, on Køge Bay", "on Køge Bay", [["Greve", "Greve", "Greve"], ["Køge", "Køge", "Køge"], ["Roskilde", "Roskilde", "Roskilde"]]],
-    ["lejre", "LEJ", "Lejre", "S", 5, "Zealand, the countryside west of Roskilde", "west of Roskilde", [["Roskilde", "Roskilde", "Roskilde"], ["Holbæk", "Holbæk", "Holbæk"], ["Ringsted", "Ringsted", "Ringsted"]]],
-    ["odsherred", "ODS", "Odsherred", "S", 5, "North-west Zealand, summer house country", "in North-west Zealand", [["Holbæk", "Holbæk", "Holbæk"], ["Kalundborg", "Kalundborg", "Kalundborg"], ["Halsnæs", "Halsnæs", "Halsnæs"]]],
-    ["kalundborg", "KAL", "Kalundborg", "S", 5, "West Zealand, by the Great Belt", "in West Zealand", [["Holbæk", "Holbæk", "Holbæk"], ["Slagelse", "Slagelse", "Slagelse"], ["Odsherred", "Odsherred", "Odsherred"]]],
-    ["ringsted", "RIN", "Ringsted", "S", 5, "The middle of Zealand", "in central Zealand", [["Sorø", "Sorø", "Sorø"], ["Køge", "Køge", "Køge"], ["Næstved", "Næstved", "Næstved"]]],
-    ["soro", "SOR", "Sorø", "S", 5, "Central Zealand, around the old academy town", "in central Zealand", [["Ringsted", "Ringsted", "Ringsted"], ["Slagelse", "Slagelse", "Slagelse"], ["Næstved", "Næstved", "Næstved"]]],
-    ["stevns", "STE", "Stevns", "S", 5, "East Zealand, by the white cliffs", "in East Zealand", [["Køge", "Køge", "Køge"], ["Faxe", "Faxe", "Faxe"], ["Næstved", "Næstved", "Næstved"]]],
-    ["faxe", "FAX", "Faxe", "S", 5, "South-east Zealand, around Haslev and Faxe", "in South-east Zealand", [["Stevns", "Stevns", "Stevns"], ["Næstved", "Næstved", "Næstved"], ["Vordingborg", "Vordingborg", "Vordingborg"]]],
-    ["vordingborg", "VOR", "Vordingborg", "S", 5, "South Zealand and the island of Møn", "in South Zealand", [["Næstved", "Næstved", "Næstved"], ["Guldborgsund", "Guldborgsund", "Guldborgsund"], ["Faxe", "Faxe", "Faxe"]]],
-    ["guldborgsund", "GUL", "Guldborgsund", "S", 5, "The island of Falster and eastern Lolland", "on Falster", [["Lolland", "Lolland", "Lolland"], ["Vordingborg", "Vordingborg", "Vordingborg"], ["Næstved", "Næstved", "Næstved"]]],
-    ["lolland", "LOL", "Lolland", "S", 5, "The west of the island of Lolland, around Nakskov and Maribo", "on Lolland", [["Guldborgsund", "Guldborgsund", "Guldborgsund"], ["Langeland", "Langeland", "Langeland"], ["Vordingborg", "Vordingborg", "Vordingborg"]]],
-    ["middelfart", "MID", "Middelfart", "D", 5, "West Funen, by the Little Belt bridges", "on Funen", [["Fredericia", "Fredericia", "Fredericia"], ["Assens", "Assens", "Assens"], ["Nordfyns", "Nordfyns", "Nordfyns"]]],
-    ["assens", "ASS", "Assens", "D", 5, "South-west Funen, by the Little Belt", "on Funen", [["Middelfart", "Middelfart", "Middelfart"], ["Faaborg-Midtfyn", "Faaborg-Midtfyn", "Faaborg"], ["Odense", "Odense", "Odense"]]],
-    ["faaborgmidtfyn", "FMF", "Faaborg-Midtfyn", "D", 5, "South Funen, from Faaborg to Ringe", "on Funen", [["Svendborg", "Svendborg", "Svendborg"], ["Assens", "Assens", "Assens"], ["Odense", "Odense", "Odense"]]],
-    ["kerteminde", "KER", "Kerteminde", "D", 5, "North-east Funen, around Kerteminde and Munkebo", "on Funen", [["Nyborg", "Nyborg", "Nyborg"], ["Odense", "Odense", "Odense"], ["Nordfyns", "Nordfyns", "Nordfyns"]]],
-    ["nyborg", "NYB", "Nyborg", "D", 5, "East Funen, by the Great Belt bridge", "on Funen", [["Kerteminde", "Kerteminde", "Kerteminde"], ["Svendborg", "Svendborg", "Svendborg"], ["Odense", "Odense", "Odense"]]],
-    ["nordfyns", "NFY", "Nordfyns", "D", 5, "The north coast of Funen, around Bogense and Otterup", "on Funen", [["Odense", "Odense", "Odense"], ["Middelfart", "Middelfart", "Middelfart"], ["Kerteminde", "Kerteminde", "Kerteminde"]]],
-    ["langeland", "LAN", "Langeland", "D", 5, "The long island south-east of Funen", "south-east of Funen", [["Svendborg", "Svendborg", "Svendborg"], ["Ærø", "Ærø", "Ærø"], ["Lolland", "Lolland", "Lolland"]]],
-    ["aero", "ÆRØ", "Ærø", "D", 5, "The island south of Funen", "south of Funen", [["Langeland", "Langeland", "Langeland"], ["Svendborg", "Svendborg", "Svendborg"], ["Faaborg-Midtfyn", "Faaborg-Midtfyn", "Faaborg"]]],
-    ["haderslev", "HAD", "Haderslev", "D", 5, "South Jutland, on Haderslev Fjord", "in South Jutland", [["Kolding", "Kolding", "Kolding"], ["Aabenraa", "Aabenraa", "Aabenraa"], ["Vejen", "Vejen", "Vejen"]]],
-    ["billund", "BIL", "Billund", "D", 5, "Central Jutland, the home of Lego", "in central Jutland", [["Vejle", "Vejle", "Vejle"], ["Varde", "Varde", "Varde"], ["Vejen", "Vejen", "Vejen"]]],
-    ["tonder", "TØN", "Tønder", "D", 5, "South-west Jutland, by the German border", "in South Jutland", [["Aabenraa", "Aabenraa", "Aabenraa"], ["Haderslev", "Haderslev", "Haderslev"], ["Esbjerg", "Esbjerg", "Esbjerg"]]],
-    ["fano", "FAN", "Fanø", "D", 6, "The Wadden Sea island off Esbjerg", "in the Wadden Sea", [["Esbjerg", "Esbjerg", "Esbjerg"], ["Varde", "Varde", "Varde"], ["Tønder", "Tønder", "Tønder"]]],
-    ["varde", "VAR", "Varde", "D", 5, "West Jutland, from Varde to Blåvand", "in West Jutland", [["Esbjerg", "Esbjerg", "Esbjerg"], ["Billund", "Billund", "Billund"], ["Ringkøbing-Skjern", "Ringkøbing-Skjern", "Ringkøbing"]]],
-    ["vejen", "VJN", "Vejen", "D", 5, "South Jutland, between Kolding and Esbjerg", "in South Jutland", [["Kolding", "Kolding", "Kolding"], ["Esbjerg", "Esbjerg", "Esbjerg"], ["Haderslev", "Haderslev", "Haderslev"]]],
-    ["aabenraa", "AAB", "Aabenraa", "D", 5, "South Jutland, on Aabenraa Fjord", "in South Jutland", [["Haderslev", "Haderslev", "Haderslev"], ["Sønderborg", "Sønderborg", "Sønderborg"], ["Tønder", "Tønder", "Tønder"]]],
-    ["hedensted", "HED", "Hedensted", "M", 5, "East Jutland, between Horsens and Vejle", "in East Jutland", [["Horsens", "Horsens", "Horsens"], ["Vejle", "Vejle", "Vejle"], ["Skanderborg", "Skanderborg", "Skanderborg"]]],
-    ["skanderborg", "SKA", "Skanderborg", "M", 5, "East Jutland, among the lakes south-west of Aarhus", "south-west of Aarhus", [["Aarhus", "Aarhus", "Aarhus"], ["Silkeborg", "Silkeborg", "Silkeborg"], ["Horsens", "Horsens", "Horsens"]]],
-    ["odder", "ODD", "Odder", "M", 5, "East Jutland, on the coast south of Aarhus", "south of Aarhus", [["Skanderborg", "Skanderborg", "Skanderborg"], ["Aarhus", "Aarhus", "Aarhus"], ["Horsens", "Horsens", "Horsens"]]],
-    ["samso", "SAM", "Samsø", "M", 6, "The island in the Kattegat, between Jutland and Zealand", "in the Kattegat", [["Odder", "Odder", "Odder"], ["Kalundborg", "Kalundborg", "Kalundborg"], ["Syddjurs", "Syddjurs", "Syddjurs"]]],
-    ["favrskov", "FAV", "Favrskov", "M", 5, "East Jutland, around Hadsten, Hinnerup and Hammel", "north-west of Aarhus", [["Aarhus", "Aarhus", "Aarhus"], ["Randers", "Randers", "Randers"], ["Silkeborg", "Silkeborg", "Silkeborg"]]],
-    ["syddjurs", "SYD", "Syddjurs", "M", 5, "The south of the Djursland peninsula, around Ebeltoft", "on Djursland", [["Norddjurs", "Norddjurs", "Norddjurs"], ["Aarhus", "Aarhus", "Aarhus"], ["Randers", "Randers", "Randers"]]],
-    ["norddjurs", "NOR", "Norddjurs", "M", 5, "The north of the Djursland peninsula, around Grenaa", "on Djursland", [["Syddjurs", "Syddjurs", "Syddjurs"], ["Randers", "Randers", "Randers"], ["Aarhus", "Aarhus", "Aarhus"]]],
-    ["ikastbrande", "IKA", "Ikast-Brande", "M", 5, "Central Jutland, between Herning and Silkeborg", "in central Jutland", [["Herning", "Herning", "Herning"], ["Silkeborg", "Silkeborg", "Silkeborg"], ["Billund", "Billund", "Billund"]]],
-    ["holstebro", "HOB", "Holstebro", "M", 5, "West Jutland, on the river Storå", "in West Jutland", [["Struer", "Struer", "Struer"], ["Herning", "Herning", "Herning"], ["Lemvig", "Lemvig", "Lemvig"]]],
-    ["struer", "STR", "Struer", "M", 5, "North-west Jutland, on the Limfjord", "in North-west Jutland", [["Holstebro", "Holstebro", "Holstebro"], ["Lemvig", "Lemvig", "Lemvig"], ["Skive", "Skive", "Skive"]]],
-    ["lemvig", "LEM", "Lemvig", "M", 5, "West Jutland, between the Limfjord and the North Sea", "in West Jutland", [["Struer", "Struer", "Struer"], ["Holstebro", "Holstebro", "Holstebro"], ["Ringkøbing-Skjern", "Ringkøbing-Skjern", "Ringkøbing"]]],
-    ["ringkobingskjern", "RKS", "Ringkøbing-Skjern", "M", 5, "West Jutland, around Ringkøbing Fjord", "in West Jutland", [["Herning", "Herning", "Herning"], ["Varde", "Varde", "Varde"], ["Holstebro", "Holstebro", "Holstebro"]]],
-    ["skive", "SKI", "Skive", "M", 5, "The Salling peninsula, on the Limfjord", "in Salling", [["Viborg", "Viborg", "Viborg"], ["Struer", "Struer", "Struer"], ["Morsø", "Morsø", "Morsø"]]],
-    ["morso", "MOR", "Morsø", "N", 5, "The island of Mors in the Limfjord", "in the Limfjord", [["Thisted", "Thisted", "Thisted"], ["Skive", "Skive", "Skive"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
-    ["thisted", "THI", "Thisted", "N", 5, "Thy, between the North Sea and the Limfjord", "in North-west Jutland", [["Morsø", "Morsø", "Morsø"], ["Jammerbugt", "Jammerbugt", "Jammerbugt"], ["Struer", "Struer", "Struer"]]],
-    ["vesthimmerlands", "VHI", "Vesthimmerlands", "N", 5, "Himmerland, around Aars and Løgstør", "in Himmerland", [["Rebild", "Rebild", "Rebild"], ["Mariagerfjord", "Mariagerfjord", "Mariagerfjord"], ["Aalborg", "Aalborg", "Aalborg"]]],
-    ["rebild", "REB", "Rebild", "N", 5, "Himmerland, just south of Aalborg", "south of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Mariagerfjord", "Mariagerfjord", "Mariagerfjord"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
-    ["mariagerfjord", "MAR", "Mariagerfjord", "N", 5, "Himmerland, around Hobro and Hadsund", "in Himmerland", [["Randers", "Randers", "Randers"], ["Rebild", "Rebild", "Rebild"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
-    ["jammerbugt", "JAM", "Jammerbugt", "N", 5, "The coast north-west of Aalborg, around Aabybro", "north-west of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Brønderslev", "Brønderslev", "Brønderslev"], ["Hjørring", "Hjørring", "Hjørring"]]],
-    ["bronderslev", "BRS", "Brønderslev", "N", 5, "Vendsyssel, north of Aalborg", "north of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Hjørring", "Hjørring", "Hjørring"], ["Frederikshavn", "Frederikshavn", "Frederikshavn"]]],
-    ["hjorring", "HJØ", "Hjørring", "N", 5, "Vendsyssel, on the north-west coast", "in Vendsyssel", [["Frederikshavn", "Frederikshavn", "Frederikshavn"], ["Brønderslev", "Brønderslev", "Brønderslev"], ["Jammerbugt", "Jammerbugt", "Jammerbugt"]]],
-    ["frederikshavn", "FRH", "Frederikshavn", "N", 5, "The top of Jutland, up to Skagen", "in Vendsyssel", [["Hjørring", "Hjørring", "Hjørring"], ["Læsø", "Læsø", "Læsø"], ["Brønderslev", "Brønderslev", "Brønderslev"]]],
-    ["laeso", "LÆS", "Læsø", "N", 6, "The island in the Kattegat, off Frederikshavn", "in the Kattegat", [["Frederikshavn", "Frederikshavn", "Frederikshavn"], ["Hjørring", "Hjørring", "Hjørring"], ["Samsø", "Samsø", "Samsø"]]],
-  ].forEach(([code, tag, name, reg, dotR, where, near, compare]) => {
+    ["herlev", "HRL", "Herlev", "H", "North-west of Copenhagen, by Herlev Hospital", "north-west of Copenhagen", [["Gladsaxe", "Gladsaxe", "Gladsaxe"], ["Rødovre", "Rødovre", "Rødovre"], ["Ballerup", "Ballerup", "Ballerup"]]],
+    ["ishoj", "ISH", "Ishøj", "H", "South-west of Copenhagen, on Køge Bay", "south-west of Copenhagen", [["Vallensbæk", "Vallensbæk", "Vallensbæk"], ["Greve", "Greve", "Greve"], ["Høje-Taastrup", "Høje-Taastrup", "Taastrup"]]],
+    ["vallensbaek", "VAL", "Vallensbæk", "H", "South-west of Copenhagen, between Brøndby and Ishøj", "south-west of Copenhagen", [["Ishøj", "Ishøj", "Ishøj"], ["Brøndby", "Brøndby", "Brøndby"], ["Albertslund", "Albertslund", "Albertslund"]]],
+    ["allerod", "ALL", "Allerød", "H", "North Zealand, around Lillerød and Lynge", "in North Zealand", [["Hillerød", "Hillerød", "Hillerød"], ["Furesø", "Furesø", "Furesø"], ["Egedal", "Egedal", "Egedal"]]],
+    ["egedal", "EGE", "Egedal", "H", "North-west of Copenhagen, around Stenløse and Ølstykke", "north-west of Copenhagen", [["Ballerup", "Ballerup", "Ballerup"], ["Frederikssund", "Frederikssund", "Frederikssund"], ["Furesø", "Furesø", "Furesø"]]],
+    ["fredensborg", "FRE", "Fredensborg", "H", "North Zealand, from Lake Esrum to the Øresund coast", "in North Zealand", [["Hørsholm", "Hørsholm", "Hørsholm"], ["Helsingør", "Helsingør", "Helsingør"], ["Hillerød", "Hillerød", "Hillerød"]]],
+    ["frederikssund", "FSU", "Frederikssund", "H", "North Zealand, on Roskilde Fjord", "in North Zealand", [["Egedal", "Egedal", "Egedal"], ["Halsnæs", "Halsnæs", "Halsnæs"], ["Hillerød", "Hillerød", "Hillerød"]]],
+    ["gribskov", "GRI", "Gribskov", "H", "The north coast of Zealand, around Gilleleje and Helsinge", "in North Zealand", [["Halsnæs", "Halsnæs", "Halsnæs"], ["Helsingør", "Helsingør", "Helsingør"], ["Hillerød", "Hillerød", "Hillerød"]]],
+    ["halsnaes", "HAL", "Halsnæs", "H", "North Zealand, around Frederiksværk and Hundested", "in North Zealand", [["Gribskov", "Gribskov", "Gribskov"], ["Frederikssund", "Frederikssund", "Frederikssund"], ["Odsherred", "Odsherred", "Odsherred"]]],
+    ["bornholm", "BOR", "Bornholm", "H", "The island in the Baltic Sea, east of the rest of Denmark", "in the Baltic Sea", [["Lolland", "Lolland", "Lolland"], ["Langeland", "Langeland", "Langeland"], ["Svendborg", "Svendborg", "Svendborg"]]],
+    ["greve", "GRE", "Greve", "S", "South-west of Copenhagen, on Køge Bay", "on Køge Bay", [["Solrød", "Solrød", "Solrød"], ["Ishøj", "Ishøj", "Ishøj"], ["Roskilde", "Roskilde", "Roskilde"]]],
+    ["solrod", "SOL", "Solrød", "S", "South-west of Copenhagen, on Køge Bay", "on Køge Bay", [["Greve", "Greve", "Greve"], ["Køge", "Køge", "Køge"], ["Roskilde", "Roskilde", "Roskilde"]]],
+    ["lejre", "LEJ", "Lejre", "S", "Zealand, the countryside west of Roskilde", "west of Roskilde", [["Roskilde", "Roskilde", "Roskilde"], ["Holbæk", "Holbæk", "Holbæk"], ["Ringsted", "Ringsted", "Ringsted"]]],
+    ["odsherred", "ODS", "Odsherred", "S", "North-west Zealand, summer house country", "in North-west Zealand", [["Holbæk", "Holbæk", "Holbæk"], ["Kalundborg", "Kalundborg", "Kalundborg"], ["Halsnæs", "Halsnæs", "Halsnæs"]]],
+    ["kalundborg", "KAL", "Kalundborg", "S", "West Zealand, by the Great Belt", "in West Zealand", [["Holbæk", "Holbæk", "Holbæk"], ["Slagelse", "Slagelse", "Slagelse"], ["Odsherred", "Odsherred", "Odsherred"]]],
+    ["ringsted", "RIN", "Ringsted", "S", "The middle of Zealand", "in central Zealand", [["Sorø", "Sorø", "Sorø"], ["Køge", "Køge", "Køge"], ["Næstved", "Næstved", "Næstved"]]],
+    ["soro", "SOR", "Sorø", "S", "Central Zealand, around the old academy town", "in central Zealand", [["Ringsted", "Ringsted", "Ringsted"], ["Slagelse", "Slagelse", "Slagelse"], ["Næstved", "Næstved", "Næstved"]]],
+    ["stevns", "STE", "Stevns", "S", "East Zealand, by the white cliffs", "in East Zealand", [["Køge", "Køge", "Køge"], ["Faxe", "Faxe", "Faxe"], ["Næstved", "Næstved", "Næstved"]]],
+    ["faxe", "FAX", "Faxe", "S", "South-east Zealand, around Haslev and Faxe", "in South-east Zealand", [["Stevns", "Stevns", "Stevns"], ["Næstved", "Næstved", "Næstved"], ["Vordingborg", "Vordingborg", "Vordingborg"]]],
+    ["vordingborg", "VOR", "Vordingborg", "S", "South Zealand and the island of Møn", "in South Zealand", [["Næstved", "Næstved", "Næstved"], ["Guldborgsund", "Guldborgsund", "Guldborgsund"], ["Faxe", "Faxe", "Faxe"]]],
+    ["guldborgsund", "GUL", "Guldborgsund", "S", "The island of Falster and eastern Lolland", "on Falster", [["Lolland", "Lolland", "Lolland"], ["Vordingborg", "Vordingborg", "Vordingborg"], ["Næstved", "Næstved", "Næstved"]]],
+    ["lolland", "LOL", "Lolland", "S", "The west of the island of Lolland, around Nakskov and Maribo", "on Lolland", [["Guldborgsund", "Guldborgsund", "Guldborgsund"], ["Langeland", "Langeland", "Langeland"], ["Vordingborg", "Vordingborg", "Vordingborg"]]],
+    ["middelfart", "MID", "Middelfart", "D", "West Funen, by the Little Belt bridges", "on Funen", [["Fredericia", "Fredericia", "Fredericia"], ["Assens", "Assens", "Assens"], ["Nordfyns", "Nordfyns", "Nordfyns"]]],
+    ["assens", "ASS", "Assens", "D", "South-west Funen, by the Little Belt", "on Funen", [["Middelfart", "Middelfart", "Middelfart"], ["Faaborg-Midtfyn", "Faaborg-Midtfyn", "Faaborg"], ["Odense", "Odense", "Odense"]]],
+    ["faaborgmidtfyn", "FMF", "Faaborg-Midtfyn", "D", "South Funen, from Faaborg to Ringe", "on Funen", [["Svendborg", "Svendborg", "Svendborg"], ["Assens", "Assens", "Assens"], ["Odense", "Odense", "Odense"]]],
+    ["kerteminde", "KER", "Kerteminde", "D", "North-east Funen, around Kerteminde and Munkebo", "on Funen", [["Nyborg", "Nyborg", "Nyborg"], ["Odense", "Odense", "Odense"], ["Nordfyns", "Nordfyns", "Nordfyns"]]],
+    ["nyborg", "NYB", "Nyborg", "D", "East Funen, by the Great Belt bridge", "on Funen", [["Kerteminde", "Kerteminde", "Kerteminde"], ["Svendborg", "Svendborg", "Svendborg"], ["Odense", "Odense", "Odense"]]],
+    ["nordfyns", "NFY", "Nordfyns", "D", "The north coast of Funen, around Bogense and Otterup", "on Funen", [["Odense", "Odense", "Odense"], ["Middelfart", "Middelfart", "Middelfart"], ["Kerteminde", "Kerteminde", "Kerteminde"]]],
+    ["langeland", "LAN", "Langeland", "D", "The long island south-east of Funen", "south-east of Funen", [["Svendborg", "Svendborg", "Svendborg"], ["Ærø", "Ærø", "Ærø"], ["Lolland", "Lolland", "Lolland"]]],
+    ["aero", "ÆRØ", "Ærø", "D", "The island south of Funen", "south of Funen", [["Langeland", "Langeland", "Langeland"], ["Svendborg", "Svendborg", "Svendborg"], ["Faaborg-Midtfyn", "Faaborg-Midtfyn", "Faaborg"]]],
+    ["haderslev", "HAD", "Haderslev", "D", "South Jutland, on Haderslev Fjord", "in South Jutland", [["Kolding", "Kolding", "Kolding"], ["Aabenraa", "Aabenraa", "Aabenraa"], ["Vejen", "Vejen", "Vejen"]]],
+    ["billund", "BIL", "Billund", "D", "Central Jutland, the home of Lego", "in central Jutland", [["Vejle", "Vejle", "Vejle"], ["Varde", "Varde", "Varde"], ["Vejen", "Vejen", "Vejen"]]],
+    ["tonder", "TØN", "Tønder", "D", "South-west Jutland, by the German border", "in South Jutland", [["Aabenraa", "Aabenraa", "Aabenraa"], ["Haderslev", "Haderslev", "Haderslev"], ["Esbjerg", "Esbjerg", "Esbjerg"]]],
+    ["fano", "FAN", "Fanø", "D", "The Wadden Sea island off Esbjerg", "in the Wadden Sea", [["Esbjerg", "Esbjerg", "Esbjerg"], ["Varde", "Varde", "Varde"], ["Tønder", "Tønder", "Tønder"]]],
+    ["varde", "VAR", "Varde", "D", "West Jutland, from Varde to Blåvand", "in West Jutland", [["Esbjerg", "Esbjerg", "Esbjerg"], ["Billund", "Billund", "Billund"], ["Ringkøbing-Skjern", "Ringkøbing-Skjern", "Ringkøbing"]]],
+    ["vejen", "VJN", "Vejen", "D", "South Jutland, between Kolding and Esbjerg", "in South Jutland", [["Kolding", "Kolding", "Kolding"], ["Esbjerg", "Esbjerg", "Esbjerg"], ["Haderslev", "Haderslev", "Haderslev"]]],
+    ["aabenraa", "AAB", "Aabenraa", "D", "South Jutland, on Aabenraa Fjord", "in South Jutland", [["Haderslev", "Haderslev", "Haderslev"], ["Sønderborg", "Sønderborg", "Sønderborg"], ["Tønder", "Tønder", "Tønder"]]],
+    ["hedensted", "HED", "Hedensted", "M", "East Jutland, between Horsens and Vejle", "in East Jutland", [["Horsens", "Horsens", "Horsens"], ["Vejle", "Vejle", "Vejle"], ["Skanderborg", "Skanderborg", "Skanderborg"]]],
+    ["skanderborg", "SKA", "Skanderborg", "M", "East Jutland, among the lakes south-west of Aarhus", "south-west of Aarhus", [["Aarhus", "Aarhus", "Aarhus"], ["Silkeborg", "Silkeborg", "Silkeborg"], ["Horsens", "Horsens", "Horsens"]]],
+    ["odder", "ODD", "Odder", "M", "East Jutland, on the coast south of Aarhus", "south of Aarhus", [["Skanderborg", "Skanderborg", "Skanderborg"], ["Aarhus", "Aarhus", "Aarhus"], ["Horsens", "Horsens", "Horsens"]]],
+    ["samso", "SAM", "Samsø", "M", "The island in the Kattegat, between Jutland and Zealand", "in the Kattegat", [["Odder", "Odder", "Odder"], ["Kalundborg", "Kalundborg", "Kalundborg"], ["Syddjurs", "Syddjurs", "Syddjurs"]]],
+    ["favrskov", "FAV", "Favrskov", "M", "East Jutland, around Hadsten, Hinnerup and Hammel", "north-west of Aarhus", [["Aarhus", "Aarhus", "Aarhus"], ["Randers", "Randers", "Randers"], ["Silkeborg", "Silkeborg", "Silkeborg"]]],
+    ["syddjurs", "SYD", "Syddjurs", "M", "The south of the Djursland peninsula, around Ebeltoft", "on Djursland", [["Norddjurs", "Norddjurs", "Norddjurs"], ["Aarhus", "Aarhus", "Aarhus"], ["Randers", "Randers", "Randers"]]],
+    ["norddjurs", "NOR", "Norddjurs", "M", "The north of the Djursland peninsula, around Grenaa", "on Djursland", [["Syddjurs", "Syddjurs", "Syddjurs"], ["Randers", "Randers", "Randers"], ["Aarhus", "Aarhus", "Aarhus"]]],
+    ["ikastbrande", "IKA", "Ikast-Brande", "M", "Central Jutland, between Herning and Silkeborg", "in central Jutland", [["Herning", "Herning", "Herning"], ["Silkeborg", "Silkeborg", "Silkeborg"], ["Billund", "Billund", "Billund"]]],
+    ["holstebro", "HOB", "Holstebro", "M", "West Jutland, on the river Storå", "in West Jutland", [["Struer", "Struer", "Struer"], ["Herning", "Herning", "Herning"], ["Lemvig", "Lemvig", "Lemvig"]]],
+    ["struer", "STR", "Struer", "M", "North-west Jutland, on the Limfjord", "in North-west Jutland", [["Holstebro", "Holstebro", "Holstebro"], ["Lemvig", "Lemvig", "Lemvig"], ["Skive", "Skive", "Skive"]]],
+    ["lemvig", "LEM", "Lemvig", "M", "West Jutland, between the Limfjord and the North Sea", "in West Jutland", [["Struer", "Struer", "Struer"], ["Holstebro", "Holstebro", "Holstebro"], ["Ringkøbing-Skjern", "Ringkøbing-Skjern", "Ringkøbing"]]],
+    ["ringkobingskjern", "RKS", "Ringkøbing-Skjern", "M", "West Jutland, around Ringkøbing Fjord", "in West Jutland", [["Herning", "Herning", "Herning"], ["Varde", "Varde", "Varde"], ["Holstebro", "Holstebro", "Holstebro"]]],
+    ["skive", "SKI", "Skive", "M", "The Salling peninsula, on the Limfjord", "in Salling", [["Viborg", "Viborg", "Viborg"], ["Struer", "Struer", "Struer"], ["Morsø", "Morsø", "Morsø"]]],
+    ["morso", "MOR", "Morsø", "N", "The island of Mors in the Limfjord", "in the Limfjord", [["Thisted", "Thisted", "Thisted"], ["Skive", "Skive", "Skive"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
+    ["thisted", "THI", "Thisted", "N", "Thy, between the North Sea and the Limfjord", "in North-west Jutland", [["Morsø", "Morsø", "Morsø"], ["Jammerbugt", "Jammerbugt", "Jammerbugt"], ["Struer", "Struer", "Struer"]]],
+    ["vesthimmerlands", "VHI", "Vesthimmerlands", "N", "Himmerland, around Aars and Løgstør", "in Himmerland", [["Rebild", "Rebild", "Rebild"], ["Mariagerfjord", "Mariagerfjord", "Mariagerfjord"], ["Aalborg", "Aalborg", "Aalborg"]]],
+    ["rebild", "REB", "Rebild", "N", "Himmerland, just south of Aalborg", "south of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Mariagerfjord", "Mariagerfjord", "Mariagerfjord"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
+    ["mariagerfjord", "MAR", "Mariagerfjord", "N", "Himmerland, around Hobro and Hadsund", "in Himmerland", [["Randers", "Randers", "Randers"], ["Rebild", "Rebild", "Rebild"], ["Vesthimmerlands", "Vesthimmerlands", "Vesthimmerlands"]]],
+    ["jammerbugt", "JAM", "Jammerbugt", "N", "The coast north-west of Aalborg, around Aabybro", "north-west of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Brønderslev", "Brønderslev", "Brønderslev"], ["Hjørring", "Hjørring", "Hjørring"]]],
+    ["bronderslev", "BRS", "Brønderslev", "N", "Vendsyssel, north of Aalborg", "north of Aalborg", [["Aalborg", "Aalborg", "Aalborg"], ["Hjørring", "Hjørring", "Hjørring"], ["Frederikshavn", "Frederikshavn", "Frederikshavn"]]],
+    ["hjorring", "HJØ", "Hjørring", "N", "Vendsyssel, on the north-west coast", "in Vendsyssel", [["Frederikshavn", "Frederikshavn", "Frederikshavn"], ["Brønderslev", "Brønderslev", "Brønderslev"], ["Jammerbugt", "Jammerbugt", "Jammerbugt"]]],
+    ["frederikshavn", "FRH", "Frederikshavn", "N", "The top of Jutland, up to Skagen", "in Vendsyssel", [["Hjørring", "Hjørring", "Hjørring"], ["Læsø", "Læsø", "Læsø"], ["Brønderslev", "Brønderslev", "Brønderslev"]]],
+    ["laeso", "LÆS", "Læsø", "N", "The island in the Kattegat, off Frederikshavn", "in the Kattegat", [["Frederikshavn", "Frederikshavn", "Frederikshavn"], ["Hjørring", "Hjørring", "Hjørring"], ["Samsø", "Samsø", "Samsø"]]],
+  ].forEach(([code, tag, name, reg, where, near, compare]) => {
     const [regionKey, region, regionShort] = REGIONS[reg];
-    AREA_INFO[code] = { code, tag, short: name, label: name, town: name, full: name + " Municipality", unit: "municipality", dotR, where, near, regionKey, region, regionShort, priceTable: "BM010", tables: "BM020/BM030", compare };
+    AREA_INFO[code] = { code, tag, short: name, label: name, town: name, full: name + " Municipality", unit: "municipality", where, near, regionKey, region, regionShort, priceTable: "BM010", tables: "BM020/BM030", compare };
   });
   // What every area has unless it says otherwise: a postcode of houses.
   // tag: the big label on the map and cards; short: the name in running
@@ -336,7 +324,6 @@ window.Dash = window.Dash || {};
     a.short = a.short || a.code;
     a.unit = a.unit || "postcode";
     a.kind = a.kind || "house";
-    a.dotR = a.dotR || 7;
   });
   // Each area's data file (js/data/housing.js holds what the areas share).
   const AREA_FILES = {};
@@ -415,7 +402,6 @@ window.Dash = window.Dash || {};
         unit: "postcode",
         near: "in " + city.short,
         where: "Part of " + city.full,
-        dotR: kbh ? 6 : 7,
         listings: { meta: city.listings.meta, listings: dist.listings },
         // The district's own outline, so everything around it is shaded
         // (js/data/housing-kbh-postcodes.js, clipped to the municipality).
@@ -900,19 +886,15 @@ window.Dash = window.Dash || {};
   let root = null;
   let currentTopic = null;
   const pages = {}; // tab -> element, built once and kept
-  let map = null;
-  let mapState = "idle"; // idle | loading | ready | failed
-  let mapMode = "";
-  let mapGen = 0; // goes up when the map is thrown away, so a late load is dropped
+  let blocks = null; // the map (js/housing-blocks.js)
   let selectedId = null;
   let escWired = false;
-  // "start": all areas on one map (the first thing you see when you
-  // open Housing); "area": one postcode with its houses.
+  // "start": all of Denmark, one number at a time (the first thing you see
+  // when you open Housing); "area": one municipality or postcode with its homes.
   let view = "area";
   let leftHousing = true; // set when Housing is hidden, so the next visit starts over
-  let mapArea = null; // the postcode the street map is showing
-  let mapTouched = false; // someone moved the map: stop fitting it to its box
-  let flight = 0; // goes up with each camera move, so an older one stops
+  let mapArea = null; // the area the map is showing, close up
+  let fromTop = true; // the list on the start screen: highest first
   let areaHover = null;
 
   function mapPageHtml() {
@@ -927,28 +909,19 @@ window.Dash = window.Dash || {};
                 <h2 id="hs-map-title"></h2>
                 <p class="card-sub" id="hs-map-sub"></p>
               </div>
-              <div class="hs-colorby">${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Affordability" }, { value: "price", label: "Price per m²" }], state.colorBy)}</div>
-            </div>
-            <p class="chart-legend wt-legend hs-legend" id="hs-map-legend"></p>
-            <div class="hs-map-wrap" id="hs-map-wrap">
-              <div class="hs-map" id="hs-map" role="application"></div>
-              <svg class="hs-north" id="hs-north" viewBox="0 0 42 56" aria-hidden="true">
-                <text x="21" y="10" text-anchor="middle" fill="currentColor">N</text>
-                <g stroke="currentColor" fill="none">
-                  <circle cx="21" cy="34" r="15" opacity=".55"/>
-                  <path d="M1 34h40M21 14v40" opacity=".55"/>
-                  <path d="M21 15l6 29-6-5-6 5z"/>
-                  <path d="M21 15l-6 29 6-5z" fill="currentColor"/>
-                </g>
-              </svg>
-              <div class="hs-map-buttons" role="group" aria-label="Map zoom">
-                <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-                <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-                <button type="button" data-zoom="fit" id="hs-map-fit"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+              <div class="hs-map-tools">
+                <div class="hs-colorby">${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Affordability" }, { value: "price", label: "Price per m²" }], state.colorBy)}</div>
+                <div class="segmented"><button type="button" id="hs-full" aria-pressed="false">Full screen</button></div>
               </div>
-              <div class="hs-stamp" id="hs-stamp" aria-hidden="true"></div>
-              <div class="hs-tip" id="hs-tip" hidden></div>
-              <p class="hs-map-note" id="hs-map-note" hidden></p>
+            </div>
+            <div class="hs-map-bar">
+              <div class="hs-stats">
+                <div class="segmented" role="group" aria-label="What the blocks show">${Dash.housingBlocks.STATS.map((x) => '<button type="button" data-stat="' + x.id + '">' + esc(x.label) + "</button>").join("")}</div>
+                <div class="segmented"><button type="button" id="hs-play" aria-pressed="false">Play all</button></div>
+              </div>
+              <p class="chart-legend wt-legend hs-legend" id="hs-map-legend"></p>
+            </div>
+            <div class="hs-map-wrap" id="hs-map-wrap">
               <aside class="hs-drawer" id="hs-drawer" aria-labelledby="hs-house-title" hidden>
                 <div class="hs-drawer-bar"><span class="hs-drawer-label" id="hs-drawer-label">House</span>
                   <button type="button" class="hs-drawer-close" id="hs-drawer-close" aria-label="Close the house">${Dash.icon ? Dash.icon("close") : "×"}</button></div>
@@ -960,7 +933,7 @@ window.Dash = window.Dash || {};
             <aside class="card settings hs-pick" aria-labelledby="hs-pick-title">
               <div class="hs-pick-head">
                 <h2 id="hs-pick-title">Explore areas</h2>
-                <p>Select an area to see homes for sale.</p>
+                <div class="segmented hs-order" role="group" aria-label="Order of the list"><button type="button" data-order="top"></button><button type="button" data-order="low"></button></div>
               </div>
               <div class="hs-pick-list" id="hs-pick-list"></div>
               <button type="button" class="hs-edit" id="hs-edit">
@@ -1036,29 +1009,29 @@ window.Dash = window.Dash || {};
     return '<svg class="hs-pick-shape" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><path d="' + d + '"/></svg>';
   }
 
+  // The municipalities on the start screen, by the number the map shows.
   function pickListHtml(counts) {
-    return AREA_CODES.map((c, i) => {
-      const head = i === 0 || AREA_INFO[AREA_CODES[i - 1]].regionKey !== AREA_INFO[c].regionKey;
-      const n = AREA_CODES.filter((o) => AREA_INFO[o].regionKey === AREA_INFO[c].regionKey).length;
-      return (head ? '<h3 class="hs-pick-region">' + esc(AREA_INFO[c].regionShort) + "<span>" + n + (n === 1 ? " area" : " areas") + "</span></h3>" : "") + pickAreaHtml(c, counts[i]);
-    }).join("");
+    const S = blockStat();
+    const rows = AREA_CODES.map((c, i) => ({ c, n: counts[i], v: S.muni(Dash.housingBlocks.munis().find((m) => m.code === c)) }));
+    rows.sort((a, b) => (a.v == null) - (b.v == null) || (fromTop ? b.v - a.v : a.v - b.v) || AREA_INFO[a.c].town.localeCompare(AREA_INFO[b.c].town, "da"));
+    return rows.map(pickAreaHtml).join("");
   }
-  function pickAreaHtml(c, count) {
-    const R = AR(c),
-      total = R.listings.listings.length,
-      price = lastSale(R).v,
-      share = total ? (count / total) * 100 : 0;
+  function pickAreaHtml({ c, n, v }) {
+    const S = blockStat(),
+      R = AR(c),
+      total = R.listings.listings.length;
     return `<button type="button" class="hs-pick-area" data-code="${esc(c)}">
       ${outlineSvg(c)}
       <span class="hs-pick-details">
-        <span class="hs-pick-line"><b>${esc(R.town)}</b><span>${num(price)} kr/m²</span></span>
-        <span class="hs-pick-line"><span><strong>${num(count)}</strong> of ${num(total)} within budget</span>
-          <span class="hs-pick-track" aria-hidden="true"><i style="width:${share}%"></i></span>
+        <span class="hs-pick-line"><b>${esc(R.town)}</b><span class="hs-pick-value">${v == null ? "No number" : esc((S.short || S.text)(v))}</span></span>
+        <span class="hs-pick-line"><span><strong>${num(n)}</strong> of ${num(total)} within budget</span>
+          <span class="hs-pick-track" aria-hidden="true"><i style="width:${total ? (n / total) * 100 : 0}%"></i></span>
         </span>
       </span>
       <span class="hs-pick-arrow" aria-hidden="true">→</span>
     </button>`;
   }
+  const blockStat = () => Dash.housingBlocks.STATS.find((x) => x.id === (blocks ? blocks.stat() : "price"));
 
   // What is for sale in an area: "house"/"houses" or "apartment"/"apartments".
   const thing = (R) => (R || AR()).kind;
@@ -1076,9 +1049,6 @@ window.Dash = window.Dash || {};
     const n = +m[1];
     return n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
   }
-
-  // "a, b and c"
-  const andList = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
 
   // When the listings were collected: "9–11 December 2026".
   function startWhen() {
@@ -1131,7 +1101,8 @@ window.Dash = window.Dash || {};
   }
 
   function legendHtml() {
-    const dot = (label, c) => '<span><svg class="sg-key bm-dot-key" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" style="fill:' + c + '"/></svg>' + esc(label) + "</span>";
+    const dot = (label, c) => '<span><i class="hs-key" style="background:' + c + '"></i>' + esc(label) + "</span>";
+    const ground = '<span class="hs-legend-gap"></span>' + [["Town", "town"], ["Forest", "wood"], ["Field", "field"], ["Main road", "road"]].map(([t, k]) => dot(t, color("--hb-land-" + k))).join("");
     if (state.colorBy === "price") {
       const cuts = priceSteps();
       const k = (x) => nf.format(x / 1000) + "k";
@@ -1139,35 +1110,20 @@ window.Dash = window.Dash || {};
       labels.push(k(cuts[cuts.length - 1]) + "+ kr/m²");
       return labels.map((t, i) => dot(t, color(STEP_COLOURS[i]))).join("");
     }
-    return dot("Within budget", verdictColour("ok")) + dot("Over budget", verdictColour("no"));
+    return dot("Within budget", verdictColour("ok")) + dot("Over budget", verdictColour("no")) + ground;
   }
 
-  const GHOST_ALPHA = 0.8;
-  const OTHER_GHOST_ALPHA = 0.45;
-
-  // Every house is the same size of dot (Erik, 9 December 2026).
-  const DOT_R = 7;
-
-  function housesGeojson() {
+  // The homes for sale as blocks for the map. In a pile the ones within
+  // budget (or the cheapest per m²) stand on top.
+  function homeBlocks() {
     const r = compute();
-    const L = LIST().filter((l) => l.lat != null && l.lon != null);
     const cuts = state.colorBy === "price" ? priceSteps() : null;
-    // delay: 0 in the middle of the houses to 0.7 at the edge, so they
-    // appear as a ripple when the map flies in.
-    const cx = avg(L.map((l) => l.lon)),
-      cy = avg(L.map((l) => l.lat)),
-      k = Math.cos((cy * Math.PI) / 180);
-    const dist = (l) => Math.hypot((l.lon - cx) * k, l.lat - cy);
-    const far = Math.max(...L.map(dist)) || 1;
-    return {
-      type: "FeatureCollection",
-      features: L.map((l, i) => ({
-          type: "Feature",
-          id: i + 1,
-          properties: { id: l.id, color: houseColour(l, r.get(l.id), cuts), r: AR().dotR, sel: l.id === selectedId ? 1 : 0, price: l.udbudspris || 0, delay: +((0.7 * dist(l)) / far).toFixed(3) },
-          geometry: { type: "Point", coordinates: [l.lon, l.lat] },
-        })),
-    };
+    return LIST()
+      .filter((l) => l.lat != null && l.lon != null)
+      .map((l) => {
+        const x = r.get(l.id);
+        return { id: l.id, lon: l.lon, lat: l.lat, color: houseColour(l, x, cuts), z: cuts ? (l.m2 ? -l.udbudspris / l.m2 : -1e9) : x && verdict(x.res) === "ok" ? 1 : 0 };
+      });
   }
 
   // An area's outline: its outer rings, and the holes in it (Frederiksberg
@@ -1190,180 +1146,6 @@ window.Dash = window.Dash || {};
   const areaRings = () => ringsOf(state.area);
   const areaBounds = () => AR().bounds || boundsOf(areaRings());
   const areaHoles = () => holesOf(state.area);
-  // A hole that another area fills (Frederiksberg inside Copenhagen) is not
-  // outside.
-  const inRing = (pt, r) => {
-    let c = false;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-      const [xi, yi] = r[i],
-        [xj, yj] = r[j];
-      if (yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c;
-    }
-    return c;
-  };
-  const filled = (hole, code) => {
-    const mid = [avg(hole.map((p) => p[0])), avg(hole.map((p) => p[1]))];
-    return AREA_CODES.some((o) => o !== code && ringsOf(o).some((r) => inRing(mid, r)));
-  };
-  const startHoles = () => AREA_CODES.flatMap((c) => holesOf(c).filter((h) => !filled(h, c)));
-  // An outline inside another area's outline (Frederiksberg in Copenhagen's
-  // hole) is left out of the shade's cut-outs: a cut-out inside a cut-out
-  // breaks the shape.
-  const nested = (ring, code) => AREA_CODES.some((o) => o !== code && ringsOf(o).some((r) => ring.filter((q) => inRing(q, r)).length > 0.9 * ring.length));
-  const startRings = () => AREA_CODES.flatMap((c) => ringsOf(c).filter((r) => !nested(r, c)));
-  let allB = null;
-  const allBounds = () => (allB = allB || boundsOf(AREA_CODES.flatMap((c) => ringsOf(c))));
-  const viewBounds = () => (view === "start" ? allBounds() : areaBounds());
-  // Inside one area, the other areas stay on the map, a little dimmed, so
-  // you can pan over and click one (Erik, 17 December 2026). In a postcode
-  // that includes the other postcodes of the same municipality.
-  const topOf = (code) => AR(code).parent || code;
-  function otherCodes() {
-    const top = topOf(state.area);
-    const sibs = AR().parent ? districts(top).map((d) => d.code).filter((c) => c !== state.area) : [];
-    return AREA_CODES.filter((c) => c !== top).concat(sibs);
-  }
-  const othersGeo = () =>
-    view === "start"
-      ? EMPTY
-      : {
-          type: "FeatureCollection",
-          features: otherCodes().map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
-        };
-  // Everything outside every area: the dark shade.
-  // With 98 areas side by side the shade is worked out ahead of time
-  // (js/data/housing-outside.js), as long as it was made from these areas.
-  const outsideReady = () => {
-    const o = Dash.HOUSING_OUTSIDE;
-    return !!o && o.areas.join() === AREA_CODES.map((c) => AREA_FILES[c].replace("HOUSING_DATA_", "")).sort().join();
-  };
-  const outsideNow = () => (outsideReady() ? { type: "Feature", properties: {}, geometry: Dash.HOUSING_OUTSIDE.geometry } : outsideGeo(startRings(), startHoles()));
-  const viewPadding = () => {
-    const box = $("map");
-    const small = box && box.clientWidth < 600;
-    // Room for the zoom buttons and the compass on the start screen.
-    return view === "start" ? (small ? 44 : { top: 40, bottom: 40, left: 64, right: 64 }) : 28;
-  };
-  const EMPTY = { type: "FeatureCollection", features: [] };
-  const WORLD = [
-    [-180, -85],
-    [180, -85],
-    [180, 85],
-    [-180, 85],
-    [-180, -85],
-  ];
-  // Everything but the postcode(s): the dark shade outside.
-  const outsideGeo = (rings, holes) => ({
-    type: "Feature",
-    properties: {},
-    geometry: { type: "MultiPolygon", coordinates: [[WORLD].concat(rings.map((r) => r.slice().reverse()))].concat((holes || []).map((h) => [h])) },
-  });
-  const lineGeo = (rings, holes) => ({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rings.concat(holes || []) } });
-  // All areas as shapes, for the start screen's tint and hover.
-  const areasGeo = () => ({
-    type: "FeatureCollection",
-    features: AREA_CODES.map((c, i) => ({ type: "Feature", id: i + 1, properties: { code: c }, geometry: AR(c).boundary.features[0].geometry })),
-  });
-  // Every house in all areas, as small dots on the start screen: green if
-  // the household could buy it, red if not (Erik, 15 December 2026).
-  const ghostsGeo = () => ({
-    type: "FeatureCollection",
-    features: AREA_CODES.flatMap((c) => {
-      const ok = okIn(c),
-        cols = { ok: verdictColour("ok"), no: verdictColour("no"), none: verdictColour(null) };
-      return AR(c)
-        .listings.listings.filter((l) => l.lat != null && l.lon != null)
-        .map((l) => {
-          const v = ok.get(l.id);
-          // Over budget first, so the green ones are drawn on top.
-          return { type: "Feature", properties: { code: c, color: cols[v || "none"], z: v === "ok" ? 1 : 0 }, geometry: { type: "Point", coordinates: [l.lon, l.lat] } };
-        });
-    }),
-  });
-  // The paint that changes between the start screen and one postcode.
-  const outsideAlpha = () => view === "start" ? 0 : parseFloat(color("--basemap-outside-alpha"));
-  // The other areas: dimmed about half as much as the land outside them,
-  // and less again under the pointer.
-  const othersAlpha = () => (view === "start" ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.25, 0.55]);
-  const areasFill = () => (view === "start" ? ["case", ["boolean", ["feature-state", "hover"], false], 0.48, 0.5] : 0);
-  // Pale on the start screen, so the dots stand out from the green land; the accent under the pointer.
-  const areasColor = () => ["case", ["boolean", ["feature-state", "hover"], false], color("--accent"), color("--basemap-plain")];
-  const houseRadius = () => ["case", ["boolean", ["feature-state", "hover"], false], ["+", ["get", "r"], 1.5], ["get", "r"]];
-
-  /* The street map's style: OpenFreeMap streets and regional labels. */
-  function mapStyle() {
-    const c = (n) => color("--basemap-" + n);
-    const fade = (ms) => ({ duration: ms, delay: 0 });
-    return {
-      version: 8,
-      glyphs: Dash.tiltMap.GLYPHS,
-      light: Dash.tiltMap.light(),
-      sources: {
-        ...Dash.tiltMap.sources(),
-        regions: { type: "geojson", data: {
-          type: "FeatureCollection",
-          features: [
-            ["Kattegat", 11.39, 56.89], ["Jutland", 9.16, 56.25], ["Zealand", 11.78, 55.55],
-            ["Sweden", 14.06, 56.83], ["Funen", 10.36, 55.28],
-          ].map(([label, lon, lat]) => ({
-            type: "Feature", properties: { label }, geometry: { type: "Point", coordinates: [lon, lat] },
-          })),
-        } },
-        outside: { type: "geojson", data: outsideNow() },
-        others: { type: "geojson", data: othersGeo() },
-        area: { type: "geojson", data: lineGeo(areaRings(), areaHoles()) },
-        areas: { type: "geojson", data: areasGeo() },
-        ghosts: { type: "geojson", data: ghostsGeo() },
-        houses: { type: "geojson", data: view === "start" ? EMPTY : housesGeojson() },
-      },
-      layers: [
-        ...Dash.tiltMap.baseLayers({ hide: ["København", "Aalborg", "Aarhus", "Århus", "Odense", "Esbjerg"], extra: [
-        {
-          id: "regions",
-          type: "symbol",
-          source: "regions",
-          maxzoom: 9,
-          layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-transform": "uppercase", "text-size": 11, "text-letter-spacing": 0.28 },
-          paint: {
-            "text-color": ["case", ["==", ["get", "label"], "Kattegat"], c("sea-name"), c("place")],
-            "text-opacity": ["interpolate", ["linear"], ["zoom"], 7.5, 0.8, 9, 0],
-          },
-        },
-        ] }),
-        // Everything outside the postcode is shaded dark, names too, so it
-        // stands out as the only area in play; it gets a thin ink outline.
-        // On the start screen all areas are pale and outlined in green,
-        // with every house as a small grey dot.
-        { id: "outside", type: "fill", source: "outside", paint: { "fill-color": c("outside"), "fill-opacity": outsideAlpha(), "fill-opacity-transition": fade(1100) } },
-        { id: "others-fill", type: "fill", source: "others", paint: { "fill-color": c("outside"), "fill-opacity": ["*", outsideAlpha(), othersAlpha()], "fill-opacity-transition": fade(600) } },
-        { id: "others-line", type: "line", source: "others", paint: { "line-color": color("--accent"), "line-width": 1, "line-opacity": view === "start" ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.9, 0.35], "line-opacity-transition": fade(600) } },
-        { id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": areasColor(), "fill-opacity": areasFill(), "fill-opacity-transition": fade(500) } },
-        { id: "areas-line", type: "line", source: "areas", paint: { "line-color": color("--accent"), "line-width": 2, "line-opacity": view === "start" ? 1 : 0, "line-opacity-transition": fade(500) } },
-        { id: "area-line", type: "line", source: "area", paint: { "line-color": color("--accent"), "line-width": 1.8, "line-opacity": view === "start" ? 0 : 0.85, "line-opacity-transition": fade(900) } },
-        { id: "ghosts", type: "circle", source: "ghosts", ...(view === "start" ? {} : { filter: ["!=", ["get", "code"], state.area] }), layout: { "circle-sort-key": ["get", "z"] }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 2, 9, 2.6, 12, 3.6], "circle-color": ["get", "color"], "circle-opacity": view === "start" ? GHOST_ALPHA : OTHER_GHOST_ALPHA, "circle-opacity-transition": fade(600) } },
-        // The picked house: a ring in ink.
-        {
-          id: "house-ring",
-          type: "circle",
-          source: "houses",
-          filter: ["==", ["get", "sel"], 1],
-          paint: { "circle-radius": ["+", ["get", "r"], 5], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": color("--text"), "circle-stroke-width": 2 },
-        },
-        {
-          id: "houses",
-          type: "circle",
-          source: "houses",
-          paint: {
-            "circle-radius": houseRadius(),
-            "circle-color": ["get", "color"],
-            "circle-stroke-color": color("--plot"),
-            "circle-stroke-width": 1.5,
-          },
-        },
-      ],
-    };
-  }
-
   function loadLib() {
     if (window.maplibregl) return Promise.resolve();
     if (loadLib.p) return loadLib.p;
@@ -1391,175 +1173,41 @@ window.Dash = window.Dash || {};
     }
   }
 
-  function mapNote(text) {
-    const n = $("map-note");
-    if (!n) return;
-    n.hidden = !text;
-    n.textContent = text || "";
-  }
+  /* ---------- The map in blocks (js/housing-blocks.js) ---------- */
 
   function startMap() {
-    if (mapState === "loading" || mapState === "ready") return;
-    if (!hasWebGL()) {
-      mapState = "failed";
-      mapNote("This browser can't draw the map (it needs WebGL). Try a browser with WebGL enabled.");
-      return;
-    }
-    mapState = "loading";
-    const gen = mapGen;
-    loadLib()
-      .then(() => {
-        const box = $("map");
-        if (!box || gen !== mapGen) return;
-        map = new maplibregl.Map({
-          container: box,
-          style: mapStyle(),
-          bounds: viewBounds(),
-          fitBoundsOptions: { padding: viewPadding() },
-          attributionControl: false,
-          // The tilt that grows as you zoom in; drag with the right mouse button to look around.
-          ...Dash.tiltMap.camera(box),
-          touchPitch: false,
-          maxZoom: 18,
-          minZoom: 5,
-          // Lets the download button copy the map.
-          canvasContextAttributes: { preserveDrawingBuffer: true },
-          preserveDrawingBuffer: true,
-        });
-        Dash.tiltMap.attach(map);
-        map.touchZoomRotate.disableRotation();
-        map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
-        map.addControl(new maplibregl.ScaleControl({ maxWidth: 90 }), "bottom-right");
-        mapMode = document.documentElement.dataset.mode || "";
-        mapArea = state.area;
-        wireMap();
-        // The page may have changed while the map loaded.
-        map.on("load", () => applyViewInstant());
-        // Until someone moves the map, keep the area in view when the box changes size.
-        map.on("dragstart", () => (mapTouched = true));
-        map.on("wheel", () => (mapTouched = true));
-        new ResizeObserver(() => {
-          if (!map || !box.isConnected) return;
-          map.resize();
-          if (!mapTouched && !selectedId && !map.isMoving()) map.jumpTo(Dash.tiltMap.frame(map, viewBounds(), { padding: viewPadding() }));
-        }).observe(box);
-        mapState = "ready";
-      })
-      .catch((err) => {
-        if (gen !== mapGen) return;
-        mapState = "failed";
-        mapNote("The map couldn't load (" + err.message + "). Try a browser with WebGL enabled.");
-      });
+    if (blocks) return;
+    blocks = Dash.housingBlocks.mount($("map-wrap"), {
+      area: goToArea,
+      out: goToStart,
+      home: (id) => openHouse(id, {}),
+      homeTip: (id) => tipHtml(byId(id)),
+      areaTip(code) {
+        const R = AR(code);
+        return "<b>" + esc(R.full) + "</b><span>" + num(R.listings.listings.length) + " " + things(R) + " for sale. Click to go there.</span>";
+      },
+      // The blocks show another number.
+      stat: () => view === "start" && writeStart(),
+      playing(on) {
+        $("play").setAttribute("aria-pressed", String(on));
+        $("play").textContent = on ? "Stop" : "Play all";
+      },
+    });
+    // Light or dark: the same map in the other colours.
+    new MutationObserver(() => blocks && blocks.repaint(view === "area" ? homeBlocks() : null)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+    if (view === "area") showArea();
   }
 
-  let hoverId = null;
-  function wireMap() {
-    const tip = $("tip");
-    const north = $("north");
-    map.on("rotate", () => { north.style.transform = "rotate(" + -map.getBearing() + "deg)"; });
-    const setHover = (fid) => {
-      if (hoverId != null) map.setFeatureState({ source: "houses", id: hoverId }, { hover: false });
-      hoverId = fid;
-      if (fid != null) map.setFeatureState({ source: "houses", id: fid }, { hover: true });
-    };
-    const placeTip = ({ x, y }) => {
-      const w = map.getContainer().clientWidth;
-      tip.style.left = Math.min(Math.max(8, x - tip.offsetWidth / 2), w - tip.offsetWidth - 8) + "px";
-      tip.style.top = (y - tip.offsetHeight - 16 < 4 ? y + 18 : y - tip.offsetHeight - 16) + "px";
-    };
-    const areaTip = (code, point) => {
-      const R = AR(code);
-      tip.innerHTML = "<b>" + esc(R.full) + "</b><span>" + num(R.listings.listings.length) + " " + things(R) + " for sale · click to open</span>";
-      tip.hidden = false;
-      placeTip(point);
-    };
-    map.on("mousemove", "houses", (e) => {
-      const f = e.features && e.features[0];
-      if (!f) return;
-      map.getCanvas().style.cursor = "pointer";
-      setHover(f.id);
-      const l = byId(f.properties.id);
-      tip.innerHTML = tipHtml(l);
-      tip.hidden = false;
-      placeTip(e.point);
-    });
-    map.on("mouseleave", "houses", () => {
-      map.getCanvas().style.cursor = "";
-      setHover(null);
-      tip.hidden = true;
-    });
-    map.on("click", "houses", (e) => {
-      const f = e.features && e.features[0];
-      if (f) openHouse(f.properties.id, { fly: false });
-    });
-    // The start screen has no names on the map (Erik, 25 December 2026: too
-    // cluttered): point at a municipality to light it up and see its name,
-    // click to fly in.
-    map.on("mousemove", "areas-fill", (e) => {
-      if (view !== "start") return;
-      const f = e.features && e.features[0];
-      map.getCanvas().style.cursor = f ? "pointer" : "";
-      setAreaHover(f ? f.properties.code : null);
-      if (f) areaTip(f.properties.code, e.point);
-    });
-    map.on("mouseleave", "areas-fill", () => {
-      if (view !== "start") return;
-      map.getCanvas().style.cursor = "";
-      setAreaHover(null);
-      tip.hidden = true;
-    });
-    map.on("click", "areas-fill", (e) => {
-      const f = e.features && e.features[0];
-      if (view !== "start" || !f) return;
-      tip.hidden = true;
-      goToArea(f.properties.code);
-    });
-    // Inside an area: point at another area to light it up, click to go there.
-    map.on("mousemove", "others-fill", (e) => {
-      if (view !== "area") return;
-      if (map.queryRenderedFeatures(e.point, { layers: ["houses"] }).length) return;
-      const f = e.features && e.features[e.features.length - 1];
-      if (!f) return;
-      map.getCanvas().style.cursor = "pointer";
-      setOtherHover(f.id);
-      areaTip(f.properties.code, e.point);
-    });
-    map.on("mouseleave", "others-fill", () => {
-      if (view !== "area") return;
-      map.getCanvas().style.cursor = "";
-      setOtherHover(null);
-      tip.hidden = true;
-    });
-    map.on("click", "others-fill", (e) => {
-      if (view !== "area" || map.queryRenderedFeatures(e.point, { layers: ["houses"] }).length) return;
-      const f = e.features && e.features[e.features.length - 1];
-      if (!f) return;
-      tip.hidden = true;
-      goToArea(f.properties.code);
-    });
-    map.on("error", (e) => {
-      // Tiles that can't load (offline): the houses still show on plain paper.
-      if (e && e.sourceId === "omt") mapNote("The street map couldn't load right now; the homes are still shown.");
-    });
+  // The map goes to the area on show, or back to Denmark.
+  function showArea(opts) {
+    if (!blocks) return;
+    mapArea = state.area;
+    blocks.open(state.area, homeBlocks(), opts);
   }
 
+  // Other homes or colours for the area on show.
   function refreshMap() {
-    if (!map || mapState !== "ready") return;
-    const mode = document.documentElement.dataset.mode || "";
-    if (mode !== mapMode) {
-      mapMode = mode;
-      map.setStyle(mapStyle(), { diff: true });
-      return;
-    }
-    const src = map.getSource("houses");
-    if (src) src.setData(view === "start" ? EMPTY : housesGeojson());
-    // The start screen's dots follow the household too.
-    const g = map.getSource("ghosts");
-    if (g && view === "start") g.setData(ghostsGeo());
-  }
-
-  function fitArea() {
-    if (map) map.easeTo({ ...Dash.tiltMap.frame(map, viewBounds(), { padding: viewPadding() }), duration: reduced() ? 0 : 600 });
+    if (blocks && view === "area" && mapArea === state.area) blocks.homes(homeBlocks());
   }
 
   function tipHtml(l) {
@@ -1589,6 +1237,23 @@ window.Dash = window.Dash || {};
       { label: "Average sale price", value: num(sale.v) + " kr/m²", meta: MR().short + (AR().parent && !AR().own ? " citywide" : "") + " · " + quarterName(sale.q) },
     ];
   }
+  // The start screen's words: they follow the number the blocks show.
+  let startCounts = [];
+  function writeStart() {
+    const S = blockStat();
+    $("map-title").textContent = S.title;
+    $("map-sub").textContent = S.sub;
+    pages.map.querySelectorAll("[data-stat]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.stat === S.id)));
+    pages.map.querySelectorAll("[data-order]").forEach((b) => {
+      b.textContent = S.heads[b.dataset.order === "top" ? 0 : 1];
+      b.setAttribute("aria-pressed", String((b.dataset.order === "top") === fromTop));
+    });
+    $("pick-list").innerHTML = pickListHtml(startCounts);
+    $("pick-list").scrollTop = 0;
+    $("map-source").innerHTML = '<p class="sg-source">' + Dash.housingBlocks.source(S) + "</p>";
+    if (blocks) blocks.label("Denmark in 3D blocks: " + S.title + ". Arrow keys move it, plus and minus zoom, Shift and arrow keys turn it. The list next to it has every municipality.");
+    if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === TABS.map));
+  }
   const quarterName = (q) => String(q).replace(/(\d{4})K(\d)/, "Q$2 $1");
 
   function updateMapPage(changingArea = false) {
@@ -1605,110 +1270,31 @@ window.Dash = window.Dash || {};
     if (had) (row.querySelector(had === "select" ? "[data-area-select]" : 'button[data-value="' + had + '"]') || row.querySelector('button[aria-pressed="true"]') || {}).focus?.({ preventScroll: true });
     const counts = start && AREA_CODES.map(canBuyIn);
     page.querySelector('[data-kpis="map"]').innerHTML = (start ? startKpis(counts) : mapKpis()).map(kpiHtml).join("");
-    const fit = $("map-fit"),
-      fitLabel = start ? "Show all areas" : "Show all of " + R.short;
-    fit.setAttribute("aria-label", fitLabel);
-    fit.title = fitLabel;
-    const dot = (label, c, ring) => '<span><svg class="sg-key bm-dot-key" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="' + (ring ? 4 : 5) + '" style="fill:' + c + (ring ? ";fill-opacity:0.25;stroke:" + c + ';stroke-width:2"' : '"') + "/></svg>" + esc(label) + "</span>";
     if (start) {
-      const n = AREA_CODES.reduce((t, c) => t + AR(c).listings.listings.length, 0);
-      const areas = AREA_CODES.map((c) => AR(c));
-      $("map-title").textContent = "Homes for sale in Denmark";
-      $("map-sub").textContent = num(n) + " listings across " + areas.length + " areas · " + startWhen();
-      $("map-legend").innerHTML = dot("Within budget", verdictColour("ok")) + dot("Over budget", verdictColour("no")) + dot("Area", color("--accent"), true);
-      $("map").setAttribute("aria-label", "Map of " + andList(areas.map((R) => R.full)) + " with the " + n + " " + allThings() + " for sale");
-      $("pick-list").innerHTML = pickListHtml(counts);
-      $("map-source").innerHTML = sourceHtml([{ text: "Boligsiden and the estate agents' own sites, " + startWhen() }, { text: "Average sale prices, " + quarterName(R.kvartaler.slice(-1)[0]) + " (Finans Danmark BM010/BM011)", url: SRC.fd.url }, SRC.model], "", true);
+      startCounts = counts;
+      writeStart();
     } else {
       const n = LIST().length;
       const villas = LIST().filter((l) => /villa/i.test(l.type || "")).length;
       $("map-title").textContent = R.full;
-      $("map-sub").textContent = num(n) + " " + things() + (R.kind === "house" ? " (" + villas + " detached, " + (n - villas) + " terraced)" : "") +
-        " · Select a home for the full calculation.";
+      $("map-sub").textContent = num(n) + " " + things() + " for sale" + (R.kind === "house" ? ", " + (n - villas) + " of them terraced" : "");
       $("map-legend").innerHTML = legendHtml();
-      $("map").setAttribute("aria-label", "Map of the " + n + " " + things() + " for sale in " + R.full);
-      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && R.boundary !== AR(R.parent).boundary ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
+      if (blocks) blocks.label("Map of the " + n + " " + things() + " for sale in " + R.full + " in 3D blocks. Arrow keys move it, plus and minus zoom, Shift and arrow keys turn it.");
+      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && R.boundary !== AR(R.parent).boundary ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Each block is one home, piled up where several are on the same spot. Land: OpenStreetMap contributors, via OpenFreeMap. Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
       if (selectedId) renderHouse(selectedId);
     }
     if (!changingArea) refreshMap();
   }
 
-  /* ---------- Flying between the start screen and a postcode ---------- */
+  /* ---------- Between the start screen and an area ---------- */
 
-  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const reduced = () => !!(Dash.motion && Dash.motion.reduced());
 
-  let otherHover = null;
-  function setOtherHover(id) {
-    if (otherHover === id || !map || !map.getSource("others")) return (otherHover = id);
-    if (otherHover != null) map.setFeatureState({ source: "others", id: otherHover }, { hover: false });
-    if (id != null) map.setFeatureState({ source: "others", id }, { hover: true });
-    otherHover = id;
-  }
-
+  // A municipality in the list lights up on the map.
   function setAreaHover(code) {
     if (areaHover === code) return;
-    if (map && map.getSource("areas")) {
-      if (areaHover) map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(areaHover) + 1 }, { hover: false });
-      if (code) map.setFeatureState({ source: "areas", id: AREA_CODES.indexOf(code) + 1 }, { hover: true });
-    }
     areaHover = code;
-    document.querySelectorAll(".hs-pick-area").forEach((el) => el.dataset.code && el.classList.toggle("is-hover", el.dataset.code === code));
-  }
-
-  // Start screen or postcode: the paint that differs, fading by itself.
-  function setPaints() {
-    const s = view === "start";
-    map.setPaintProperty("outside", "fill-opacity", outsideAlpha());
-    map.setPaintProperty("areas-fill", "fill-opacity", areasFill());
-    map.setPaintProperty("areas-line", "line-opacity", s ? 1 : 0);
-    map.setPaintProperty("area-line", "line-opacity", s ? 0 : 0.85);
-    map.setPaintProperty("ghosts", "circle-opacity", s ? GHOST_ALPHA : OTHER_GHOST_ALPHA);
-    map.setPaintProperty("others-fill", "fill-opacity", ["*", outsideAlpha(), othersAlpha()]);
-    map.setPaintProperty("others-line", "line-opacity", s ? 0 : ["case", ["boolean", ["feature-state", "hover"], false], 0.9, 0.35]);
-    // Inside an area its own homes are the big dots; the small ones are the other areas'.
-    map.setFilter("ghosts", s ? null : ["!=", ["get", "code"], state.area]);
-    map.getSource("others").setData(othersGeo());
-    setOtherHover(null);
-  }
-
-  // The houses grow from nothing, the middle ones first (b from 0 to 1).
-  function setBloom(b) {
-    const d = ["-", b, ["get", "delay"]];
-    map.setPaintProperty("houses", "circle-radius", ["interpolate", ["linear"], d, 0, 0, 0.16, AR().dotR + 3.5, 0.3, AR().dotR]);
-    map.setPaintProperty("houses", "circle-stroke-width", ["interpolate", ["linear"], d, 0, 0, 0.04, 1.5]);
-  }
-  function endBloom() {
-    map.setPaintProperty("houses", "circle-radius", houseRadius());
-    map.setPaintProperty("houses", "circle-stroke-width", 1.5);
-  }
-  function animateBloom(token, wait, ms, from, to, done) {
-    const t0 = performance.now() + wait;
-    const step = (now) => {
-      if (token !== flight || !map) return;
-      const t = Math.min(1, Math.max(0, (now - t0) / ms));
-      setBloom(from + (to - from) * t);
-      if (t < 1) requestAnimationFrame(step);
-      else if (done) done();
-    };
-    requestAnimationFrame(step);
-  }
-
-  // The postcode's number, big over the map while it flies in.
-  function stamp(R) {
-    const el = $("stamp");
-    if (!el || reduced()) return;
-    el.innerHTML = "<b>" + esc(R.tag) + "</b><span>" + esc(R.town) + "</span>";
-    el.getAnimations().forEach((a) => a.cancel());
-    el.animate(
-      [
-        { opacity: 0, letterSpacing: "0.5em", transform: "translateY(10px)" },
-        { opacity: 1, letterSpacing: "0.12em", transform: "none", offset: 0.25 },
-        { opacity: 1, letterSpacing: "0.08em", transform: "none", offset: 0.7 },
-        { opacity: 0, letterSpacing: "0.04em", transform: "translateY(-8px)" },
-      ],
-      { duration: 1150, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
-    );
+    if (blocks && view === "start") blocks.light(code);
   }
 
   // The parts of the page that change with the view slide in one by one.
@@ -1720,82 +1306,6 @@ window.Dash = window.Dash || {};
       el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 520, delay: 80 + i * 55, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "backwards" })
     );
   }
-
-  // Puts the street map straight into the current view (no flying).
-  function applyViewInstant() {
-    if (!map || !map.getSource("outside")) return;
-    flight++;
-    map.stop();
-    mapArea = state.area;
-    map.getSource("outside").setData(outsideNow());
-    map.getSource("ghosts").setData(ghostsGeo());
-    map.getSource("area").setData(lineGeo(areaRings(), areaHoles()));
-    map.getSource("houses").setData(view === "start" ? EMPTY : housesGeojson());
-    endBloom();
-    setPaints();
-    const cam = Dash.tiltMap.frame(map, viewBounds(), { padding: viewPadding() });
-    if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0 });
-    mapTouched = false;
-  }
-
-  // Into one postcode: the other goes dark, the camera swoops in at a tilt
-  // and straightens up a little, and the houses bloom out from the middle.
-  function flyToArea() {
-    if (!map || !map.getSource("outside")) return;
-    const token = ++flight;
-    map.stop();
-    const R = AR();
-    mapArea = R.code;
-    setAreaHover(null);
-    map.getSource("outside").setData(outsideNow());
-    map.getSource("ghosts").setData(ghostsGeo());
-    map.getSource("area").setData(lineGeo(areaRings(), areaHoles()));
-    setPaints();
-    const cam = Dash.tiltMap.frame(map, areaBounds(), { padding: viewPadding() });
-    if (reduced() || !cam) {
-      map.getSource("houses").setData(housesGeojson());
-      endBloom();
-      if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0 });
-      mapTouched = false;
-      return;
-    }
-    setBloom(0);
-    map.getSource("houses").setData(housesGeojson());
-    stamp(R);
-    Dash.tiltMap.swoop(map, 1650);
-    map.flyTo({ center: cam.center, zoom: cam.zoom - 0.5, bearing: R.bearing || -14, duration: 1050, curve: 1.42, essential: true });
-    map.once("moveend", () => {
-      if (token !== flight) return;
-      map.easeTo({ center: cam.center, zoom: cam.zoom, bearing: 0, duration: 600, easing: easeInOut, essential: true });
-      map.once("moveend", () => token === flight && (mapTouched = false));
-    });
-    animateBloom(token, 720, 880, 0, 1, () => token === flight && endBloom());
-  }
-
-  // Back out to all areas: the houses shrink away and the camera rises.
-  function flyToStart() {
-    if (!map || !map.getSource("outside")) return;
-    const token = ++flight;
-    map.stop();
-    map.getSource("outside").setData(outsideNow());
-    map.getSource("ghosts").setData(ghostsGeo());
-    setPaints();
-    const cam = Dash.tiltMap.frame(map, startBounds(), { padding: viewPadding() });
-    const clear = () => token === flight && (map.getSource("houses").setData(EMPTY), endBloom());
-    if (reduced() || !cam) {
-      clear();
-      if (cam) map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0 });
-      mapTouched = false;
-      return;
-    }
-    animateBloom(token, 0, 500, 1, 0, clear);
-    map.flyTo({ center: cam.center, zoom: cam.zoom, bearing: 0, duration: 1000, curve: 1.3, essential: true });
-    map.once("moveend", () => {
-      if (token !== flight) return;
-      mapTouched = false;
-    });
-  }
-  const startBounds = allBounds;
 
   function goToArea(code) {
     code = areaCode(code);
@@ -1810,13 +1320,12 @@ window.Dash = window.Dash || {};
       dropAreaPages();
     }
     updateMapPage(true);
-    // The map shares its height with the panel, which changes when an area opens.
-    if (map) map.resize();
-    flyToArea();
+    showArea();
     if (fromOverview) {
-      pages.map.querySelector(".hs-area-row [data-area-select]").focus({ preventScroll: true });
+      if (blocks) blocks.focus();
       const box = $("map-wrap").getBoundingClientRect();
-      if (box.top < 0 || box.bottom > innerHeight) $("map-wrap").scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
+      // Only when hardly any of the map is on the screen: scrolling while it moves is unrest.
+      if (Math.min(box.bottom, innerHeight) - Math.max(box.top, 0) < box.height * 0.5) $("map-wrap").scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
     }
     swapIn();
   }
@@ -1826,9 +1335,10 @@ window.Dash = window.Dash || {};
     closeHouseNow();
     view = "start";
     updateMapPage(true);
-    if (map) map.resize();
     pages.map.querySelector('.hs-pick-area[data-code="' + (AR().parent || AR().code) + '"]')?.focus({ preventScroll: true });
-    flyToStart();
+    areaHover = null;
+    mapArea = null;
+    if (blocks) blocks.close();
     swapIn();
   }
 
@@ -1840,9 +1350,7 @@ window.Dash = window.Dash || {};
       drawer.hidden = true;
     }
     selectedId = null;
-    hoverId = null;
-    // The open house left room for the drawer on the right.
-    if (map) map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+    if (blocks) blocks.choose(null);
   }
 
   // The other tabs are built for one postcode: drop them, they are built
@@ -1869,14 +1377,8 @@ window.Dash = window.Dash || {};
     $("drawer-body").scrollTop = 0;
     const l = byId(id);
     $("drawer-label").textContent = l ? l.adresse : cap(thing());
-    if (map) {
-      const src = map.getSource("houses");
-      if (src) src.setData(housesGeojson());
-      // Centre the house in the part of the map the drawer doesn't cover.
-      const right = drawer.offsetWidth;
-      if (opts && opts.fly && l)
-        map.easeTo({ center: [l.lon, l.lat], zoom: Math.max(map.getZoom(), 14.5), padding: { right, left: 0, top: 0, bottom: 0 }, duration: Dash.motion && Dash.motion.reduced() ? 0 : 700 });
-    }
+    // The home stands out in the part of the map the drawer doesn't cover.
+    if (blocks) blocks.choose(id, { cover: drawer.offsetWidth, fly: opts && opts.fly });
     if (opts && opts.focus) $("drawer-close").focus({ preventScroll: true });
   }
 
@@ -1891,12 +1393,9 @@ window.Dash = window.Dash || {};
       drawer.hidden = true;
       if (drawer.parentElement !== $("map-wrap")) $("map-wrap").append(drawer);
     }, Dash.motion && Dash.motion.reduced() ? 0 : 220);
-    if (map && map.getSource("houses")) {
-      map.getSource("houses").setData(housesGeojson());
-      map.easeTo({ padding: { right: 0, left: 0, top: 0, bottom: 0 }, duration: 0 });
-    }
+    if (blocks) blocks.choose(null);
     // Back to the map, for keyboards.
-    if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#hs-drawer") && map) map.getCanvas().focus({ preventScroll: true });
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#hs-drawer") && blocks) blocks.focus();
   }
 
   // The loan for the part of the 5% down payment that savings don't cover.
@@ -2088,12 +1587,30 @@ window.Dash = window.Dash || {};
       b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       updateMapPage();
     });
-    page.querySelector(".hs-map-buttons").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-zoom]");
-      if (!b || !map) return;
-      if (b.dataset.zoom === "in") map.zoomIn();
-      else if (b.dataset.zoom === "out") map.zoomOut();
-      else fitArea();
+    page.querySelector(".hs-stats").addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b || !blocks) return;
+      if (b.dataset.stat) blocks.pick(b.dataset.stat);
+      else blocks.play(!blocks.playing());
+    });
+    page.querySelector(".hs-order").addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      fromTop = b.dataset.order === "top";
+      writeStart();
+    });
+    // Full screen: the map with its buttons, and the house drawer.
+    const card = page.querySelector(".hs-map-card"),
+      full = $("full");
+    full.addEventListener("click", () => {
+      if (document.fullscreenElement === card) document.exitFullscreen();
+      else if (card.requestFullscreen) card.requestFullscreen().catch(() => {});
+    });
+    card.addEventListener("fullscreenchange", () => {
+      const on = document.fullscreenElement === card;
+      card.classList.toggle("is-full", on);
+      full.setAttribute("aria-pressed", String(on));
+      full.textContent = on ? "Exit full screen" : "Full screen";
     });
     const pick = page.querySelector(".hs-pick");
     const edit = (on) => {
@@ -2819,9 +2336,7 @@ window.Dash = window.Dash || {};
       root = container;
       Object.keys(pages).forEach((k) => delete pages[k]);
       container.innerHTML = "";
-      if (map) map.remove();
-      map = null;
-      mapState = "idle";
+      blocks = null;
       // Housing is hidden when you go to another topic: the next visit
       // opens on the start screen again.
       const watch = (el) => el && new MutationObserver(() => el.hidden && (leftHousing = true)).observe(el, { attributes: true, attributeFilter: ["hidden"] });
@@ -2842,9 +2357,10 @@ window.Dash = window.Dash || {};
         view = "start";
         closeHouseNow();
       }
-      if (leftHousing || mapArea !== state.area) applyViewInstant();
       updateMapPage();
       startMap();
+      if (view === "start") (mapArea = null), blocks.close({ instant: true });
+      else if (mapArea !== state.area) showArea({ instant: true });
       if (selectedId && view === "area") openHouse(selectedId, { fly: true });
     } else if (tab === "income") updateIncomePage(animate);
     else if (tab === "times") Dash.housingTimes.render();
@@ -2855,43 +2371,26 @@ window.Dash = window.Dash || {};
 
   /* ---------- For the download button and the start page ---------- */
 
-  // The map as it is on screen, cropped to fill `box` (layout units) at `scale` pixels a unit.
-  function mapPicture(box, scale) {
-    const src = map && map.getCanvas();
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(box.w * scale));
-    canvas.height = Math.max(1, Math.round(box.h * scale));
-    const ctx = canvas.getContext("2d");
-    if (!src) return { image: canvas, w: box.w, h: box.h };
-    map.triggerRepaint && map.redraw && map.redraw();
-    const want = box.w / box.h,
-      have = src.width / src.height;
-    let sw = src.width,
-      sh = src.height;
-    if (have > want) sw = sh * want;
-    else sh = sw / want;
-    ctx.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
-    return { image: canvas, w: box.w, h: box.h };
-  }
-
   function exportItems() {
     if (currentTopic === TABS.times) return Dash.housingTimes.exportItems();
     if (currentTopic === TABS.map) {
-      if (!map || mapState !== "ready" || !pages.map || pages.map.hidden) return [];
+      if (!blocks || !blocks.ok || !pages.map || pages.map.hidden) return [];
+      const S = blockStat(),
+        start = view === "start";
       return [
         {
           label: "Map",
           build: () => ({
             title: $("map-title").textContent,
-            subtitle: $("map-sub").textContent.replace(/ Click an? (house|apartment).*$/, ""),
-            legend: Array.from($("map-legend").querySelectorAll("span")).map((s) => ({
+            subtitle: $("map-sub").textContent,
+            legend: start ? Dash.housingBlocks.labels(S).map((label, i) => ({ kind: "box", color: Dash.housingBlocks.ramp(S.id)[i], label })) : Array.from($("map-legend").querySelectorAll("span:not(.hs-legend-gap)")).map((s) => ({
               kind: "box",
-              color: s.querySelector("circle") ? s.querySelector("circle").style.fill : "",
+              color: s.querySelector("i").style.background,
               label: s.textContent.trim(),
             })),
-            parts: [{ picture: mapPicture }],
-            source: "Estate agents' listings (9 Dec 2026); Erik's mortgage model; map © OpenFreeMap, OpenMapTiles, OpenStreetMap, ESA WorldCover",
-            notes: state.colorBy === "afford" ? ["For a household earning " + kr(incomeYear() / 12) + " a month before tax, with " + kr(state.friv) + " of equity and " + children(state.kids) + "."] : [],
+            parts: [{ picture: blocks.picture }],
+            source: start ? $("map-source").textContent.replace(/^\s*Source:\s*/, "").trim() : "Boligsiden and the estate agents' own sites, " + longDate(AR().listings.meta.hentet) + "; Erik's mortgage model; land © OpenStreetMap contributors",
+            notes: !start && state.colorBy === "afford" ? ["For a household earning " + kr(incomeYear() / 12) + " a month before tax, with " + kr(state.friv) + " of equity and " + children(state.kids) + "."] : [],
             background: getComputedStyle($("map-wrap").closest(".card")).backgroundColor,
           }),
         },
@@ -2927,13 +2426,12 @@ window.Dash = window.Dash || {};
     // The street map's pieces, for the Housing Times Income map.
     mapKit: { loadLib, hasWebGL },
     exportItems,
-    mapPicture,
     mini,
     // For tests: the household and the sums.
     state,
     results: compute,
     openHouse: (id) => openHouse(id, { fly: true }),
-    map: () => map,
+    blocks: () => blocks,
     view: () => view,
     goToArea: (c) => goToArea(c),
     goToStart: () => goToStart(),
