@@ -252,6 +252,21 @@ window.Dash = window.Dash || {};
   const F = 1 / Math.tan(13 * RAD); // a long lens: 26° from top to bottom
   const SUN = 150; // how far the shadows reach on the map of Denmark, in blocks
 
+  // The ways the blocks can go from one number to the next (Erik, 28 December
+  // 2026: different ones, at random). "id" is uMove in the shader below; one
+  // way = its delays in own(), its road in at() and its size and turn in main().
+  const MOVES = [
+    { id: 1, name: "swirl", ms: 1700 }, // up, once around the map, and down again
+    { id: 2, name: "wave", ms: 1900, sweep: true }, // a wave rolls over the country
+    { id: 3, name: "ripple", ms: 2000, spot: true }, // rings around a spot, like a drop in water
+    { id: 4, name: "rain", ms: 1900 }, // the old blocks melt away, the new ones rain down
+    { id: 5, name: "flip", ms: 1800, sweep: true }, // row by row the blocks tumble over
+    { id: 6, name: "spring", ms: 1900, sweep: true }, // pressed flat, then they spring up
+    { id: 7, name: "burst", ms: 1700, spot: true }, // out from a spot in all directions, and back
+    { id: 8, name: "slide", ms: 1800, sweep: true, square: true }, // strips slide out one side and in at the other
+    { id: 9, name: "twist", ms: 2000, sweep: true }, // the whole map turns over like a ribbon
+  ];
+
   // Every kind of block is one box the graphics card moves from state A to
   // state B while uT goes from 0 to 1. Three layers: the big blocks, the
   // small squares of one area, and its homes.
@@ -261,29 +276,74 @@ window.Dash = window.Dash || {};
   layout(location=2) in vec3 aA; layout(location=3) in vec2 aSA; layout(location=4) in vec3 aCA;
   layout(location=5) in vec3 aB; layout(location=6) in vec2 aSB; layout(location=7) in vec3 aCB;
   layout(location=8) in vec3 aR; layout(location=9) in float aM;
-  uniform float uT, uDt, uRad, uHot, uHotT, uSwirl, uSelf, uSel; uniform bool uLightPass, uHomes;
+  uniform float uT, uDt, uRad, uHot, uHotT, uSelf, uSel; uniform bool uLightPass, uHomes;
+  uniform int uMove; uniform vec2 uDir; // which of MOVES (0: straight from A to B), and where to
   uniform vec2 uMid, uLow, uPale; // the middle; how flat, and how pale the surroundings, in A and B
   uniform vec4 uFog; // middle, where it starts, where it is thickest
   uniform mat3 uCam, uSun; uniform vec3 uAt; uniform vec4 uLens, uBox; uniform float uFar;
   out vec3 vN, vC, vL, vS, vW; flat out float vDim, vGlow;
   const float PI = 3.14159265;
   mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
-  // The blocks nearest the middle leave, and land, first.
+  // Turned by g around the line a.
+  mat3 turn(vec3 a, float g) { float c = cos(g), d = sin(g); return mat3(c) + (1. - c) * outerProduct(a, a) + d * mat3(0., a.z, -a.y, -a.z, 0., a.x, a.y, -a.x, 0.); }
+  float ease(float q) { return q * q * (3. - 2. * q); }
+  vec3 axis() { return vec3(-uDir.y, uDir.x, 0.); }
+  float strip() { return floor(dot(aB.xy, axis().xy) / 4.); }
+  // How far one block is, 0 to 1. Not all leave at once: d is its place in the
+  // queue, k how long the queue is.
   float own(float t) {
-    float d = clamp(length(aB.xy - uMid) / uRad * .8 + aR.x * .2, 0., 1.);
-    float q = clamp(t * 1.9 - d * .9, 0., 1.);
-    return q * q * (3. - 2. * q);
+    float across = dot(aB.xy, uDir) / uRad * .5 + .5, d = length(aB.xy - uMid) / uRad * .8 + aR.x * .2, k = .9;
+    if (uMove == 2) { d = across; k = 1.7; }
+    else if (uMove == 3) { d = length(aB.xy - uMid) / uRad * .6; k = 1.1; }
+    else if (uMove == 4) { d = aR.x * .75 + across * .25; k = 1.; }
+    else if (uMove == 5) { d = across + aR.x * .05; k = 1.6; }
+    else if (uMove == 6) { d = across + aR.x * .08; k = 1.; }
+    else if (uMove == 7) k = .5;
+    else if (uMove == 8) { d = fract(sin(strip() * 12.9898) * 43758.5453); k = .45; }
+    else if (uMove == 9) { d = dot(aB.xy, axis().xy) / uRad * .5 + .5; k = .6; }
+    return clamp(t * (1. + k) - clamp(d, 0., 1.) * k, 0., 1.);
   }
-  vec3 at(float e) {
-    // Once around the middle of the map, pulled into a ring on the way.
-    float w = uSwirl * sin(PI * e);
-    vec2 v = rot(-2. * PI * uSwirl * e) * mix(aA.xy, aB.xy, e);
-    v = mix(v, v / (length(v) + .01) * uRad * (.36 + .38 * aR.y), .8 * w);
-    return vec3(v, mix(aA.z * uLow.x, aB.z * uLow.y, e) + w * (8. + 22. * aR.z) * uLow.y);
+  // Width and height on the way.
+  vec2 sizeAt(float q) {
+    float e = ease(q), w = sin(PI * e);
+    vec2 s = mix(aSA * vec2(1., uLow.x), aSB * vec2(1., uLow.y), e);
+    if (uMove == 1 || uMove == 7) s *= 1. - .2 * w;
+    else if (uMove == 4) s = q < .4 ? aSA * vec2(1., uLow.x) * (1. - ease(q / .4)) : aSB * vec2(1., uLow.y) * smoothstep(.4, .55, q);
+    else if (uMove == 5) s.y = mix(s.y, min(s.y, s.x), smoothstep(0., .3, q) * (1. - smoothstep(.7, 1., q)));
+    else if (uMove == 6) {
+      float g = clamp((q - .4) / .6, 0., 1.);
+      s.y = q < .4 ? mix(aSA.y * uLow.x, .12, ease(q / .4)) : mix(.12, aSB.y * uLow.y, 1. - (1. - g) * exp(-2.5 * g) * cos(11. * g));
+    } else if (uMove == 8) s *= smoothstep(0., .1, abs(q - .5));
+    return s;
+  }
+  vec3 at(float q) {
+    float e = ease(q), w = sin(PI * e), up = 0.;
+    vec2 v = mix(aA.xy, aB.xy, e);
+    float z = mix(aA.z * uLow.x, aB.z * uLow.y, e);
+    if (uMove == 1) {
+      // Once around the middle of the map, pulled into a ring on the way.
+      v = rot(-2. * PI * uDir.x * e) * v;
+      v = mix(v, v / (length(v) + .01) * uRad * (.36 + .38 * aR.y), .8 * w);
+      up = w * (8. + 22. * aR.z);
+    } else if (uMove == 2) { up = 30. * w * w; v += uDir * 6. * sin(2. * PI * e); }
+    else if (uMove == 3) up = 26. * (1. - q) * (1. - q) * sin(5. * PI * q);
+    else if (uMove == 4) {
+      float g = clamp((q - .4) / .6, 0., 1.);
+      z = sizeAt(q).y * .5;
+      up = q < .4 ? 0. : g < .72 ? 75. * (1. - g * g / .5184) : 3. * sin(PI * (g - .72) / .28);
+    } else if (uMove == 5) { z = sizeAt(q).y * .5; up = 14. * w; }
+    else if (uMove == 6) z = sizeAt(q).y * .5;
+    else if (uMove == 7) { vec2 o = v - uMid; v += normalize(o + (aR.xy - .5) * 6.) * uRad * (.15 + .75 * aR.y) * w; up = w * (4. + 34. * aR.z); }
+    else if (uMove == 8) {
+      float side = mod(strip(), 2.) * 2. - 1., g = q < .5 ? 2. * q : 2. - 2. * q;
+      v += uDir * side * (q < .5 ? 1. : -1.) * uRad * 2.4 * g * g;
+    }
+    vec3 p = vec3(v, z + up * uLow.y);
+    return uMove == 9 ? turn(axis(), 2. * PI * e) * p : p;
   }
   void main() {
-    float e = own(uT), w = uSwirl * sin(PI * e);
-    vec2 s = mix(aSA * vec2(1., uLow.x), aSB * vec2(1., uLow.y), e) * (1. - .2 * w);
+    float r = own(uT), e = ease(r), w = sin(PI * e);
+    vec2 s = sizeAt(r);
     vec3 size = vec3(s.x, s.x, s.y);
     vDim = 0.; vGlow = 0.;
     if (uHomes) {
@@ -297,14 +357,12 @@ window.Dash = window.Dash || {};
     }
     vec3 p = aP * size;
     mat3 o = mat3(1.);
-    if (w > .001) {
-      vec3 a = normalize(aR - .5 + vec3(.01, .02, .03)); float g = w * 7. * (aR.y - .5), c = cos(g), d = sin(g);
-      o = o * (mat3(c) + (1. - c) * outerProduct(a, a) + d * mat3(0., a.z, -a.y, -a.z, 0., a.x, a.y, -a.x, 0.));
-    }
-    vec3 c = at(e), off = o * p, q = c + off;
-    // A streak behind blocks that swirl fast.
-    if (uSwirl > 0.) { vec3 go = c - at(own(uT - uDt)); q -= go * .5 * min(1., 7. / (length(go) + .001)) * step(dot(off, go), 0.); }
-    vN = o * aN; vL = p; vS = size; vC = mix(aCA, aCB, e); vW = q;
+    if ((uMove == 1 || uMove == 7) && w > .001) o = turn(normalize(aR - .5 + vec3(.01, .02, .03)), w * 7. * (aR.y - .5));
+    else if (uMove == 5 || uMove == 9) o = turn(axis(), 2. * PI * e);
+    vec3 c = at(r), off = o * p, q = c + off;
+    // A streak behind blocks that move fast.
+    if (uMove == 1 || uMove == 4 || uMove == 7 || uMove == 8) { vec3 go = c - at(own(uT - uDt)); q -= go * .5 * min(1., 7. / (length(go) + .001)) * step(dot(off, go), 0.); }
+    vN = o * aN; vL = p; vS = size; vC = mix(aCA, aCB, uMove > 1 ? smoothstep(.35, .65, e) : e); vW = q;
     // A block without a size isn't there.
     if (s.x < .0005) { gl_Position = vec4(2., 2., 2., 1.); return; }
     if (uLightPass) { vec3 l = (q - uBox.xyz) * uSun / uBox.w; gl_Position = vec4(l.xy, clamp(-l.z / 1.75, -1., 1.), 1.); return; }
@@ -436,7 +494,7 @@ window.Dash = window.Dash || {};
     // A layer of n blocks. group(i): the number its block is picked out by.
     // In A and B, per block: place (3), size across and up (2), colour (3).
     function layer(n, group, more) {
-      const l = { n, t: 1, dt: 0, a: new Float32Array(n * 8), b: new Float32Array(n * 8), swirl: 0, mid: [0, 0], rad: 1, self: -1, low: [null, null], pale: [0, 0], fog: [0, 0, 1e6, 2e6], ...more };
+      const l = { n, t: 1, dt: 0, a: new Float32Array(n * 8), b: new Float32Array(n * 8), move: 0, dir: [1, 0], mid: [0, 0], rad: 1, self: -1, low: [null, null], pale: [0, 0], fog: [0, 0, 1e6, 2e6], ...more };
       const each = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) each.set([rand(), rand(), rand(), group(i)], i * 4);
       l.make = () => {
@@ -680,7 +738,8 @@ window.Dash = window.Dash || {};
         gl.uniform1f(u("uDt"), l.t > 0 && l.t < 1 ? l.dt : 0);
         gl.uniform1f(u("uRad"), l.rad);
         gl.uniform2fv(u("uMid"), l.mid);
-        gl.uniform1f(u("uSwirl"), l.swirl);
+        gl.uniform1i(u("uMove"), l.t < 1 ? l.move : 0);
+        gl.uniform2fv(u("uDir"), l.dir);
         gl.uniform2fv(u("uLow"), l.low.map((x) => x ?? low));
         gl.uniform2fv(u("uPale"), l.pale);
         gl.uniform4fv(u("uFog"), l.fog);
@@ -688,8 +747,8 @@ window.Dash = window.Dash || {};
         gl.uniform1f(u("uHot"), l.hot ? l.hot() : hot);
         gl.uniform1f(u("uSel"), l.homes ? sel : -1);
         gl.bindVertexArray(l.vao);
-        // Blocks that swirl show any side; the others only those towards you.
-        if (l.swirl && l.t < 1) gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, l.n);
+        // Blocks between two numbers can show any side; the others only those towards you.
+        if (l.move && l.t < 1) gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, l.n);
         else faces.forEach((f) => gl.drawArraysInstanced(gl.TRIANGLES, f * 6, 6, l.n));
       });
       // 1. What the light sees; only when something but the camera moved.
@@ -724,7 +783,7 @@ window.Dash = window.Dash || {};
       gl.depthMask(false);
       gl.bindVertexArray(floorVao);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      const ink = 0.6 * (big.swirl ? clamp(Math.max(1 - big.t * 5, (big.t - 0.75) / 0.25), 0, 1) : 1) * clamp((c.d / whole - 0.3) * 4, 0, 1);
+      const ink = 0.6 * (big.move ? clamp(Math.max(1 - big.t * 5, (big.t - 0.75) / 0.25), 0, 1) : 1) * clamp((c.d / whole - 0.3) * 4, 0, 1);
       if (ink) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -904,8 +963,25 @@ window.Dash = window.Dash || {};
 
     /* ----- The map of Denmark ----- */
 
-    const FLY = 1700, RISE_MS = 1200;
+    const RISE_MS = 1200;
+    // The next way to go: every one once, in a new order each time around, and
+    // never the same twice in a row.
+    let bag = [], lastMove = null;
+    function nextMove() {
+      if (!bag.length) {
+        bag = MOVES.map((m) => [Math.random(), m]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+        if (bag[0] === lastMove) bag.push(bag.shift());
+      }
+      return (lastMove = bag.shift());
+    }
+    // It never looks quite the same: from another side, or around another spot.
+    function heading(move) {
+      const a = Math.random() * 2 * Math.PI, dir = move.square ? Math.round(a / (Math.PI / 2)) * (Math.PI / 2) : a;
+      const q = L.cells[Math.floor(Math.random() * N)];
+      return { move: move.id, dir: move.sweep ? [Math.cos(dir), Math.sin(dir)] : [a < Math.PI ? 1 : -1, 0], mid: move.spot ? [q.x, q.y] : [0, 0] };
+    }
     let big = null;
+    const rest = () => { big.move = 0; big.mid = [0, 0]; };
     // Shows another number. ready() is called on the way, when the blocks are
     // changing colour, so the title and key change with them.
     function show(next, { ready, landed, still } = {}) {
@@ -931,24 +1007,24 @@ window.Dash = window.Dash || {};
         const from = big.t;
         return tween("fly", 260 * (1 - from), (t) => { big.t = from + (1 - from) * t; stale = true; }, () => show(next, { ready, landed }));
       }
-      const first = !stat, before = big.b;
+      const first = !stat, before = big.b, move = first ? null : nextMove();
       stat = next;
       const to = denmark(), from = first ? to.slice() : before;
-      // The first map rises from flat, pale land; the others swirl.
+      // The first map rises from flat, pale land; the others go one of MOVES.
       if (first) for (let i = 0; i < N; i++) from.set([0.5, 1, 1, ...colour("--hb-none")], i * 8 + 2);
       big.set("a", from);
       big.set("b", to);
-      Object.assign(big, { swirl: first ? 0 : 1, t: 0, rad: L.radius, mid: [0, 0], self: -1, low: [null, null], pale: [0, 0] });
+      Object.assign(big, { move: 0, mid: [0, 0], t: 0, rad: L.radius, self: -1, low: [null, null], pale: [0, 0] }, move && heading(move));
       let told = !ready;
       const tell = () => { if (!told) (told = true), ready(); };
       if (first) tell();
-      const ms = first ? RISE_MS : FLY;
+      const ms = first ? RISE_MS : move.ms;
       big.dt = 24 / ms;
       tween("fly", ms, (t) => {
         big.t = t;
         stale = true;
         if (t > 0.35) tell();
-      }, () => { big.swirl = 0; if (landed) landed(); });
+      }, () => { rest(); if (landed) landed(); });
     }
 
     /* ----- Into an area, and back ----- */
@@ -958,7 +1034,7 @@ window.Dash = window.Dash || {};
       const all = tweens.filter((w) => w.id !== "cam" && w.id !== "hot");
       tweens = tweens.filter((w) => !all.includes(w));
       all.forEach((w) => { w.step(1); if (w.done) w.done(); });
-      big.swirl = 0;
+      rest();
     }
     // The big blocks around an area: pale, picked out by municipality.
     function outskirts(area) {
@@ -1120,6 +1196,7 @@ window.Dash = window.Dash || {};
       show, open, close, recolour, pick, redraw, project, ground, zoomBy,
       cam: () => cam,
       whole: () => whole,
+      moves: (names) => { if (names) bag = names.map((n) => MOVES.find((m) => m.name === n)); return MOVES.map((m) => m.name); }, // what comes next (for testing)
       area: () => here,
       stat: () => stat,
       enterAt,

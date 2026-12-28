@@ -458,9 +458,11 @@ soft shadow down to the right. This is the one place with shadows and with many
 colours: each number has its own seven steps (`--hb-<number>`, least to most;
 flipped in dark mode), and the top of a block is exactly the colour in the key.
 Height follows the same number. It starts with the asking price per m². Between
-two numbers the blocks lift off from the middle, swirl once around the map while
-they change colour, and land as the next map, 1.7 s in all (no objects in
-between: Erik, 28 Dec 2026). The key is bottom left.
+two numbers the blocks go one of nine ways (`MOVES` in `js/housing-blocks.js`):
+swirl, wave, ripple, rain, flip, spring, burst, slide or twist, each about 1.8 s
+and from a random side or spot. All nine come by in a random order before one
+comes again, never the same twice in a row. The blocks themselves are the show:
+no objects in between (Erik, 28 Dec 2026). The key is bottom left.
 Going into a municipality (click, or scroll until it fills the picture) is one
 flight of at most 1.9 s: out, across and in along one smooth curve, while the
 municipality's blocks break into small squares that sink to flat land and the
