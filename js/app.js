@@ -412,9 +412,11 @@
   // category's list, and the rest are its pages. A standalone: true topic (the Singularity
   // index) is one link of its own, with no category to fold.
   // Clicking a category's name only shows or hides its list (one click, one
-  // job: see NN/g "Don't use split buttons for navigation"). Every category is
+  // job: see NN/g "Don't use split buttons for navigation"). Categories are
   // open at first; one you close stays closed (remembered in this browser)
-  // until you close it again or go to one of its pages.
+  // until you open it again or go to one of its pages. Those in
+  // Dash.CLOSED_AT_START (Niche) are folded at every visit until you click
+  // them, unless the page you open is one of theirs.
   const categoryOf = (t) => t.group || "Topics";
   const CLOSED_KEY = "stat-sidebar-closed";
   const closedCategories = new Set();
@@ -423,6 +425,7 @@
   } catch (e) {
     /* private mode or bad value: start with everything open */
   }
+  (Dash.CLOSED_AT_START || []).forEach((name) => closedCategories.add(name));
 
   function topicLink(t, isHead) {
     const link = document.createElement("a");
