@@ -300,6 +300,7 @@ Dash.FIRST_YEAR = 1990;
  *                as "Overview" in its list; only Niche has one. The others get
  *                their glyph from Dash.CATEGORY_ICONS.
  *                Clicking a category's name only shows or hides its list.
+ *                Those in Dash.CLOSED_AT_START start folded shut.
  *   standalone:  (optional) true shows the page as its own entry in the sidebar,
  *                not inside a category (Denmark maps, the Singularity index)
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
@@ -433,6 +434,9 @@ Dash.TOPIC_ALIASES = {
 
 /* The glyph beside a category's name, for categories without a start page. */
 Dash.CATEGORY_ICONS = { Economy: "coins", Population: "users" };
+
+/* Categories that are folded shut every time the site opens. */
+Dash.CLOSED_AT_START = ["Niche"];
 
 Dash.TOPICS = [
   {
