@@ -1,15 +1,15 @@
 /*
  * housing-blocks.js — Housing > Block map: Denmark built from thousands of
  * small 3D blocks, one per 2.5 × 2.5 km. Colour and height show one number at
- * a time; picking another number makes the blocks swirl together into a small
- * object (a house, coins, an hourglass…) and fly out again as the next map.
+ * a time; picking another number makes the blocks swirl once around and land
+ * as the next map.
  *
  * Erik asked for this look in December 2026, after a video of US maps by
- * @zxckjp on X. The numbers are in js/data/housing-blocks.js, made by
+ * @zxckjp on X (without the video's objects between two maps, his choice on
+ * 28 December). The numbers are in js/data/housing-blocks.js, made by
  * tools/build-housing-blocks.js from the data of the other Housing pages.
  *
- *   STATS      the numbers you can pick: classes, colours, object
- *   OBJECTS    the shapes the blocks form in between, as little 3D formulas
+ *   STATS      the numbers you can pick: classes, colours, heights
  *   scene()    the drawing: plain WebGL 2, no library. Every block is one box
  *              that the graphics card moves from where it is (A) to where it
  *              is going (B), so thousands of blocks stay smooth.
@@ -42,7 +42,6 @@ window.Dash = window.Dash || {};
       title: "Homes for sale",
       sub: "Homes for sale in each block of 2.5 × 2.5 km",
       key: "Homes for sale per block",
-      object: "house",
       breaks: [1, 3, 6, 10, 20, 50],
       block: (b) => b[COL.n],
       muni: (m) => m.homes,
@@ -58,7 +57,6 @@ window.Dash = window.Dash || {};
       title: "Asking price per m²",
       sub: "The middle asking price per m² of the 15 homes for sale nearest to each block",
       key: "Asking price, kr per m²",
-      object: "coins",
       breaks: [6000, 9000, 13000, 20000, 30000, 50000],
       block: (b) => b[COL.price] * 100,
       muni: (m) => m.price,
@@ -75,7 +73,6 @@ window.Dash = window.Dash || {};
       title: "Age of the homes for sale",
       sub: "How old the middle one of the 15 homes for sale nearest to each block is",
       key: "Age in years",
-      object: "windmill",
       breaks: [45, 55, 65, 75, 95, 115],
       block: (b) => Math.max(0, YEAR - b[COL.built]),
       muni: (m) => YEAR - m.built,
@@ -93,7 +90,6 @@ window.Dash = window.Dash || {};
       title: "Days it takes to sell a home",
       sub: "Average time on the market in each municipality, the four quarters up to Q2 2026",
       key: "Days to sell",
-      object: "hourglass",
       breaks: [75, 100, 125, 150, 175, 200],
       muni: (m) => m.days,
       tall: (v) => (0.5 * v) / 302,
@@ -108,7 +104,6 @@ window.Dash = window.Dash || {};
       title: "Discount off the asking price",
       sub: "How far below the last asking price homes sell in each municipality, the four quarters up to Q2 2026",
       key: "Discount in %",
-      object: "tag",
       breaks: [2, 3, 4, 5, 6, 7],
       muni: (m) => m.cut,
       tall: (v) => (0.5 * v) / 11.25,
@@ -123,7 +118,6 @@ window.Dash = window.Dash || {};
       title: "Sale prices since 2000",
       sub: "How many times higher the sale price per m² is than in 2000, not adjusted for inflation",
       key: "Price now ÷ price in 2000",
-      object: "bars",
       breaks: [1.6, 1.9, 2.2, 2.6, 3, 3.6],
       muni: (m) => m.since,
       tall: (v) => (0.6 * v) / 5.66,
@@ -140,116 +134,6 @@ window.Dash = window.Dash || {};
   // "--hb-price: #a, #b, …" -> a list of CSS colours.
   const list = (name) => (Dash.cssColor(name) || "").split(",").map((c) => c.trim()).filter(Boolean);
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-
-  /* ---------- The objects ---------- */
-
-  // Each takes a place (x right, y up, z towards you, all -1 to 1) and gives
-  // the number of a colour in its --hb-<object> list, or -1 for empty.
-  const box = (x, y, a, b, c, d) => x >= a && x <= b && y >= c && y <= d;
-  const OBJECTS = {
-    // walls, roof, door, windows, chimney
-    house(x, y, z) {
-      if (Math.abs(z) <= 0.12 && box(x, y, 0.34, 0.54, 0.1, 0.86)) return 4;
-      if (y > 0.02) {
-        const half = 0.86 * (1 - (y - 0.02) / 0.84);
-        if (y > 0.86 || Math.abs(x) > half || Math.abs(z) > 0.62) return -1;
-        if (Math.abs(x) > half - 0.17) return 1;
-        if (Math.abs(z) > 0.5) return -1;
-        return z > 0.44 && x * x + (y - 0.28) * (y - 0.28) < 0.013 ? 3 : 0;
-      }
-      if (y < -0.8 || Math.abs(x) > 0.64 || Math.abs(z) > 0.5) return -1;
-      if (z > 0.44) {
-        if (box(x, y, -0.13, 0.13, -0.8, -0.28)) return 2;
-        if (box(Math.abs(x), y, 0.27, 0.51, -0.5, -0.22) && Math.abs(Math.abs(x) - 0.39) > 0.02) return 3;
-      }
-      return 0;
-    },
-    // gold, its shade, its shine
-    coins(x, y, z) {
-      const stack = [[-0.56, 0.12, 0.34, 0.05], [0.12, -0.2, 0.36, 0.8], [0.6, 0.34, 0.32, -0.38]].find(([cx, cz, r, top]) => y <= top && Math.hypot(x - cx, z - cz) <= r);
-      if (!stack || y < -0.8) return -1;
-      const d = Math.hypot(x - stack[0], z - stack[1]) / stack[2];
-      if (y > stack[3] - 0.05) return d < 0.55 ? 1 : d < 0.72 ? 2 : 0;
-      return ((y + 0.8) % 0.17) < 0.045 ? 1 : 0;
-    },
-    // tower, cap, sails, door
-    windmill(x, y, z) {
-      const u = x * 0.85 + (y - 0.22) * 0.53, w = -x * 0.53 + (y - 0.22) * 0.85;
-      if (z > 0.44 && z < 0.56) {
-        for (const [a, b] of [[u, w], [w, -u], [-u, -w], [-w, u]]) {
-          if (a > 0 && a < 0.98 && Math.abs(b) < 0.03) return 2;
-          if (a > 0.2 && a < 0.98 && b > 0 && b < 0.2 && (a * 100) % 13 < 9) return 4;
-        }
-      }
-      if (Math.hypot(u, w) < 0.07 && z > 0 && z < 0.6) return 2;
-      if (y > 0.2) return y < 0.56 && (x / 0.31) ** 2 + ((y - 0.2) / 0.36) ** 2 + (z / 0.4) ** 2 < 1 ? 1 : -1;
-      if (y < -0.98) return -1;
-      const r = 0.28 + ((0.2 - y) / 1.18) * 0.2;
-      if (Math.max(Math.abs(x), Math.abs(z), (Math.abs(x) + Math.abs(z)) * 0.72) > r) return -1;
-      if (z > 0 && box(x, y, -0.1, 0.1, -0.98, -0.62)) return 3;
-      return z > 0 && box(x, y, -0.06, 0.06, -0.38, -0.22) ? 3 : 0;
-    },
-    // wood, glass, sand
-    hourglass(x, y, z) {
-      const d = Math.hypot(x, z), a = Math.abs(y);
-      if (a > 0.95) return -1;
-      if (a > 0.8) return d < 0.62 ? 0 : -1;
-      for (const k of [0.6, 2.7, 4.8]) if (Math.hypot(x - 0.54 * Math.cos(k), z - 0.54 * Math.sin(k)) < 0.05) return 0;
-      if (d > 0.06 + 0.42 * Math.pow(a / 0.8, 0.8)) return -1;
-      return (y > 0 && y < 0.42) || y < -0.42 ? 2 : 1;
-    },
-    // the tag, what is written on it
-    tag(x, y, z) {
-      if (Math.abs(z) > 0.13) return -1;
-      const u = x * 0.82 + y * 0.57, v = -x * 0.57 + y * 0.82;
-      if (u < -0.92 || u > 0.92 || Math.abs(v) > 0.56 - Math.max(0, u - 0.42) * 0.72) return -1;
-      if (Math.hypot(u - 0.66, v) < 0.1) return -1;
-      if (z < 0.06) return 0;
-      // The % stands upright on the tilted tag.
-      const p = x + 0.16, q = y + 0.11;
-      const ring = (a, b) => { const d = Math.hypot(a, b); return d > 0.06 && d < 0.16; };
-      if (ring(p + 0.2, q - 0.17) || ring(p - 0.2, q + 0.17)) return 1;
-      return Math.abs(p * 0.8 - q * 0.6) < 0.045 && Math.abs(p * 0.6 + q * 0.8) < 0.36 ? 1 : 0;
-    },
-    // four bars, low to high, and the arrow
-    bars(x, y, z) {
-      if (Math.abs(z) < 0.1) {
-        const along = (x + 0.88) * 0.84 + (y + 0.2) * 0.54, off = Math.abs((y + 0.2) * 0.84 - (x + 0.88) * 0.54);
-        if (along > 0 && along < 1.65 && off < 0.06) return 4;
-        if (along >= 1.6 && along < 1.96 && off < (1.96 - along) * 0.62) return 4;
-      }
-      if (Math.abs(z) > 0.2 || y < -0.9) return -1;
-      const i = [-0.69, -0.23, 0.23, 0.69].findIndex((c) => Math.abs(x - c) < 0.17);
-      return i >= 0 && y < [-0.58, -0.3, 0, 0.3][i] ? i : -1;
-    },
-  };
-
-  // An object in as many little cubes as there are blocks: only the ones you
-  // can see, as fine as the number allows. Left-over blocks hide inside others.
-  const shapes = {};
-  function shape(name, count) {
-    if (shapes[name]) return shapes[name];
-    const fn = OBJECTS[name];
-    const cut = (res) => {
-      const at = (i) => ((i + 0.5) / res) * 2 - 1;
-      const grid = new Int8Array(res * res * res).fill(-1);
-      for (let k = 0; k < res; k++) for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) grid[(k * res + j) * res + i] = fn(at(i), at(j), at(k));
-      const empty = (i, j, k) => i < 0 || j < 0 || k < 0 || i >= res || j >= res || k >= res || grid[(k * res + j) * res + i] < 0;
-      const out = [];
-      for (let k = 0; k < res; k++) for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
-        const c = grid[(k * res + j) * res + i];
-        if (c >= 0 && (empty(i, j, k + 1) || empty(i, j + 1, k) || empty(i + 1, j, k) || empty(i - 1, j, k) || empty(i, j - 1, k))) out.push([at(i), at(j), at(k), c]);
-      }
-      return { out, res };
-    };
-    let lo = 16, hi = 110, best = cut(lo);
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1, r = cut(mid);
-      if (r.out.length <= count) (lo = mid), (best = r);
-      else hi = mid;
-    }
-    return (shapes[name] = { cubes: best.out, size: 2 / best.res });
-  }
 
   /* ---------- Denmark ---------- */
 
@@ -300,32 +184,31 @@ window.Dash = window.Dash || {};
   layout(location=2) in vec3 aA; layout(location=3) in vec2 aSA; layout(location=4) in vec3 aCA;
   layout(location=5) in vec3 aB; layout(location=6) in vec2 aSB; layout(location=7) in vec3 aCB;
   layout(location=8) in vec3 aR; layout(location=9) in float aM;
-  uniform float uT, uDt, uRad, uHot, uHotT, uZ; uniform int uKind; uniform bool uLightPass;
-  uniform mat3 uObj, uCam, uSun; uniform vec3 uAt; uniform vec4 uLens; uniform float uFar; // uLens: f/aspect, f, distance, near
+  uniform float uT, uDt, uRad, uHot, uHotT, uZ, uSwirl; uniform bool uLightPass;
+  uniform mat3 uCam, uSun; uniform vec3 uAt; uniform vec4 uLens; uniform float uFar; // uLens: f/aspect, f, distance, near
   out vec3 vN, vC, vL, vS, vW; flat out float vDim;
   const float PI = 3.14159265, FLOAT = ${FLOAT.toFixed(2)};
   mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
   // The map's blocks stand lower when the camera is close (uZ).
-  float low(float z, bool map) { return map ? FLOAT + (z - FLOAT) * uZ : z; }
+  float low(float z) { return FLOAT + (z - FLOAT) * uZ; }
   // The blocks nearest the middle leave, and land, first.
   float own(float t) {
-    float d = clamp(length((uKind == 0 ? aA : aB).xy) / uRad * .8 + aR.x * .2, 0., 1.);
+    float d = clamp(length(aB.xy) / uRad * .8 + aR.x * .2, 0., 1.);
     float q = clamp(t * 1.9 - d * .9, 0., 1.);
     return q * q * (3. - 2. * q);
   }
   vec3 at(float e) {
-    float w = sin(PI * e), turn = uKind == 0 ? 4.2 : 1.1;
-    vec2 v = mix(rot(-turn * e) * aA.xy, rot(turn * (1. - e)) * aB.xy, e);
-    if (uKind == 0) v = mix(v, v / (length(v) + .01) * uRad * (.36 + .38 * aR.y), .8 * w);
-    return vec3(v, mix(low(aA.z, uKind == 0), low(aB.z, uKind == 1), e) + w * (uKind == 0 ? 8. + 22. * aR.z : 5. + 26. * aR.z));
+    // Once around the middle of the map, pulled into a ring on the way.
+    float w = uSwirl * sin(PI * e);
+    vec2 v = rot(-2. * PI * uSwirl * e) * mix(aA.xy, aB.xy, e);
+    v = mix(v, v / (length(v) + .01) * uRad * (.36 + .38 * aR.y), .8 * w);
+    return vec3(v, mix(low(aA.z), low(aB.z), e) + w * (8. + 22. * aR.z));
   }
   void main() {
-    float e = own(uT), w = sin(PI * e);
-    vec2 s = mix(aSA * vec2(1., uKind == 0 ? uZ : 1.), aSB * vec2(1., uKind == 1 ? uZ : 1.), e) * (1. - .2 * w);
+    float e = own(uT), w = uSwirl * sin(PI * e);
+    vec2 s = mix(aSA, aSB, e) * vec2(1., uZ) * (1. - .2 * w);
     vec3 size = vec3(s.x, s.x, s.y), p = aP * size;
-    float k = uKind == 0 ? e : 1. - e;
-    mat3 o = mat3(1.); 
-    for (int i = 0; i < 3; i++) o[i] = normalize(mix(o[i], uObj[i], k));
+    mat3 o = mat3(1.);
     if (w > .001) {
       vec3 a = normalize(aR - .5 + vec3(.01, .02, .03)); float g = w * 7. * (aR.y - .5), c = cos(g), d = sin(g);
       o = o * (mat3(c) + (1. - c) * outerProduct(a, a) + d * mat3(0., a.z, -a.y, -a.z, 0., a.x, a.y, -a.x, 0.));
@@ -385,7 +268,6 @@ window.Dash = window.Dash || {};
   }
   const col = (m, i) => m.slice(i * 3, i * 3 + 3);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const times = (m, v) => [0, 1, 2].map((i) => m[i] * v[0] + m[3 + i] * v[1] + m[6 + i] * v[2]);
 
   function scene(canvas, onFrame) {
     const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: true });
@@ -465,9 +347,6 @@ window.Dash = window.Dash || {};
     let r = 7;
     const rand = () => (r = (r * 16807) % 2147483647) / 2147483647;
     const seed = L.cells.map(() => [rand(), rand(), rand()]);
-    // Blocks near the middle of the map become the middle of the object.
-    const inward = L.cells.map((q, i) => [Math.hypot(q.x, q.y) + 14 * seed[i][0], i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-
     const sun = (() => {
       const yaw = Math.atan2(LIGHT[0], -LIGHT[1]), tilt = Math.acos(LIGHT[2]);
       return basis(yaw, tilt);
@@ -475,7 +354,7 @@ window.Dash = window.Dash || {};
 
     const s = {
       yaw: 0, tilt: 30 * RAD, area: "all", mix: 0, // mix: 0 = all of Denmark, 1 = the capital
-      kind: 1, t: 1, dt: 0, hot: -1, hotT: 0, obj: basis(0, 0),
+      swirl: 1, t: 1, dt: 0, hot: -1, hotT: 0,
       W: 0, H: 0,
       heights: new Float32Array(N), colours: null, theme: null,
     };
@@ -487,26 +366,6 @@ window.Dash = window.Dash || {};
         const h = v == null ? 1 : 1 + TALL * clamp(stat.tall(v), 0, 1);
         s.heights[i] = h;
         out.set([q.x, q.y, FLOAT + h / 2, 1, h, ...(v == null ? none : ramp[classOf(stat, v)])], i * 8);
-      });
-      return out;
-    }
-    // The object faces you, wherever you turned the map, a little from the side.
-    function objectState(name) {
-      const { cubes, size } = shape(name, N), colours = list("--hb-" + name).map(rgb);
-      const cam = basis(s.yaw, s.tilt), [sy, cy, sp, cp] = [Math.sin(-0.5), Math.cos(-0.5), Math.sin(0.36), Math.cos(0.36)];
-      const o = [[cy, sp * sy, -cp * sy], [0, cp, sp], [sy, -sp * cy, cp * cy]].flatMap((axis) => times(cam, axis));
-      s.obj = o;
-      // In the middle of the picture, high enough to clear the paper, and
-      // smaller when the camera is close.
-      const c = camera(s.W, s.H), half = 0.118 * c.d;
-      const mid = c.at.map((v, i) => v + (cam[6 + i] * half * (0.95 * Math.sin(s.tilt) + 0.75)) / Math.max(0.5, Math.cos(s.tilt)));
-      const order = cubes.map((c, i) => [Math.hypot(c[0], c[1], c[2]), i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-      const out = new Float32Array(N * 8);
-      inward.forEach((cell, k) => {
-        // Spread the blocks evenly over the cubes; doubles sit inside each other.
-        const q = cubes[order[Math.floor((k * cubes.length) / N)]];
-        const p = times(o, [q[0] * half, q[1] * half, q[2] * half]);
-        out.set([p[0] + mid[0], p[1] + mid[1], p[2] + mid[2], size * half, size * half, ...colours[q[3]]], cell * 8);
       });
       return out;
     }
@@ -556,14 +415,13 @@ window.Dash = window.Dash || {};
       // 1. What the light sees.
       blocks.use();
       const u = blocks.u;
-      gl.uniform1i(u("uKind"), s.kind);
+      gl.uniform1f(u("uSwirl"), s.swirl);
       gl.uniform1f(u("uT"), s.t);
       gl.uniform1f(u("uDt"), s.t > 0 && s.t < 1 ? s.dt : 0);
       gl.uniform1f(u("uRad"), L.radius);
       gl.uniform1f(u("uHot"), s.hot);
       gl.uniform1f(u("uHotT"), s.hotT);
       gl.uniform1f(u("uZ"), low());
-      gl.uniformMatrix3fv(u("uObj"), false, s.obj);
       gl.uniformMatrix3fv(u("uCam"), false, c.cam);
       gl.uniformMatrix3fv(u("uSun"), false, sunM);
       gl.uniform3fv(u("uAt"), c.at);
@@ -597,7 +455,7 @@ window.Dash = window.Dash || {};
       gl.depthMask(false);
       gl.bindVertexArray(floorVao);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      const still = s.kind === 1 ? clamp((s.t - 0.7) / 0.3, 0, 1) : clamp(1 - s.t * 4, 0, 1);
+      const still = s.swirl ? clamp(Math.max(1 - s.t * 5, (s.t - 0.75) / 0.25), 0, 1) : 1;
       if (still) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -671,42 +529,44 @@ window.Dash = window.Dash || {};
     }
     const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 
-    const FLY = [1000, 480, 1250]; // together, the object, apart again
-    // Shows another number. ready() is called when its object stands there,
-    // so the title can change with it.
+    const FLY = 1700, RISE = 1200;
+    let now = null; // the map on show, as sent to the graphics card
+    // Shows another number. ready() is called on the way, when the blocks are
+    // changing colour, so the title and key change with them.
     function show(next, { ready, landed, still } = {}) {
-      const first = !stat;
-      const finish = () => {
-        upload(1, mapState(next));
-        s.kind = 1;
-        stat = next;
-      };
       if (still || Dash.motion.reduced()) {
         tweens = tweens.filter((w) => w.id !== "fly");
-        if (ready) ready();
-        finish();
+        stat = next;
+        upload(1, (now = mapState(next)));
         s.t = 1;
+        if (ready) ready();
         redraw();
         if (landed) landed();
         return;
       }
-      const apart = () => {
-        const o = objectState(next.object);
-        upload(0, o);
-        finish();
-        s.t = 0;
-        s.dt = 24 / FLY[2];
-        if (ready) ready();
-        tween("fly", FLY[1], () => {}, () => tween("fly", FLY[2], (t) => (s.t = t), landed));
-      };
-      if (first) return apart();
-      // A map still on its way lands at once.
-      upload(0, mapState(stat));
-      upload(1, objectState(next.object));
-      s.kind = 0;
+      // Still on its way to another map? Then land quickly first.
+      if (tweens.some((w) => w.id === "fly")) {
+        const from = s.t;
+        return tween("fly", 260 * (1 - from), (t) => (s.t = from + (1 - from) * t), () => show(next, { ready, landed }));
+      }
+      const first = !stat, to = mapState(next), pale = rgb(list("--hb-none")[0]);
+      // The first map rises from flat, pale land; the others swirl.
+      const from = first ? to.slice() : now;
+      if (first) for (let i = 0; i < N; i++) from.set([FLOAT + 0.5, 1, 1, ...pale], i * 8 + 2);
+      upload(0, from);
+      upload(1, (now = to));
+      stat = next;
+      s.swirl = first ? 0 : 1;
       s.t = 0;
-      s.dt = 24 / FLY[0];
-      tween("fly", FLY[0], (t) => (s.t = t), apart);
+      const ms = first ? RISE : FLY;
+      s.dt = 24 / ms;
+      let told = !ready;
+      const tell = () => { if (!told) (told = true), ready(); };
+      if (first) tell();
+      tween("fly", ms, (t) => {
+        s.t = t;
+        if (t > 0.35) tell();
+      }, landed);
     }
 
     setup();
@@ -1006,7 +866,7 @@ window.Dash = window.Dash || {};
       // Light or dark: the same map in the other colours.
       new MutationObserver(() => {
         write();
-        if (view.stat()) view.show(statOf(state.stat), { still: true });
+        if (view.stat()) pick(state.stat, { still: true });
       }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
     } else pick(state.stat);
 
