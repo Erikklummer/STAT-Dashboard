@@ -30,7 +30,7 @@ window.Dash = window.Dash || {};
     "struer", "lemvig", "ringkobingskjern", "skive", "morso", "thisted", "vesthimmerlands", "rebild",
     "mariagerfjord", "jammerbugt", "bronderslev", "hjorring", "frederikshavn", "laeso",
   ];
-  const PAGE = "js/housing.js?v=41";
+  const PAGE = "js/housing.js?v=42";
 
   // In order, side by side. A missing area is left out; the page itself must load.
   const script = (src, must) =>

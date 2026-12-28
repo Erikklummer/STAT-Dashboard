@@ -619,7 +619,13 @@ window.Dash = window.Dash || {};
     });
     return results;
   }
-  const byId = (id) => LIST().find((l) => l.id === id);
+  const byId = (id, code) => (code ? AR(code).listings.listings : LIST()).find((l) => l.id === id);
+  // The same sums for one home, also in another area than the one on show.
+  function resultOf(l, code) {
+    if (!code || code === AR().code) return compute().get(l.id);
+    const a = AR(code).assumptions, res = M().evaluate(l, household(), loanOpts(), a);
+    return res && { res, req: M().indkomstKrav(l, household(), loanOpts(), a).samlet };
+  }
   // Houses with a known income need, cheapest need first.
   function ranked() {
     const r = compute();
@@ -1198,7 +1204,7 @@ window.Dash = window.Dash || {};
       out: goToStart,
       homes: homeBlocks,
       home: (id) => openHouse(id, {}),
-      homeTip: (id) => tipHtml(byId(id)),
+      homeTip: (id, code) => tipHtml(byId(id, code), code),
       outline: (code) => polysOf(code).flat(), // all its rings, in degrees
       areaTip(code) {
         const R = AR(code);
@@ -1228,8 +1234,8 @@ window.Dash = window.Dash || {};
     if (blocks && view === "area" && mapArea === state.area) blocks.homes(homeBlocks());
   }
 
-  function tipHtml(l) {
-    const r = compute().get(l.id);
+  function tipHtml(l, code) {
+    const r = resultOf(l, code);
     const res = r && r.res;
     const status = res ? (res.ok ? '<span class="hs-up">You could buy it</span>' : '<span class="hs-down">You couldn\'t buy it</span>') : "";
     return (
