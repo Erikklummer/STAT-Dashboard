@@ -515,6 +515,16 @@ you move. Drag moves, the wheel zooms, right-drag or Shift-drag turns (0 to 62°
 from above), and the same is on the keyboard. With "reduce motion" everything
 changes at once.
 
+**Population pyramid** (Demographics, `js/demographics.js`; Erik, Dec 2026, after
+a picture he sent). One bar per year of age, men left in `--dm-men` (blue), women
+right in `--dm-women` (orange), with a thin gap between the bars and "Men" and
+"Women" in their colours above. A 1.6px `--text` stepped line is another year's
+pyramid, with the year written beside it. People to be added (the immigrants
+needed) sit at the outer end of the bars in `--dm-new` (yellow), and up to the
+line when they fill a gap. In other charts on the page the same yellow is
+"needed" and grey is what really happened; the periods you are not looking at
+are at 42%.
+
 **Denmark map** (Denmark maps, `js/denmark-maps.js`). One template, over 200 maps.
 Left: a card with the title (one line), one subtitle and a square map: Denmark
 in UTM zone 32, Bornholm in a hairline box top right, a 50 km scale bar bottom

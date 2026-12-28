@@ -1,0 +1,86 @@
+/*
+ * demographics.css — the "Demographics" pages (js/demographics.js).
+ * The cards, charts, switches and source lines reuse the Singularity, Work
+ * time and Baumol classes, the notes at the bottom Housing appreciation's.
+ * Colours: --dm-men, --dm-women and --dm-new in css/themes.css.
+ */
+
+/* Lets a chart shrink with its card when the window gets narrower. */
+.dm-page .sg-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dm-select select {
+  min-width: 190px;
+}
+
+.dm-answer {
+  max-width: 92ch;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.dm-answer b {
+  color: var(--text);
+}
+
+/* The pyramid, with the two smaller charts beside it. */
+.dm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.dm-side {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.sg-chart.dm-pyramid {
+  height: 640px;
+}
+
+.dm-side .sg-chart:not(.bm-tall) {
+  height: 290px;
+}
+
+/* In the key: the pyramid of the starting year is a line. */
+.dm-line-key line {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.dm-page .bm-toolbar:has(.dm-play) {
+  gap: 8px;
+}
+
+.dm-play {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--outline);
+  background: var(--raised);
+}
+
+/* Narrower windows: the pyramid on its own row, the two others under it. */
+@media (max-width: 1500px) {
+  .dm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dm-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .dm-page > * {
+    grid-column: 1 / -1;
+  }
+
+  .sg-chart.dm-pyramid {
+    height: clamp(560px, 100dvh - 420px, 1000px);
+  }
+}
