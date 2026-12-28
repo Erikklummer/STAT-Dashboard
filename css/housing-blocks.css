@@ -211,6 +211,24 @@
   opacity: 1;
 }
 
+/* Street names along their streets, and house numbers. */
+.hb-streets span {
+  padding: 0;
+  background: none;
+  font-size: 0.6875rem;
+  opacity: 1;
+  transition: none;
+  text-shadow: 0 0 2px var(--hb-paper), 0 0 2px var(--hb-paper), 0 0 3px var(--hb-paper), 0 0 4px var(--hb-paper);
+}
+
+.hb-streets .is-number {
+  font-size: 0.625rem;
+}
+
+.hb-streets [hidden] {
+  display: none;
+}
+
 .hb-tip {
   position: absolute;
   top: 0;

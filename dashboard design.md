@@ -478,6 +478,14 @@ squares are as small on the screen as Denmark's blocks (about 3.5 px, a home at
 most twice that), so both maps have the same definition; scrolling in puts the
 homes on a finer grid, closer to where they are (Erik, 28 Dec 2026). Town names
 stand on paper at 80%: the five biggest, more as you come closer.
+The land under the homes gets finer in the same way (Erik, 28 Dec 2026): its
+squares halve each time the camera is about twice as close, from 50 to 300 m
+down to about 1.5 m, and grow out of the ones they replace in 0.4 s. First the
+main roads get thinner, then every street comes (`--hb-land-street`), then the
+buildings (`--hb-land-house`, about as high as they are), then house numbers.
+Street names lie along their street at 11px with a paper-coloured glow, main
+streets first, the same name at least 260 px apart, never across a home. The
+land gets flatter as you come closer, so it stays a thin slab on the screen.
 Movement, for this and any later 3D map: the camera glides towards a goal and
 never jumps. The ground under the pointer stays under it while you drag and
 zoom; a drag you let go of glides on; the view never re-centres by itself while

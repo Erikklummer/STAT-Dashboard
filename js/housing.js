@@ -1102,7 +1102,7 @@ window.Dash = window.Dash || {};
 
   function legendHtml() {
     const dot = (label, c) => '<span><i class="hs-key" style="background:' + c + '"></i>' + esc(label) + "</span>";
-    const ground = '<span class="hs-legend-gap"></span>' + [["Town", "town"], ["Forest", "wood"], ["Field", "field"], ["Main road", "road"]].map(([t, k]) => dot(t, color("--hb-land-" + k))).join("");
+    const ground = '<span class="hs-legend-gap"></span>' + [["Town", "town"], ["Forest", "wood"], ["Field", "field"], ["Road", "road"], ["Building", "house"]].map(([t, k]) => dot(t, color("--hb-land-" + k))).join("");
     if (state.colorBy === "price") {
       const cuts = priceSteps();
       const k = (x) => nf.format(x / 1000) + "k";
@@ -1178,6 +1178,7 @@ window.Dash = window.Dash || {};
       out: goToStart,
       home: (id) => openHouse(id, {}),
       homeTip: (id) => tipHtml(byId(id)),
+      outline: (code) => polysOf(code).flat(), // all its rings, in degrees
       areaTip(code) {
         const R = AR(code);
         return "<b>" + esc(R.full) + "</b><span>" + num(R.listings.listings.length) + " " + things(R) + " for sale. Click to go there.</span>";
