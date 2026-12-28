@@ -1,7 +1,7 @@
 /*
  * housing.css — the "Housing" pages (js/housing.js).
  * The cards, numbers, switches and source lines reuse the Singularity, Work
- * time and settings classes; this file adds the map with its house drawer,
+ * time and settings classes; this file adds the map page with its house drawer,
  * the household panel's fields and the bars. Uses only the palette's colour
  * names (the street map's colours are the --basemap-* names in themes.css).
  */
@@ -61,7 +61,7 @@
 
 /* Map overview. The area list and the editable household share one column. */
 .hs-map-page {
-  --map-height: clamp(480px, calc(100vh - 318px), 830px);
+  --map-height: clamp(500px, calc(100vh - 400px), 830px);
 }
 
 .hs-map-page .hs-layout {
@@ -94,9 +94,41 @@
   padding: 18px 22px 10px;
 }
 
+.hs-map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+
+/* The start screen's numbers, or an area's colours: the same height, so the
+   map keeps its size when you go in and out. */
+.hs-map-bar {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 2px 22px 14px;
+}
+
+.hs-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
 .hs-map-page .hs-legend {
   margin: 0;
-  padding: 2px 22px 14px;
+}
+
+.hs-key {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+}
+
+.hs-legend-gap {
+  width: 10px;
 }
 
 .hs-map-page .kpi-meta {
@@ -104,9 +136,9 @@
   font-size: 0.8125rem;
 }
 
-.hs-map-page.is-start .hs-area-row,
-.hs-map-page.is-start .hs-map-card .card-head,
+.hs-map-page.is-start .hs-colorby,
 .hs-map-page.is-start .hs-legend,
+.hs-map-page:not(.is-start) .hs-stats,
 .hs-map-page.is-start:not(.is-editing) .hs-household,
 .hs-map-page:not(.is-start) .hs-back,
 .hs-map-page:not(.is-start) .hs-pick,
@@ -114,8 +146,14 @@
   display: none;
 }
 
+/* As high as the map card, never higher: a long panel scrolls instead of
+   making the map jump to another size. */
 .hs-side {
   min-width: 0;
+  height: 0;
+  min-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
   align-self: stretch;
   border-left: 1px solid var(--border);
   padding: 0 22px;
@@ -133,20 +171,21 @@
   flex-direction: column;
   gap: 0;
   height: 100%;
-  min-height: var(--map-height);
 }
 
 .hs-pick-head {
   padding: 20px 0 16px;
 }
 
-.hs-pick-head p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
+.hs-order {
+  margin-top: 10px;
 }
 
-/* 98 areas: the list scrolls inside the panel, region by region. */
+.hs-order button {
+  white-space: nowrap;
+}
+
+/* 98 municipalities: the list scrolls inside the panel. */
 .hs-pick-list {
   display: grid;
   flex: 1 1 0;
@@ -156,30 +195,6 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   border-bottom: 1px solid var(--rule);
-}
-
-.hs-pick-region {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: 0;
-  padding: 14px 0 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.hs-pick-region span {
-  color: var(--muted);
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .hs-loading {
@@ -235,6 +250,7 @@
 .hs-pick-details {
   display: grid;
   flex: 1;
+  min-width: 0;
   gap: 5px;
   font-variant-numeric: tabular-nums;
 }
@@ -255,13 +271,19 @@
   color: var(--text);
 }
 
+.hs-pick-line .hs-pick-value {
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
 .hs-pick-line strong {
   color: var(--up);
   font-weight: 600;
 }
 
 .hs-pick-track {
-  width: 27%;
+  flex: 0 1 27%;
   height: 5px;
   background: var(--rule);
 }
@@ -322,7 +344,7 @@
   padding: 0;
 }
 
-/* Nearby areas share one stem until there's space to separate them. */
+/* Housing Times Income's pins. Nearby cities share one stem until there's space to separate them. */
 .hs-pin-stack {
   position: relative;
   display: grid;
@@ -417,35 +439,6 @@
     opacity: 0;
     transform: translateY(-8px) scale(0.92);
   }
-}
-
-/* The postcode's number, big over the map while the map flies in. */
-.hs-stamp {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  color: var(--text);
-  text-shadow: 0 0 18px var(--basemap-land), 0 0 6px var(--basemap-land);
-  text-transform: uppercase;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.hs-stamp b {
-  font-family: var(--font-number);
-  font-size: clamp(3rem, 9vw, 6.5rem);
-  font-weight: 600;
-  line-height: 1;
-}
-
-.hs-stamp span {
-  font-family: var(--font-heading);
-  font-size: clamp(0.875rem, 1.6vw, 1.125rem);
-  letter-spacing: inherit;
 }
 
 /* ---------- The household panel ---------- */
@@ -725,7 +718,7 @@
   stroke-width: 1.4;
 }
 
-/* The little box over a house. */
+/* The little box over a city. */
 .hs-tip {
   position: absolute;
   z-index: 3;
@@ -1737,24 +1730,20 @@
   }
 
   .hs-side {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
     border-left: 0;
     border-top: 1px solid var(--border);
-  }
-
-  .hs-side .hs-pick {
-    min-height: 0;
   }
 
   /* Under the map there is no panel height to fill, so the list sets its own. */
   .hs-pick-list {
     flex: none;
+    width: 100%;
     max-height: 420px;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     column-gap: 24px;
-  }
-
-  .hs-pick-region {
-    grid-column: 1 / -1;
   }
 
   .hs-settings .setting-group {
@@ -1788,7 +1777,7 @@
   }
 
   .hs-map-page {
-    --map-height: clamp(560px, 70vh, 980px);
+    --map-height: clamp(560px, calc(100vh - 440px), 1100px);
   }
 
   .hs-layout {

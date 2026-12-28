@@ -1,28 +1,13 @@
 /*
- * housing-blocks.css — Housing > Block map (js/housing-blocks.js): Denmark in
- * small 3D blocks. The card and source line reuse the Singularity classes
- * (css/singularity.css). Uses only the palette's colour names; the blocks'
- * own colours are --hb-* in css/themes.css.
+ * housing-blocks.css — the map of Housing > Map (js/housing-blocks.js):
+ * Denmark, and each municipality, in small 3D blocks, with what stands on it.
+ * The page around it is css/housing.css. Uses only the palette's colour
+ * names; the blocks' own colours are --hb-* in css/themes.css.
  */
-
-.hb-tools,
-.hb-picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-
-.hb-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 236px;
-  gap: 24px;
-}
 
 /* White paper that turns grey towards the bottom, so the shadows have a floor. */
 .hb-stage {
   position: relative;
-  height: clamp(540px, 100dvh - 330px, 1000px);
-  min-width: 0;
   overflow: hidden;
   background: linear-gradient(var(--hb-paper) 55%, var(--hb-floor));
 }
@@ -33,12 +18,12 @@
   width: 100%;
   height: 100%;
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: none;
   user-select: none;
 }
 
-.hb-stage.is-turning canvas {
-  cursor: grabbing;
+.hb-stage.is-moving canvas {
+  cursor: grabbing !important;
 }
 
 .hb-stage canvas:focus-visible {
@@ -102,12 +87,21 @@
 
 .hb-help {
   position: absolute;
-  top: 10px;
-  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  max-width: 300px;
   margin: 0;
   color: var(--text-secondary);
   font-size: 0.75rem;
+  text-align: right;
   pointer-events: none;
+}
+
+.hb-stage.is-area .hb-help {
+  right: auto;
+  left: 16px;
+  max-width: calc(100% - 32px - var(--hb-cover, 0px));
+  text-align: left;
 }
 
 /* Close up the blocks fill the picture, so the words get paper behind them. */
@@ -115,6 +109,106 @@
   margin: -8px;
   padding: 8px;
   background: color-mix(in srgb, var(--hb-paper) 88%, transparent);
+}
+
+.hb-back {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 0.8125rem var(--font-body);
+  cursor: pointer;
+}
+
+/* Zoom in, zoom out, everything, north up. */
+.hb-buttons {
+  position: absolute;
+  top: 12px;
+  right: calc(12px + var(--hb-cover, 0px));
+  z-index: 2;
+  display: grid;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.hb-buttons button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hb-buttons button + button {
+  border-top: 1px solid var(--rule, var(--border));
+}
+
+:is(.hb-buttons button, .hb-back):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  :is(.hb-buttons button, .hb-back):hover {
+    background: var(--raised);
+  }
+}
+
+.hb-buttons svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.hb-buttons .hb-north svg {
+  width: 18px;
+  height: 18px;
+  stroke: none;
+  fill: var(--muted);
+}
+
+.hb-north .n {
+  fill: var(--accent);
+}
+
+/* Towns, close up. */
+.hb-names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-body);
+  pointer-events: none;
+}
+
+.hb-names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  padding: 0 5px;
+  background: color-mix(in srgb, var(--hb-paper) 80%, transparent);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.hb-stage:not(.is-flying) .hb-names .is-on {
+  opacity: 1;
 }
 
 .hb-tip {
@@ -132,8 +226,7 @@
   pointer-events: none;
 }
 
-.hb-tip[hidden],
-.hb-island[hidden] {
+:is(.hb-tip, .hb-island, .hb-key, .hb-back)[hidden] {
   display: none;
 }
 
@@ -145,8 +238,17 @@
   margin: 4px 0 0;
 }
 
-.hb-tip dt,
 .hb-tip > span {
+  display: block;
+}
+
+.hb-tip .hs-up,
+.hb-tip .hs-down {
+  font-weight: 600;
+}
+
+.hb-tip dt,
+.hb-tip > span:not(.hs-up, .hs-down) {
   color: var(--text-secondary);
 }
 
@@ -156,84 +258,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Highest and lowest ---------- */
+/* ---------- Full screen: the map with its title and buttons ---------- */
 
-.hb-side {
-  align-self: center;
-}
-
-.hb-side h3 {
-  margin: 0 0 6px;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.hb-side ol + h3 {
-  margin-top: 24px;
-}
-
-.hb-side ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hb-side button {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 6px 0;
-  border: 0;
-  border-top: 1px solid var(--rule);
-  background: none;
-  color: var(--text);
-  font-size: 0.8125rem;
-  text-align: left;
-  cursor: default;
-}
-
-.hb-side button b {
-  flex: none;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.hb-side button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-@media (hover: hover) {
-  .hb-side button:hover {
-    color: var(--accent);
-  }
-}
-
-/* ---------- Full screen: everything but the source line ---------- */
-
-.hb-card.is-full {
+.hs-map-page .hs-map-card.is-full {
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
   width: 100%;
   max-width: none;
   height: 100%;
   margin: 0;
-  padding: 20px 24px;
-  border: 0;
   background: var(--panel);
 }
 
-.hb-card.is-full .hb-body {
+.hs-map-card.is-full .hs-map-wrap {
   flex: 1;
   min-height: 0;
-}
-
-.hb-card.is-full .hb-stage {
-  height: 100%;
-}
-
-.hb-card.is-full .sg-source {
-  display: none;
 }

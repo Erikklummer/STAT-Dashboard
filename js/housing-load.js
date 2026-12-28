@@ -8,12 +8,13 @@
  *   Dash.housing.ready()  a promise: every area's data and js/housing.js are in
  *
  * A new area: add its js/data/housing-<code>.js to FILES and its row to
- * AREA_INFO in js/housing.js. Raise VERSION when any data file changes.
+ * AREA_INFO in js/housing.js, and run tools/build-housing-blocks.js and
+ * tools/build-housing-land.js ("land": the close-up map's squares). Raise VERSION when any data file changes.
  */
 window.Dash = window.Dash || {};
 
 (function () {
-  const VERSION = 3;
+  const VERSION = 4;
   const FILES = [
     "gentofte", "kbh", "kbh-postcodes", "aarhus", "aalborg", "frederiksberg", "rodovre", "odense",
     "gladsaxe", "lyngby", "rudersdal", "hvidovre", "taarnby", "ballerup", "glostrup", "brondby",
@@ -27,9 +28,9 @@ window.Dash = window.Dash || {};
     "skanderborg", "odder", "samso", "favrskov", "syddjurs", "norddjurs", "ikastbrande", "holstebro",
     "struer", "lemvig", "ringkobingskjern", "skive", "morso", "thisted", "vesthimmerlands", "rebild",
     "mariagerfjord", "jammerbugt", "bronderslev", "hjorring", "frederikshavn", "laeso",
-    "outside",
+    "land",
   ];
-  const PAGE = "js/housing.js?v=34";
+  const PAGE = "js/housing.js?v=35";
 
   // In order, side by side. A missing area is left out; the page itself must load.
   const script = (src, must) =>

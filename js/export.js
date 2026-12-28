@@ -351,13 +351,6 @@ window.Dash = window.Dash || {};
   // Denmark maps (js/denmark-maps.js): the map on show (the gallery has no button).
   PAGES.denmark = () => [Dash.denmarkMaps.exportItem()].filter(Boolean);
 
-  // Housing > Block map (js/housing-blocks.js): the map on show, drawn again in the picture's shape.
-  PAGES["housing-blocks"] = () => {
-    const card = document.querySelector("#custom-view [data-view='housing-blocks'] .sg-card");
-    const map = Dash.housingBlocks.exportItem();
-    return [card && map && cardItem(card, (c) => Object.assign(sgSource(c), map))].filter(Boolean);
-  };
-
   // Housing appreciation (js/housing-appreciation.js): one item per chart card.
   PAGES["housing-appreciation"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='housing-appreciation'] .sg-card"))
@@ -372,8 +365,8 @@ window.Dash = window.Dash || {};
       )
       .filter(Boolean);
 
-  // Housing tabs (js/housing.js): on the Map tab the street map as it is on
-  // screen (js/housing.js crops it to the picture's shape); on the other tabs
+  // Housing tabs (js/housing.js): on the Map tab the map as it is on
+  // screen (js/housing-blocks.js draws it again in the picture's shape); on the other tabs
   // the cards with a chart, like Singularity's.
   PAGES.housing = () => {
     const items = Dash.housing && Dash.housing.exportItems();

@@ -1,6 +1,6 @@
 /*
  * build-housing-blocks.js — makes js/data/housing-blocks.js, the numbers
- * behind Housing > Block map (js/housing-blocks.js).
+ * behind Housing > Map (js/housing-blocks.js).
  *
  *   node tools/build-housing-blocks.js
  *
@@ -12,31 +12,9 @@
  * the NEAR homes for sale nearest to it; per municipality, the same numbers
  * for the whole municipality and Finans Danmark's.
  */
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
-const ROOT = path.join(__dirname, "..");
-const CELL = 2500; // metres
+const { fs, path, ROOT, CELL, codes, dataOf, xy, shapes, inside, x0, y1 } = require("./housing-grid.js");
 const NEAR = 15; // homes
 
-const box = { console };
-box.window = box;
-box.Dash = {};
-vm.createContext(box);
-const run = (f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), box, { filename: f });
-run("js/data/housing.js");
-run("js/housing-rows.js");
-const load = fs.readFileSync(path.join(ROOT, "js/housing-load.js"), "utf8");
-const codes = [...load.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter((c) => !["outside", "kbh-postcodes"].includes(c));
-codes.forEach((c) => run("js/data/housing-" + c + ".js"));
-if (codes.length !== 98) throw new Error("expected 98 municipalities, got " + codes.length);
-
-// Transverse Mercator on a sphere around 10.5° E: true to scale within 0.1% across Denmark.
-const R = 6371000, RAD = Math.PI / 180;
-function xy(lon, lat) {
-  const l = (lon - 10.5) * RAD, p = lat * RAD, b = Math.cos(p) * Math.sin(l);
-  return [(R / 2) * Math.log((1 + b) / (1 - b)), R * Math.atan2(Math.tan(p), Math.cos(l))];
-}
 const median = (xs) => {
   const s = xs.slice().sort((a, b) => a - b), n = s.length;
   return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
@@ -52,9 +30,8 @@ const NAMES = { "København": "Copenhagen" };
 const APARTMENTS = new Set(["kbh", "frederiksberg", "aarhus", "aalborg", "odense"]);
 const homes = [];
 const munis = codes.map((code, i) => {
-  const d = box.Dash["HOUSING_DATA_" + code.toUpperCase()];
+  const d = dataOf(code);
   const a = d.area;
-  const polys = d.boundary.features.flatMap((f) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates)).map((p) => p.map((ring) => ring.map((c) => xy(c[0], c[1]))));
   const list = d.listings.listings.filter((h) => h.lat && h.lon);
   list.forEach((h) => {
     const [x, y] = xy(h.lon, h.lat);
@@ -65,7 +42,7 @@ const munis = codes.map((code, i) => {
   const then = mean(a.pris_2000_kr_m2.vaerdier);
   const all = d.listings.listings;
   return {
-    code, polys,
+    code, polys: shapes[i].polys, bb: shapes[i].bb,
     name: NAMES[d.navn] || d.navn,
     flat: APARTMENTS.has(code),
     homes: all.length,
@@ -80,18 +57,6 @@ const munis = codes.map((code, i) => {
 
 /* ---------- The squares ---------- */
 
-const inRing = (r, x, y) => {
-  let c = false;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > y !== r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
-  return c;
-};
-munis.forEach((m) => {
-  const xs = m.polys.flatMap((p) => p[0].map((c) => c[0])), ys = m.polys.flatMap((p) => p[0].map((c) => c[1]));
-  m.bb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-});
-const inside = (m, x, y) => x >= m.bb[0] && x <= m.bb[2] && y >= m.bb[1] && y <= m.bb[3] && m.polys.some((p) => p.reduce((c, ring) => c !== inRing(ring, x, y), false));
-
-const x0 = Math.min(...munis.map((m) => m.bb[0])), y1 = Math.max(...munis.map((m) => m.bb[3]));
 const cols = Math.ceil((Math.max(...munis.map((m) => m.bb[2])) - x0) / CELL), rows = Math.ceil((y1 - Math.min(...munis.map((m) => m.bb[1]))) / CELL);
 const S = 6; // S × S test points in each square
 const share = new Map(); // "col,row" -> Map(muni -> points)
@@ -156,15 +121,15 @@ cells.forEach((q) => {
 cells.sort((a, b) => a.r - b.r || a.c - b.c);
 if (homes.length !== cells.reduce((s, q) => s + q.n, 0)) throw new Error("homes lost");
 
-const dates = codes.map((c) => box.Dash["HOUSING_DATA_" + c.toUpperCase()].listings.meta?.hentet).filter(Boolean).sort();
+const dates = codes.map((c) => dataOf(c).listings.meta?.hentet).filter(Boolean).sort();
 const out = {
-  cell: CELL / 1000, near: NEAR, cols, rows, dates: [dates[0], dates.at(-1)], homes: munis.reduce((s, m) => s + m.homes, 0),
+  cell: CELL / 1000, origin: [Math.round(x0), Math.round(y1)], near: NEAR, cols, rows, dates: [dates[0], dates.at(-1)], homes: munis.reduce((s, m) => s + m.homes, 0),
   munis: munis.map(({ polys, bb, ...m }) => m),
   // [column, row, municipality, homes for sale, asking price per m² in 100 kr, building year]
   blocks: cells.map((q) => [q.c, q.r, q.i, q.n, q.price, q.built]),
 };
 const head = `/*
- * housing-blocks.js (data) — the numbers behind Housing > Block map
+ * housing-blocks.js (data) — the numbers behind Housing > Map
  * (js/housing-blocks.js). Made by tools/build-housing-blocks.js from the
  * homes for sale and Finans Danmark's tables in js/data/housing-<code>.js;
  * don't edit it by hand.
@@ -172,6 +137,7 @@ const head = `/*
  *           (kr) and building year of those homes; days to sell and the
  *           discount off the asking price (%), last four quarters; since =
  *           sale price per m² now ÷ in 2000. flat: the homes are apartments.
+ *   origin  the squares' top left corner, in metres (see xy in the page)
  *   blocks  one per ${CELL / 1000} × ${CELL / 1000} km: [column, row, municipality, homes for
  *           sale in it, middle asking price per m² (100 kr) and building
  *           year of the ${NEAR} nearest homes for sale]
