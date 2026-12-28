@@ -338,3 +338,14 @@
   stroke: var(--panel);
   stroke-width: 0.35;
 }
+
+/* Denmark maps' card: today's map (js/denmark-maps.js draws it). */
+.ov-map {
+  display: flex;
+  justify-content: center;
+}
+
+.ov-map canvas {
+  width: 168px;
+  aspect-ratio: 1;
+}

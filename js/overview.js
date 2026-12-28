@@ -60,6 +60,7 @@ window.Dash = window.Dash || {};
  *     zero: the axis starts at 0; area: shaded under the lines; hideY: no axis numbers)
    *   { kind: "bars", bars: [{ name, value }], format, caption }
    *   { kind: "dots", ring, bounds, houses: [{ x, y, ok, price }], legend, caption }
+   *   { kind: "map", canvas, caption }
    * or a Promise of one (numbers that load live). caption says what the
    * chart shows and where the numbers come from.
    */
@@ -256,6 +257,15 @@ window.Dash = window.Dash || {};
         format: F.plain,
         caption: "People who moved to each country since 2020, the six biggest. National statistics and Eurostat.",
       };
+    },
+
+    // Denmark maps: a small picture of today's map.
+    denmark() {
+      return Dash.denmarkMaps.mini().then((m) => ({
+        kind: "map",
+        canvas: m.canvas,
+        caption: "Today's map: " + m.title + ". A new one every day.",
+      }));
     },
 
     // Artillery shell production: a year of shells in World War I and today.
@@ -504,6 +514,11 @@ window.Dash = window.Dash || {};
     }
     if (spec.kind === "bars") drawBars(box, spec);
     else if (spec.kind === "dots") drawDots(box, spec);
+    else if (spec.kind === "map") {
+      const map = el("div", "ov-map");
+      map.append(spec.canvas);
+      box.append(map);
+    }
     else drawLines(box, spec);
     caption.textContent = spec.caption || "";
   }
