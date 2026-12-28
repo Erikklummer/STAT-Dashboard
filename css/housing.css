@@ -59,7 +59,7 @@
   top: 18px;
 }
 
-/* Map overview. The area list and the editable household share one column. */
+/* A map in a card (Housing Times Income has a column on the right as well). */
 .hs-map-page {
   --map-height: clamp(500px, calc(100vh - 400px), 830px);
 }
@@ -138,12 +138,181 @@
 
 .hs-map-page.is-start .hs-colorby,
 .hs-map-page.is-start .hs-legend,
-.hs-map-page:not(.is-start) .hs-stats,
-.hs-map-page.is-start:not(.is-editing) .hs-household,
-.hs-map-page:not(.is-start) .hs-back,
-.hs-map-page:not(.is-start) .hs-pick,
-.hs-map-page.is-editing .hs-pick {
+.hs-map-page:not(.is-start) .hs-stats {
   display: none;
+}
+
+/* The block map takes the whole width and most of the window's height: scrolled
+   to, the card with its title and buttons just fits (Erik, 28 December 2026). */
+.hs-blocks-page {
+  --map-height: clamp(520px, calc(100vh - 190px), 1300px);
+}
+
+.hs-blocks-page .hs-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The icons on the map, top left: search, and your household. */
+.hs-tools {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  display: flex;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.hs-tools button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.hs-tools button + button {
+  border-left: 1px solid var(--rule, var(--border));
+}
+
+.hs-tools svg {
+  width: 18px;
+  height: 18px;
+}
+
+.hs-tools button[aria-expanded="true"] {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.hs-tools button:focus-visible,
+.hs-pick-area:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .hs-tools button:not([aria-expanded="true"]):hover {
+    background: var(--raised);
+  }
+}
+
+.hs-blocks-page .hb-back {
+  left: 96px;
+  height: 38px;
+}
+
+/* What an icon opens: a box on the map, never higher than the map. */
+.hs-pop {
+  position: absolute;
+  top: 58px;
+  left: 12px;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 348px;
+  max-height: calc(100% - 70px);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  animation: hs-pop-in 180ms var(--ease-out);
+}
+
+.hs-pop[hidden] {
+  display: none;
+}
+
+@keyframes hs-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.hs-pop-house {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.hs-pop-house > .hs-drawer-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.hs-map-page .hs-pop .hs-settings {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  padding: 16px 18px 18px;
+}
+
+.hs-pick {
+  display: flex;
+  flex-direction: column;
+}
+
+.hs-pick-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 8px;
+  align-items: center;
+  padding: 12px 12px 12px 18px;
+}
+
+.hs-find-input {
+  gap: 8px;
+}
+
+.hs-find-input svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+}
+
+.hs-order {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.hs-order[hidden] {
+  display: none;
+}
+
+.hs-pick-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.hs-pick-list .hs-pick-area {
+  padding-inline: 18px;
+}
+
+.hs-pick-line b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hs-pick-value {
+  flex: none;
+}
+
+.hs-pick-none {
+  margin: 0;
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--rule);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
 }
 
 /* As high as the map card, never higher: a long panel scrolls instead of
@@ -159,42 +328,8 @@
   padding: 0 22px;
 }
 
-.hs-side .hs-settings {
-  display: flex;
-  flex-direction: column;
-  position: static;
-  margin: 20px 0;
-}
-
-.hs-side .hs-pick {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  height: 100%;
-}
-
-.hs-pick-head {
-  padding: 20px 0 16px;
-}
-
-.hs-order {
-  margin-top: 10px;
-}
-
 .hs-order button {
   white-space: nowrap;
-}
-
-/* 98 municipalities: the list scrolls inside the panel. */
-.hs-pick-list {
-  display: grid;
-  flex: 1 1 0;
-  min-height: 0;
-  align-content: start;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  border-bottom: 1px solid var(--rule);
 }
 
 .hs-loading {
@@ -249,6 +384,7 @@
 
 .hs-pick-details {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
   gap: 5px;
@@ -301,35 +437,6 @@
 
 .hs-pick-area:is(:hover, .is-hover) .hs-pick-arrow {
   transform: translateX(3px);
-}
-
-.hs-edit,
-.hs-back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px;
-  margin: 16px 0;
-  color: var(--fill);
-  border: 1px solid var(--accent);
-  background: var(--panel);
-  font: 500 0.8125rem var(--font-body);
-  cursor: pointer;
-}
-
-.hs-edit svg {
-  width: 18px;
-  height: 18px;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  fill: none;
-}
-
-.hs-edit:hover,
-.hs-back:hover {
-  background: var(--tint);
 }
 
 .hs-side button:focus-visible,
@@ -1703,17 +1810,8 @@
 }
 
 @media (max-height: 880px) {
-  .hs-pick-head {
-    padding: 12px 0;
-  }
-
   .hs-pick-area {
     padding: 6px 0;
-  }
-
-  .hs-edit {
-    margin: 10px 0;
-    padding: 8px;
   }
 }
 
@@ -1737,15 +1835,6 @@
     border-top: 1px solid var(--border);
   }
 
-  /* Under the map there is no panel height to fill, so the list sets its own. */
-  .hs-pick-list {
-    flex: none;
-    width: 100%;
-    max-height: 420px;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    column-gap: 24px;
-  }
-
   .hs-settings .setting-group {
     max-width: 520px;
   }
@@ -1760,6 +1849,7 @@
     transition: none !important;
   }
 
+  .hs-pop,
   .hs-pin-stack,
   .hs-pin.is-leaving .hs-pin-stack {
     animation: none;
@@ -1776,7 +1866,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .hs-map-page {
+  .ht-page {
     --map-height: clamp(560px, calc(100vh - 440px), 1100px);
   }
 
