@@ -815,7 +815,7 @@ window.Dash = window.Dash || {};
     }
     // How much higher than they are the hills are drawn: Denmark is so flat that
     // you wouldn't see them from afar; a few streets are nearly true to scale.
-    const steepAt = (d) => clamp(7 * Math.pow(d / (0.06 * whole), 0.36), 1.3, 7);
+    const steepAt = (d) => clamp(8 * Math.pow(d / (0.016 * whole), 0.55), 1.3, 8);
     const steep = (d = cam.d) => steepAt(d) * grown;
     // How high the hill on a place stands in the picture at this moment.
     const standing = (x, y, d = cam.d) => (grown && blend > 0 ? hill(x, y) * steep(d) * landed(x, y) : 0);
@@ -2166,7 +2166,8 @@ window.Dash = window.Dash || {};
       if (area && !view.blend() && d > area.from * 1.03 && !(d < area.far * 1.9)) view.exit();
       else if (d < whole * 0.16 && (free || !area) && !cover && !(drag && drag.on)) {
         const c = view.cam(), at = inward ? view.ground(...inward) : [c.x, c.y], code = view.codeAt(...at);
-        if (code && !(area && area.code.split("-")[0] === code)) {
+        // In a postcode the rest of its city counts as the same place, except another postcode.
+        if (code && !(area && (area.code === code || area.code.split("-")[0] === code))) {
           if (d < view.enterAt(code) && (!area || !settled || view.blockIn(...at))) step(code);
           else if (!area && !has(code)) fetchLand(code).catch(() => {});
         }

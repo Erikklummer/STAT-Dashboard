@@ -493,9 +493,9 @@ Closer in, first the main roads get thinner, then every street comes
 (`--hb-land-street`), then the buildings (`--hb-land-house`, about as high as
 they are), then house numbers.
 The land follows the real hills (Erik, 28 Dec 2026: "a little bit of
-texture"). Denmark is too flat to see them from afar, so they are drawn 7 times
-as high as they are with a whole municipality in the picture, less and less on
-the way in, down to 1.3 times at a few houses. They grow out of the ground
+texture"). Denmark is too flat to see them from afar, so they are drawn 8 times
+as high as they are with a whole municipality in the picture, less and less
+from about 5 km top to bottom, down to 1.3 times at a few houses. They grow out of the ground
 together with the land and only there: the numbers' blocks stand on flat
 paper. Slopes towards the light are a little lighter, the others darker, as on
 a printed relief map; flat land keeps its exact colour and lakes stay plain.
