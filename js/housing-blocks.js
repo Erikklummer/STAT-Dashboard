@@ -10,7 +10,7 @@
  * block map. js/housing.js is the page around it.
  *
  *   STATS      the numbers you can pick: classes, colours, heights
- *   closeUp()  one area's small squares (js/data/housing-land.js)
+ *   closeUp()  one area's small squares (js/data/housing-land/<code>.js)
  *   scene()    the drawing and the camera: plain WebGL 2, no library. Every
  *              block is one box that the graphics card moves from where it is
  *              (A) to where it is going (B), so thousands stay smooth.
@@ -193,7 +193,27 @@ window.Dash = window.Dash || {};
     }
     return out;
   }
-  // js/data/housing-land.js for one area, ready to draw: its small squares
+  // One area's land (js/data/housing-land/<code>.js), fetched the first time
+  // someone points at it or goes there. Raise LAND_V when the files change.
+  const LAND_V = 1, coming = {};
+  const has = (code) => !!(Dash.HOUSING_LAND || {})[code];
+  function fetchLand(code) {
+    if (has(code)) return Promise.resolve();
+    return (coming[code] =
+      coming[code] ||
+      new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = "js/data/housing-land/" + code + ".js?v=" + LAND_V;
+        el.onload = resolve;
+        el.onerror = () => {
+          delete coming[code];
+          el.remove();
+          reject(new Error("no land for " + code));
+        };
+        document.head.append(el);
+      }));
+  }
+  // It, ready to draw: its small squares
   // (cells), the way to find one, its names and the points the camera fits.
   function closeUp(code) {
     const d = (Dash.HOUSING_LAND || {})[code];
@@ -230,7 +250,6 @@ window.Dash = window.Dash || {};
   const TALL = 20; // the highest block, in block widths
   const LIGHT = [-0.46, 0.5, 0.733]; // towards the light: up left, over your shoulder
   const F = 1 / Math.tan(13 * RAD); // a long lens: 26° from top to bottom
-  const PILE = 5; // homes on top of each other
   const SUN = 150; // how far the shadows reach on the map of Denmark, in blocks
 
   // Every kind of block is one box the graphics card moves from state A to
@@ -305,7 +324,7 @@ window.Dash = window.Dash || {};
   const FRAGMENT = `#version 300 es
   precision highp float;
   in vec3 vN, vC, vL, vS, vW; flat in float vDim, vGlow; out vec4 o;
-  uniform bool uLightPass; uniform vec3 uLight, uPaper; uniform mat3 uCam;
+  uniform bool uLightPass; uniform vec3 uLight, uPaper; uniform mat3 uCam; uniform float uSelf;
   ${SHADE}
   void main() {
     if (uLightPass) { o = vec4(1.); return; }
@@ -316,6 +335,17 @@ window.Dash = window.Dash || {};
     vec3 h = vS * .5 - abs(vL), px = fwidth(vL) + 1e-6; vec3 side = step(abs(h), vS.x * vec3(1e-3)) * 9.;
     vec3 edge = (1. - smoothstep(vec3(0.), max(px * 1.1, vec3(.09 * vS.x)), h + side)) * clamp(.35 * vS.x / px, 0., 1.);
     b += .1 * max(edge.x * step(vL.x, 0.), edge.y * step(0., vL.y)) - .17 * max(edge.x * step(0., vL.x), edge.y * step(vL.y, 0.));
+    // Close by, a square of land is itself drawn in smaller squares, so the map
+    // stays as fine as it was from afar.
+    if (uSelf >= 0.) {
+      float big = max(length(px.xy), px.z), l = log2(vS.x / (big * 7.)), n = exp2(floor(l));
+      if (l > 0.) for (int i = 0; i < 2; i++) {
+        float q = vS.x / n, on = i == 0 ? 1. : fract(l);
+        vec3 f = abs(fract((vL + vS * .5) / q + .5) - .5) * q + step(abs(h), vS.x * vec3(1e-3)) * 9.;
+        if (n > 1.) b -= .07 * on * (1. - smoothstep(0., 1., min(f.x, min(f.y, f.z)) / (big * 1.1)));
+        n *= 2.;
+      }
+    }
     // Tall blocks look stacked.
     if (vS.z > 1.7 * vS.x && abs(n.z) < .5) { float g = fract((vL.z + vS.z * .5) / vS.x); b -= .12 * (1. - smoothstep(0., .16, g)) * clamp(.35 * vS.x / px.z, 0., 1.); }
     float s = d > 0. ? lit(vW + n * .0009 * uBox.w) : 1.;
@@ -483,52 +513,67 @@ window.Dash = window.Dash || {};
     function landscape(area) {
       const cs = LAND.map((n) => (n ? colour("--hb-land-" + n) : [0, 0, 0]));
       const out = new Float32Array(area.cells.length * 8);
+      const high = (area.high = new Float32Array(area.cells.length)); // how high each square is
       let k = 11;
       area.cells.forEach((q, i) => {
         k = (k * 16807) % 2147483647;
         if (!q.own) return out.set([q.x, q.y, 0, 0, 0, ...cs[1]], i * 8);
         // Trees aren't all as tall.
         const h = area.g * (q.own === 1 ? 1 : 0.7) * (RISE[q.land] + (LAND[q.land] === "wood" ? 0.5 * (k / 2147483647 - 0.5) : 0));
+        high[i] = h;
         out.set([q.x, q.y, h / 2, area.g, h, ...cs[q.land]], i * 8);
       });
       return out;
     }
 
-    // The homes for sale: one block each, on a grid of their own. Several on
-    // one spot stand on top of each other, PILE high at most (the ones you can
-    // buy on top); the rest go to the nearest spot with room.
-    function stack(area) {
-      const { hs, homes } = area, by = new Map(), key = (c, r) => c + "," + r;
-      const top = area.code.split("-")[0];
-      const mine = (c, r) => { const q = area.cells[area.find((c + 0.5) * hs, (r + 0.5) * hs)]; return q && q.own === 1; };
-      const put = (c, r, i) => { const k = key(c, r); if (!by.has(k)) by.set(k, { c, r, list: [] }); by.get(k).list.push(i); };
-      const full = (c, r) => (by.get(key(c, r))?.list.length || 0) >= PILE;
-      homes.map((h, i) => [i, ...L.spot(h.lon, h.lat, top)]).sort((a, b) => (homes[a[0]].id < homes[b[0]].id ? -1 : 1)).forEach(([i, x, y]) => {
-        const c = Math.floor(x / hs), r = Math.floor(y / hs);
-        if (!full(c, r)) return put(c, r, i);
-        for (let n = 1, best = null; n < 30; n++) {
-          for (let u = -n; u <= n; u++) for (let v = -n; v <= n; v++) {
-            if (Math.max(Math.abs(u), Math.abs(v)) !== n || full(c + u, r + v) || !mine(c + u, r + v)) continue;
-            const d = Math.hypot((c + u + 0.5) * hs - x, (r + v + 0.5) * hs - y);
-            if (!best || d < best.d) best = { d, c: c + u, r: r + v };
-          }
-          if (best) return put(best.c, best.r, i);
+    // The homes for sale: one block each, side by side on a grid. A home whose
+    // spot is taken goes to the nearest free one on land. The closer the camera,
+    // the finer the grid (level 0, 1, 2 …), so every home comes nearer to where
+    // it really is.
+    const LEVELS = 5, spotKey = (c, r) => (c + 50000) * 100000 + r + 50000;
+    function grid(area, level) {
+      if (area.grids[level]) return area.grids[level];
+      const hs = area.hs0 / 2 ** level, taken = new Map(), top = area.code.split("-")[0];
+      const free = (c, r) => { if (taken.has(spotKey(c, r))) return false; const q = area.cells[area.find((c + 0.5) * hs, (r + 0.5) * hs)]; return !!q && q.own === 1; };
+      const late = [];
+      area.homes.forEach((h, i) => {
+        const [x, y] = L.spot(h.lon, h.lat, top), c = Math.floor(x / hs), r = Math.floor(y / hs);
+        if (free(c, r)) taken.set(spotKey(c, r), i);
+        else late.push([i, x, y, c, r]);
+      });
+      late.forEach(([i, x, y, c, r]) => {
+        let best = null;
+        const look = (a, b) => { const d = Math.hypot((a + 0.5) * hs - x, (b + 0.5) * hs - y); if ((!best || d < best[0]) && free(a, b)) best = [d, a, b]; };
+        for (let n = 1; n < 80 && !(best && best[0] < (n - 1) * hs); n++) {
+          for (let k = -n; k <= n; k++) look(c + k, r - n), look(c + k, r + n);
+          for (let k = 1 - n; k < n; k++) look(c - n, r + k), look(c + n, r + k);
         }
-        put(c, r, i);
+        const [, a, b] = best || [0, c, r];
+        taken.set(spotKey(a, b), i);
       });
-      const out = new Float32Array(homes.length * 8), wide = 0.88 * hs, high = area.pitch * 0.9;
-      by.forEach((q) => {
-        q.list.sort((a, b) => homes[a].z - homes[b].z || homes[a].lat - homes[b].lat);
-        q.list.forEach((i, n) => {
-          const at = [(q.c + 0.5) * hs, (q.r + 0.5) * hs, area.floor + (n + 0.5) * area.pitch];
-          homes[i].at = at;
-          out.set([...at, wide, high, ...rgb(homes[i].color)], i * 8);
-        });
+      const at = new Array(area.homes.length);
+      taken.forEach((i, k) => (at[i] = [(Math.floor(k / 100000) - 50000 + 0.5) * hs, ((k % 100000) - 50000 + 0.5) * hs]));
+      // Nowhere to go (it can't happen with today's homes): on its own spot.
+      area.homes.forEach((h, i) => at[i] || (at[i] = L.spot(h.lon, h.lat, top)));
+      return (area.grids[level] = { hs, taken, at });
+    }
+    function lay(area) {
+      const { hs, taken, at } = grid(area, area.level), out = new Float32Array(area.homes.length * 8), wide = 0.88 * hs, high = 0.95 * hs;
+      // A home stands on the highest square under it.
+      const ground = (x, y) => { const i = area.find(x, y); return i < 0 ? 0 : area.high[i]; };
+      let most = 0;
+      area.homes.forEach((h, i) => {
+        const [x, y] = at[i], w = 0.44 * hs, low = Math.max(ground(x - w, y - w), ground(x + w, y - w), ground(x - w, y + w), ground(x + w, y + w), ground(x, y)) + 0.02 * area.g;
+        most = Math.max(most, low);
+        h.at = [x, y, low + high / 2];
+        out.set([...h.at, wide, high, ...rgb(h.color)], i * 8);
       });
-      area.stacks = by;
-      area.top = area.floor + area.pitch * Math.max(0, ...[...by.values()].map((q) => q.list.length));
+      Object.assign(area, { hs, taken, top: most + high });
       return out;
     }
+    // Which grid suits this distance: the blocks grow on the screen as you come
+    // closer, but much slower than the map.
+    const levelAt = (area, d) => clamp(Math.round(0.72 * Math.log2(area.far / d)), 0, LEVELS);
     const inTheAir = (b, up) => { const out = b.slice(); for (let i = 0; i < out.length; i += 8) { out[i + 2] += up; out[i + 3] = out[i + 4] = 0; } return out; };
 
     /* ----- The camera ----- */
@@ -570,7 +615,7 @@ window.Dash = window.Dash || {};
       const b = here ? here.box : [-90, -76, 90, 76], m = here ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.25 : 0;
       c.x = clamp(c.x, b[0] - m, b[2] + m);
       c.y = clamp(c.y, b[1] - m, b[3] + m);
-      c.d = here ? clamp(c.d, here.far * 0.1, here.far * 1.7) : clamp(c.d, enterAt() * 0.9, whole * 1.15);
+      c.d = here ? clamp(c.d, here.far * 0.05, here.far * 1.7) : clamp(c.d, enterAt() * 0.9, whole * 1.15);
       c.tilt = clamp(c.tilt, 0, 62 * RAD);
       return c;
     }
@@ -604,7 +649,13 @@ window.Dash = window.Dash || {};
       const m = basis(c.yaw, c.tilt), light = Float32Array.from(LIGHT), sunM = Float32Array.from(sun);
       const lens = [(F * h) / w, F, c.d, c.d * 0.06], far = c.d * 4 + 30, at = [c.x, c.y, 0];
       const paper = colour("--hb-paper"), dark = document.documentElement.dataset.mode === "dark", low = flat();
+      // Close to the ground the light looks at a smaller piece, so the shadows
+      // stay sharp: half, a quarter … of it, in steps, so they don't swim.
       const under = [box.x, box.y, 0, box.r];
+      if (here && !flying()) {
+        const need = c.d * (0.3 + (0.3 * w) / h) * 1.3, r = box.r / 2 ** clamp(Math.floor(Math.log2(box.r / need)), 0, 5);
+        if (r < box.r) (under[0] = Math.round(c.x / (r / 4)) * (r / 4)), (under[1] = Math.round(c.y / (r / 4)) * (r / 4)), (under[3] = r);
+      }
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
       blocks.use();
@@ -620,7 +671,10 @@ window.Dash = window.Dash || {};
       gl.uniform1i(u("uShadow"), 0);
       gl.uniform1f(u("uHotT"), hotT);
       const layers = [big, ...gone, ...(here ? [here.land, here.homesLayer] : [])].filter((l) => l && l.n);
-      const paint = () => layers.forEach((l) => {
+      // The sides of a box, as in the buffer: left, right, front, back, bottom, top.
+      const wide = Math.sin(Math.atan(Math.hypot(1, w / h) / F)), b = col(m, 2);
+      const seen = (v, tol) => [-v[0], v[0], -v[1], v[1], -v[2], v[2]].flatMap((x, i) => (x > -tol && i !== 4 ? [i] : []));
+      const paint = (faces) => layers.forEach((l) => {
         gl.uniform1i(u("uHomes"), l.homes ? 1 : 0);
         gl.uniform1f(u("uT"), l.t);
         gl.uniform1f(u("uDt"), l.t > 0 && l.t < 1 ? l.dt : 0);
@@ -634,7 +688,9 @@ window.Dash = window.Dash || {};
         gl.uniform1f(u("uHot"), l.hot ? l.hot() : hot);
         gl.uniform1f(u("uSel"), l.homes ? sel : -1);
         gl.bindVertexArray(l.vao);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, l.n);
+        // Blocks that swirl show any side; the others only those towards you.
+        if (l.swirl && l.t < 1) gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, l.n);
+        else faces.forEach((f) => gl.drawArraysInstanced(gl.TRIANGLES, f * 6, 6, l.n));
       });
       // 1. What the light sees; only when something but the camera moved.
       const shade = (here ? "" : low + "|") + under.join();
@@ -645,7 +701,7 @@ window.Dash = window.Dash || {};
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFb);
         gl.viewport(0, 0, 2048, 2048);
         gl.clear(gl.DEPTH_BUFFER_BIT);
-        paint();
+        paint(seen(LIGHT, 0));
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         stale = false;
       }
@@ -683,26 +739,42 @@ window.Dash = window.Dash || {};
       // 3. The blocks.
       blocks.use();
       gl.uniform1i(u("uLightPass"), 0);
-      paint();
+      paint(seen(b, wide));
       gl.bindVertexArray(null);
       return ink;
     }
 
     /* ----- What is under the pointer ----- */
 
+    // The blocks of the homes are small, so a near miss counts too.
+    function nearest(px, py) {
+      if (!here || !here.taken) return null;
+      const m = basis(cam.yaw, cam.tilt), k0 = (F * H) / 2;
+      let best = null, bd = 7;
+      here.homes.forEach((h, i) => {
+        const q = [h.at[0] - cam.x, h.at[1] - cam.y, h.at[2]], k = k0 / (cam.d - (q[0] * m[6] + q[1] * m[7] + q[2] * m[8]));
+        const d = Math.hypot(W / 2 + (q[0] * m[0] + q[1] * m[1] + q[2] * m[2]) * k - px, H / 2 - (q[0] * m[3] + q[1] * m[4] + q[2] * m[5]) * k - py);
+        if (d < bd) (bd = d), (best = i);
+      });
+      return best;
+    }
     // { home } or { code } (an area), with { block } on the map of Denmark; or null.
     function pick(px, py) {
       if (!W) return null;
+      const by = nearest(px, py);
       const { from, dir } = ray(px, py), low = flat();
       const top = here ? Math.max(here.top || 0, here.g * 2) : (TALL + 1) * low, unit = here ? Math.min(here.g, here.hs || 1) : 1;
       const step = (0.2 * unit) / Math.hypot(...dir);
       for (let t = (top - from[2]) / dir[2], end = -from[2] / dir[2]; t <= end + step; t += step) {
         const x = from[0] + dir[0] * t, y = from[1] + dir[1] * t, z = Math.max(0, from[2] + dir[2] * t);
         if (here) {
-          const q = here.stacks && here.stacks.get(Math.floor(x / here.hs) + "," + Math.floor(y / here.hs));
-          if (q && z >= here.floor && z < here.floor + here.pitch * q.list.length) return { home: q.list[Math.floor((z - here.floor) / here.pitch)] };
+          const q = here.taken ? here.taken.get(spotKey(Math.floor(x / here.hs), Math.floor(y / here.hs))) : null;
+          if (q != null) {
+            const a = here.homes[q].at, w = 0.46 * here.hs;
+            if (Math.abs(x - a[0]) < w && Math.abs(y - a[1]) < w && Math.abs(z - a[2]) < 0.5 * here.hs) return { home: q };
+          }
           const i = here.find(x, y), c = i >= 0 && here.cells[i];
-          if (c && c.own && z <= here.g * RISE[c.land]) return { code: here.near[c.own - 1], near: c.own };
+          if (c && c.own && z <= here.high[i]) return by != null ? { home: by } : { code: here.near[c.own - 1], near: c.own };
         }
         const i = z <= (here ? here.g : 1e9) && !(here && here.covers(x, y)) ? L.find(x, y) : -1;
         if (i >= 0 && (here || z <= heights[i] * low)) { const m = L.cells[i].b[COL.m]; return { code: D().munis[m].code, muni: m, block: L.cells[i].b }; }
@@ -760,6 +832,7 @@ window.Dash = window.Dash || {};
       });
       ended.forEach((done) => done());
       if (!flying()) follow(dt);
+      if (here) refine();
       if (settled()) {
         moving = false;
         slow = 0;
@@ -905,20 +978,21 @@ window.Dash = window.Dash || {};
       here = area;
       const view = homeView();
       area.far = view.d;
-      // A home is about 13 pixels wide when all of the area is in the picture,
-      // smaller where there are so many that they would hide the town.
-      const px = (F * H) / 2 / view.d, room = area.cells.reduce((t, q) => t + (q.own === 1 ? area.g ** 2 : 0), 0);
-      area.hs = clamp(Math.sqrt((1.1 * room) / (homes.length || 1)), 7 / px, 13 / px);
-      area.pitch = 0.85 * area.hs;
-      area.floor = area.g * 1.05;
+      // A home is a little bigger than a square of the land, smaller where
+      // there are so many that they would hide the town.
+      const unit = view.d / whole, room = area.cells.reduce((t, q) => t + (q.own === 1 ? area.g ** 2 : 0), 0);
+      area.hs0 = clamp(Math.sqrt((0.3 * room) / (homes.length || 1)), 1.25 * unit, 1.9 * unit);
+      area.grids = [];
+      area.level = 0;
+      const ground = landscape(area);
       area.homes = homes;
       area.land = layer(area.cells.length, (i) => area.cells[i].own, { self: 1, rad: area.size, mid: area.mid, low: [null, 1], pale: [0, PALE], fog: [...area.mid, area.size * 0.7, area.size * 1.5], t: 0 });
       area.land.hot = () => (area.hotCode ? area.near.indexOf(area.hotCode) + 1 : -1);
-      area.land.set("b", landscape(area));
+      area.land.set("b", ground);
       area.land.set("a", old ? nothing(area.land.b) : pieces(area));
       area.homesLayer = homes.length ? layer(homes.length, () => 0, { homes: true, rad: Math.max(area.box[2] - area.box[0], area.box[3] - area.box[1]) / 2, mid: area.mid, low: [1, 1], t: 0, hot: () => hot }) : null;
       if (homes.length) {
-        const b = stack(area);
+        const b = lay(area);
         area.homesLayer.set("b", b);
         area.homesLayer.set("a", inTheAir(b, area.hs * 14));
       }
@@ -997,14 +1071,27 @@ window.Dash = window.Dash || {};
       if (!here || !here.homesLayer || homes.length !== here.homes.length) return;
       const l = here.homesLayer;
       if (l.t < 1) return finish(), recolour(homes);
-      const old = l.b;
       here.homes = homes;
-      const b = stack(here);
+      settle(500);
+    }
+    // The homes glide to their new spots or colours.
+    function settle(ms) {
+      const l = here.homesLayer, old = l.b, b = lay(here);
       if (b.every((x, i) => x === old[i])) return;
+      l.rad = 1e6; // all at once, not from the middle out
       l.set("a", old);
       l.set("b", b);
       l.t = 0;
-      run(l, "homes", 500, 1);
+      run(l, "homes", ms, 1);
+    }
+    // Close enough for a finer grid (or far enough for a coarser one)?
+    function refine() {
+      const l = here && here.homesLayer;
+      if (!l || l.t < 1) return;
+      const want = levelAt(here, cam.d);
+      if (want === here.level) return;
+      here.level = want;
+      settle(380);
     }
 
     setup();
@@ -1121,7 +1208,7 @@ window.Dash = window.Dash || {};
         if (!h || !h.at) return;
         const [px] = project(h.at);
         if (!closer && px > 30 && px < W - cover - 30) return;
-        const d = closer ? Math.min(cam.d, here.far * 0.45) : cam.d, c = { x: h.at[0], y: h.at[1], d, yaw: cam.yaw, tilt: cam.tilt };
+        const d = closer ? Math.min(cam.d, here.far * 0.2) : cam.d, c = { x: h.at[0], y: h.at[1], d, yaw: cam.yaw, tilt: cam.tilt };
         const s = ((cover / 2) * d) / ((F * H) / 2);
         c.x += Math.cos(c.yaw) * s;
         c.y += Math.sin(c.yaw) * s;
@@ -1137,7 +1224,7 @@ window.Dash = window.Dash || {};
           here.homes = homes || here.homes;
           here.land.set("b", landscape(here));
           big.set("b", around(here));
-          if (here.homesLayer) here.homesLayer.set("b", stack(here));
+          if (here.homesLayer) here.homesLayer.set("b", lay(here));
         }
         redraw();
       },
@@ -1232,7 +1319,8 @@ window.Dash = window.Dash || {};
       stage.classList.toggle("is-area", !!area);
     };
 
-    // The names of an area's towns, as many as there is room for.
+    // The names of an area's towns: the biggest five, and more as you come
+    // closer, so they don't hide the homes.
     function towns() {
       const area = view.area();
       if (names.at !== area) {
@@ -1241,9 +1329,10 @@ window.Dash = window.Dash || {};
         spans = area ? [...names.children].map((el, i) => ({ el, at: area.names[i].at, w: el.offsetWidth / 2 + 8 })) : [];
       }
       const W = stage.clientWidth - cover, H = stage.clientHeight, put = [];
+      const most = area ? Math.round(5 * (area.far / view.cam().d) ** 1.5) : 0;
       spans.forEach((s) => {
         const [x, y] = view.project([...s.at, area.g * 1.5]);
-        const free = x > s.w && x < W - s.w && y > 30 && y < H - 12 && !put.some((p) => Math.abs(p.x - x) < p.w + s.w && Math.abs(p.y - y) < 24);
+        const free = put.length < most && x > s.w && x < W - s.w && y > 30 && y < H - 12 && !put.some((p) => Math.abs(p.x - x) < p.w + s.w && Math.abs(p.y - y) < 24);
         if (free) put.push({ x, y, w: s.w });
         s.el.classList.toggle("is-on", free);
         s.el.style.transform = "translate(-50%,-50%) translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
@@ -1278,6 +1367,10 @@ window.Dash = window.Dash || {};
 
     /* ----- The pointer ----- */
 
+    // Pointed at for a moment: fetch its land, so a click goes straight in.
+    let pointed = 0;
+    const soon = (code) => { clearTimeout(pointed); if (!has(code)) pointed = setTimeout(() => fetchLand(code).catch(() => {}), 90); };
+
     function hide() {
       tip.hidden = true;
       canvas.style.cursor = "";
@@ -1295,10 +1388,12 @@ window.Dash = window.Dash || {};
         view.hot(-1);
         view.hotArea(own ? null : over.code);
         if (own) return (tip.hidden = true), (canvas.style.cursor = "");
+        soon(over.code);
         tip.innerHTML = hooks.areaTip(over.code);
       } else {
         const s = statOf(stat), m = D().munis[over.muni], v = valueOf(s, over.block), all = s.muni(m);
         view.hot(over.muni);
+        soon(over.code);
         tip.innerHTML =
           "<b>" + esc(m.name) + "</b><dl>" +
           (s.block ? "<dt>This block</dt><dd>" + esc(s.text(v)) + "</dd><dt>Whole municipality</dt><dd>" + esc((s.short || s.text)(all)) + "</dd>" : "<dt>" + esc(s.label) + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>") +
@@ -1451,6 +1546,7 @@ window.Dash = window.Dash || {};
       if (on) pick(after());
     }
 
+    let asked = null; // the area on its way: [code, homes]
     let waiting = null; // asked for before the page had a size
     const api = {
       ok: !!view,
@@ -1458,25 +1554,38 @@ window.Dash = window.Dash || {};
       playing: () => playing,
       pick: (id) => { play(false); if (id !== stat) pick(id); },
       play,
-      // Into an area with its homes for sale: [{ id, lon, lat, color, z }], z = how high in a pile.
+      // Into an area with its homes for sale: [{ id, lon, lat, color }].
       open(code, homes, opts) {
         play(false);
         if (!view) return;
         if (!stage.clientWidth || !view.stat()) return (waiting = [code, homes]);
         hide();
-        view.open(code, homes, opts);
-        going = view.flying();
-        write();
+        going = true;
+        const me = (asked = [code, homes]);
+        const go = () => {
+          if (asked !== me) return;
+          asked = null;
+          view.open(code, me[1], opts);
+          going = view.flying();
+          write();
+        };
+        if (has(code)) return go();
+        fetchLand(code).then(go, () => {
+          if (asked !== me) return;
+          asked = null;
+          going = false;
+          $(".hb-help").textContent = "The close-up map couldn't load. Check your connection and try again.";
+        });
       },
       close(opts) {
-        waiting = null;
+        waiting = asked = null;
         if (!view) return;
         hide();
         view.close(opts);
         going = view.flying();
         write();
       },
-      homes: (homes) => { if (waiting) waiting[1] = homes; if (view) view.recolour(homes); },
+      homes: (homes) => { if (waiting) waiting[1] = homes; if (asked) asked[1] = homes; else if (view) view.recolour(homes); },
       repaint(homes) { write(); if (view) view.repaint(homes); },
       // Marks a home and leaves room for its panel; null = none.
       choose(id, opts = {}) {
@@ -1530,8 +1639,7 @@ window.Dash = window.Dash || {};
       if (waiting) {
         const [code, homes] = waiting;
         waiting = null;
-        view.open(code, homes, { instant: true });
-        write();
+        api.open(code, homes, { instant: true });
       }
     }).observe(stage);
     if (!view) pick(stat);

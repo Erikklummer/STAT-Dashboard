@@ -467,8 +467,11 @@ municipality's blocks break into small squares that sink to flat land and the
 homes drop onto it from the middle out. The land is quiet so the homes stand
 out: `--hb-land-field`, `-park`, `-town`, `-wood` (a little higher, uneven),
 `-lake` and `-road`; the neighbours are the same land mixed 55% with paper. Homes
-are blocks in `--up` / `--down`, piled up to five on one spot. Town names stand
-on paper at 80%, only as many as there is room for.
+are blocks in `--up` / `--down`, one each, side by side and never piled up. The
+squares are as small on the screen as Denmark's blocks (about 3.5 px, a home at
+most twice that), so both maps have the same definition; scrolling in puts the
+homes on a finer grid, closer to where they are (Erik, 28 Dec 2026). Town names
+stand on paper at 80%: the five biggest, more as you come closer.
 Movement, for this and any later 3D map: the camera glides towards a goal and
 never jumps. The ground under the pointer stays under it while you drag and
 zoom; a drag you let go of glides on; the view never re-centres by itself while

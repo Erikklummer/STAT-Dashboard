@@ -17,7 +17,7 @@ const run = (f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), 
 run("js/data/housing.js");
 run("js/housing-rows.js");
 const load = fs.readFileSync(path.join(ROOT, "js/housing-load.js"), "utf8");
-const codes = [...load.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter((c) => !["land", "kbh-postcodes"].includes(c));
+const codes = [...load.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter((c) => c !== "kbh-postcodes");
 [...codes, "kbh-postcodes"].forEach((c) => run("js/data/housing-" + c + ".js"));
 if (codes.length !== 98) throw new Error("expected 98 municipalities, got " + codes.length);
 const dataOf = (code) => box.Dash["HOUSING_DATA_" + code.toUpperCase()];
