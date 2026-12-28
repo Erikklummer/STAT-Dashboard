@@ -11,6 +11,7 @@
  *        places in blocks of 2.5 km, as on the page; outline = the area's
  *        rings, sent the first time only; w × h squares of `size` blocks
  *        or { warm: true, … }: only fetch the tiles, they are needed soon
+ *        or { hills: address, w, h }: read the heights of the ground
  *   out  { id, land, own, rise, names, numbers } or { id, error }
  *        land: 0 sea, 1 field, 2 park, 3 town, 4 forest, 5 lake, 6 main road,
  *        7 street, 8 building; own: 1 = inside the area (null without an area); rise: a building's
@@ -239,7 +240,22 @@ async function work() {
   }
   busy = false;
 }
+// The heights of the ground, one byte per square (tools/build-housing-hills.py
+// says how they are packed): { hills: address, w, h } -> { hills: bytes or null }.
+async function hills({ hills: url, w, h }) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("hills " + r.status);
+  let b = new Uint8Array(await r.arrayBuffer());
+  if (b[0] === 31 && b[1] === 139) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  if (b.length !== w * h) throw new Error("hills: " + b.length);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const l = x ? b[i - 1] : 0, a = y ? b[i - w] : 0, c = x && y ? b[i - w - 1] : 0, lo = l < a ? l : a, hi = l < a ? a : l;
+    b[i] += c >= hi ? lo : c <= lo ? hi : l + a - c;
+  }
+  return b;
+}
 onmessage = (e) => {
+  if (e.data.hills) return void hills(e.data).then((b) => postMessage({ hills: b }, [b.buffer]), () => postMessage({ hills: null }));
   if (e.data.warm) return void under(e.data).catch(() => {}); // only fetch: it is needed soon
   if (e.data.outline) outlines[e.data.area] = e.data.outline;
   next = e.data;

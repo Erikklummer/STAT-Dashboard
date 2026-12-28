@@ -492,6 +492,15 @@ stand on paper at 80%: the five biggest, more as you come closer.
 Closer in, first the main roads get thinner, then every street comes
 (`--hb-land-street`), then the buildings (`--hb-land-house`, about as high as
 they are), then house numbers.
+The land follows the real hills (Erik, 28 Dec 2026: "a little bit of
+texture"). Denmark is too flat to see them from afar, so they are drawn 7 times
+as high as they are with a whole municipality in the picture, less and less on
+the way in, down to 1.3 times at a few houses. They grow out of the ground
+together with the land and only there: the numbers' blocks stand on flat
+paper. Slopes towards the light are a little lighter, the others darker, as on
+a printed relief map; flat land keeps its exact colour and lakes stay plain.
+Homes, names and streets stand on the hill, and the camera goes up and down
+with the ground it looks at.
 Street names lie along their street at 11px with a paper-coloured glow, main
 streets first, the same name at least 260 px apart, never across a home. The
 land gets flatter as you come closer, so it stays a thin slab on the screen.
