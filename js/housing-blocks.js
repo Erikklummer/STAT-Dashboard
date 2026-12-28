@@ -2036,7 +2036,7 @@ window.Dash = window.Dash || {};
       if (asked || view.flying()) return;
       if (area && !view.blend() && d > area.from * 1.03 && !(d < area.far * 1.9)) view.exit();
       else if (d < whole * 0.16 && (free || !area) && !cover && !(drag && drag.on)) {
-        const c = view.cam(), at = inward && !settled ? view.ground(...inward) : [c.x, c.y], code = view.codeAt(...at);
+        const c = view.cam(), at = inward ? view.ground(...inward) : [c.x, c.y], code = view.codeAt(...at);
         if (code && !(area && area.code.split("-")[0] === code)) {
           if (d < view.enterAt(code) && (!area || !settled || view.blockIn(...at))) step(code);
           else if (!area && !has(code)) fetchLand(code).catch(() => {});
@@ -2044,6 +2044,7 @@ window.Dash = window.Dash || {};
       }
       if (settled) {
         inward = null;
+        free = false; // at rest it stays the one it is
         resting = setTimeout(catchUp, 220);
       }
     }
