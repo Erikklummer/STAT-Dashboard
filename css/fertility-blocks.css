@@ -1,0 +1,124 @@
+/*
+ * fertility-blocks.css — the Fertility decline map in 3D blocks
+ * (js/fertility-blocks.js). The paper, the buttons and the names on it are
+ * those of Housing > Map (css/housing-blocks.css); here is only what differs.
+ */
+
+.map-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.map-head .card-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.map-head .segmented {
+  flex: none;
+}
+
+/* From edge to edge of the card. */
+.map-box.fm-stage {
+  height: clamp(440px, calc(100dvh - 330px), 760px);
+  margin-inline: calc(-1 * var(--fm-pad, 24px));
+}
+
+.fm-stage [hidden] {
+  display: none;
+}
+
+.fm-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+/* ---------- The key: a ramp on the map, with how many countries are in each step ---------- */
+
+.fm-key {
+  position: absolute;
+  bottom: 12px;
+  left: var(--fm-pad, 24px);
+  z-index: 1;
+}
+
+.fm-key p {
+  margin: 0 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.fm-key .map-legend {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.fm-key .map-legend-item:not([hidden]) {
+  display: block;
+  min-width: 58px;
+  color: var(--text-secondary);
+  font-family: var(--font-axis, inherit);
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.fm-key .map-legend-item:is([data-bin="none"], [data-bin="nodata"]) {
+  margin-right: 8px;
+}
+
+.fm-key .map-key {
+  display: block;
+  width: auto;
+  height: 10px;
+  margin-bottom: 4px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.fm-key .map-legend-label {
+  display: block;
+  padding-right: 8px;
+}
+
+.fm-key .map-legend-count {
+  font-size: inherit;
+  opacity: 0.75;
+}
+
+.fm-stage.is-close .fm-key {
+  margin: -8px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--hb-paper) 88%, transparent);
+}
+
+.fm-help {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+/* ---------- Full screen ---------- */
+
+.map-card.is-full {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  background: var(--panel, var(--surface));
+}
+
+.map-card.is-full .map-box.fm-stage {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.map-card.is-full .map-note {
+  display: none;
+}

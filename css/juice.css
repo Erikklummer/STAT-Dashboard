@@ -930,8 +930,8 @@
     grid-column: 1 / -1;
   }
 
-  [data-palette="juice"] .map-svg {
-    max-height: var(--uw-chart-h);
+  [data-palette="juice"] .map-box {
+    height: var(--uw-chart-h);
   }
 
   [data-palette="juice"] .map-ranks {

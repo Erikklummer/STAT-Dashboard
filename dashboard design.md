@@ -128,9 +128,16 @@ Fixed steps, so a colour means the same size of fall whatever year is shown.
 | `--map-5` | 30% or more | `#2B0F1C` near-black plum | `#F5C2D6` light pink |
 | `--map-none` | no fall / a rise | `#EBE5D9` | `#39445F` |
 | `--map-nodata` | no data (also tiny countries) | `#CFCFCF` | `#3A403A` |
-| `--map-nodata-bg` | behind the "no data" stripes | `#F4F1ED` | `#20283C` |
+| `--map-nodata-bg` | the colour behind it on older maps | `#F4F1ED` | `#20283C` |
 | `--map-above` | above replacement level | `--up` mixed 78% with `--surface` | same |
 | `--map-below` | below replacement level | `var(--map-none)` | same |
+
+The map stands in small 3D blocks on paper, like Housing > Map
+(`js/fertility-blocks.js`, Erik, Dec 2026): the bigger the fall, the higher the
+country. Zoomed in, the blocks split down to 5 km and the land comes out. Forest
+and sand only change the tint of a country's colour, never how dark it is,
+because that is what the key is read by; ice, lakes and rivers have colours of
+their own (`--fm-*` in `css/themes.css`).
 
 ### 3.5 Street map colours (Housing Times Income)
 
@@ -158,7 +165,7 @@ steps `--price-1` (ochre) to `--price-5` (purple). The picked house gets a 2px
 `--text` ring. Energy labels use `--energy-a` … `--energy-g` (the EU label's
 colours) with `--energy-ink` text.
 
-**The drawn maps** (fertility, immigration, Denmark maps, the US states) stand
+**The drawn maps** (immigration, Denmark maps, the US states) stand
 in the same sea. `Dash.mapSea` puts it under an SVG map: water, a lighter rim
 along the coast, neighbouring land in grey, and a small shadow under the land.
 

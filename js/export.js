@@ -137,15 +137,15 @@ window.Dash = window.Dash || {};
               .filter(visible)
               .map((li) => ({
                 kind: "box",
-                // "No data" is striped on the page; a plain box of its stripe colour here.
-                color: li.dataset.bin === "nodata" ? Dash.cssColor("--map-nodata") : getComputedStyle(li.querySelector(".map-key")).backgroundColor,
+                color: getComputedStyle(li.querySelector(".map-key")).backgroundColor,
                 label: text(li.querySelector(".map-legend-label")),
               })),
-            parts: [{ el: $("map-svg") }],
+            // js/fertility-blocks.js draws the map again in the picture's own shape.
+            parts: [{ el: $("map-blocks"), picture: Dash.fertilityMap.picture }],
             source:
               "UN World Population Prospects 2024 (via Our World in Data)" +
               (latest ? "; newest figures from each country's statistics office, mostly collected by @BirthGauge" : "") +
-              "; country outlines from Natural Earth",
+              "; land from Natural Earth, Terrain Tiles on AWS and ESA WorldCover 2021",
             notes: latest
               ? ["The newest national figures (2024 to 2026) are not measured in exactly the same way as the UN's estimates; 2026 covers only the first months of the year."]
               : [],
