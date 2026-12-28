@@ -140,7 +140,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "shells", "france-fertility", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "denmark", "overview"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "shells", "france-fertility", "demographics", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "denmark", "overview"];
   const topic = () => topicById[state.topicId];
   // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
@@ -223,6 +223,8 @@
     if (params.has("dest")) Dash.immigration.setDest(params.get("dest"));
     if (topic().view === "housing-appreciation") Dash.housingAppreciation.readParams(params);
     if (state.topicId === "denmark") Dash.denmarkMaps.readParams(params);
+    // Demographics: country, starting year, goal and five years (#land=DNK&pyramid=2019&keep=pyramid&period=2024).
+    if (topic().view === "demographics") Dash.demographics.readParams(params);
   }
 
   function hashFor(topicId, metricId) {
@@ -255,6 +257,7 @@
     if (state.topicId === "housing-times-income") hash += Dash.housingTimes.hash();
     // Denmark maps: a map from the collection (#map=forest) or an earlier day (#day=2026-12-25).
     if (state.topicId === "denmark") hash += Dash.denmarkMaps.hashOptions();
+    if (topic().view === "demographics") hash += Dash.demographics.hashOptions();
     // Retain links to individual charts while on their Singularity tab.
     const before = new URLSearchParams(location.hash.slice(1));
     if (topic().view === "singularity" && before.get("topic") === state.topicId && before.has("focus")) {
@@ -1611,6 +1614,7 @@
     if (t.view === "us-health") Dash.usHealth.render(viewBox("us-health"), t.id);
     if (t.view === "shells") Dash.shells.render(viewBox("shells"), t.id);
     if (t.view === "france-fertility") Dash.franceFertility.render(viewBox("france-fertility"), t.id);
+    if (t.view === "demographics") Dash.demographics.render(viewBox("demographics"), t.id);
     if (t.view === "videos") Dash.videos.render(viewBox("videos"), t.id);
     if (t.view === "housing") Dash.housing.render(viewBox("housing"), t.id);
     if (t.view === "housing-parents") Dash.housingParents.render(viewBox("housing-parents"));
@@ -2009,6 +2013,7 @@
   Dash.immigration.onChange = writeHash;
   Dash.housingAppreciation.onChange = writeHash;
   Dash.housingTimes.onChange = writeHash;
+  Dash.demographics.onChange = writeHash;
   // The Singularity overview's cards open their tab with the same slide as the tabs.
   Dash.goToTopic = selectTopic;
   // Follow the address when it changes under us: the Back and Forward

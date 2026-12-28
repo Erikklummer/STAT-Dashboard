@@ -331,6 +331,7 @@ Dash.FIRST_YEAR = 1990;
  *                "us-health" US healthcare next to other rich countries: spending, doctor pay, company profits (js/us-health.js),
  *                "shells" artillery shell production, World War I next to today (js/shells.js),
  *                "france-fertility" France's early fertility decline (js/france-fertility.js),
+ *                "demographics" population pyramids and immigrants needed (js/demographics.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" Denmark in 3D blocks and every home for sale in its 98 municipalities (js/housing.js),
  *                "housing-parents" compares the income needed for the same home then and now,
@@ -808,6 +809,34 @@ Dash.TOPICS = [
     icon: "family",
     group: "Population",
     view: "france-fertility",
+    metrics: [],
+  },
+  {
+    // Its own pages (js/demographics.js, Erik, Dec 2026): population pyramids
+    // from 2015 or 2019 for 51 countries, and how many immigrants a year it
+    // takes to keep them the same, as five-year averages.
+    // Numbers: js/data/demographics.js (tools/build-demographics.py).
+    id: "demographics",
+    family: "demographics",
+    tab: "One country",
+    label: "Demographics",
+    aka: "population pyramid replacement migration immigrants needed immigration ageing aging age structure workers retirees",
+    description: "How many immigrants a country needs to keep its population pyramid the same",
+    sidebarDescription: "Immigrants needed to keep the population pyramid",
+    icon: "users",
+    group: "Population",
+    view: "demographics",
+    metrics: [],
+  },
+  {
+    id: "demographics-countries",
+    family: "demographics",
+    tab: "All countries",
+    label: "Demographics: all countries",
+    description: "How many immigrants each country needs to keep its population pyramid the same",
+    icon: "users",
+    group: "Population",
+    view: "demographics",
     metrics: [],
   },
   {
