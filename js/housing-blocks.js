@@ -15,6 +15,8 @@
  *   scene()    the drawing and the camera: plain WebGL 2, no library. Every
  *              block is one box that the graphics card moves from where it is
  *              (A) to where it is going (B), so thousands stay smooth.
+ *   closer()   in scene(): the streets, buildings and land in ever smaller
+ *              squares as you zoom in (js/housing-streets-worker.js)
  *   mount()    the map on the page: pointer, wheel, buttons, key, names
  *
  * The camera glides towards a goal: dragging and zooming only move the goal,
@@ -225,9 +227,10 @@ window.Dash = window.Dash || {};
 
   /* ---------- One area, close up ---------- */
 
-  // How high the land stands, in squares: sea, field, park, town, forest, lake, main road.
-  const LAND = ["", "field", "park", "town", "wood", "lake", "road"];
-  const RISE = [0, 0.8, 0.85, 1, 1.5, 0.35, 0.7];
+  // How high the land stands, in squares: sea, field, park, town, forest, lake, main road;
+  // and close by: street, building (on top of its own height).
+  const LAND = ["", "field", "park", "town", "wood", "lake", "road", "street", "house"];
+  const RISE = [0, 0.8, 0.85, 1, 1.5, 0.35, 0.7, 0.7, 1];
   const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
   function unpack(s, n) { // "A12B3" -> 0 × 12, 1 × 3
     const out = new Uint8Array(n);
@@ -241,7 +244,7 @@ window.Dash = window.Dash || {};
   }
   // One area's land (js/data/housing-land/<code>.js), fetched the first time
   // someone points at it or goes there. Raise LAND_V when the files change.
-  const LAND_V = 1, coming = {};
+  const LAND_V = 1, STREETS_V = 1, coming = {};
   const has = (code) => !!(Dash.HOUSING_LAND || {})[code];
   function fetchLand(code) {
     if (has(code)) return Promise.resolve();
@@ -278,6 +281,7 @@ window.Dash = window.Dash || {};
       near: d.near,
       mid: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2],
       size: Math.hypot(w, h) / 2,
+      rect: [ox, oy - h, ox + w, oy],
       covers: (x, y) => x > ox && y < oy && x < ox + w && y > oy - h,
       find: (x, y) => { const c = Math.floor((x - ox) * k), r = Math.floor((oy - y) * k); return c < 0 || r < 0 || c >= W || r >= H ? -1 : index[r * W + c]; },
       names: d.names.map(([name, c, r]) => ({ name, at: at(c, r) })),
@@ -340,6 +344,7 @@ window.Dash = window.Dash || {};
   vec2 sizeAt(float q) {
     float e = ease(q), w = sin(PI * e);
     vec2 s = mix(aSA * vec2(1., uLow.x), aSB * vec2(1., uLow.y), e);
+    if (uHomes) return mix(aSA, aSB, e);
     if (uMove == 1 || uMove == 6) s *= 1. - .2 * w;
     else if (uMove == 3) s = q < .4 ? aSA * vec2(1., uLow.x) * (1. - ease(q / .4)) : aSB * vec2(1., uLow.y) * smoothstep(.4, .55, q);
     else if (uMove == 4) s.y = mix(s.y, min(s.y, s.x), smoothstep(0., .3, q) * (1. - smoothstep(.7, 1., q)));
@@ -353,6 +358,7 @@ window.Dash = window.Dash || {};
     float e = ease(q), w = sin(PI * e), up = 0.;
     vec2 v = mix(aA.xy, aB.xy, e);
     float z = mix(aA.z * uLow.x, aB.z * uLow.y, e);
+    if (uHomes) return vec3(v, z + .5 * sizeAt(q).y); // a home stands on the ground, which gets flatter
     if (uMove == 1) {
       // Once around the middle of the map, pulled into a ring on the way.
       v = rot(-2. * PI * uDir.x * e) * v;
@@ -704,6 +710,18 @@ window.Dash = window.Dash || {};
       });
       return out;
     }
+    function asPieces(from) {
+      const out = from.slice();
+      for (let i = 0; i < out.length; i += 8) {
+        const n = L.find(out[i], out[i + 1]);
+        if (n < 0) { out[i + 2] = out[i + 3] = out[i + 4] = 0; continue; }
+        const [h, c] = look(L.cells[n]);
+        out[i + 2] = h / 2;
+        out[i + 4] = h;
+        out.set(c, i + 5);
+      }
+      return out;
+    }
     const nothing = (from) => { const out = from.slice(); for (let i = 0; i < out.length; i += 8) out[i + 2] = out[i + 3] = out[i + 4] = 0; return out; };
     // … and as land.
     function landscape(area) {
@@ -726,7 +744,7 @@ window.Dash = window.Dash || {};
     // spot is taken goes to the nearest free one on land. The closer the camera,
     // the finer the grid (level 0, 1, 2 …), so every home comes nearer to where
     // it really is.
-    const LEVELS = 5, spotKey = (c, r) => (c + 50000) * 100000 + r + 50000;
+    const LEVELS = 7, spotKey = (c, r) => (c + 50000) * 100000 + r + 50000;
     function grid(area, level) {
       if (area.grids[level]) return area.grids[level];
       const hs = area.hs0 / 2 ** level, taken = new Map(), top = area.code.split("-")[0];
@@ -756,21 +774,194 @@ window.Dash = window.Dash || {};
     function lay(area) {
       const { hs, taken, at } = grid(area, area.level), out = new Float32Array(area.homes.length * 8), wide = 0.88 * hs, high = 0.95 * hs;
       // A home stands on the highest square under it.
-      const ground = (x, y) => { const i = area.find(x, y); return i < 0 ? 0 : area.high[i]; };
+      const ground = (x, y) => surface(area, x, y);
       let most = 0;
       area.homes.forEach((h, i) => {
         const [x, y] = at[i], w = 0.44 * hs, low = Math.max(ground(x - w, y - w), ground(x + w, y - w), ground(x - w, y + w), ground(x + w, y + w), ground(x, y)) + 0.02 * area.g;
         most = Math.max(most, low);
-        h.at = [x, y, low + high / 2];
+        h.at = [x, y, low];
         out.set([...h.at, wide, high, ...rgb(h.color)], i * 8);
       });
-      Object.assign(area, { hs, taken, top: most + high });
+      Object.assign(area, { hs, taken, high1: high, top: most });
       return out;
     }
     // Which grid suits this distance: the blocks grow on the screen as you come
     // closer, but much slower than the map.
     const levelAt = (area, d) => clamp(Math.round(0.72 * Math.log2(area.far / d)), 0, LEVELS);
     const inTheAir = (b, up) => { const out = b.slice(); for (let i = 0; i < out.length; i += 8) { out[i + 2] += up; out[i + 3] = out[i + 4] = 0; } return out; };
+
+    // The land close up gets flatter as you come closer, so it stays a thin slab
+    // on the screen. Heights are written for the area as a whole, times this.
+    const slab = (area, d = cam.d) => clamp(d / area.far, 0.001, 1);
+    const middle = (h) => [h.at[0], h.at[1], h.at[2] * slab(here) + here.high1 / 2]; // of a home's block
+
+    /* ----- The streets, as you come closer ----- */
+
+    // The piece of the area on show in smaller squares: { level, rect, w, h,
+    // size, land, own, rise, names, numbers, index, high, layer }, or null
+    // (area.fine). The squares under it stay away (hole). A worker reads and
+    // paints it; without a connection the area's own squares stay.
+    const TOP = 9, ASK = { id: 0, wait: null, got: null, later: 0 };
+    let helper = null;
+    // How high the land is on a place, before slab().
+    function surface(area, x, y) {
+      const f = area.fine;
+      if (f && within(f.rect, x, y)) { const i = f.index[at2(f, x, y)]; return i < 0 ? 0 : f.high[i]; }
+      const i = area.find(x, y);
+      return i < 0 ? 0 : area.high[i];
+    }
+    const at2 = (f, x, y) => Math.min(f.h - 1, Math.floor((f.rect[3] - y) / f.size)) * f.w + Math.min(f.w - 1, Math.floor((x - f.rect[0]) / f.size));
+    // The picture around the goal, on whole squares of the area.
+    function around2(area, more) {
+      const c = goal, reach = c.d * 1.1, r = area.rect, g = area.g, ps = [[0, 0], [W, 0], [0, H], [W, H]].map((p) => ground(...p, c));
+      const side = (i, sign) => {
+        const mid = i ? c.y : c.x, v = clamp(Math[sign > 0 ? "max" : "min"](...ps.map((p) => p[i])), mid - reach, mid + reach) + sign * more * c.d;
+        return clamp(r[i] + Math[sign > 0 ? "ceil" : "floor"]((v - r[i]) / g - sign * 1e-6) * g, r[i], r[i + 2]);
+      };
+      return [side(0, -1), side(1, -1), side(0, 1), side(1, 1)];
+    }
+    const holds = (a, b) => a[0] <= b[0] + 1e-6 && a[1] <= b[1] + 1e-6 && a[2] >= b[2] - 1e-6 && a[3] >= b[3] - 1e-6;
+    function closer() {
+      const area = here;
+      if (!area || flying() || tweens.some((w) => ["land", "homes", "ground"].includes(w.id) || w.id.startsWith("gone"))) return;
+      if (ASK.got) {
+        const got = ASK.got;
+        ASK.got = null;
+        if (got.area === area && got.level === ASK.level) return lift(got);
+      }
+      const now = area.fine ? area.fine.level : 0, span = Math.log2(area.far / goal.d) + 0.35;
+      let want = clamp(Math.floor(span), 0, TOP);
+      if (want < now && span > now - 0.2) want = now; // not back and forth
+      if (!want) {
+        ASK.level = 0;
+        if (area.fine) sink();
+        return;
+      }
+      const view = around2(area, 0.02);
+      if (view[2] <= view[0] || view[3] <= view[1]) return;
+      if (area.fine && now === want && holds(area.fine.rect, view)) return void (ASK.level = want);
+      if (ASK.wait && ASK.wait.area === area && ASK.wait.level === want && holds(ASK.wait.rect, view)) return;
+      if (performance.now() < ASK.later) return;
+      let rect = around2(area, 0.16);
+      const count = (r, n) => ((r[2] - r[0]) * (r[3] - r[1]) * 4 ** n) / area.g ** 2;
+      if (count(rect, want) > 110000) rect = view;
+      while (want > 1 && count(rect, want) > 140000) want--;
+      if (area.fine && now === want && holds(area.fine.rect, rect)) return;
+      ask(area, want, rect);
+    }
+    function ask(area, level, rect) {
+      const size = area.g / 2 ** level, meters = size * D().cell * 1000;
+      if (!helper) {
+        try { helper = new Worker("js/housing-streets-worker.js?v=" + STREETS_V); } catch (e) { return void (ASK.later = Infinity); }
+        helper.onmessage = (e) => {
+          const q = ASK.wait;
+          if (!q || e.data.id !== q.id) return;
+          ASK.wait = null;
+          if (e.data.error) (ASK.later = performance.now() + 5000), setTimeout(redraw, 5100);
+          else ASK.got = Object.assign(q, e.data);
+          redraw();
+        };
+        helper.onerror = () => { ASK.wait = null; ASK.later = Infinity; };
+      }
+      const top = area.code.split("-")[0], [x, y] = L.spot(10.5, 56, top), [u, v] = xy(10.5, 56), q = D().cell * 1000;
+      const outline = area.told ? null : hooks.outline(area.code).map((ring) => Float64Array.from(ring.flatMap((p) => L.spot(p[0], p[1], top))));
+      area.told = true;
+      ASK.level = level;
+      ASK.wait = { id: ++ASK.id, area, level, rect, size, w: Math.round((rect[2] - rect[0]) / size), h: Math.round((rect[3] - rect[1]) / size) };
+      helper.postMessage({ id: ASK.id, z: meters < 16 ? 14 : meters < 45 ? 13 : meters < 90 ? 12 : 11, rect, w: ASK.wait.w, h: ASK.wait.h, size, meters, ax: x - u / q, ay: y - v / q, area: area.code, outline });
+    }
+    // The squares of a new piece: which are there, whose they are, how high.
+    function piece(f) {
+      const { area, w, h, size, rect, land, own } = f, big = new Map(), n0 = w * h;
+      f.index = new Int32Array(n0).fill(-1);
+      const cell = new Int32Array(n0), whose = new Uint8Array(n0);
+      let n = 0;
+      // Land the map of Denmark doesn't have (Sweden, Germany) stays away.
+      const danish = (x, y) => {
+        const k = Math.floor(x * 2) * 1000 + Math.floor(y * 2);
+        if (!big.has(k)) big.set(k, [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([a, b]) => L.find(x + a, y + b) >= 0));
+        return big.get(k);
+      };
+      for (let r = 0, i = 0; r < h; r++) for (let c = 0; c < w; c++, i++) {
+        if (!land[i]) continue;
+        const x = rect[0] + (c + 0.5) * size, y = rect[3] - (r + 0.5) * size;
+        let o = own[i];
+        if (!o) {
+          const q = area.cells[area.find(x, y)];
+          o = q && q.own > 1 ? q.own : 0;
+          if (!o && !danish(x, y)) continue;
+        }
+        whose[n] = o;
+        cell[n] = i;
+        f.index[i] = n++;
+      }
+      Object.assign(f, { n, cell, whose, high: new Float32Array(n) });
+    }
+    function groundwork(f) {
+      const { area, n, cell, whose, land, rise, high, w, size, rect } = f, out = new Float32Array(n * 8), g = area.g;
+      const cs = LAND.map((name) => (name ? colour("--hb-land-" + name) : [0, 0, 0])), tall = 1.3 / (D().cell * 1000) / (size / g);
+      let k = 11;
+      for (let j = 0; j < n; j++) {
+        const i = cell[j], t = land[i], c = cs[t];
+        k = (k * 16807) % 2147483647;
+        const up = (whose[j] === 1 ? 1 : 0.7) * (g * (RISE[t] + (t === 4 ? 0.5 * (k / 2147483647 - 0.5) : 0)) + (t === 8 ? Math.max(0.5 * g, rise[i] * tall) : 0));
+        high[j] = up;
+        const o = j * 8;
+        out[o] = rect[0] + ((i % w) + 0.5) * size;
+        out[o + 1] = rect[3] - (Math.floor(i / w) + 0.5) * size;
+        out[o + 2] = up / 2;
+        out[o + 3] = size;
+        out[o + 4] = up;
+        out[o + 5] = c[0];
+        out[o + 6] = c[1];
+        out[o + 7] = c[2];
+      }
+      return out;
+    }
+    // The new squares looking like what they replace: same height, same colour.
+    function asBefore(f, to, old) {
+      const { area } = f, out = to.slice();
+      for (let j = 0; j < out.length; j += 8) {
+        const x = out[j], y = out[j + 1];
+        let from = area.land.b, i = -1;
+        if (old && within(old.rect, x, y)) (from = old.layer.b), (i = old.index[at2(old, x, y)]);
+        else i = area.find(x, y);
+        if (i < 0) { out[j + 2] = out[j + 4] = 0; continue; }
+        out[j + 2] = from[i * 8 + 2];
+        out[j + 4] = from[i * 8 + 4];
+        for (let q = 5; q < 8; q++) out[j + q] = from[i * 8 + q];
+      }
+      return out;
+    }
+    function lift(f) {
+      const { area } = f, old = area.fine;
+      piece(f);
+      const to = groundwork(f), from = asBefore(f, to, old);
+      f.layer = layer(f.n, (j) => f.whose[j], { self: 1, rad: 1e6, mid: area.mid, low: area.land.low, pale: [PALE, PALE], fog: area.land.fog, hot: area.land.hot, t: 0 });
+      f.layer.set("a", from);
+      f.layer.set("b", to);
+      area.fine = f;
+      area.land.hole = f.rect;
+      if (old) old.layer.drop();
+      run(f.layer, "ground", 420, 1);
+      if (area.homesLayer) settle(420);
+    }
+    // Back to the area's own squares.
+    function sink() {
+      const area = here, f = area.fine;
+      f.layer.set("a", asBefore(f, f.layer.b, null));
+      area.fine = null;
+      if (area.homesLayer) settle(320);
+      area.fine = f;
+      run(f.layer, "ground", 320, 0, () => bury(area));
+    }
+    function bury(area) {
+      if (!area.fine) return;
+      area.fine.layer.drop();
+      area.fine = area.land.hole = null;
+      stale = true;
+      redraw();
+    }
 
     /* ----- The camera ----- */
 
@@ -816,10 +1007,10 @@ window.Dash = window.Dash || {};
     }
     const EDGE = [-90, -76, Math.max(90, L.frame[1][0]), Math.max(76, L.frame[2][1])]; // Denmark with Bornholm's box
     function limits(c) {
-      const b = here ? here.box : EDGE, m = here ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.25 : 0;
+      const b = here ? here.box : EDGE, m = here ? Math.min(Math.max(b[2] - b[0], b[3] - b[1]) * 0.25, c.d * 0.25) : 0;
       c.x = clamp(c.x, b[0] - m, b[2] + m);
       c.y = clamp(c.y, b[1] - m, b[3] + m);
-      c.d = here ? clamp(c.d, here.far * 0.05, here.far * 1.7) : clamp(c.d, whole * LOW * 0.9, whole * 1.15);
+      c.d = here ? clamp(c.d, Math.min(here.far * 0.05, 0.16), here.far * 1.7) : clamp(c.d, whole * LOW * 0.9, whole * 1.15);
       c.tilt = clamp(c.tilt, 0, 62 * RAD);
       return c;
     }
@@ -857,7 +1048,7 @@ window.Dash = window.Dash || {};
       // stay sharp: half, a quarter … of it, in steps, so they don't swim.
       const under = [box.x, box.y, 0, box.r];
       if ((here || patch) && !flying()) {
-        const need = c.d * (0.3 + (0.3 * w) / h) * 1.3, r = box.r / 2 ** clamp(Math.floor(Math.log2(box.r / need)), 0, 5);
+        const need = c.d * (0.3 + (0.3 * w) / h) * 1.3, r = box.r / 2 ** clamp(Math.floor(Math.log2(box.r / need)), 0, 8);
         if (r < box.r) (under[0] = Math.round(c.x / (r / 4)) * (r / 4)), (under[1] = Math.round(c.y / (r / 4)) * (r / 4)), (under[3] = r);
       }
       gl.enable(gl.DEPTH_TEST);
@@ -874,7 +1065,7 @@ window.Dash = window.Dash || {};
       gl.uniform3fv(u("uPaper"), paper);
       gl.uniform1i(u("uShadow"), 0);
       gl.uniform1f(u("uHotT"), hotT);
-      const layers = [big, patch && patch.layer, ...gone, ...(here ? [here.land, here.homesLayer] : [])].filter((l) => l && l.n);
+      const layers = [big, patch && patch.layer, ...gone, ...(here ? [here.land, here.fine && here.fine.layer, here.homesLayer] : [])].filter((l) => l && l.n);
       // The sides of a box, as in the buffer: left, right, front, back, bottom, top.
       const wide = Math.sin(Math.atan(Math.hypot(1, w / h) / F)), b = col(m, 2);
       const seen = (v, tol) => [-v[0], v[0], -v[1], v[1], -v[2], v[2]].flatMap((x, i) => (x > -tol && i !== 4 ? [i] : []));
@@ -886,8 +1077,8 @@ window.Dash = window.Dash || {};
         gl.uniform2fv(u("uMid"), l.mid);
         gl.uniform1i(u("uMove"), l.t < 1 ? l.move : 0);
         gl.uniform2fv(u("uDir"), l.dir);
-        gl.uniform4fv(u("uHole"), l === big && patch ? patch.rect : [0, 0, 0, 0]);
-        gl.uniform2fv(u("uLow"), l.low.map((x) => x ?? low));
+        gl.uniform4fv(u("uHole"), l === big && patch ? patch.rect : l.hole || [0, 0, 0, 0]);
+        gl.uniform2fv(u("uLow"), l.low.map((x) => (typeof x === "function" ? x() : x ?? low)));
         gl.uniform2fv(u("uPale"), l.pale);
         gl.uniform4fv(u("uFog"), l.fog);
         gl.uniform1f(u("uSelf"), l.self);
@@ -899,7 +1090,7 @@ window.Dash = window.Dash || {};
         else faces.forEach((f) => gl.drawArraysInstanced(gl.TRIANGLES, f * 6, 6, l.n));
       });
       // 1. What the light sees; only when something but the camera moved.
-      const shade = (here ? "" : low + "|") + under.join();
+      const shade = (here ? slab(here) : low) + "|" + under.join();
       if (stale || shade !== draw.shade) {
         draw.shade = shade;
         gl.uniform1i(u("uLightPass"), 1);
@@ -958,7 +1149,7 @@ window.Dash = window.Dash || {};
       const m = basis(cam.yaw, cam.tilt), k0 = (F * H) / 2;
       let best = null, bd = 7;
       here.homes.forEach((h, i) => {
-        const q = [h.at[0] - cam.x, h.at[1] - cam.y, h.at[2]], k = k0 / (cam.d - (q[0] * m[6] + q[1] * m[7] + q[2] * m[8]));
+        const a = middle(h), q = [a[0] - cam.x, a[1] - cam.y, a[2]], k = k0 / (cam.d - (q[0] * m[6] + q[1] * m[7] + q[2] * m[8]));
         const d = Math.hypot(W / 2 + (q[0] * m[0] + q[1] * m[1] + q[2] * m[2]) * k - px, H / 2 - (q[0] * m[3] + q[1] * m[4] + q[2] * m[5]) * k - py);
         if (d < bd) (bd = d), (best = i);
       });
@@ -968,8 +1159,8 @@ window.Dash = window.Dash || {};
     function pick(px, py) {
       if (!W) return null;
       const by = nearest(px, py);
-      const { from, dir } = ray(px, py), low = flat();
-      const top = here ? Math.max(here.top || 0, here.g * 2) : (TALL + 1) * low, unit = here ? Math.min(here.g, here.hs || 1) : patch ? 1 / 2 ** patch.level : 1;
+      const { from, dir } = ray(px, py), low = flat(), thin = here ? slab(here) : 1;
+      const top = here ? Math.max((here.top || 0) * thin + (here.high1 || 0), here.g * 2 * thin) : (TALL + 1) * low, unit = here ? Math.min(here.fine ? here.fine.size : here.g, here.hs || 1) : patch ? 1 / 2 ** patch.level : 1;
       const step = (0.2 * unit) / Math.hypot(...dir);
       for (let t = (top - from[2]) / dir[2], end = -from[2] / dir[2]; t <= end + step; t += step) {
         const x = from[0] + dir[0] * t, y = from[1] + dir[1] * t, z = Math.max(0, from[2] + dir[2] * t);
@@ -977,17 +1168,17 @@ window.Dash = window.Dash || {};
           const q = here.taken ? here.taken.get(spotKey(Math.floor(x / here.hs), Math.floor(y / here.hs))) : null;
           if (q != null) {
             const a = here.homes[q].at, w = 0.46 * here.hs;
-            if (Math.abs(x - a[0]) < w && Math.abs(y - a[1]) < w && Math.abs(z - a[2]) < 0.5 * here.hs) return { home: q };
+            if (Math.abs(x - a[0]) < w && Math.abs(y - a[1]) < w && Math.abs(z - a[2] * thin - here.high1 / 2) < 0.5 * here.hs) return { home: q };
           }
           const i = here.find(x, y), c = i >= 0 && here.cells[i];
-          if (c && c.own && z <= here.high[i]) return by != null ? { home: by } : { code: here.near[c.own - 1], near: c.own };
+          if (c && c.own && z <= surface(here, x, y) * thin) return by != null ? { home: by } : { code: here.near[c.own - 1], near: c.own };
         }
         if (!here && patch && within(patch.rect, x, y)) {
           const i = patch.find(x, y), q = i >= 0 && patch.cells[i];
           if (q && q.b && z <= patch.high[i] * low) return { code: D().munis[q.m].code, muni: q.m, block: q.b, fine: true };
           continue;
         }
-        const i = z <= (here ? here.g : 1e9) && !(here && here.covers(x, y)) ? L.find(x, y) : -1;
+        const i = z <= (here ? here.g * thin : 1e9) && !(here && here.covers(x, y)) ? L.find(x, y) : -1;
         if (i >= 0 && (here || z <= heights[i] * low)) { const m = L.cells[i].b[COL.m]; return { code: D().munis[m].code, muni: m, block: L.cells[i].b }; }
       }
       return null;
@@ -1043,7 +1234,7 @@ window.Dash = window.Dash || {};
       });
       ended.forEach((done) => done());
       if (!flying()) follow(dt);
-      if (here) refine();
+      if (here) refine(), closer();
       else detail();
       if (settled()) {
         moving = false;
@@ -1204,7 +1395,7 @@ window.Dash = window.Dash || {};
     // The big blocks around an area: pale, picked out by municipality.
     function outskirts(area) {
       const self = D().munis.findIndex((m) => m.code === area.code.split("-")[0]);
-      Object.assign(big, { self, rad: L.radius * 0.6, mid: area.mid, low: [null, 1], pale: [0, FAR], fog: [...area.mid, area.size * 0.5, area.size * 1.4] });
+      Object.assign(big, { self, rad: L.radius * 0.6, mid: area.mid, low: [null, () => slab(area)], pale: [0, FAR], fog: [...area.mid, area.size * 0.5, area.size * 1.4] });
       big.hot = () => (area.hotCode ? D().munis.findIndex((m) => m.code === area.hotCode) : -1);
     }
     const PALE = 0.55, FAR = 0.88;
@@ -1234,11 +1425,11 @@ window.Dash = window.Dash || {};
       area.level = levelAt(area, view.d);
       const ground = landscape(area);
       area.homes = homes;
-      area.land = layer(area.cells.length, (i) => area.cells[i].own, { self: 1, rad: area.size, mid: area.mid, low: [null, 1], pale: [0, PALE], fog: [...area.mid, area.size * 0.7, area.size * 1.5], t: 0 });
+      area.land = layer(area.cells.length, (i) => area.cells[i].own, { self: 1, rad: area.size, mid: area.mid, low: [null, () => slab(area)], pale: [0, PALE], fog: [...area.mid, area.size * 0.7, area.size * 1.5], t: 0 });
       area.land.hot = () => (area.hotCode ? area.near.indexOf(area.hotCode) + 1 : -1);
       area.land.set("b", ground);
       area.land.set("a", old ? nothing(area.land.b) : pieces(area));
-      area.homesLayer = homes.length ? layer(homes.length, () => 0, { homes: true, rad: Math.max(area.box[2] - area.box[0], area.box[3] - area.box[1]) / 2, mid: area.mid, low: [1, 1], t: 0, hot: () => hot }) : null;
+      area.homesLayer = homes.length ? layer(homes.length, () => 0, { homes: true, rad: Math.max(area.box[2] - area.box[0], area.box[3] - area.box[1]) / 2, mid: area.mid, low: [() => slab(area), () => slab(area)], t: 0, hot: () => hot }) : null;
       if (homes.length) {
         const b = lay(area);
         area.homesLayer.set("b", b);
@@ -1250,7 +1441,7 @@ window.Dash = window.Dash || {};
       big.set("a", was);
       big.set("b", around(area));
       outskirts(area);
-      if (old) (big.low = [1, 1]), (big.pale = [FAR, FAR]);
+      if (old) (big.low = [() => slab(area), () => slab(area)]), (big.pale = [FAR, FAR]);
       big.t = 0;
       if (patch) {
         const l = patch.layer, was = l.b.slice(), c = colour("--hb-land-field"), h = area.g * RISE[1], to = new Float32Array(was.length);
@@ -1264,8 +1455,8 @@ window.Dash = window.Dash || {};
       }
       if (old) {
         // The area we come from sinks into the ground.
-        gone = [old.land, old.homesLayer].filter(Boolean);
-        gone.forEach((l) => { l.set("a", nothing(l.b)); l.low = [1, 1]; l.pale = [l.pale[1], l.pale[1]]; });
+        gone = [old.land, old.fine && old.fine.layer, old.homesLayer].filter(Boolean);
+        gone.forEach((l) => { l.set("a", nothing(l.b)); l.low = [() => slab(old), () => slab(old)]; l.pale = [l.pale[1], l.pale[1]]; });
       }
       const drop = () => { gone.forEach((l) => l.drop()); gone = []; stale = true; redraw(); };
       if (quick) {
@@ -1293,15 +1484,21 @@ window.Dash = window.Dash || {};
     function close({ instant, near } = {}) {
       if (!here) return;
       finish();
-      const area = here, layers = [area.homesLayer, area.land].filter(Boolean);
+      const area = here, layers = [area.homesLayer, area.fine && area.fine.layer, area.land].filter(Boolean);
       hot = -1;
       sel = -1;
       area.hotCode = null;
       area.land.set("a", pieces(area));
+      if (area.fine) {
+        // The streets turn into pieces of Denmark's blocks together with the rest.
+        const l = area.fine.layer;
+        l.set("a", asPieces(l.b));
+        Object.assign(l, { low: [null, () => slab(area)], pale: [0, PALE], rad: area.land.rad, t: 1 });
+      }
       big.set("a", denmark((x, y) => area.covers(x, y)));
-      big.low = [null, 1];
+      big.low = [null, () => slab(area)];
       big.pale = [0, FAR];
-      area.land.low = [null, 1];
+      area.land.low = [null, () => slab(area)];
       area.land.pale = [0, PALE];
       here = null;
       gone = layers;
@@ -1326,6 +1523,7 @@ window.Dash = window.Dash || {};
       const ms = fly(view, { done: hooks.arrived });
       if (area.homesLayer) run(area.homesLayer, "homes", 420, 0);
       run(big, "big", ms * 0.85, 0);
+      if (area.fine) run(area.fine.layer, "streets", ms * 0.9, 0);
       run(area.land, "land", ms * 0.9, 0, landed);
     }
 
@@ -1362,7 +1560,7 @@ window.Dash = window.Dash || {};
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => {
       setup();
-      [big, patch && patch.layer, ...gone, ...(here ? [here.land, here.homesLayer] : [])].forEach((l) => l && l.make());
+      [big, patch && patch.layer, ...gone, ...(here ? [here.land, here.fine && here.fine.layer, here.homesLayer] : [])].forEach((l) => l && l.make());
       stale = true;
       redraw();
     });
@@ -1386,6 +1584,9 @@ window.Dash = window.Dash || {};
       patch: () => patch,
       moves: (names) => { if (names) bag = names.map((n) => MOVES.find((m) => m.name === n)); return MOVES.map((m) => m.name); }, // what comes next (for testing)
       area: () => here,
+      slab: () => (here ? slab(here) : 1),
+      middle,
+      asking: () => !!(ASK.wait || ASK.got),
       stat: () => stat,
       enterAt,
       flying,
@@ -1471,7 +1672,7 @@ window.Dash = window.Dash || {};
       visit(i, cover, closer) {
         const h = here && here.homes[i];
         if (!h || !h.at) return;
-        const [px] = project(h.at);
+        const [px] = project(middle(h));
         if (!closer && px > 30 && px < W - cover - 30) return;
         const d = closer ? Math.min(cam.d, here.far * 0.2) : cam.d, c = { x: h.at[0], y: h.at[1], d, yaw: cam.yaw, tilt: cam.tilt };
         const s = ((cover / 2) * d) / ((F * H) / 2);
@@ -1491,6 +1692,7 @@ window.Dash = window.Dash || {};
           here.homes = homes || here.homes;
           here.land.set("b", landscape(here));
           big.set("b", around(here));
+          if (here.fine) here.fine.layer.set("b", groundwork(here.fine));
           if (here.homesLayer) here.homesLayer.set("b", lay(here));
         }
         redraw();
@@ -1559,6 +1761,7 @@ window.Dash = window.Dash || {};
     stage.insertAdjacentHTML(
       "afterbegin",
       `<canvas tabindex="0" role="application"></canvas>
+      <div class="hb-names hb-streets" aria-hidden="true"></div>
       <div class="hb-names" aria-hidden="true"></div>
       <span class="hb-island" hidden>Bornholm</span>
       <button type="button" class="hb-back" hidden>← All of Denmark</button>
@@ -1573,7 +1776,7 @@ window.Dash = window.Dash || {};
       <div class="hb-tip" hidden></div>`
     );
     const $ = (q) => stage.querySelector(q);
-    const canvas = $("canvas"), tip = $(".hb-tip"), island = $(".hb-island"), names = $(".hb-names"), needle = $(".hb-north svg");
+    const canvas = $("canvas"), tip = $(".hb-tip"), island = $(".hb-island"), names = $(".hb-names:not(.hb-streets)"), signs = $(".hb-streets"), needle = $(".hb-north svg");
     let view = null, stat = "price", mouse = null, drag = null, going = false /* on the way in or out */, spans = [], cover = 0;
 
     const write = () => {
@@ -1598,16 +1801,67 @@ window.Dash = window.Dash || {};
       const W = stage.clientWidth - cover, H = stage.clientHeight, put = [];
       const most = area ? Math.round(5 * (area.far / view.cam().d) ** 1.5) : 0;
       spans.forEach((s) => {
-        const [x, y] = view.project([...s.at, area.g * 1.5]);
+        const [x, y] = view.project([...s.at, area.g * 1.5 * view.slab()]);
         const free = put.length < most && x > s.w && x < W - s.w && y > 30 && y < H - 12 && !put.some((p) => Math.abs(p.x - x) < p.w + s.w && Math.abs(p.y - y) < 24);
         if (free) put.push({ x, y, w: s.w });
         s.el.classList.toggle("is-on", free);
         s.el.style.transform = "translate(-50%,-50%) translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
       });
+      streets(area, W, H, put);
+    }
+    // Street names along the streets and house numbers, close up: which fit in
+    // the picture, the main streets first. put = the places taken already.
+    const widths = new Map(), ruler = document.createElement("canvas").getContext("2d");
+    function wide(t) {
+      if (!widths.has(t)) (ruler.font = "500 11px " + getComputedStyle(names).fontFamily), widths.set(t, ruler.measureText(t).width);
+      return widths.get(t);
+    }
+    function plates(area, project, W, H, put) {
+      const f = area && area.fine, out = [];
+      if (!f || !f.names) return out;
+      const z = area.g * view.slab(), taken = put.map((p) => [p.x, p.y, p.w, 12]), seen = {};
+      // Never across a home.
+      if (area.hs) area.homes.forEach((h) => { if (!f.names.length || !h.at) return; const [x, y] = project(view.middle(h)); if (x > 0 && x < W && y > 0 && y < H) { const r = Math.abs(project([h.at[0] + area.hs / 2, h.at[1], h.at[2]])[0] - project([h.at[0] - area.hs / 2, h.at[1], h.at[2]])[0]) / 2; taken.push([x, y, r, r]); } });
+      const free = (x, y, a, b) => !taken.some((t) => Math.abs(t[0] - x) < t[2] + a && Math.abs(t[1] - y) < t[3] + b);
+      for (const [name, x0, y0, x1, y1] of f.names) {
+        if (out.length > 45) break;
+        const [mx, my] = project([(x0 + x1) / 2, (y0 + y1) / 2, z]);
+        if (!(mx > 20 && mx < W - 20 && my > 20 && my < H - 20)) continue;
+        const [ax, ay] = project([x0, y0, z]), [bx, by] = project([x1, y1, z]), w = wide(name);
+        if (Math.hypot(bx - ax, by - ay) < w * 0.8) continue;
+        let turn = Math.atan2(by - ay, bx - ax);
+        if (Math.cos(turn) < 0) turn += Math.PI;
+        const a = (Math.abs(Math.cos(turn)) * w) / 2 + 6, b = (Math.abs(Math.sin(turn)) * w) / 2 + 8;
+        if (mx < a || mx > W - a || my < b || my > H - b || (seen[name] || []).some((p) => Math.hypot(p[0] - mx, p[1] - my) < 260) || !free(mx, my, a, b)) continue;
+        (seen[name] = seen[name] || []).push([mx, my]);
+        taken.push([mx, my, a, b]);
+        out.push({ t: name, x: mx, y: my, turn });
+      }
+      for (const [t, x, y] of f.numbers) {
+        if (out.length > 150) break;
+        const [px, py] = project([x, y, z * 1.8]), w = wide(t) / 2;
+        if (px < w || px > W - w || py < 8 || py > H - 8 || !free(px, py, w + 3, 7)) continue;
+        taken.push([px, py, w + 3, 7]);
+        out.push({ t, x: px, y: py, turn: 0, number: true });
+      }
+      return out;
+    }
+    function streets(area, W, H, put) {
+      const list = view.flying() ? [] : plates(area, view.project, W, H, put);
+      while (signs.children.length < list.length) signs.append(document.createElement("span"));
+      [...signs.children].forEach((el, i) => {
+        const p = list[i];
+        el.hidden = !p;
+        if (!p) return;
+        if (el.textContent !== p.t) el.textContent = p.t;
+        el.classList.toggle("is-number", !!p.number);
+        el.style.transform = "translate(-50%,-50%) translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) rotate(" + p.turn.toFixed(3) + "rad)";
+      });
     }
 
     try {
       view = scene(canvas, {
+        outline: hooks.outline,
         frame(ink, settled) {
           const cam = view.cam(), c = layout().frame[0];
           island.hidden = ink < 0.3 || !!view.area();
@@ -1884,11 +2138,21 @@ window.Dash = window.Dash || {};
           ctx.strokeStyle = Dash.cssColor("--hb-paper");
           ctx.fillStyle = Dash.cssColor("--text");
           area.names.forEach((n) => {
-            const [x, y] = project([...n.at, area.g * 1.5]), w = ctx.measureText(n.name).width / 2 + 8;
+            const [x, y] = project([...n.at, area.g * 1.5 * view.slab()]), w = ctx.measureText(n.name).width / 2 + 8;
             if (x < w || x > b.w - w || y < 16 || y > b.h - 8 || put.some((p) => Math.abs(p.x - x) < p.w + w && Math.abs(p.y - y) < 24)) return;
             put.push({ x, y, w });
             ctx.strokeText(n.name, x, y + 4);
             ctx.fillText(n.name, x, y + 4);
+          });
+          ctx.font = "500 11px " + getComputedStyle(names).fontFamily;
+          ctx.lineWidth = 3;
+          plates(area, project, b.w, b.h, put).forEach((p) => {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.turn);
+            ctx.strokeText(p.t, 0, 4);
+            ctx.fillText(p.t, 0, 4);
+            ctx.restore();
           });
         }));
       },
