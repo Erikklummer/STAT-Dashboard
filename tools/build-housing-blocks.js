@@ -1,6 +1,6 @@
 /*
- * build-housing-blocks.js — makes js/data/housing-blocks.js and
- * js/data/housing-fine.js, the numbers behind Housing > Map (js/housing-blocks.js).
+ * build-housing-blocks.js — makes js/data/housing-blocks.js,
+ * js/data/housing-fine.js and js/data/housing-finest.js, the numbers behind Housing > Map (js/housing-blocks.js).
  *
  *   node tools/build-housing-blocks.js
  *
@@ -11,8 +11,8 @@
  * sale stand in it, and the middle asking price per m² and building year of
  * the NEAR homes for sale nearest to it; per municipality, the same numbers
  * for the whole municipality and Finans Danmark's.
- * housing-fine.js has the same in blocks a half, a quarter and (around small
- * municipalities) an eighth as wide, for when you zoom in. Raise FINE_V in
+ * housing-fine.js has the same in blocks a half and a quarter as wide, and
+ * housing-finest.js an eighth, for when you zoom in. Raise FINE_V in
  * js/housing-blocks.js when it changes.
  */
 const { fs, path, ROOT, CELL, codes, dataOf, xy, shapes, inside, x0, y1 } = require("./housing-grid.js");
@@ -155,9 +155,7 @@ console.log(cells.length, "blocks", cols, "x", rows, homes.length, "homes with a
 
 /* ---------- Smaller squares, for when you zoom in ---------- */
 
-const FINEST = 8, SUB = 2, SMALL = 110e6; // squares along a big one; test points along a small one; m²: up to this size a municipality gets the finest
-const area2 = (m) => Math.abs(m.polys.reduce((t, p) => t + p.reduce((u, ring, i) => { let a = 0; for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) a += ring[j][0] * ring[k][1] - ring[k][0] * ring[j][1]; return u + (i ? -1 : 1) * Math.abs(a / 2); }, 0), 0));
-const small = munis.map((m) => area2(m) < SMALL);
+const FINEST = 8, SUB = 2; // squares along a big one; test points along a small one
 // Whose land it is, on a grid of test points: line by line through the outlines.
 const n0 = FINEST * SUB, w0 = cols * n0, h0 = rows * n0, step = CELL / n0, dots = new Uint8Array(w0 * h0);
 munis.forEach((m, i) => {
@@ -203,7 +201,6 @@ function numbers(x, y) {
   return [n, Math.round(mid(near.price) / 100), Math.round(mid(near.year))];
 }
 const DIGITS = [...Array(91)].map((_, i) => String.fromCharCode(35 + i)).filter((c) => c !== "\\").join(""), two = (v) => DIGITS[Math.floor(v / 90)] + DIGITS[v % 90];
-const NONE = munis.length + 1; // no square here: the one twice as wide stays
 const majority = (k) => {
   const s = n0 / k, W = cols * k, H = rows * k, own = new Uint8Array(W * H);
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
@@ -216,33 +213,31 @@ const majority = (k) => {
 };
 const levels = [2, 4, 8].map((k) => {
   const W = cols * k, H = rows * k, own = majority(k);
-  if (k === FINEST) for (let r = 0; r < H; r += 2) for (let c = 0; c < W; c += 2) {
-    const four = [r * W + c, r * W + c + 1, (r + 1) * W + c, (r + 1) * W + c + 1];
-    if (!four.some((i) => own[i] && small[own[i] - 1])) four.forEach((i) => (own[i] = NONE));
-  }
   const runs = [], out = ["", "", ""];
   let count = 0;
   own.forEach((o, i) => {
     if (i && o === own[i - 1]) runs[runs.length - 1]++;
     else runs.push(o, 1);
-    if (!o || o === NONE) return;
+    if (!o) return;
     count++;
     numbers(x0 + (((i % W) + 0.5) * CELL) / k, y1 - ((Math.floor(i / W) + 0.5) * CELL) / k).forEach((v, j) => (out[j] += two(v)));
   });
   console.log("fine", CELL / k, "m:", count, "blocks;", new Set(own).size, "owners");
   return { k, own: runs, homes: out[0], price: out[1], built: out[2] };
 });
-fs.writeFileSync(path.join(ROOT, "js/data/housing-fine.js"), `/*
- * housing-fine.js (data) — the map of Denmark on Housing > Map in smaller
- * blocks, for when you zoom in (js/housing-blocks.js fetches it then). Made
- * by tools/build-housing-blocks.js; don't edit it by hand.
+const write = (name, key, list) => fs.writeFileSync(path.join(ROOT, "js/data/" + name), `/*
+ * ${name} (data) — the map of Denmark on Housing > Map in smaller blocks,
+ * for when you zoom in (js/housing-blocks.js fetches it then). Made by
+ * tools/build-housing-blocks.js; don't edit it by hand.
  *   k      blocks along one of ${CELL / 1000} km
  *   own    row by row, in runs: whose land, how many. 0 = sea, 1 = the first
- *          municipality in housing-blocks.js …, ${NONE} = not cut this small
+ *          municipality in housing-blocks.js …
  *   homes  per block of land: homes for sale in the ${CELL / 1000} × ${CELL / 1000} km around it
  *   price  … middle asking price per m² (100 kr) of the ${NEAR} nearest
  *   built  … and their middle building year. Two characters a number, in base
  *          90 with the characters from # on, without the backslash
  */
 window.Dash = window.Dash || {};
-Dash.HOUSING_FINE = ` + JSON.stringify(levels) + ";\n");
+Dash.${key} = ` + JSON.stringify(list) + ";\n");
+write("housing-fine.js", "HOUSING_FINE", levels.slice(0, 2));
+write("housing-finest.js", "HOUSING_FINEST", levels.slice(2));

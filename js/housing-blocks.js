@@ -184,49 +184,43 @@ window.Dash = window.Dash || {};
 
   /* ---------- Denmark in smaller blocks, for when you zoom in ---------- */
 
-  // js/data/housing-fine.js: level 1 = blocks half as wide, 2 = a quarter, 3 =
-  // an eighth, only around small municipalities. Fetched at the first zoom.
-  const FINE_V = 1;
-  let fine = null, fining = null;
-  function fetchFine() {
-    return (fining =
-      fining ||
-      new Promise((resolve, reject) => {
-        const el = document.createElement("script");
-        el.src = "js/data/housing-fine.js?v=" + FINE_V;
-        el.onload = resolve;
-        el.onerror = () => { el.remove(); reject(new Error("no finer blocks")); };
-        document.head.append(el);
-      }).then(() => {
-        const value = new Int16Array(128).fill(-1), none = D().munis.length + 1;
+  // Level 1 = blocks half as wide, 2 = a quarter (js/data/housing-fine.js,
+  // fetched at the first zoom), 3 = an eighth (housing-finest.js, fetched when
+  // you come closer). Raise FINE_V when the files change.
+  const FINE_V = 2, fine = [], fining = {};
+  function script(src) {
+    return new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = src;
+      el.onload = resolve;
+      el.onerror = () => { el.remove(); reject(new Error("couldn't load " + src)); };
+      document.head.append(el);
+    });
+  }
+  function fetchFine(name, key) {
+    return (fining[name] =
+      fining[name] ||
+      script("js/data/" + name + ".js?v=" + FINE_V).then(() => {
+        const value = new Int16Array(128).fill(-1);
         for (let c = 35, i = 0; i < 90; c++) if (c !== 92) value[c] = i++;
-        fine = Dash.HOUSING_FINE.map((l) => {
+        const read = (t) => { const out = new Uint16Array(t.length / 2); for (let i = 0; i < out.length; i++) out[i] = value[t.charCodeAt(2 * i)] * 90 + value[t.charCodeAt(2 * i + 1)]; return out; };
+        Dash[key].forEach((l) => {
           const W = D().cols * l.k, H = D().rows * l.k, own = new Uint8Array(W * H), at = new Int32Array(W * H);
           for (let j = 0, i = 0; j < l.own.length; j += 2) (own.fill(l.own[j], i, i + l.own[j + 1])), (i += l.own[j + 1]);
-          for (let i = 0, n = 0; i < own.length; i++) if (own[i] && own[i] !== none) at[i] = n++;
-          const read = (t) => { const out = new Uint16Array(t.length / 2); for (let i = 0; i < out.length; i++) out[i] = value[t.charCodeAt(2 * i)] * 90 + value[t.charCodeAt(2 * i + 1)]; return out; };
-          return { k: l.k, W, H, own, at, none, homes: read(l.homes), price: read(l.price), built: read(l.built) };
+          for (let i = 0, n = 0; i < own.length; i++) if (own[i]) at[i] = n++;
+          fine[Math.log2(l.k) - 1] = { k: l.k, W, H, own, at, homes: read(l.homes), price: read(l.price), built: read(l.built) };
         });
-      }));
+        delete Dash[key]; // unpacked: the text isn't needed any more
+      }).catch(() => setTimeout(() => delete fining[name], 5000))); // try again a little later
   }
   // The small block on a place, like one in D().blocks; null in the sea.
   function fineBlock(level, x, y) {
-    const [c, r, isle] = layout().square(x, y);
-    for (let n = level; n > 0; n--) {
-      const l = fine[n - 1], a = Math.floor(c * l.k), b = Math.floor(r * l.k);
-      if (a < 0 || b < 0 || a >= l.W || b >= l.H) return null;
-      const i = b * l.W + a, own = l.own[i];
-      if (own === l.none) continue; // not cut this small: the one twice as wide
-      if (!own || (own - 1 === layout().isle) !== isle) return null;
-      const v = l.at[i];
-      return [a, b, own - 1, l.homes[v], l.price[v], l.built[v]];
-    }
-    return null;
-  }
-  // Is the block of this level here cut in four on the next one?
-  function cutHere(level, x, y) {
-    const l = fine[level], [c, r] = layout().square(x, y), i = Math.floor(r * l.k) * l.W + Math.floor(c * l.k);
-    return l.own[i] !== l.none && l.own[i] !== undefined;
+    const [c, r, isle] = layout().square(x, y), l = fine[level - 1], a = Math.floor(c * l.k), b = Math.floor(r * l.k);
+    if (a < 0 || b < 0 || a >= l.W || b >= l.H) return null;
+    const i = b * l.W + a, own = l.own[i];
+    if (!own || (own - 1 === layout().isle) !== isle) return null;
+    const v = l.at[i];
+    return [a, b, own - 1, l.homes[v], l.price[v], l.built[v]];
   }
 
   /* ---------- One area, close up ---------- */
@@ -253,16 +247,9 @@ window.Dash = window.Dash || {};
     if (has(code)) return Promise.resolve();
     return (coming[code] =
       coming[code] ||
-      new Promise((resolve, reject) => {
-        const el = document.createElement("script");
-        el.src = "js/data/housing-land/" + code + ".js?v=" + LAND_V;
-        el.onload = resolve;
-        el.onerror = () => {
-          delete coming[code];
-          el.remove();
-          reject(new Error("no land for " + code));
-        };
-        document.head.append(el);
+      script("js/data/housing-land/" + code + ".js?v=" + LAND_V).catch((e) => {
+        delete coming[code]; // try again next time
+        throw e;
       }));
   }
   // It, ready to draw: its small squares
@@ -609,8 +596,7 @@ window.Dash = window.Dash || {};
     function cut(level, rect) {
       const cells = [], k = 2 ** level, wide = Math.round((rect[2] - rect[0]) * k), tall = Math.round((rect[3] - rect[1]) * k), index = new Int32Array(wide * tall).fill(-1);
       const add = (n, x, y) => {
-        // Not every place is cut as small as the finest level.
-        if (n < level && (n < 2 || cutHere(n, x, y))) {
+        if (n < level) {
           const q = 0.25 / 2 ** n;
           return add(n + 1, x - q, y + q), add(n + 1, x + q, y + q), add(n + 1, x - q, y - q), add(n + 1, x + q, y - q);
         }
@@ -668,9 +654,9 @@ window.Dash = window.Dash || {};
     function detail() {
       if (here || !stat || flying() || tweens.some((w) => w.id === "fly" || w.id === "fine")) return;
       const near = cam.d / whole, now = patch ? patch.level : 0;
-      if (near < 0.93 && !fine) fetchFine().then(redraw, () => {});
-      if (!fine) return;
-      let want = FINER.filter((x) => near < x).length;
+      if (near < 0.93 && !fining["housing-fine"]) fetchFine("housing-fine", "HOUSING_FINE").then(redraw);
+      if (near < 0.3 && !fining["housing-finest"]) fetchFine("housing-finest", "HOUSING_FINEST").then(redraw);
+      let want = Math.min(FINER.filter((x) => near < x).length, fine[2] && fine[0] ? 3 : fine[0] ? 2 : 0);
       if (want < now && near < FINER[now - 1] * 1.12) want = now; // not back and forth
       if (want === now) {
         if (!patch) return;
@@ -820,13 +806,13 @@ window.Dash = window.Dash || {};
     const PAD = [18, 26, 18, 56]; // left, top, right, bottom (the key)
     const NEAR = [40, 72, 64, 44];
     const homeView = (w, h) => (here ? fit(here.points, CLOSE, w, h, NEAR) : fit(L.points, HOME, w, h));
-// Closer than this to a municipality and you go in: when it takes up about
-    // half of the picture, so you can come much closer to a small one.
+// Closer than this to a municipality and you go in: about 30 km from top
+    // to bottom anywhere, closer still at a small one.
     const LOW = 0.055, reachOf = {};
     function enterAt(code) {
       const id = code.split("-")[0], key = W + "x" + H;
       if (reachOf.key !== key) Object.keys(reachOf).forEach((k) => delete reachOf[k]), (reachOf.key = key);
-      return (reachOf[id] = reachOf[id] || clamp(2 * fit(L.cells.filter((q) => D().munis[q.b[COL.m]].code === id).flatMap((q) => [[q.x - 0.5, q.y - 0.5], [q.x + 0.5, q.y + 0.5]]), CLOSE, W, H, NEAR).d, whole * LOW, whole * 0.3));
+      return (reachOf[id] = reachOf[id] || clamp(2 * fit(L.cells.filter((q) => D().munis[q.b[COL.m]].code === id).flatMap((q) => [[q.x - 0.5, q.y - 0.5], [q.x + 0.5, q.y + 0.5]]), CLOSE, W, H, NEAR).d, whole * LOW, whole * 0.08));
     }
     const EDGE = [-90, -76, Math.max(90, L.frame[1][0]), Math.max(76, L.frame[2][1])]; // Denmark with Bornholm's box
     function limits(c) {
@@ -1223,7 +1209,8 @@ window.Dash = window.Dash || {};
     }
     const PALE = 0.55, FAR = 0.88;
 
-    function open(code, homes, { instant } = {}) {
+    // stay: you came by scrolling, so the camera stays over the same spot.
+    function open(code, homes, { instant, stay } = {}) {
       finish();
       const area = closeUp(code);
       if (!area) return;
@@ -1231,14 +1218,20 @@ window.Dash = window.Dash || {};
       hot = -1;
       sel = -1;
       here = area;
-      const view = homeView();
+      let view = homeView();
       area.far = view.d;
+      if (stay && cam.d * 0.8 < view.d) {
+        // Over the spot under the pointer, with as much of the area in the picture as fits.
+        const d = Math.min(cam.d, goal.d) * 0.85, on = anchor ? anchor.g : [cam.x, cam.y], half = [((d / F) * W) / H, d / F];
+        const mid = [cam.x, cam.y].map((v, i) => { const a = area.box[i], b = area.box[i + 2], m = Math.min(half[i] * 0.75, (b - a) / 2); return clamp(v + (on[i] - v) * 0.3, a + m, b - m); });
+        view = limits({ x: mid[0], y: mid[1], d, ...CLOSE });
+      }
       // A home is a little bigger than a square of the land, smaller where
       // there are so many that they would hide the town.
-      const unit = view.d / whole, room = area.cells.reduce((t, q) => t + (q.own === 1 ? area.g ** 2 : 0), 0);
+      const unit = area.far / whole, room = area.cells.reduce((t, q) => t + (q.own === 1 ? area.g ** 2 : 0), 0);
       area.hs0 = clamp(Math.sqrt((0.3 * room) / (homes.length || 1)), 1.25 * unit, 1.9 * unit);
       area.grids = [];
-      area.level = 0;
+      area.level = levelAt(area, view.d);
       const ground = landscape(area);
       area.homes = homes;
       area.land = layer(area.cells.length, (i) => area.cells[i].own, { self: 1, rad: area.size, mid: area.mid, low: [null, 1], pale: [0, PALE], fog: [...area.mid, area.size * 0.7, area.size * 1.5], t: 0 });
@@ -1320,8 +1313,8 @@ window.Dash = window.Dash || {};
         redraw();
       };
       let view = homeView();
-      const d = enterAt(area.code) * 1.7;
-      if (near && d < whole * 0.7) view = limits({ x: area.mid[0], y: area.mid[1], d, ...HOME });
+      const d = Math.max(enterAt(area.code) * 1.7, area.far * 1.4);
+      if (near && d < whole * 0.7) view = limits({ x: cam.x, y: cam.y, d, ...HOME });
       if (instant || Dash.motion.reduced()) {
         stop("cam");
         cam = { ...view };
@@ -1679,7 +1672,7 @@ window.Dash = window.Dash || {};
       tip.style.transform = "translate(" + Math.round(x + 18 + w > W - cover ? Math.max(4, x - w - 14) : x + 18) + "px," + Math.round(clamp(y - h / 2, 4, H - h - 4)) + "px)";
     }
 
-    let outNear = false; // scrolled out of an area: stay close by
+    let outNear = false, stay = false; // scrolled out of an area, or into one: stay close by
     let landedAt = 0, wheelAt = 0, tail = false;
     const spot = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     // Zooms at a point; close enough to a municipality you go in, far enough away you go out.
@@ -1688,9 +1681,9 @@ window.Dash = window.Dash || {};
       const before = view.area(), want = view.zoomBy(k, x, y);
       if (before) {
         if (k > 1 && want > before.far * 1.45) (outNear = true), hooks.out(), (outNear = false);
-      } else if (k < 1 && want < view.whole() * 0.3) {
+      } else if (k < 1 && want < view.whole() * 0.1) {
         const over = view.pick(x, y);
-        if (over && want < view.enterAt(over.code)) hooks.area(over.code);
+        if (over && want < view.enterAt(over.code)) (stay = true), hooks.area(over.code), (stay = false);
       }
     }
     const act = {
@@ -1836,11 +1829,11 @@ window.Dash = window.Dash || {};
         if (!stage.clientWidth || !view.stat()) return (waiting = [code, homes]);
         hide();
         going = true;
-        const me = (asked = [code, homes]);
+        const me = (asked = [code, homes]), how = { stay, ...opts };
         const go = () => {
           if (asked !== me) return;
           asked = null;
-          view.open(code, me[1], opts);
+          view.open(code, me[1], how);
           going = view.flying();
           write();
         };
