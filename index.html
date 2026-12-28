@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Roboto+Mono:wght@400;500;600&family=Roboto+Slab:wght@400;500;600&display=swap" />
     <!-- "?v=12" makes browsers fetch the new files after a design change instead of
          mixing an old copy with the new page. Raise it when the design changes. -->
-    <link rel="stylesheet" href="css/themes.css?v=25" />
+    <link rel="stylesheet" href="css/themes.css?v=26" />
     <link rel="stylesheet" href="css/style.css?v=27" />
     <!-- Design v3 ("Juice", Erik's design): white paper, thin rules, serif titles,
          one dark green accent. It applies with data-palette="juice" above. -->
@@ -48,9 +48,10 @@
     <link rel="stylesheet" href="css/us-health.css?v=1" />
     <link rel="stylesheet" href="css/shells.css?v=1" />
     <link rel="stylesheet" href="css/france-fertility.css?v=1" />
+    <link rel="stylesheet" href="css/demographics.css?v=1" />
     <link rel="stylesheet" href="css/videos.css?v=3" />
     <link rel="stylesheet" href="css/overview.css?v=3" />
-    <link rel="stylesheet" href="css/housing.css?v=24" />
+    <link rel="stylesheet" href="css/housing.css?v=25" />
     <link rel="stylesheet" href="css/housing-blocks.css?v=4" />
     <link rel="stylesheet" href="css/fertility-blocks.css?v=1" />
     <link rel="stylesheet" href="css/housing-parents.css?v=1" />
@@ -371,8 +372,8 @@
     <!-- Chart.js draws the charts. A copy lives in lib/ so the page works without extra downloads. -->
     <script src="lib/chart.umd.min.js"></script>
     <script src="js/data/population.js?v=14"></script>
-    <script src="js/config.js?v=67"></script>
-    <script src="js/icons.js?v=32"></script>
+    <script src="js/config.js?v=68"></script>
+    <script src="js/icons.js?v=33"></script>
     <script src="js/motion.js?v=12"></script>
     <script src="js/format.js?v=13"></script>
     <script src="js/sources/worldbank.js?v=12"></script>
@@ -433,6 +434,8 @@
     <!-- France's early fertility decline: its numbers, then the pages. -->
     <script src="js/data/france-fertility.js?v=1"></script>
     <script src="js/france-fertility.js?v=1"></script>
+    <!-- Demographics: the page; its numbers (js/data/demographics.js) load when it is opened. -->
+    <script src="js/demographics.js?v=1"></script>
     <script src="js/data/housing.js?v=5"></script>
     <script src="js/housing-rows.js?v=2"></script>
     <script src="js/housing-model.js?v=2"></script>
@@ -440,10 +443,10 @@
     <script src="js/data/housing-countries.js?v=1"></script>
     <script src="js/housing-times.js?v=3"></script>
     <!-- The areas' homes and js/housing.js itself load when a Housing page (or its card on the Economy page) needs them. -->
-    <script src="js/housing-load.js?v=9"></script>
+    <script src="js/housing-load.js?v=10"></script>
     <!-- Housing > Block map: Denmark in small 3D blocks (its numbers, then the page). -->
     <script src="js/data/housing-blocks.js?v=2"></script>
-    <script src="js/housing-blocks.js?v=12"></script>
+    <script src="js/housing-blocks.js?v=13"></script>
     <script src="js/data/housing-parents.js?v=1"></script>
     <script src="js/housing-parents.js?v=1"></script>
     <script src="js/data/housing-appreciation.js?v=6"></script>
@@ -456,9 +459,9 @@
     <!-- A category's start page (Economy, Population, Niche): small charts of its pages. -->
     <script src="js/overview.js?v=17"></script>
     <!-- The download button (save the chart as a picture). -->
-    <script src="js/export.js?v=29"></script>
+    <script src="js/export.js?v=30"></script>
     <!-- The full screen graph: zoom, move, measure and settings, the same on every graph. -->
     <script src="js/graph-view.js?v=1"></script>
-    <script src="js/app.js?v=46"></script>
+    <script src="js/app.js?v=47"></script>
   </body>
 </html>

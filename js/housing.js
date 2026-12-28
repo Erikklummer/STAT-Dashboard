@@ -899,7 +899,7 @@ window.Dash = window.Dash || {};
 
   function mapPageHtml() {
     return `
-      <div class="sg-page hs-page hs-map-page">
+      <div class="sg-page hs-page hs-map-page hs-blocks-page">
         ${areaSwitchHtml("map")}
         <div class="kpis wt-kpis" data-kpis="map" aria-live="polite"></div>
         <div class="hs-layout">
@@ -922,6 +922,22 @@ window.Dash = window.Dash || {};
               <p class="chart-legend wt-legend hs-legend" id="hs-map-legend"></p>
             </div>
             <div class="hs-map-wrap" id="hs-map-wrap">
+              <div class="hs-tools" role="group" aria-label="Search and your household">
+                <button type="button" data-tool="find" aria-expanded="false" aria-controls="hs-find" aria-label="Find a municipality" title="Find a municipality">${Dash.icon("search")}</button>
+                <button type="button" data-tool="house" aria-expanded="false" aria-controls="hs-house-panel" aria-label="Your household" title="Your household">${Dash.icon("sliders")}</button>
+              </div>
+              <section class="hs-pop hs-pick" id="hs-find" aria-label="Find a municipality" hidden>
+                <div class="hs-pick-head">
+                  <label class="hs-input hs-find-input">${Dash.icon("search")}<input type="search" id="hs-find-text" placeholder="Municipality or postcode" aria-label="Municipality or postcode" autocomplete="off" spellcheck="false"></label>
+                  <button type="button" class="hs-drawer-close" data-shut aria-label="Close the search">${Dash.icon("close")}</button>
+                  <div class="segmented hs-order" role="group" aria-label="Order of the list"><button type="button" data-order="top"></button><button type="button" data-order="low"></button></div>
+                </div>
+                <div class="hs-pick-list" id="hs-pick-list"></div>
+              </section>
+              <div class="hs-pop hs-pop-house" id="hs-house-panel" hidden>
+                <button type="button" class="hs-drawer-close" data-shut aria-label="Close your household">${Dash.icon("close")}</button>
+                ${settingsHtml("map")}
+              </div>
               <aside class="hs-drawer" id="hs-drawer" aria-labelledby="hs-house-title" hidden>
                 <div class="hs-drawer-bar"><span class="hs-drawer-label" id="hs-drawer-label">House</span>
                   <button type="button" class="hs-drawer-close" id="hs-drawer-close" aria-label="Close the house">${Dash.icon ? Dash.icon("close") : "×"}</button></div>
@@ -929,23 +945,6 @@ window.Dash = window.Dash || {};
               </aside>
             </div>
           </section>
-          <div class="hs-side">
-            <aside class="card settings hs-pick" aria-labelledby="hs-pick-title">
-              <div class="hs-pick-head">
-                <h2 id="hs-pick-title">Explore areas</h2>
-                <div class="segmented hs-order" role="group" aria-label="Order of the list"><button type="button" data-order="top"></button><button type="button" data-order="low"></button></div>
-              </div>
-              <div class="hs-pick-list" id="hs-pick-list"></div>
-              <button type="button" class="hs-edit" id="hs-edit">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
-                Edit household
-              </button>
-            </aside>
-            <div class="hs-household">
-              <button type="button" class="hs-back" id="hs-back">← Back to areas</button>
-              ${settingsHtml("map")}
-            </div>
-          </div>
         </div>
         <div id="hs-map-source"></div>
       </div>`;
@@ -1009,21 +1008,42 @@ window.Dash = window.Dash || {};
     return '<svg class="hs-pick-shape" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><path d="' + d + '"/></svg>';
   }
 
-  // The municipalities on the start screen, by the number the map shows.
-  function pickListHtml(counts) {
-    const S = blockStat();
-    const rows = AREA_CODES.map((c, i) => ({ c, n: counts[i], v: S.muni(Dash.housingBlocks.munis().find((m) => m.code === c)) }));
+  // The list under the search icon: every municipality by the number the map
+  // shows, or the ones that match what is typed (names in Danish or English,
+  // ø/o, å/aa and æ/ae alike), with the postcodes of Copenhagen and Gentofte.
+  const plain = (t) => String(t).toLowerCase().replace(/ø/g, "o").replace(/å/g, "aa").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const OTHER_NAMES = { kbh: "København" };
+  function drawPickList() {
+    if ($("find").hidden) return;
+    const S = blockStat(),
+      typed = $("find-text").value.trim(),
+      q = plain(typed);
+    const value = (c) => S.muni(Dash.housingBlocks.munis().find((m) => m.code === c));
+    let rows = AREA_CODES.map((c) => ({ c, v: value(c), names: [AREA_INFO[c].town, OTHER_NAMES[c] || ""] }));
     rows.sort((a, b) => (a.v == null) - (b.v == null) || (fromTop ? b.v - a.v : a.v - b.v) || AREA_INFO[a.c].town.localeCompare(AREA_INFO[b.c].town, "da"));
-    return rows.map(pickAreaHtml).join("");
+    if (q) {
+      const posts = DISTRICT_PARENTS.filter((p) => AREA_CODES.includes(p)).flatMap((p) => districts(p).map((x) => ({ c: x.code, post: x, names: [x.name, ...new Set(x.listings.map((l) => String(+l.postnr)))] })));
+      // 0 = a name starts with it, 1 = a later word does, 2 = it is somewhere inside.
+      // A whole postcode finds its district, also one without a home for sale (1450 is in København K).
+      const place = (r) => r.post && /^\d{4}$/.test(q) && districtKey(q, r.post.parent) === r.post.key ? 0 : Math.min(...r.names.filter(Boolean).map((t) => { const i = plain(t).indexOf(q); return i < 0 ? 9 : i === 0 ? 0 : /[^a-z0-9]/.test(plain(t)[i - 1]) ? 1 : 2; }));
+      rows = rows.concat(posts).map((r) => ({ ...r, at: place(r) })).filter((r) => r.at < 9).sort((a, b) => a.at - b.at || !!a.post - !!b.post || (a.post ? b.post.listings.length - a.post.listings.length : 0));
+    }
+    inMap(".hs-order").hidden = !!q;
+    inMap(".hs-order").querySelectorAll("button").forEach((b) => {
+      b.textContent = S.heads[b.dataset.order === "top" ? 0 : 1];
+      b.setAttribute("aria-pressed", String((b.dataset.order === "top") === fromTop));
+    });
+    $("pick-list").innerHTML = rows.length ? rows.map((r) => pickAreaHtml({ ...r, n: canBuyIn(r.c) })).join("") : '<p class="hs-pick-none">No municipality or postcode matches “' + esc(typed) + "”.</p>";
   }
-  function pickAreaHtml({ c, n, v }) {
+  const inMap = (sel) => pages.map.querySelector(sel);
+  function pickAreaHtml({ c, n, v, post }) {
     const S = blockStat(),
       R = AR(c),
       total = R.listings.listings.length;
     return `<button type="button" class="hs-pick-area" data-code="${esc(c)}">
       ${outlineSvg(c)}
       <span class="hs-pick-details">
-        <span class="hs-pick-line"><b>${esc(R.town)}</b><span class="hs-pick-value">${v == null ? "No number" : esc((S.short || S.text)(v))}</span></span>
+        <span class="hs-pick-line"><b>${esc(post ? post.num + " " + post.name : R.town)}</b><span class="hs-pick-value">${post ? esc(AREA_INFO[post.parent].town) : v == null ? "No number" : esc((S.short || S.text)(v))}</span></span>
         <span class="hs-pick-line"><span><strong>${num(n)}</strong> of ${num(total)} within budget</span>
           <span class="hs-pick-track" aria-hidden="true"><i style="width:${total ? (n / total) * 100 : 0}%"></i></span>
         </span>
@@ -1185,7 +1205,7 @@ window.Dash = window.Dash || {};
         return "<b>" + esc(R.full) + "</b><span>" + num(R.listings.listings.length) + " " + things(R) + " for sale. Click to go there.</span>";
       },
       // The blocks show another number.
-      stat: () => view === "start" && writeStart(),
+      stat: () => (view === "start" && writeStart(), drawPickList()),
       playing(on) {
         $("play").setAttribute("aria-pressed", String(on));
         $("play").textContent = on ? "Stop" : "Play all";
@@ -1236,20 +1256,13 @@ window.Dash = window.Dash || {};
     ];
   }
   // The start screen's words: they follow the number the blocks show.
-  let startCounts = [];
   function writeStart() {
     const S = blockStat();
     $("map-title").textContent = S.title;
     $("map-sub").textContent = S.sub;
     pages.map.querySelectorAll("[data-stat]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.stat === S.id)));
-    pages.map.querySelectorAll("[data-order]").forEach((b) => {
-      b.textContent = S.heads[b.dataset.order === "top" ? 0 : 1];
-      b.setAttribute("aria-pressed", String((b.dataset.order === "top") === fromTop));
-    });
-    $("pick-list").innerHTML = pickListHtml(startCounts);
-    $("pick-list").scrollTop = 0;
     $("map-source").innerHTML = '<p class="sg-source">' + Dash.housingBlocks.source(S) + "</p>";
-    if (blocks) blocks.label("Denmark in 3D blocks: " + S.title + ". Arrow keys move it, plus and minus zoom, Shift and arrow keys turn it. The list next to it has every municipality.");
+    if (blocks) blocks.label("Denmark in 3D blocks: " + S.title + ". Arrow keys move it, plus and minus zoom, Shift and arrow keys turn it. The search button on it has every municipality.");
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === TABS.map));
   }
   const quarterName = (q) => String(q).replace(/(\d{4})K(\d)/, "Q$2 $1");
@@ -1260,7 +1273,6 @@ window.Dash = window.Dash || {};
     const start = view === "start";
     const R = AR();
     page.querySelector(".hs-map-page").classList.toggle("is-start", start);
-    if (!start || leftHousing) page.querySelector(".hs-map-page").classList.remove("is-editing");
     // The switch is drawn again: Copenhagen brings its postcode row with it.
     const row = page.querySelector(".hs-area-row"),
       had = row.contains(document.activeElement) && (document.activeElement.matches("[data-area-select]") ? "select" : document.activeElement.dataset.value);
@@ -1269,7 +1281,6 @@ window.Dash = window.Dash || {};
     const counts = start && AREA_CODES.map(canBuyIn);
     page.querySelector('[data-kpis="map"]').innerHTML = (start ? startKpis(counts) : mapKpis()).map(kpiHtml).join("");
     if (start) {
-      startCounts = counts;
       writeStart();
     } else {
       const n = LIST().length;
@@ -1281,6 +1292,7 @@ window.Dash = window.Dash || {};
       $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && R.boundary !== AR(R.parent).boundary ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Each block is one home; where several share a spot, they stand side by side. Land: OpenStreetMap contributors, via OpenFreeMap. Hills: Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under Copernicus by the European Union and ESA), drawn up to 8 times as high as they are. Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
       if (selectedId) renderHouse(selectedId);
     }
+    drawPickList();
     if (!changingArea) refreshMap();
   }
 
@@ -1342,7 +1354,8 @@ window.Dash = window.Dash || {};
     closeHouseNow();
     view = "start";
     keepMapStill(() => updateMapPage(true));
-    if (quiet !== true) pages.map.querySelector('.hs-pick-area[data-code="' + (AR().parent || AR().code) + '"]')?.focus({ preventScroll: true });
+    // The button that was just pressed on the map is gone: keyboards go on from the map.
+    if (quiet !== true && blocks && document.activeElement?.matches(".hb-back")) blocks.focus();
     areaHover = null;
     mapArea = null;
     if (blocks) blocks.close({ quiet: quiet === true });
@@ -1378,6 +1391,7 @@ window.Dash = window.Dash || {};
     const drawer = $("drawer");
     const home = $("map-wrap");
     if (drawer.parentElement !== home) home.append(drawer);
+    if (opened === "find" || (opened && !roomForBoth())) openTool(null);
     renderHouse(id);
     drawer.hidden = false;
     requestAnimationFrame(() => drawer.classList.add("is-open"));
@@ -1584,6 +1598,27 @@ window.Dash = window.Dash || {};
     return s + "</div>";
   }
 
+  // The two icons on the map: "find" (search and list) and "house" (your
+  // household). One is open at a time; null = none. back: to the icon again.
+  let opened = null;
+  function openTool(which, back) {
+    const was = opened;
+    opened = which;
+    [["find", $("find")], ["house", $("house-panel")]].forEach(([id, el]) => {
+      el.hidden = id !== which;
+      inMap('[data-tool="' + id + '"]').setAttribute("aria-expanded", String(id === which));
+    });
+    if (which !== "find") setAreaHover(null);
+    if (which) {
+      // Next to an open home there is only room for both on a wide map.
+      if (selectedId && !roomForBoth()) closeHouse();
+      drawPickList();
+      if (which === "find") $("find-text").select();
+      else $("house-panel").scrollTop = 0;
+    } else if (back && was) inMap('[data-tool="' + was + '"]').focus({ preventScroll: true });
+  }
+  const roomForBoth = () => $("map-wrap").clientWidth > 860;
+
   function wireMapPage(page) {
     wireSettings(page.querySelector(".hs-settings"), onHouseholdChange);
     page.querySelector('[data-seg="colorBy"]').addEventListener("click", (e) => {
@@ -1604,7 +1639,8 @@ window.Dash = window.Dash || {};
       const b = e.target.closest("button");
       if (!b) return;
       fromTop = b.dataset.order === "top";
-      writeStart();
+      drawPickList();
+      $("pick-list").scrollTop = 0;
     });
     // Full screen: the map with its buttons, and the house drawer.
     const card = page.querySelector(".hs-map-card"),
@@ -1620,18 +1656,39 @@ window.Dash = window.Dash || {};
       full.textContent = on ? "Exit full screen" : "Full screen";
     });
     const pick = page.querySelector(".hs-pick");
-    const edit = (on) => {
-      page.querySelector(".hs-map-page").classList.toggle("is-editing", on);
-      $(on ? "back" : "edit").focus({ preventScroll: true });
-    };
-    $("edit").addEventListener("click", () => edit(true));
-    $("back").addEventListener("click", () => edit(false));
+    page.querySelector(".hs-tools").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-tool]");
+      if (b) openTool(b.getAttribute("aria-expanded") === "true" ? null : b.dataset.tool);
+    });
+    page.querySelectorAll("[data-shut]").forEach((b) => b.addEventListener("click", () => openTool(null, true)));
+    // The map itself pressed: the search gets out of the way, your household
+    // stays, so you can watch the homes change colour.
+    $("map-wrap").addEventListener("pointerdown", (e) => e.target.matches("canvas") && opened === "find" && openTool(null));
+    $("find-text").addEventListener("input", () => {
+      drawPickList();
+      $("pick-list").scrollTop = 0;
+    });
+    // Enter = the first one; the arrows walk through the list.
+    pick.addEventListener("keydown", (e) => {
+      const rows = [...pick.querySelectorAll(".hs-pick-area")],
+        at = rows.indexOf(document.activeElement),
+        typing = e.target === $("find-text");
+      if (e.key === "Enter" && typing && $("find-text").value.trim() && rows[0]) rows[0].click();
+      else if (e.key === "ArrowDown" && (typing || at >= 0)) (rows[at + 1] || rows[at])?.focus();
+      else if (e.key === "ArrowUp" && at >= 0) (rows[at - 1] || $("find-text")).focus();
+      else return;
+      e.preventDefault();
+    });
     pick.addEventListener("focusin", (e) => setAreaHover(e.target.closest(".hs-pick-area")?.dataset.code || null));
     pick.addEventListener("focusout", () => setAreaHover(null));
     pick.addEventListener("click", (e) => {
       const b = e.target.closest(".hs-pick-area");
       if (!b) return;
-      goToArea(b.dataset.code);
+      const code = b.dataset.code;
+      openTool(null);
+      $("find-text").value = "";
+      goToArea(code);
+      if (blocks) blocks.focus();
     });
     pick.addEventListener("mouseover", (e) => {
       const b = e.target.closest(".hs-pick-area");
@@ -1642,7 +1699,9 @@ window.Dash = window.Dash || {};
     if (!escWired) {
       escWired = true;
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && selectedId && currentTopic === TABS.map) closeHouse();
+        if (e.key !== "Escape" || currentTopic !== TABS.map) return;
+        if (opened) openTool(null, true);
+        else if (selectedId) closeHouse();
       });
     }
   }
@@ -2363,6 +2422,7 @@ window.Dash = window.Dash || {};
       if (leftHousing) {
         view = "start";
         closeHouseNow();
+        openTool(null);
       }
       updateMapPage();
       startMap();

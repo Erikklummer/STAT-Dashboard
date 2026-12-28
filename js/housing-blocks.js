@@ -2125,6 +2125,8 @@ window.Dash = window.Dash || {};
       const own = area && over.code === area.code;
       if (over.home != null) {
         view.hotHome(over.home);
+        // Just scrolled in: the page still has the last area's homes for a moment.
+        if (page !== area.code) return void (tip.hidden = true);
         tip.innerHTML = hooks.homeTip(area.homes[over.home].id);
       } else if (area) {
         view.hotHome(-1);
@@ -2195,6 +2197,10 @@ window.Dash = window.Dash || {};
     function catchUp() {
       const area = view.area(), code = area ? area.code : null;
       if (code === page || asked || view.moving() || (drag && drag.on) || playing) return; // asked: one is still on its way
+      turnTo(code);
+      if (mouse && !drag) point();
+    }
+    function turnTo(code) {
       page = code;
       if (code) hooks.area(code, true);
       else hooks.out(true);
@@ -2248,7 +2254,7 @@ window.Dash = window.Dash || {};
           const over = view.pick(mouse.x, mouse.y), area = view.blend() > 0.5 ? view.area() : null;
           if (!over) return;
           if (over.home != null) {
-            catchUp();
+            if (page !== area.code) turnTo(area.code);
             return hooks.home(area.homes[over.home].id);
           }
           if (area && over.code === area.code) return;
