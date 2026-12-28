@@ -139,7 +139,6 @@ window.Dash = window.Dash || {};
     },
   ];
   const statOf = (id) => STATS.find((s) => s.id === id);
-  const valueOf = (s, b) => (s.block ? s.block(b) : s.muni(D().munis[b[COL.m]]));
   const classOf = (s, v) => s.breaks.filter((x) => v >= x).length;
 
   // "--hb-price: #a, #b, …" -> a list of CSS colours.
@@ -225,9 +224,9 @@ window.Dash = window.Dash || {};
   /* ---------- One area, close up ---------- */
 
   // How high the land stands, in squares: sea, field, park, town, forest, lake, main road;
-  // and close by: street, building (on top of its own height).
-  const LAND = ["", "field", "park", "town", "wood", "lake", "road", "street", "house"];
-  const RISE = [0, 0.8, 0.85, 1, 1.5, 0.35, 0.7, 0.7, 1];
+  // close by: street, building (on top of its own height); and in Greenland ice.
+  const LAND = ["", "field", "park", "town", "wood", "lake", "road", "street", "house", "ice"];
+  const RISE = [0, 0.8, 0.85, 1, 1.5, 0.35, 0.7, 0.7, 1, 0.9];
   const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
   function unpack(s, n) { // "A12B3" -> 0 × 12, 1 × 3
     const out = new Uint8Array(n);
@@ -241,7 +240,7 @@ window.Dash = window.Dash || {};
   }
   // One area's land (js/data/housing-land/<code>.js), fetched the first time
   // someone points at it or goes there. Raise LAND_V when the files change.
-  const LAND_V = 1, STREETS_V = 3, HILLS_V = 1, coming = {};
+  const LAND_V = 1, STREETS_V = 4, HILLS_V = 1, coming = {};
   const has = (code) => !!(Dash.HOUSING_LAND || {})[code];
   function fetchLand(code) {
     if (has(code)) return Promise.resolve();
@@ -284,6 +283,28 @@ window.Dash = window.Dash || {};
       names: d.names.map(([name, c, r]) => ({ name, at: at(c, r) })),
     };
   }
+
+  // Denmark as scene() wants a world, with everything that is different
+  // elsewhere (js/housing-north.js):
+  const DENMARK = {
+    id: "dk", D, xy, layout, fine, closeUp, has, fetchLand,
+    lon0: 10.5,
+    base: 1, // land where nothing else is known: field
+    fetchFine: (n) => fetchFine(...[["housing-fine", "HOUSING_FINE"], ["housing-finest", "HOUSING_FINEST"]][n]),
+    fetched: (n) => !!fining[["housing-fine", "housing-finest"][n]],
+    top: 11, // the smallest blocks: 1.2 m
+    lowest: 0.16, // how close the camera comes, in blocks: a few houses
+    out: 1.15, loose: 30, // how far away, and how far from the middle then
+    tilt: 30, // how it leans when all of it shows, in degrees
+    reach: [0.055, 0.08], // where a municipality's land and homes begin to come: enterAt()
+    stay: [Infinity, 1.7], // and by when they are gone again: blendAt()
+    gate: 0.16, // closer than this part of the whole distance you are in one
+    steep: 8, // how much higher than they are hills are drawn, from afar
+    hills: { file: "js/data/housing-hills.bin?v=" + HILLS_V, level: 4, step: 0.7 }, // heights in steps of 0.7 m, 2^4 along a block
+    valueOf: (s, b) => (s.block ? s.block(b) : s.muni(D().munis[b[COL.m]])),
+    total: (s, m) => s.muni(m),
+    each: "2.5 × 2.5 km", unit: "municipality",
+  };
 
   /* ---------- The drawing ---------- */
 
@@ -494,7 +515,9 @@ window.Dash = window.Dash || {};
   const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
   const mix = (a, b, t) => a + (b - a) * t;
 
-  function scene(canvas, hooks) {
+  // P: the world it draws. Denmark is one; js/housing-north.js has two more.
+  function scene(canvas, hooks, P = DENMARK) {
+    const { D, xy, layout, fine, closeUp, has, fetchLand } = P;
     const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: true });
     if (!gl) return null;
     const L = layout(), N = L.cells.length;
@@ -611,11 +634,13 @@ window.Dash = window.Dash || {};
     let around = []; // the places next to it, whose homes show as well
     let gone = []; // homes of the one before, on their way out
     let big = null; // the blocks of 2.5 km, all of Denmark
+    let specks = null; // far away in the corner, the same: speckle()
     let stack = []; // the pieces of the map in smaller blocks, ever finer: cut()
 
     // One block of the big map: [height, colour].
     function look(q) {
-      const v = valueOf(stat, q.b);
+      if (P.ice && q.b[COL.price] === P.ice) return [1, groundColours().ice]; // nobody lives there
+      const v = P.valueOf(stat, q.b);
       return [v == null ? 1 : 1 + TALL * clamp(stat.tall(v), 0, 1), v == null ? colour("--hb-none") : ramp()[classOf(stat, v)]];
     }
     let ramps = {}, epoch = 1;
@@ -636,7 +661,7 @@ window.Dash = window.Dash || {};
     function groundColours() {
       if (grounds) return grounds;
       const paper = colour("--hb-paper"), own = LAND.map((n) => (n ? colour("--hb-land-" + n) : [0, 0, 0]));
-      return (grounds = { own: own.map(pack), rest: own.map((c) => pack(c.map((x, i) => mix(x, paper[i], PALE)))) });
+      return (grounds = { ice: own[9], own: own.map(pack), rest: own.map((c) => pack(c.map((x, i) => mix(x, paper[i], PALE)))) });
     }
     const PALE = 0.55;
     const self = () => (here ? D().munis.findIndex((m) => m.code === here.code.split("-")[0]) : -1);
@@ -646,11 +671,31 @@ window.Dash = window.Dash || {};
       const out = room(N), c = groundColours(), me = self();
       L.cells.forEach((q, i) => {
         const [h, p] = look(q), o = i * S8;
-        (out[o] = q.x), (out[o + 1] = q.y), (out[o + 2] = 1), (out[o + 3] = h), (out[o + 4] = RISE[1]), (out[o + 5] = hill(q.x, q.y, 0));
+        (out[o] = q.x), (out[o + 1] = q.y), (out[o + 2] = 1), (out[o + 3] = h), (out[o + 4] = RISE[q.t || 1]), (out[o + 5] = hill(q.x, q.y, 0));
         out.u[o + 6] = pack(p);
-        out.u[o + 7] = shaded((me < 0 || (q.b[COL.m] === me && !here.district) ? c.own : c.rest)[1]);
+        out.u[o + 7] = shaded((me < 0 || (q.b[COL.m] === me && !here.district) ? c.own : c.rest)[q.t || 1]);
       });
       return out;
+    }
+
+    // The worlds in the corner, from afar: a few tiny blocks each, as high as
+    // they are when you come near (flat() has made Denmark's lower by then).
+    function speckle() {
+      const list = specks.of.flatMap((w) => w.speck.map((q) => [w, q])), out = room(list.length), land = groundColours(), ice = pack(land.ice);
+      list.forEach(([w, q], i) => {
+        const o = i * S8, v = q.b[COL.price] === w.ice ? 0 : w.valueOf(stat, q.b), h = 0.084 * (v ? 1 + TALL * clamp(stat.tall(v), 0, 1) : 1);
+        (out[o] = q.x), (out[o + 1] = q.y), (out[o + 2] = w.hidden ? 0 : q.size), (out[o + 3] = h), (out[o + 4] = 0.3);
+        out.u[o + 6] = q.b[COL.price] === w.ice ? ice : pack(v == null ? colour("--hb-none") : ramp()[classOf(stat, v)]);
+        out.u[o + 7] = shaded(q.b[COL.price] === w.ice ? ice : land.own[w.base]);
+      });
+      return out;
+    }
+    function sight(worlds) {
+      const n = worlds.reduce((t, w) => t + w.speck.length, 0);
+      specks = layer(n, () => 999, { of: worlds });
+      if (stat) specks.set("b", speckle());
+      specks.a = specks.b;
+      redraw();
     }
 
     /* ----- Denmark in ever smaller blocks ----- */
@@ -661,7 +706,7 @@ window.Dash = window.Dash || {};
     // number of the 312 m around them; land, streets and buildings from
     // js/housing-streets-worker.js). Each piece is a rectangle; the coarser
     // ones stay under it, so zooming out only has to let go of the finest.
-    const TOP = 11, SPLIT = 0.62; // closer than this part of the whole distance: level 1; half of it: 2 …
+    const TOP = P.top, SPLIT = 0.62; // closer than this part of the whole distance: level 1; half of it: 2 …
     const levelAtD = (d) => { const n = (SPLIT * whole) / d; return n <= 1 ? 0 : Math.min(TOP, Math.floor(Math.log2(n)) + 1); };
     const within = (r, x, y) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
     const holds = (a, b) => a[0] <= b[0] + 1e-6 && a[1] <= b[1] + 1e-6 && a[2] >= b[2] - 1e-6 && a[3] >= b[3] - 1e-6;
@@ -734,7 +779,7 @@ window.Dash = window.Dash || {};
               if (land && within(land, x, y)) { const j = here.find(x, y); t = j < 0 ? 0 : here.cells[j].land; }
               if (!t) { const p = below.find((p) => within(p.rect, x, y)), j = p ? spotIn(p, x, y) : -1; t = j < 0 ? 0 : p.T[j]; }
             }
-            T[n] = t || 1;
+            T[n] = t || P.base;
           }
           cell[n] = i;
           index[i] = n++;
@@ -796,10 +841,10 @@ window.Dash = window.Dash || {};
     // middle of all that is under them.
     let hills = null; // [the squares of 156 m, twice as wide, … a whole block]
     let grown = 0; // the hills come up when their file is there, 0 to 1
-    const HILL = 0.7 / 2500; // one step in the file: 0.7 m
-    function hill(x, y, level = 4) {
+    const FULL = P.hills.level, HILL = P.hills.step / (P.D().cell * 1000); // one step in the file
+    function hill(x, y, level = FULL) {
       if (!hills) return 0;
-      const isle = L.boxed(x, null) && L.boxed(null, y), m = hills[Math.max(0, 4 - level)], c = L.column(x, isle) * m.k, r = L.row(y, isle) * m.k;
+      const isle = L.boxed(x, null) && L.boxed(null, y), m = hills[Math.max(0, FULL - level)], c = L.column(x, isle) * m.k, r = L.row(y, isle) * m.k;
       const i = Math.floor(c), j = Math.floor(r), u = c - i, v = r - j;
       const a = [(1 - u) ** 2 / 2, 0.75 - (u - 0.5) ** 2, u * u / 2], b = [(1 - v) ** 2 / 2, 0.75 - (v - 0.5) ** 2, v * v / 2];
       let t = 0;
@@ -811,7 +856,7 @@ window.Dash = window.Dash || {};
     function slopes(p) {
       if (!hills) return null;
       if (p.high) return p.high;
-      const { w, h, size, rect, level } = p, high = new Float32Array(w * h), m = hills[Math.max(0, 4 - level)];
+      const { w, h, size, rect, level } = p, high = new Float32Array(w * h), m = hills[Math.max(0, FULL - level)];
       const weigh = (t) => { const i = Math.floor(t), u = t - i; return [i - 1, (1 - u) ** 2 / 2, 0.75 - (u - 0.5) ** 2, (u * u) / 2]; };
       const cols = [false, true].map((isle) => Array.from({ length: w }, (_, c) => weigh(L.column(rect[0] + (c + 0.5) * size, isle) * m.k)));
       const boxed = Array.from({ length: w }, (_, c) => L.boxed(rect[0] + (c + 0.5) * size, null));
@@ -838,20 +883,20 @@ window.Dash = window.Dash || {};
     }
     // How much higher than they are the hills are drawn: Denmark is so flat that
     // you wouldn't see them from afar; a few streets are nearly true to scale.
-    const steepAt = (d) => clamp(8 * Math.pow(d / (0.016 * whole), 0.55), 1.3, 8);
+    const steepAt = (d) => clamp(P.steep * Math.pow(d / (0.016 * whole), 0.55), 1.3, P.steep);
     const steep = (d = cam.d) => steepAt(d) * grown;
     // How high the hill on a place stands in the picture at this moment.
     const standing = (x, y, d = cam.d) => (grown && blend > 0 ? hill(x, y) * steep(d) * landed(x, y) : 0);
     let hilly = null, tries = 3;
     function fetchHills() {
       if (hilly) return;
-      const W = D().cols * 16, H = D().rows * 16;
+      const W = D().cols * 2 ** FULL, H = D().rows * 2 ** FULL;
       hilly = { W, H };
-      if (!post({ hills: new URL("js/data/housing-hills.bin?v=" + HILLS_V, document.baseURI).href, w: W, h: H })) hilly.no = true;
+      if (!post({ hills: new URL(P.hills.file, document.baseURI).href, w: W, h: H })) hilly.no = true;
     }
     function gotHills(at) {
       if (!at) return void (--tries && setTimeout(() => (hilly = null), 20000)); // the land stays flat; try again later
-      const list = [{ k: 16, W: hilly.W, H: hilly.H, at }];
+      const list = [{ k: 2 ** FULL, W: hilly.W, H: hilly.H, at }];
       while (list.at(-1).k > 1) {
         const a = list.at(-1), W = a.W / 2, H = a.H / 2, to = new Float32Array(W * H);
         for (let r = 0, i = 0; r < H; r++) for (let c = 0; c < W; c++, i++) { const o = 2 * r * a.W + 2 * c; to[i] = (a.at[o] + a.at[o + 1] + a.at[o + a.W] + a.at[o + a.W + 1]) / 4; }
@@ -965,17 +1010,17 @@ window.Dash = window.Dash || {};
       helper.postMessage(message);
       return true;
     }
-    const zoomFor = (meters) => (meters < 16 ? 14 : meters < 45 ? 13 : meters < 90 ? 12 : meters < 200 ? 11 : 10);
+    const zoomFor = (meters) => (meters < 16 ? 14 : meters < 45 ? 13 : meters < 90 ? 12 : meters < 200 ? 11 : meters < 400 ? 10 : meters < 800 ? 9 : meters < 1600 ? 8 : 7);
     const isleAt = (rect) => { const x = (rect[0] + rect[2]) / 2, y = (rect[1] + rect[3]) / 2; return L.boxed(x, null) && L.boxed(null, y); };
     function order(level, rect) {
-      const size = 1 / 2 ** level, q = D().cell * 1000, meters = size * q, isle = isleAt(rect), [x, y] = L.spot(10.5, 56, isle ? "bornholm" : ""), [u, v] = xy(10.5, 56);
-      return { z: zoomFor(meters), rect, w: Math.round((rect[2] - rect[0]) / size), h: Math.round((rect[3] - rect[1]) / size), size, meters, ax: x - u / q, ay: y - v / q, isle };
+      const size = 1 / 2 ** level, q = D().cell * 1000, meters = size * q, isle = isleAt(rect), [x, y] = L.spot(P.lon0, 56, isle ? "bornholm" : ""), [u, v] = xy(P.lon0, 56);
+      return { z: zoomFor(meters), rect, w: Math.round((rect[2] - rect[0]) / size), h: Math.round((rect[3] - rect[1]) / size), size, meters, ax: x - u / q, ay: y - v / q, isle, lon0: P.lon0, cell: q, base: P.base };
     }
     const told = new Set();
     function ask(level, rect) {
       if (performance.now() < ASK.later) return;
       const o = order(level, rect), area = here ? here.code : null;
-      if (area && !told.has(area)) {
+      if (area && P.id === "dk" && !told.has(area)) {
         const top = area.split("-")[0];
         o.outline = hooks.outline(area).map((ring) => Float64Array.from(ring.flatMap((p) => L.spot(p[0], p[1], top))));
         told.add(area);
@@ -1009,11 +1054,12 @@ window.Dash = window.Dash || {};
       if (!stat || tweens.some((w) => w.id === "fly")) return;
       if (making) return onward();
       const near = cam.d / whole;
-      if (near < 0.93 && !fining["housing-fine"]) fetchFine("housing-fine", "HOUSING_FINE").then(redraw);
+      if (near < 0.93 && !P.fetched(0)) P.fetchFine(0).then(redraw);
       if (near < 0.6 || flying()) fetchHills();
-      if (near < 0.4 && !fining["housing-finest"]) fetchFine("housing-finest", "HOUSING_FINEST").then(redraw);
+      if (near < 0.4 && !P.fetched(1)) P.fetchFine(1).then(redraw);
       const top = finest(), now = top ? top.level : 0;
       if (top && top.leaving) return;
+      if (lonely()) return; // only sea here
       // On a flight in, or on the way out, a little ahead.
       const ahead = soon();
       let want = Math.min(levelAtD(ahead), fine[2] && fine[0] ? TOP : fine[0] ? 2 : 0);
@@ -1055,6 +1101,12 @@ window.Dash = window.Dash || {};
       lift(want, tile ? tile.rect : rect, tile, want === now ? 160 : flying() ? 200 : 320);
       const a = anchor ? anchor.g : [cam.x, cam.y];
       warm({ ...cam, d: cam.d / 2, x: (cam.x + a[0]) / 2, y: (cam.y + a[1]) / 2 });
+    }
+    // Out at sea near the specks there is nothing to make smaller.
+    function lonely() {
+      if (!specks || cam.x > -40) return false;
+      const v = region(cam, 0.05, 0.001);
+      return !L.cells.some((q) => within(v, q.x, q.y));
     }
     // Zooming out: the finest blocks grow together again, straight to the size
     // that suits the distance, and what is finer than that is let go of.
@@ -1122,7 +1174,7 @@ window.Dash = window.Dash || {};
       tweens.filter((w) => w.id.startsWith("split")).forEach((w) => { w.step(1); if (w.done) w.done(); });
       tweens = tweens.filter((w) => !w.id.startsWith("split"));
       const top = finest(), soft = ms && top && !Dash.motion.reduced();
-      todo = [...stack.slice().reverse().map((p) => () => stack.includes(p) && (p.layer.set("b", looks(p)), (p.layer.t = 1))), () => (big.set("b", denmark()), (big.t = 1))];
+      todo = [...stack.slice().reverse().map((p) => () => stack.includes(p) && (p.layer.set("b", looks(p)), (p.layer.t = 1))), () => (big.set("b", denmark()), (big.t = 1), specks && (specks.set("b", speckle()), (specks.t = 1)))];
       if (soft) {
         todo.shift();
         top.layer.set("a", top.layer.b);
@@ -1143,12 +1195,12 @@ window.Dash = window.Dash || {};
     function blendAt(d) {
       if (!here) return 0;
       const f = clamp(Math.log(here.from / d) / Math.log(1 / 0.45), 0, 1);
-      const g = here.hold ? clamp(1 - Math.log(d / (here.far * 1.2)) / Math.log(1.7), 0, 1) : 0;
+      const g = here.hold ? clamp(1 - Math.log(d / Math.min(here.far * 1.2, P.stay[0] * whole)) / Math.log(P.stay[1]), 0, 1) : 0;
       return Math.max(f, g);
     }
     let blend = 0, open3 = [0, 0, 1];
-    const flat = (d = cam.d) => clamp(Math.min(Math.pow(d / whole, 0.6), (1.5 * d) / whole), 0.0005, 1); // Denmark's blocks stand lower when the camera is close
-    const slab = (d = cam.d) => clamp(d / whole, 0.0004, 1); // and the land stays a thin slab
+    const flat = (d = cam.d) => clamp(Math.min(Math.pow(d / whole, 0.6), (1.5 * d) / whole), P.lowest / 400, 1); // Denmark's blocks stand lower when the camera is close
+    const slab = (d = cam.d) => clamp(d / whole, P.lowest / 400, 1); // and the land stays a thin slab
     const landed = (x, y) => { // as in the shader, without its dice
       if (blend <= 0 || blend >= 1) return blend >= 1 ? 1 : 0;
       const t = clamp(blend * 1.9 - clamp((Math.hypot(x - open3[0], y - open3[1]) / open3[2]) * 0.8 + 0.1, 0, 1) * 0.9, 0, 1);
@@ -1227,7 +1279,7 @@ window.Dash = window.Dash || {};
     // Where it looks (x, y on the ground), how far away it is, and how it is
     // turned. "cam" is what you see; "goal" is where it glides to.
     // The closer, the more it leans, all the way in and out.
-    const HOME = { yaw: 0, tilt: 30 * RAD }, CLOSE = { yaw: 0, tilt: 42 * RAD };
+    const HOME = { yaw: 0, tilt: P.tilt * RAD }, CLOSE = { yaw: 0, tilt: 42 * RAD };
     const lean = (d) => { const t = clamp(Math.log(whole * 0.6 / d) / Math.log(20), 0, 1); return mix(HOME.tilt, CLOSE.tilt, t * t * (3 - 2 * t)); };
     // z: how high the ground lies there, so the camera goes up and down with it.
     let cam = { x: 0, y: 0, z: 0, d: 300, ...HOME }, goal = { ...cam };
@@ -1268,19 +1320,18 @@ window.Dash = window.Dash || {};
     };
     // Closer than this to a municipality its land and homes begin to come:
     // about 30 km from top to bottom anywhere, closer still at a small one.
-    const LOW = 0.055, reachOf = {};
+    const reachOf = {};
     function enterAt(code) {
       const id = code.split("-")[0], key = W + "x" + H;
       if (reachOf.key !== key) Object.keys(reachOf).forEach((k) => delete reachOf[k]), (reachOf.key = key);
-      return (reachOf[id] = reachOf[id] || clamp(2 * fit(L.cells.filter((q) => D().munis[q.b[COL.m]].code === id).flatMap((q) => [[q.x - 0.5, q.y - 0.5], [q.x + 0.5, q.y + 0.5]]), CLOSE, W, H, NEAR).d, whole * LOW, whole * 0.08));
+      return (reachOf[id] = reachOf[id] || clamp(2 * fit(L.cells.filter((q) => D().munis[q.b[COL.m]].code === id).flatMap((q) => [[q.x - 0.5, q.y - 0.5], [q.x + 0.5, q.y + 0.5]]), CLOSE, W, H, NEAR).d, whole * P.reach[0], whole * P.reach[1]));
     }
-    const EDGE = [-90, -76, Math.max(90, L.frame[1][0]), Math.max(76, L.frame[2][1])]; // Denmark with Bornholm's box
-    const LOWEST = 0.16; // the closest: a few houses
+    const EDGE = P.edge || [-94, -76, Math.max(90, L.frame[1][0]), Math.max(76, L.frame[2][1])]; // Denmark with Bornholm's box
     // The further out, the nearer to the middle, so zooming out always ends
     // with all of Denmark in the picture.
     function limits(c) {
-      c.d = clamp(c.d, LOWEST, whole * 1.15);
-      const k = clamp((1 - c.d / whole) / 0.5, 0, 1), side = (lo, hi, v, m) => clamp(v, mix(m - 30, lo, k), mix(m + 30, hi, k));
+      c.d = clamp(c.d, P.lowest, whole * P.out);
+      const k = clamp((1 - c.d / whole) / 0.5, 0, 1), side = (lo, hi, v, m) => clamp(v, mix(m - P.loose, lo, k), mix(m + P.loose, hi, k));
       c.x = side(EDGE[0], EDGE[2], c.x, mid.x);
       c.y = side(EDGE[1], EDGE[3], c.y, mid.y);
       c.tilt = clamp(c.tilt, 0, 62 * RAD);
@@ -1339,6 +1390,7 @@ window.Dash = window.Dash || {};
       // A piece that finer ones hide completely isn't drawn at all.
       const view = region(c, 0.02, 0.001), pieces = [{ layer: big, rect: null }, ...stack];
       const layers = pieces.map((p, i) => ({ l: p.layer, holes: pieces.slice(i + 1).map((q) => q.rect) })).filter((p, i) => !(c === cam && (p.holes.some((q) => holds(q, view)) || (i && !meet(pieces[i].rect, view)))));
+      if (specks && !(blend >= 1 && c.d < 2)) layers.push({ l: specks, holes: [] });
       if (out > 0) [...gone, ...around.map((a) => a.homesLayer), here && here.homesLayer].forEach((l) => l && l.n && layers.push({ l, holes: [] }));
       // The sides of a box, as in the buffer: left, right, front, back, bottom, top.
       const wide = Math.sin(Math.atan(Math.hypot(1, w / h) / F)), b = col(m, 2);
@@ -1393,14 +1445,14 @@ window.Dash = window.Dash || {};
       gl.uniform4fv(floor.u("uLens"), lens);
       gl.uniform4fv(floor.u("uBox"), under);
       gl.uniform1f(floor.u("uFar"), far);
-      gl.uniform1f(floor.u("uDown"), (1.4 * c.d) / whole); // the map floats a little over the paper
+      gl.uniform1f(floor.u("uDown"), 1.4 * Math.min(1.15, c.d / whole)); // the map floats a little over the paper
       gl.uniform1i(floor.u("uShadow"), 0);
       gl.uniform1i(floor.u("uLine"), 0);
       gl.uniform4f(floor.u("uInk"), 0.05, 0.05, 0.12, dark ? 0.5 : 0.2);
       gl.depthMask(false);
       gl.bindVertexArray(floorVao);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      const ink = 0.6 * (big.move ? clamp(Math.max(1 - big.t * 5, (big.t - 0.75) / 0.25), 0, 1) : 1) * clamp((c.d / whole - 0.3) * 4, 0, 1);
+      const ink = !L.frame[1][0] ? 0 : 0.6 * (big.move ? clamp(Math.max(1 - big.t * 5, (big.t - 0.75) / 0.25), 0, 1) : 1) * clamp((c.d / whole - 0.3) * 4, 0, 1);
       if (ink) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -1479,6 +1531,7 @@ window.Dash = window.Dash || {};
       const q = blockAt(x, y);
       if (q) return q.code;
       let best = null, bd = 15;
+      if (specks && specks.of.some((w) => Math.hypot(w.spot[0] - x, w.spot[1] - y) < 9)) return null;
       L.cells.forEach((c) => { const d = Math.hypot(c.x - x, c.y - y); if (d < bd) (bd = d), (best = c.b[COL.m]); });
       return best == null ? null : D().munis[best].code;
     }
@@ -1499,7 +1552,7 @@ window.Dash = window.Dash || {};
       blend = blendAll(cam.d);
     }
     function follow(dt) {
-      const by = (ms) => 1 - Math.exp(-dt / ms);
+      const by = (ms) => 1 - Math.exp(-dt / ms), was = cam.d;
       cam.d *= Math.pow(goal.d / cam.d, by(85));
       cam.yaw += (goal.yaw - cam.yaw) * by(70);
       cam.tilt += (goal.tilt - cam.tilt) * by(70);
@@ -1509,6 +1562,7 @@ window.Dash = window.Dash || {};
         const g = ground(anchor.x, anchor.y);
         cam.x += anchor.g[0] - g[0];
         cam.y += anchor.g[1] - g[1];
+        if (specks) { if (cam.d < was) lure(); else aim = null; }
         limits(cam);
         if (near(cam.d / goal.d, 1, 2e-4)) (goal.x = cam.x), (goal.y = cam.y), (held = anchor), (anchor = null);
       } else {
@@ -1516,6 +1570,23 @@ window.Dash = window.Dash || {};
         cam.y += (goal.y - cam.y) * by(glide);
       }
       if (still() && !anchor) cam = { ...goal };
+    }
+    // The specks lie in the corner of the picture, so zooming in on one would
+    // let it grow over the edge. The one you aimed at while it was tiny drifts
+    // to the middle on the way, until it is an island or you point elsewhere.
+    let aim = null;
+    function lure() {
+      const part = (w) => (w.tall * F) / (2 * cam.d), way = (t) => clamp(Math.log(t / 0.08) / Math.log(7), 0, 1);
+      if (!aim || Math.hypot(aim.x - anchor.x, aim.y - anchor.y) > 25) {
+        const off = (w) => Math.hypot(anchor.g[0] - w.spot[0], anchor.g[1] - w.spot[1]), w = specks.of.reduce((a, b) => (off(b) < off(a) ? b : a));
+        aim = { x: anchor.x, y: anchor.y, w: off(w) < 0.25 * cam.d && part(w) < 0.08 ? w : null };
+      }
+      const { w } = aim, t = w ? way(part(w)) : 0;
+      if (!t) return;
+      aim.at = aim.at || project([...w.spot, 0]);
+      const k = 1 - 0.9 * t * t * (3 - 2 * t), g = ground(W / 2 + (aim.at[0] - W / 2) * k, H / 2 + (aim.at[1] - H / 2) * k);
+      (cam.x += w.spot[0] - g[0]), (cam.y += w.spot[1] - g[1]);
+      anchor.g = ground(anchor.x, anchor.y);
     }
     // The camera looks at the ground, and hills grow and shrink a little with
     // the distance: it goes along with the one it looks at.
@@ -1545,7 +1616,7 @@ window.Dash = window.Dash || {};
     let slow = 0, sharp = 0;
     const frame = (now) => {
       raf = 0;
-      if (dead || !W) return;
+      if (dead || !W || asleep) return;
       const dt = moving ? clamp(now - last, 1, 50) : 16;
       // A slow computer: fewer pixels while things move, all of them at rest.
       if (moving) {
@@ -1584,7 +1655,8 @@ window.Dash = window.Dash || {};
       hooks.frame(draw(W, H), settled());
       if (!settled()) redraw();
     };
-    const redraw = () => { if (!raf && !dead) raf = requestAnimationFrame(frame); };
+    let asleep = false; // another world is on show
+    const redraw = () => { if (!raf && !dead && !asleep) raf = requestAnimationFrame(frame); };
     function stop(id) { tweens = tweens.filter((w) => w.id !== id); }
     function tween(id, ms, step, done, wait = 0) {
       stop(id);
@@ -1671,7 +1743,7 @@ window.Dash = window.Dash || {};
       return { move: move.id, dir: move.sweep ? [Math.cos(a), Math.sin(a)] : [a < Math.PI ? 1 : -1, 0], mid: move.spot ? [q.x, q.y] : [0, 0] };
     }
     const rest = () => both().forEach((l) => ((l.move = 0), (l.mid = [0, 0]), (l.rad = 1e6)));
-    const both = () => [big, ...stack.map((p) => p.layer)];
+    const both = () => [big, ...stack.map((p) => p.layer), ...(specks ? [specks] : [])];
     // Shows another number. ready() is called on the way, when the blocks are
     // changing colour, so the title and key change with them.
     function show(next, { ready, landed, still } = {}) {
@@ -1708,6 +1780,7 @@ window.Dash = window.Dash || {};
         both().forEach((l) => l.set("a", l.b));
         swap();
         big.set("b", denmark());
+        if (specks) specks.set("b", speckle());
         stack.forEach((p) => p.layer.set("b", looks(p)));
         const way = { rad: L.radius, ...heading(move) };
         both().forEach((l) => Object.assign(l, way));
@@ -1923,6 +1996,28 @@ window.Dash = window.Dash || {};
 
     return {
       show, open, close, enter, exit, blockIn: (x, y) => !!blockAt(x, y), recolour, pick, codeAt, redraw, project, ground, zoomBy,
+      world: P,
+      sight, // the worlds in the corner: from now on they are there
+      speck() { if (stat && specks) (specks.set("b", speckle()), (specks.t = 1), redraw()); }, // one has changed (w.hidden)
+      // Another world takes over the picture, or gives it back. The camera, and
+      // what it holds on to, goes from one to the other: k = how many blocks here are one there.
+      state: () => ({ cam, goal, anchor, held, glide }),
+      adopt(q, move) {
+        const to = (c) => ({ ...c, ...move(c.x, c.y, c.z || 0, c.d) }), hold = (a) => a && { ...a, g: (({ x, y }) => [x, y])(move(...a.g, 0, 1)) };
+        stop("cam");
+        (cam = to(q.cam)), (goal = to(q.goal)), (anchor = hold(q.anchor)), (held = hold(q.held)), (glide = q.glide);
+        rode = grown && blendAll(cam.d) > 0 ? steep() * landed(cam.x, cam.y) : 0;
+      },
+      // Only a picture from here: the camera belongs to the other one.
+      mirror(q, move) {
+        this.adopt({ ...q, goal: q.cam, anchor: null, held: null }, move);
+        asleep = false;
+        if (raf) cancelAnimationFrame(raf);
+        frame(performance.now());
+      },
+      sleep() { asleep = true; if (raf) cancelAnimationFrame(raf), (raf = 0); hotT = 0; hot = hotHome = -1; tweens.splice(0).forEach((w) => { w.step(1); if (w.done) w.done(); }); },
+      wake() { asleep = false; stale = true; redraw(); },
+      clear() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); },
       cam: () => cam,
       whole: () => whole,
       patch: finest,
@@ -2101,6 +2196,7 @@ window.Dash = window.Dash || {};
   //   homes(code)  its homes for sale: [{ id, lon, lat, color }]
   //   outline(code)   its outline: rings of [lon, lat]
   //   home(id)     a home was clicked
+  //   world(w)     you are in Greenland or on the Faroe Islands now (js/housing-north.js); null: back in Denmark
   //   homeTip(id, code), areaTip(code)   HTML for the box at the pointer
   function mount(stage, hooks) {
     stage.classList.add("hb-stage");
@@ -2124,24 +2220,26 @@ window.Dash = window.Dash || {};
     const $ = (q) => stage.querySelector(q);
     const canvas = $("canvas"), tip = $(".hb-tip"), island = $(".hb-island"), names = $(".hb-names:not(.hb-streets)"), signs = $(".hb-streets"), needle = $(".hb-north svg");
     let view = null, stat = "price", mouse = null, drag = null, spans = [], cover = 0;
+    let begun = false, main = null, now = null; // Denmark's drawing, and the world in the corner you are in: one of eggs
+    const eggs = []; // { w: the world, view: its drawing, canvas }
 
     // Everything on the map that belongs to only one end of the zoom fades with it.
     let shown = "";
     const key = $(".hb-key"), help = $(".hb-help"), back = $(".hb-back");
     function fade() {
-      const area = view.area(), out = area ? view.blend() : 0, close = out > 0.5;
+      const area = view.area(), out = area ? view.blend() : 0, close = out > 0.5, mark = String(close) + (now ? now.w.id : "");
       key.style.opacity = clamp(1 - out * 2, 0, 1).toFixed(2);
-      back.style.opacity = clamp(out * 2 - 1, 0, 1).toFixed(2);
+      back.style.opacity = now ? 1 : clamp(out * 2 - 1, 0, 1).toFixed(2);
       help.style.opacity = clamp(Math.abs(out - 0.5) * 4, 0, 1).toFixed(2);
-      if (shown === String(close)) return;
-      shown = String(close);
-      back.hidden = !close;
-      help.textContent = close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into a municipality to see its homes for sale. Drag to move, right-drag to turn.";
+      if (shown === mark) return;
+      shown = mark;
+      back.hidden = !close && !now;
+      help.textContent = close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see its homes for sale. Drag to move, right-drag to turn.";
       stage.classList.toggle("is-area", close);
     }
     const write = () => {
       const s = statOf(stat);
-      $(".hb-key p").textContent = s.key;
+      $(".hb-key p").textContent = now ? s.key.replace(DENMARK.each, now.w.each) : s.key;
       $(".hb-ramp").innerHTML = list("--hb-" + s.id).map((c, i) => '<span><i style="background:' + c + '"></i>' + (i ? esc(s.tick(s.breaks[i - 1])) : "") + "</span>").join("");
       shown = "";
       if (view) fade();
@@ -2227,10 +2325,18 @@ window.Dash = window.Dash || {};
     }
 
     try {
-      view = scene(canvas, {
+      view = main = scene(canvas, listener(() => main));
+    } catch (e) {
+      console.error(e);
+      view = null;
+    }
+    // What a drawing tells the page, as long as it is the one on show.
+    function listener(me) {
+      return {
         outline: hooks.outline,
         homes: hooks.homes,
         frame(ink, settled) {
+          if (me() !== view) return;
           const cam = view.cam(), c = layout().frame[0];
           island.hidden = ink < 0.3;
           if (!island.hidden) { const p = view.project([c[0], c[1], 0]); island.style.transform = "translate(" + p[0].toFixed(1) + "px," + p[1].toFixed(1) + "px)"; }
@@ -2241,12 +2347,107 @@ window.Dash = window.Dash || {};
           towns();
           follow(settled);
           if (settled && mouse && !drag) point();
+          if (now) shore();
+          else corner();
         },
         arrived() {},
-      });
-    } catch (e) {
-      console.error(e);
-      view = null;
+      };
+    }
+
+    /* ----- The worlds in the corner (js/housing-north.js) ----- */
+
+    // From afar they are specks on Denmark's own map. Come closer and each one
+    // is drawn on a canvas of its own on top, by the same camera (mirror()), so
+    // it slides and grows with everything else. Closer still, it takes over:
+    // from then on you zoom, drag and click there, as in Denmark.
+    const into = (w) => (x, y, z, d) => ({ x: (x - w.spot[0]) / w.scale, y: (y - w.spot[1]) / w.scale, z: z / w.scale, d: d / w.scale });
+    const outOf = (w) => (x, y, z, d) => ({ x: w.spot[0] + x * w.scale, y: w.spot[1] + y * w.scale, z: z * w.scale, d: d * w.scale });
+    function hatch() {
+      script("js/data/housing-north.js?v=1").then(() => script("js/housing-north.js?v=1")).then(() => {
+        Dash.housingNorth.worlds().forEach((w) => eggs.push({ w }));
+        main.sight(eggs.map((e) => e.w));
+      }).catch(() => {}); // then it stays Denmark alone
+    }
+    // The size, number and colours the page has now.
+    function dress(v) {
+      const is = (v.is = v.is || {}), W = stage.clientWidth, H = stage.clientHeight, mode = document.documentElement.dataset.mode;
+      if (is.W !== W || is.H !== H) (is.W = W), (is.H = H), v.size(W, H);
+      if (is.mode !== mode) { if (is.mode != null) v.repaint(null); is.mode = mode; }
+      if (v !== main || begun) if (v.stat() !== statOf(stat)) v.show(statOf(stat), { still: true });
+    }
+    function lay(e) {
+      if (e.view || e.failed) return;
+      e.canvas = document.createElement("canvas");
+      e.canvas.className = "hb-egg";
+      e.canvas.setAttribute("aria-hidden", "true");
+      e.canvas.style.opacity = 0;
+      canvas.after(e.canvas);
+      try { e.view = scene(e.canvas, listener(() => e.view), e.w); } catch (x) { console.error(x); }
+      if (!e.view) return (e.failed = true), e.canvas.remove();
+      e.view.sleep();
+      dress(e.view);
+    }
+    // How much of the picture's height it fills.
+    const share = (e, d) => (e.w.tall * F) / (2 * d);
+    function corner() {
+      const { cam, goal } = main.state(), W = stage.clientWidth, H = stage.clientHeight;
+      for (const e of eggs) {
+        const part = share(e, cam.d), [x, y] = part > 0.05 ? main.project([...e.w.spot, 0]) : [-1e4, 0], room = part * H;
+        const near = part > 0.05 && x > -room && x < W + room && y > -room && y < H + room;
+        if (near) lay(e);
+        const on = near && e.view ? clamp((part - 0.14) / 0.12, 0, 1) : 0, hidden = on >= 1;
+        if (e.view) {
+          if (on > 0) (dress(e.view), e.view.mirror(main.state(), into(e.w)));
+          else if (e.on) e.view.sleep();
+          e.on = on;
+          e.canvas.style.opacity = on.toFixed(3);
+        }
+        if (!!e.w.hidden !== hidden) (e.w.hidden = hidden), main.speck();
+        if (hidden && !main.flying() && !asked) {
+          const at = into(e.w), c = at(cam.x, cam.y, 0, cam.d), whole = e.view.whole();
+          if (c.d < 1.25 * whole && goal.d / e.w.scale < 1.3 * whole && Math.hypot(c.x, c.y) < 150) return ashore(e);
+        }
+      }
+    }
+    // Into one of them.
+    function ashore(e) {
+      const from = main.state();
+      hide();
+      e.view.wake();
+      e.view.adopt(from, into(e.w));
+      eggs.forEach((o) => { if (o === e || !o.view) return; o.view.sleep(); o.on = 0; o.canvas.style.opacity = 0; });
+      e.canvas.style.opacity = 1;
+      main.exit();
+      main.sleep();
+      main.clear();
+      change(e, into(e.w));
+    }
+    // Back on the map of Denmark, where they are only specks.
+    function aboard() {
+      const e = now, from = e.view.state();
+      hide();
+      e.view.exit();
+      e.view.sleep();
+      main.wake();
+      main.adopt(from, outOf(e.w));
+      e.on = 1;
+      change(null, outOf(e.w));
+      dress(main);
+    }
+    function change(e, move) {
+      now = e;
+      view = e ? e.view : main;
+      page = coming = null;
+      island.hidden = true;
+      if (drag && drag.on) { const g = move(...drag.ground, 0, 1); drag.ground = [g.x, g.y]; drag.trail = []; }
+      write();
+      hooks.world(e ? e.w : null);
+      view.redraw();
+    }
+    // Far enough out again?
+    function shore() {
+      const { cam, goal } = view.state(), whole = view.whole();
+      if (!view.flying() && !asked && goal.d > 1.35 * whole && cam.d > 1.1 * whole) aboard();
     }
     if (!view) {
       stage.querySelectorAll("canvas, .hb-buttons, .hb-help, .hb-back").forEach((el) => el.remove());
@@ -2257,6 +2458,7 @@ window.Dash = window.Dash || {};
 
     // Pointed at for a moment: fetch its land, so a click goes straight in.
     let pointed = 0;
+    const has = (code) => view.world.has(code), fetchLand = (code) => view.world.fetchLand(code);
     const soon = (code) => { clearTimeout(pointed); if (!has(code)) pointed = setTimeout(() => fetchLand(code).catch(() => {}), 90); };
 
     function hide() {
@@ -2278,13 +2480,13 @@ window.Dash = window.Dash || {};
         soon(over.code);
         tip.innerHTML = hooks.areaTip(over.code);
       } else {
-        const s = statOf(stat), m = D().munis[over.muni], v = valueOf(s, over.block), all = s.muni(m);
+        const s = statOf(stat), { D, valueOf, total, unit } = view.world, m = D().munis[over.muni], v = valueOf(s, over.block), all = total(s, m);
         view.hot(over.muni);
         soon(over.code);
         tip.innerHTML =
           "<b>" + esc(m.name) + "</b><dl>" +
-          (s.block ? "<dt>" + (over.fine ? "Around here" : "This block") + "</dt><dd>" + esc(s.text(v)) + "</dd><dt>Whole municipality</dt><dd>" + esc((s.short || s.text)(all)) + "</dd>" : "<dt>" + esc(s.label) + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>") +
-          "</dl><span>" + num(m.homes) + (m.flat ? " apartments" : " houses") + " for sale. Click to go in.</span>";
+          (s.block ? "<dt>" + (over.fine ? "Around here" : "This block") + "</dt><dd>" + (v == null ? "No number" : esc(s.text(v))) + "</dd><dt>Whole " + unit + "</dt><dd>" + (all == null ? "No number" : esc((s.short || s.text)(all))) + "</dd>" : "<dt>" + esc(s.label) + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>") +
+          "</dl><span>" + num(m.homes) + (m.any ? (m.homes === 1 ? " home" : " homes") : m.flat ? " apartments" : " houses") + " for sale. Click to go in.</span>";
       }
       canvas.style.cursor = "pointer";
       tip.hidden = false;
@@ -2299,6 +2501,11 @@ window.Dash = window.Dash || {};
     let inward = null, free = false; // zooming in: where the pointer is; may the next municipality take over? Not on the way out
     function zoom(k, x, y) {
       hide();
+      // Out at sea next to an island that has just appeared: towards the island.
+      if (now && k < 1 && view.cam().d > 0.1 * view.whole() && !view.codeAt(...view.ground(x, y))) {
+        const W = stage.clientWidth, H = stage.clientHeight, p = view.project([0, 0, 0]);
+        [x, y] = p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H ? p : [W / 2, H / 2];
+      }
       inward = k < 1 ? [x, y] : null;
       free = k < 1;
       view.zoomBy(k, x, y);
@@ -2309,7 +2516,7 @@ window.Dash = window.Dash || {};
       clearTimeout(resting);
       if (asked || view.flying()) return;
       if (area && !view.blend() && d > area.from * 1.03 && !(d < area.far * 1.9)) view.exit();
-      else if (d < whole * 0.16 && (free || !area) && !cover && !(drag && drag.on)) {
+      else if (d < whole * view.world.gate && (free || !area) && !cover && !(drag && drag.on)) {
         const c = view.cam(), at = inward ? view.ground(...inward) : [c.x, c.y], code = view.codeAt(...at);
         // In a postcode the rest of its city counts as the same place, except another postcode.
         if (code && !(area && (area.code === code || area.code.split("-")[0] === code))) {
@@ -2351,7 +2558,7 @@ window.Dash = window.Dash || {};
     const act = {
       in: () => zoom(0.6, (stage.clientWidth - cover) / 2, stage.clientHeight / 2),
       out: () => zoom(1 / 0.6, (stage.clientWidth - cover) / 2, stage.clientHeight / 2),
-      fit: () => (page || view.blend() > 0.5 ? view.home() : view.close()),
+      fit: () => (page || view.blend() > 0.5 ? view.home() : now && view.nearHome() ? hooks.out() : view.close()),
       north: () => view.straight(),
     };
 
@@ -2494,6 +2701,11 @@ window.Dash = window.Dash || {};
       open(code, homes, { quiet, ...opts } = {}) {
         play(false);
         if (!view) return;
+        const e = eggs.find((x) => x.w.has(code)) || null;
+        if (e !== now) {
+          if (now) aboard();
+          if (e) { lay(e); if (!e.view) return; dress(e.view); main.adopt(e.view.state(), outOf(e.w)); ashore(e); }
+        }
         page = code;
         if (!stage.clientWidth || !view.stat()) return (waiting = [code, homes]);
         if (quiet && view.area() && view.area().code === code) return view.recolour(homes);
@@ -2518,11 +2730,12 @@ window.Dash = window.Dash || {};
         page = waiting = asked = coming = null;
         if (!view || quiet) return;
         hide();
+        if (now) aboard();
         view.close(opts);
         write();
       },
       homes: (homes) => { if (waiting) waiting[1] = homes; if (asked) asked[1] = homes; else if (view) view.recolour(homes); },
-      repaint(homes) { write(); if (view) view.repaint(homes); },
+      repaint(homes) { write(); if (view) (((view.is = view.is || {}).mode = document.documentElement.dataset.mode), view.repaint(homes)); },
       // Marks a home and leaves room for its panel; null = none.
       choose(id, opts = {}) {
         const area = view && view.area(), i = area && id != null ? area.homes.findIndex((h) => h.id === id) : -1;
@@ -2535,7 +2748,7 @@ window.Dash = window.Dash || {};
       },
       // From the list next to the map: the municipality alone.
       light(code) {
-        if (!view || view.blend() > 0.5) return;
+        if (!view || now || view.blend() > 0.5) return;
         view.hot(code ? D().munis.findIndex((m) => m.code === code) : -1, 0.72);
       },
       focus: () => view && canvas.focus({ preventScroll: true }),
@@ -2570,18 +2783,19 @@ window.Dash = window.Dash || {};
           });
         }));
       },
-      view, // for tests
+      get view() { return view; }, // for tests
+      world: () => (now ? now.w.id : "dk"),
     };
 
     write();
-    let begun = false;
     new ResizeObserver(() => {
       if (!view) return;
-      view.size(stage.clientWidth, stage.clientHeight);
+      dress(view);
       if (!stage.clientWidth || begun) return;
       // Starts when the page first has a size (it can be drawn while hidden).
       begun = true;
       pick(stat, { still: !!waiting });
+      setTimeout(hatch, 2500);
       if (waiting) {
         const [code, homes] = waiting;
         waiting = null;

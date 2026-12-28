@@ -66,7 +66,7 @@
   --hb-cut:#FCE1DC,#F9B9B1,#F28681,#E24C5E,#C02651,#8C1549,#540E38;
   --hb-since:#E6F3B8,#C2E17D,#8ECB5C,#50AF53,#208C58,#106859,#0B4150;
   --hb-none:#C9C9C5; --hb-paper:#FBFBFA; --hb-floor:#E3E4E2;
-  --hb-land-field:#EDE6D3; --hb-land-park:#D9E0C2; --hb-land-town:#D3CDC8; --hb-land-wood:#B5C3A8; --hb-land-lake:#A9CFE4; --hb-land-road:#8A8D9C; --hb-land-street:#A3A5B1; --hb-land-house:#C9B49E;
+  --hb-land-field:#EDE6D3; --hb-land-park:#D9E0C2; --hb-land-town:#D3CDC8; --hb-land-wood:#B5C3A8; --hb-land-lake:#A9CFE4; --hb-land-road:#8A8D9C; --hb-land-street:#A3A5B1; --hb-land-house:#C9B49E; --hb-land-ice:#F1F6F9;
   --fm-wood:#4F7A4C; --fm-sand:#E8C98C; --fm-field:#D8CF8E; --fm-wet:#5F9C95; --fm-ice:#FFFFFF; --fm-lake:#8CC4E6;
   /* Energy labels A (best) to G, the EU label's own colours. */
   --energy-a:#2E9E4F; --energy-b:#69B84A; --energy-c:#B5D34A; --energy-d:#E9D94A;
@@ -120,7 +120,7 @@
   --hb-cut:#4F2340,#7F2A52,#B0345A,#DD5563,#F28681,#F9B9B1,#FFE7E2;
   --hb-since:#1C4650,#1E6460,#2A8961,#50AF5B,#8ECB5C,#C2E17D,#F0F9C6;
   --hb-none:#4A4F4A; --hb-paper:#1B1D1B; --hb-floor:#0F100F;
-  --hb-land-field:#4B4C40; --hb-land-park:#48553F; --hb-land-town:#666363; --hb-land-wood:#34483A; --hb-land-lake:#2C4C66; --hb-land-road:#A5A7B4; --hb-land-street:#8B8D99; --hb-land-house:#7A6A5C;
+  --hb-land-field:#4B4C40; --hb-land-park:#48553F; --hb-land-town:#666363; --hb-land-wood:#34483A; --hb-land-lake:#2C4C66; --hb-land-road:#A5A7B4; --hb-land-street:#8B8D99; --hb-land-house:#7A6A5C; --hb-land-ice:#8FA0AB;
   --fm-wood:#2F5A3C; --fm-sand:#D9B679; --fm-field:#B9AE6A; --fm-wet:#3F7F7C; --fm-ice:#F2F7FF; --fm-lake:#2F6A94;
   --energy-a:#3FAE5F; --energy-b:#78C25A; --energy-c:#BBD65A; --energy-d:#E3D35A;
   --energy-e:#EDAA4A; --energy-f:#E57F45; --energy-g:#D9513F; --energy-ink:#1A1A1A;
