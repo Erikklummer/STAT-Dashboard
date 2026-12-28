@@ -368,9 +368,13 @@ colour carries the meaning, size carries none. Hovering a house shows the popove
 slides a 420px drawer in over the right of the map: a bar with the address in
 small grey capitals and a square close button, then the photo, a badge, Roboto
 Mono address, the price in Roboto Slab, a grid of facts split by hairlines, and
-money rows (name left, kroner right, 1px `--rule` between, totals bold). A household panel
-(the settings card) runs down the right with square inputs (34px, 1px
-`--border`) and a − n + stepper.
+money rows (name left, kroner right, 1px `--rule` between, totals bold). Two more
+square icon buttons (36px) sit top left on the map: a magnifier (find a municipality or
+postcode) and sliders (your household). Each opens a 348px box on the map under it, one at a
+time, never higher than the map; Esc or × closes it. The household box is the settings card
+with square inputs (34px, 1px `--border`) and a − n + stepper, and stays open while the homes
+change colour. The map has the page's whole width and most of the window's height (Erik,
+28 Dec 2026: no columns next to it). On Who can buy the household is still a card on the right.
 A page that covers more than one place (Housing: all 98 Danish municipalities)
 has an "Area" switch at the very top, above the intro and the numbers; it
 switches every tab at once and is remembered in the browser. A few places are a
@@ -379,7 +383,7 @@ A map with many places has no name tags (they clutter it when you zoom):
 pointing at a place lights it up and shows its name in the tooltip.
 On the Map tab the switch starts with "All areas", the start screen shown each
 time Housing is opened: Denmark in blocks (see Block map), with the
-municipalities as a list in place of the household panel, ordered by the number
+municipalities as a list under the magnifier, ordered by the number
 on show (most first, or least first). The card keeps its size when you go in and
 out, and the page doesn't scroll by itself, so nothing but the map moves.
 An area that is not a postcode gets a short tag instead of a number (Copenhagen
