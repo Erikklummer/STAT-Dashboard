@@ -858,6 +858,18 @@ window.Dash = window.Dash || {};
     return a;
   }
 
+  // Today's map as a small picture, for the Niche start page (js/overview.js).
+  // It is drawn when it scrolls into view, like the gallery's small maps.
+  const mini = () =>
+    ready().then(() => {
+      const id = mapOfDay(dayNumber(today()));
+      const canvas = el("canvas");
+      canvas.dataset.map = id;
+      canvas.setAttribute("aria-hidden", "true");
+      seen.observe(canvas);
+      return { canvas, title: cat.maps[id].title };
+    });
+
   let gallery = null;
   function buildGallery(box) {
     box.innerHTML = "";
@@ -987,7 +999,7 @@ window.Dash = window.Dash || {};
           paintKey();
           paint();
         }
-        document.querySelectorAll(".dk-thumb canvas[data-drawn]").forEach((c) => {
+        document.querySelectorAll(".dk-thumb canvas[data-drawn], .ov-map canvas[data-drawn]").forEach((c) => {
           delete c.dataset.drawn;
           seen.observe(c);
         });
@@ -1001,6 +1013,7 @@ window.Dash = window.Dash || {};
     catalogue: (c) => (cat = c),
     data: readMap,
     render,
+    mini,
     readParams,
     hashOptions,
     exportItem,

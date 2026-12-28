@@ -302,7 +302,7 @@ Dash.FIRST_YEAR = 1990;
  *                Clicking a category's name only shows or hides its list.
  *                Those in Dash.CLOSED_AT_START start folded shut.
  *   standalone:  (optional) true shows the page as its own entry in the sidebar,
- *                not inside a category (Denmark maps, the Singularity index)
+ *                not inside a category (the Singularity index)
  *   metrics:     the ids of the METRICS this topic shows, first one is the default
  *   regions:     (optional) true adds a Countries / Regions switch to the country card
  *   zoomOut:     (optional) true starts the chart's axis at zero with room above
@@ -891,34 +891,6 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // Its own pages (js/denmark-maps.js): a new map of Denmark every day and a
-    // gallery of them all, every one drawn with the same template (Erik, Dec
-    // 2026). Data: js/data/denmark/, made by tools/denmark-maps.
-    id: "denmark",
-    label: "Denmark maps",
-    aka: "map of the day Danmark danmarkskort kort municipalities kommuner",
-    standalone: true,
-    description: "A new map of Denmark every day, always drawn the same way",
-    sidebarDescription: "A new map of Denmark every day",
-    icon: "map",
-    group: "Denmark maps",
-    family: "denmark",
-    tab: "Map of the day",
-    view: "denmark",
-    metrics: [],
-  },
-  {
-    id: "denmark-all",
-    family: "denmark",
-    tab: "All maps",
-    label: "All Denmark maps",
-    description: "Every map in the collection. Pick a theme, search, and click a map to open it",
-    icon: "map",
-    group: "Denmark maps",
-    view: "denmark",
-    metrics: [],
-  },
-  {
     // Its own pages (js/singularity.js): charts that people point to as signs
     // of an AI "singularity", rebuilt from Erik's pictures (Dec 2026). The
     // numbers and their sources are in js/data/singularity.js. Its pages are
@@ -1018,8 +990,8 @@ Dash.TOPICS = [
     // out of the way, at the bottom of the sidebar.
     id: "niche",
     label: "Niche",
-    description: "Dating apps, Europe's population, Spain, oil in Africa, artillery shells and GDP: a quick look at every page",
-    sidebarDescription: "Dating apps, Europe, Spain, oil, shells and GDP",
+    description: "Dating apps, Europe's population, Spain, oil in Africa, artillery shells, GDP and maps of Denmark: a quick look at every page",
+    sidebarDescription: "Dating apps, Europe, Spain, oil, shells, GDP and maps",
     icon: "compass",
     group: "Niche",
     view: "overview",
@@ -1153,6 +1125,33 @@ Dash.TOPICS = [
     icon: "chart",
     group: "Niche",
     metrics: ["gdp", "gdp_per_capita", "gdp_per_capita_ppp", "price_level", "inflation"],
+  },
+  {
+    // Its own pages (js/denmark-maps.js): a new map of Denmark every day and a
+    // gallery of them all, every one drawn with the same template (Erik, Dec
+    // 2026). Data: js/data/denmark/, made by tools/denmark-maps.
+    id: "denmark",
+    label: "Denmark maps",
+    aka: "map of the day Danmark danmarkskort kort municipalities kommuner",
+    description: "A new map of Denmark every day, always drawn the same way",
+    sidebarDescription: "A new map of Denmark every day",
+    icon: "map",
+    group: "Niche",
+    family: "denmark",
+    tab: "Map of the day",
+    view: "denmark",
+    metrics: [],
+  },
+  {
+    id: "denmark-all",
+    family: "denmark",
+    tab: "All maps",
+    label: "All Denmark maps",
+    description: "Every map in the collection. Pick a theme, search, and click a map to open it",
+    icon: "map",
+    group: "Niche",
+    view: "denmark",
+    metrics: [],
   },
   // Add the next topic here (above the pre-made views), for example:
   // {
