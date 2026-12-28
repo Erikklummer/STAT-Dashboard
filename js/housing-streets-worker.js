@@ -10,9 +10,10 @@
  *   in   { id, z, rect: [left, bottom, right, top], w, h, size, meters, ax, ay, area, outline }
  *        places in blocks of 2.5 km, as on the page; outline = the area's
  *        rings, sent the first time only; w × h squares of `size` blocks
+ *        or { warm: true, … }: only fetch the tiles, they are needed soon
  *   out  { id, land, own, rise, names, numbers } or { id, error }
  *        land: 0 sea, 1 field, 2 park, 3 town, 4 forest, 5 lake, 6 main road,
- *        7 street, 8 building; own: 1 = inside the area; rise: a building's
+ *        7 street, 8 building; own: 1 = inside the area (null without an area); rise: a building's
  *        height in metres; names: [name, x0, y0, x1, y1, rank] along a street
  */
 const PLANET = "https://tiles.openfreemap.org/planet";
@@ -134,22 +135,25 @@ function tile(z, X, Y, ax, ay) {
     });
   t.catch(() => { kept.delete(key); address = null; });
   kept.set(key, t);
-  while (kept.size > 70) kept.delete(kept.keys().next().value);
+  while (kept.size > 160) kept.delete(kept.keys().next().value);
   return t;
 }
 
 /* ---------- Painting ---------- */
 
 const outlines = {};
-async function paint(q) {
-  const { w, h, rect, size, meters, z, ax, ay } = q, [x0, , , y1] = rect;
-  if (q.outline) outlines[q.area] = q.outline;
+function under({ rect, z, ax, ay }) { // the tiles under a piece of the map
   const ps = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => lonlat(rect[0] + u * (rect[2] - rect[0]), rect[1] + v * (rect[3] - rect[1]), ax, ay)));
   const cs = ps.map((p) => col(p[0], z)), rs = ps.map((p) => row(p[1], z)), want = [];
   for (let X = Math.floor(Math.min(...cs)); X <= Math.max(...cs); X++) for (let Y = Math.floor(Math.min(...rs)); Y <= Math.max(...rs); Y++) want.push(tile(z, X, Y, ax, ay));
-  const tiles = await Promise.all(want);
+  return Promise.all(want);
+}
+async function paint(q) {
+  const { w, h, rect, size, meters } = q, [x0, , , y1] = rect;
+  if (q.outline) outlines[q.area] = q.outline;
+  const tiles = await under(q);
 
-  const land = new Uint8Array(w * h).fill(FIELD), rise = new Uint8Array(w * h), own = new Uint8Array(w * h);
+  const land = new Uint8Array(w * h).fill(FIELD), rise = new Uint8Array(w * h), own = outlines[q.area] ? new Uint8Array(w * h) : null;
   // Fills rings, even-odd, row by row.
   const fill = (rings, put) => {
     let lo = Infinity, hi = -Infinity;
@@ -181,7 +185,7 @@ async function paint(q) {
     }
   };
   const all = (name, f) => tiles.forEach((t) => (t[name] || []).forEach(f)), set = (v) => (i) => (land[i] = v);
-  if (outlines[q.area]) fill(outlines[q.area], (i) => (own[i] = 1));
+  if (own) fill(outlines[q.area], (i) => (own[i] = 1));
   all("landcover", (s) => s.type === 3 && GREEN.has(s.p.class) && fill(s.g, set(PARK)));
   all("landuse", (s) => s.type === 3 && BUILT.has(s.p.class) && fill(s.g, set(TOWN)));
   all("landcover", (s) => s.type === 3 && s.p.class === "wood" && fill(s.g, set(WOOD)));
@@ -228,7 +232,7 @@ async function work() {
     next = null;
     try {
       const out = await paint(q);
-      postMessage({ id: q.id, ...out }, [out.land.buffer, out.own.buffer, out.rise.buffer]);
+      postMessage({ id: q.id, ...out }, [out.land.buffer, out.rise.buffer, ...(out.own ? [out.own.buffer] : [])]);
     } catch (e) {
       postMessage({ id: q.id, error: String(e && e.message) });
     }
@@ -236,6 +240,7 @@ async function work() {
   busy = false;
 }
 onmessage = (e) => {
+  if (e.data.warm) return void under(e.data).catch(() => {}); // only fetch: it is needed soon
   if (e.data.outline) outlines[e.data.area] = e.data.outline;
   next = e.data;
   work();

@@ -1,9 +1,10 @@
 /*
  * housing-blocks.js — the map of Housing > Map, in small 3D blocks: first all
  * of Denmark, one block per 2.5 × 2.5 km, coloured and raised by one number
- * at a time (the asking price per m² to start with); then, when you click or
- * scroll into a municipality, its towns, forests, fields and main roads in
- * small squares with every home for sale as a block on top.
+ * at a time (the asking price per m² to start with). Scroll in and it is one
+ * movement from the whole country to a single house: the blocks keep
+ * splitting, the numbers turn into the land there, with streets, buildings
+ * and every home for sale as a block on top.
  *
  * Erik asked for this look in December 2026, after a video of US maps by
  * @zxckjp on X, and on 28 December for one map instead of a street map and a
@@ -11,12 +12,13 @@
  *
  *   STATS      the numbers you can pick: classes, colours, heights
  *   closeUp()  one area's small squares (js/data/housing-land/<code>.js)
- *   fineBlock() Denmark in smaller blocks for when you zoom in
  *   scene()    the drawing and the camera: plain WebGL 2, no library. Every
  *              block is one box that the graphics card moves from where it is
  *              (A) to where it is going (B), so thousands stay smooth.
- *   closer()   in scene(): the streets, buildings and land in ever smaller
- *              squares as you zoom in (js/housing-streets-worker.js)
+ *              detail() keeps the blocks the right size for the distance,
+ *              blendAt() says how far the numbers have turned into land;
+ *              both follow from the camera alone, so zooming never stops.
+ *              Land and streets: js/housing-streets-worker.js
  *   mount()    the map on the page: pointer, wheel, buttons, key, names
  *
  * The camera glides towards a goal: dragging and zooming only move the goal,
@@ -179,6 +181,9 @@ window.Dash = window.Dash || {};
       // Back from a place to the big map's column and row (whole numbers on a
       // block's edges), and if that is in Bornholm's box.
       square: (x, y) => { const isle = x > BOX.x0 - cx && x < BOX.x1 - cx && y > cy - BOX.y1 && y < cy - BOX.y0; return [x + cx + 0.5 - (isle ? dx : 0), cy - y + 0.5 - (isle ? dy : 0), isle]; },
+      column: (x, isle) => x + cx + 0.5 - (isle ? dx : 0), // the same, one at a time
+      row: (y, isle) => cy - y + 0.5 - (isle ? dy : 0),
+      boxed: (x, y) => (x == null || (x > BOX.x0 - cx && x < BOX.x1 - cx)) && (y == null || (y > cy - BOX.y1 && y < cy - BOX.y0)),
       isle: isl,
       points: cells.map((q) => [q.x, q.y]).concat([[BOX.x0 - cx, cy - BOX.y0], [BOX.x1 - cx, cy - BOX.y0], [BOX.x1 - cx, cy - BOX.y1]]),
     });
@@ -215,16 +220,6 @@ window.Dash = window.Dash || {};
         delete Dash[key]; // unpacked: the text isn't needed any more
       }).catch(() => setTimeout(() => delete fining[name], 5000))); // try again a little later
   }
-  // The small block on a place, like one in D().blocks; null in the sea.
-  function fineBlock(level, x, y) {
-    const [c, r, isle] = layout().square(x, y), l = fine[level - 1], a = Math.floor(c * l.k), b = Math.floor(r * l.k);
-    if (a < 0 || b < 0 || a >= l.W || b >= l.H) return null;
-    const i = b * l.W + a, own = l.own[i];
-    if (!own || (own - 1 === layout().isle) !== isle) return null;
-    const v = l.at[i];
-    return [a, b, own - 1, l.homes[v], l.price[v], l.built[v]];
-  }
-
   /* ---------- One area, close up ---------- */
 
   // How high the land stands, in squares: sea, field, park, town, forest, lake, main road;
@@ -244,7 +239,7 @@ window.Dash = window.Dash || {};
   }
   // One area's land (js/data/housing-land/<code>.js), fetched the first time
   // someone points at it or goes there. Raise LAND_V when the files change.
-  const LAND_V = 1, STREETS_V = 1, coming = {};
+  const LAND_V = 1, STREETS_V = 2, coming = {};
   const has = (code) => !!(Dash.HOUSING_LAND || {})[code];
   function fetchLand(code) {
     if (has(code)) return Promise.resolve();
@@ -307,33 +302,44 @@ window.Dash = window.Dash || {};
     { id: 6, name: "burst", ms: 1700, spot: true }, // out from a spot in all directions, and back
   ];
 
-  // Every kind of block is one box the graphics card moves from state A to
-  // state B while uT goes from 0 to 1. Three layers: the big blocks, the
-  // small squares of one area, and its homes.
+  // Every block is one box the graphics card moves from state A to state B
+  // while uT goes from 0 to 1. In both states a block has two looks: the
+  // number it shows (P: its height and colour) and the land there (L). Zooming
+  // in turns the one into the other (uBlend), from the spot you zoom at
+  // outwards, so there is never a moment where one map takes over from another.
   const VERTEX = `#version 300 es
   precision highp float;
   layout(location=0) in vec3 aP; layout(location=1) in vec3 aN;
-  layout(location=2) in vec3 aA; layout(location=3) in vec2 aSA; layout(location=4) in vec3 aCA;
-  layout(location=5) in vec3 aB; layout(location=6) in vec2 aSB; layout(location=7) in vec3 aCB;
-  layout(location=8) in vec3 aR; layout(location=9) in float aM;
-  uniform float uT, uDt, uRad, uHot, uHotT, uSelf, uSel; uniform bool uLightPass, uHomes;
-  uniform vec4 uHole; // left, bottom, right, top: smaller blocks stand here
+  layout(location=2) in vec3 aA; layout(location=3) in vec2 aHA; layout(location=4) in vec4 aPA; layout(location=5) in vec4 aLA;
+  layout(location=6) in vec3 aB; layout(location=7) in vec2 aHB; layout(location=8) in vec4 aPB; layout(location=9) in vec4 aLB;
+  layout(location=10) in vec3 aR; layout(location=11) in float aM;
+  uniform float uT, uDt, uRad, uHot, uHotT, uSel, uGrow; uniform bool uLightPass, uHomes, uSoft;
+  uniform vec4 uHoles[14]; uniform int uHoleN; // left, bottom, right, top: smaller blocks stand here
   uniform int uMove; uniform vec2 uDir; // which of MOVES (0: straight from A to B), and where to
-  uniform vec2 uMid, uLow, uPale; // the middle; how flat, and how pale the surroundings, in A and B
-  uniform vec4 uFog; // middle, where it starts, where it is thickest
+  uniform vec2 uMid; uniform float uFlat, uSlab; // the middle; how high the numbers and the land stand
+  uniform float uBlend; uniform vec3 uOpen; // how far the land is out, and the circle it opens in
   uniform mat3 uCam, uSun; uniform vec3 uAt; uniform vec4 uLens, uBox; uniform float uFar;
-  out vec3 vN, vC, vL, vS, vW; flat out float vDim, vGlow, vRim;
+  out vec3 vN, vC, vL, vS, vW; flat out float vDim, vGlow, vRim, vLand, vEdge;
   const float PI = 3.14159265;
+  vec2 SA, SB; // width and height in A and B, as they are now
   mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
   // Turned by g around the line a.
   mat3 turn(vec3 a, float g) { float c = cos(g), d = sin(g); return mat3(c) + (1. - c) * outerProduct(a, a) + d * mat3(0., a.z, -a.y, -a.z, 0., a.x, a.y, -a.x, 0.); }
   float ease(float q) { return q * q * (3. - 2. * q); }
   vec3 axis() { return vec3(-uDir.y, uDir.x, 0.); }
+  // How much of a place is land by now. The dice are the same for all blocks
+  // of a piece of 312 m, so nothing flickers when a block splits.
+  float landed(vec2 p) {
+    if (uBlend <= 0. || uBlend >= 1.) return step(1., uBlend);
+    float dice = fract(sin(dot(floor(p * 8. + .01), vec2(12.9898, 78.233))) * 43758.5453);
+    return ease(clamp(uBlend * 1.9 - clamp(length(p - uOpen.xy) / uOpen.z * .8 + dice * .2, 0., 1.) * .9, 0., 1.));
+  }
   // How far one block is, 0 to 1. Not all leave at once: d is its place in the
   // queue, k how long the queue is.
   float own(float t) {
     float across = dot(aB.xy, uDir) / uRad * .5 + .5, d = length(aB.xy - uMid) / uRad * .8 + aR.x * .2, k = .9;
-    if (uMove == 2) { d = length(aB.xy - uMid) / uRad * .6; k = 1.1; }
+    if (uMove == 0) k = .4;
+    else if (uMove == 2) { d = length(aB.xy - uMid) / uRad * .6; k = 1.1; }
     else if (uMove == 3) { d = aR.x * .75 + across * .25; k = 1.; }
     else if (uMove == 4) { d = across + aR.x * .05; k = 1.6; }
     else if (uMove == 5) { d = across + aR.x * .08; k = 1.; }
@@ -343,22 +349,20 @@ window.Dash = window.Dash || {};
   // Width and height on the way.
   vec2 sizeAt(float q) {
     float e = ease(q), w = sin(PI * e);
-    vec2 s = mix(aSA * vec2(1., uLow.x), aSB * vec2(1., uLow.y), e);
-    if (uHomes) return mix(aSA, aSB, e);
+    vec2 s = mix(SA, SB, e);
     if (uMove == 1 || uMove == 6) s *= 1. - .2 * w;
-    else if (uMove == 3) s = q < .4 ? aSA * vec2(1., uLow.x) * (1. - ease(q / .4)) : aSB * vec2(1., uLow.y) * smoothstep(.4, .55, q);
+    else if (uMove == 3) s = q < .4 ? SA * (1. - ease(q / .4)) : SB * smoothstep(.4, .55, q);
     else if (uMove == 4) s.y = mix(s.y, min(s.y, s.x), smoothstep(0., .3, q) * (1. - smoothstep(.7, 1., q)));
     else if (uMove == 5) {
       float g = clamp((q - .4) / .6, 0., 1.);
-      s.y = q < .4 ? mix(aSA.y * uLow.x, .12, ease(q / .4)) : mix(.12, aSB.y * uLow.y, 1. - (1. - g) * exp(-2.5 * g) * cos(11. * g));
+      s.y = q < .4 ? mix(SA.y, .12, ease(q / .4)) : mix(.12, SB.y, 1. - (1. - g) * exp(-2.5 * g) * cos(11. * g));
     }
     return s;
   }
   vec3 at(float q) {
     float e = ease(q), w = sin(PI * e), up = 0.;
     vec2 v = mix(aA.xy, aB.xy, e);
-    float z = mix(aA.z * uLow.x, aB.z * uLow.y, e);
-    if (uHomes) return vec3(v, z + .5 * sizeAt(q).y); // a home stands on the ground, which gets flatter
+    float z = mix(SA.y, SB.y, e) * .5;
     if (uMove == 1) {
       // Once around the middle of the map, pulled into a ring on the way.
       v = rot(-2. * PI * uDir.x * e) * v;
@@ -372,34 +376,44 @@ window.Dash = window.Dash || {};
     } else if (uMove == 4) { z = sizeAt(q).y * .5; up = 14. * w; }
     else if (uMove == 5) z = sizeAt(q).y * .5;
     else if (uMove == 6) { vec2 o = v - uMid; v += normalize(o + (aR.xy - .5) * 6.) * uRad * (.15 + .75 * aR.y) * w; up = w * (4. + 34. * aR.z); }
-    return vec3(v, z + up * uLow.y);
+    return vec3(v, z + up * uFlat);
   }
   void main() {
-    float r = own(uT), e = ease(r), w = sin(PI * e);
-    vec2 s = sizeAt(r);
-    vec3 size = vec3(s.x, s.x, s.y);
-    vDim = 0.; vGlow = 0.;
+    float r = own(uT), e = ease(r), w = sin(PI * e), land = landed(aB.xy);
+    vec2 high = vec2(mix(aHA.x * uFlat, aHA.y * uSlab, land), mix(aHB.x * uFlat, aHB.y * uSlab, land));
+    SA = vec2(aA.z, high.x); SB = vec2(aB.z, high.y);
+    vec3 size, c; mat3 o = mat3(1.);
+    vDim = 0.; vGlow = 0.; vLand = land;
     // After the point in aM: which sides are a border between municipalities.
-    vRim = uMove == 0 ? floor(fract(aM) * 16. + .5) * step(.5, e) : 0.;
+    vRim = uMove == 0 && !uHomes ? floor(fract(aM) * 16. + .5) : 0.; vEdge = uSoft ? e : 1.;
     if (uHomes) {
+      // A home is a block of its own that stands on the ground (its height is
+      // the ground's) and grows out of it as the land comes.
+      size = vec3(mix(aA.z, aB.z, e) * uGrow * smoothstep(.25, 1., land)) * vec3(1., 1., 1.08);
       bool hot = abs(float(gl_InstanceID) - uHot) < .5, sel = abs(float(gl_InstanceID) - uSel) < .5;
       if (hot) { vGlow = .3 * uHotT; size *= 1. + .16 * uHotT; }
       if (sel) { vGlow = .3; size *= 1.3; } else if (uSel >= 0.) vDim = .5;
-    } else if (uSelf < 0.) vDim = uHot < 0. || abs(floor(aM) - uHot) < .5 ? 0. : uHotT;
-    else {
-      float pale = abs(floor(aM) - uSelf) < .5 ? 0. : 1. - (1. - mix(uPale.x, uPale.y, e)) * (abs(floor(aM) - uHot) < .5 ? 1. + 1.1 * uHotT : 1.);
-      vDim = max(clamp(pale, 0., 1.), e * .9 * smoothstep(uFog.z, uFog.w, length(aB.xy - uFog.xy)));
+      c = vec3(mix(aA.xy, aB.xy, e), mix(high.x, high.y, e) + size.z * .5);
+    } else {
+      vec2 s = sizeAt(r);
+      size = vec3(s.x, s.x, s.y);
+      c = at(r);
+      // Pointed at: from afar the others fade, close by the neighbour gets darker.
+      if (uHot >= 0.) vDim = abs(floor(aM) - uHot) < .5 ? -.16 * uHotT * land : uHotT * (1. - land);
     }
     vec3 p = aP * size;
-    mat3 o = mat3(1.);
     if ((uMove == 1 || uMove == 6) && w > .001) o = turn(normalize(aR - .5 + vec3(.01, .02, .03)), w * 7. * (aR.y - .5));
     else if (uMove == 4) o = turn(axis(), 2. * PI * e);
-    vec3 c = at(r), off = o * p, q = c + off;
+    vec3 off = o * p, q = c + off;
     // A streak behind blocks that move fast.
     if (uMove == 1 || uMove == 3 || uMove == 6) { vec3 go = c - at(own(uT - uDt)); q -= go * .5 * min(1., 7. / (length(go) + .001)) * step(dot(off, go), 0.); }
-    vN = o * aN; vL = p; vS = size; vC = mix(aCA, aCB, uMove > 1 ? smoothstep(.35, .65, e) : e); vW = q;
-    // A block without a size isn't there.
-    if (s.x < .0005 || (all(greaterThan(aB.xy, uHole.xy)) && all(lessThan(aB.xy, uHole.zw)))) { gl_Position = vec4(2., 2., 2., 1.); return; }
+    vN = o * aN; vL = p; vS = size; vW = q;
+    vC = mix(mix(aPA.rgb, aLA.rgb, land), mix(aPB.rgb, aLB.rgb, land), uMove > 1 ? smoothstep(.35, .65, e) : e);
+    // A block without a size isn't there, and where smaller ones stand neither.
+    bool gone = size.x <= 0. || size.z <= 0.;
+    vec2 lo = aB.xy - aB.z * .49, hi = aB.xy + aB.z * .49;
+    for (int i = 0; i < uHoleN; i++) if (all(greaterThan(hi, uHoles[i].xy)) && all(lessThan(lo, uHoles[i].zw))) gone = true;
+    if (gone) { gl_Position = vec4(2., 2., 2., 1.); return; }
     if (uLightPass) { vec3 l = (q - uBox.xyz) * uSun / uBox.w; gl_Position = vec4(l.xy, clamp(-l.z / 1.75, -1., 1.), 1.); return; }
     vec3 v = (q - uAt) * uCam; float depth = uLens.z - v.z;
     gl_Position = vec4(v.x * uLens.x, v.y * uLens.y, (depth * (uFar + uLens.w) - 2. * uFar * uLens.w) / (uFar - uLens.w), depth);
@@ -416,8 +430,8 @@ window.Dash = window.Dash || {};
   }`;
   const FRAGMENT = `#version 300 es
   precision highp float;
-  in vec3 vN, vC, vL, vS, vW; flat in float vDim, vGlow, vRim; out vec4 o;
-  uniform bool uLightPass; uniform vec3 uLight, uPaper; uniform mat3 uCam; uniform float uSelf;
+  in vec3 vN, vC, vL, vS, vW; flat in float vDim, vGlow, vRim, vLand, vEdge; out vec4 o;
+  uniform bool uLightPass; uniform vec3 uLight, uPaper; uniform mat3 uCam;
   ${SHADE}
   void main() {
     if (uLightPass) { o = vec4(1.); return; }
@@ -430,7 +444,7 @@ window.Dash = window.Dash || {};
     b += .1 * max(edge.x * step(vL.x, 0.), edge.y * step(0., vL.y)) - .17 * max(edge.x * step(0., vL.x), edge.y * step(vL.y, 0.));
     // Close by, a square of land is itself drawn in smaller squares, so the map
     // stays as fine as it was from afar.
-    if (uSelf >= 0.) {
+    if (vLand > .5) {
       float big = max(length(px.xy), px.z), l = log2(vS.x / (big * 7.)), n = exp2(floor(l));
       if (l > 0.) for (int i = 0; i < 2; i++) {
         float q = vS.x / n, on = i == 0 ? 1. : fract(l);
@@ -450,7 +464,7 @@ window.Dash = window.Dash || {};
       if ((rim & 4) != 0) far.y = min(far.y, vS.y * .5 + vL.y);
       if ((rim & 8) != 0) far.y = min(far.y, vS.y * .5 - vL.y);
       vec2 line = 1. - smoothstep(wide, wide + px.xy, far);
-      c = mix(c, uPaper, .9 * max(line.x, line.y));
+      c = mix(c, uPaper, .9 * max(line.x, line.y) * (1. - vLand) * vEdge);
     }
     o = vec4(mix(c, uPaper, vDim), 1.);
   }`;
@@ -507,6 +521,7 @@ window.Dash = window.Dash || {};
         cube.push(...(s > 0 ? [k, l, m, k, m, n] : [k, m, l, k, n, m]).flat());
       }
       cubeBuf = buffer(new Float32Array(cube));
+      diceBuf = buffer(dice);
       floorVao = gl.createVertexArray();
       gl.bindVertexArray(floorVao);
       const E = 1.2 * SUN, f = L.frame, thin = 0.14;
@@ -532,15 +547,24 @@ window.Dash = window.Dash || {};
 
     /* ----- Layers of blocks ----- */
 
+    // One block in one state, 7 numbers: x, y, width, height of the number,
+    // height of the land, and the two colours, packed. A home: x, y, width,
+    // the ground's two heights, its colour twice.
+    const S7 = 7;
+    const room = (n) => { const f = new Float32Array(n * S7); f.u = new Uint32Array(f.buffer); return f; };
+    const copy = (a) => { const f = new Float32Array(a.buffer.slice(0)); f.u = new Uint32Array(f.buffer); return f; };
+    const pack = (c) => (Math.round(c[0] * 255) | (Math.round(c[1] * 255) << 8) | (Math.round(c[2] * 255) << 16) | (255 << 24)) >>> 0;
     // The same "random" numbers every time, so a map always builds the same way.
-    let r = 7;
-    const rand = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    // All layers share the dice; what differs is only which block is whose.
+    const dice = new Float32Array(3 * 240000);
+    for (let i = 0, r = 7; i < dice.length; i++) dice[i] = (r = (r * 16807) % 2147483647) / 2147483647;
+    let diceBuf = null;
     // A layer of n blocks. group(i): the number its block is picked out by.
-    // In A and B, per block: place (3), size across and up (2), colour (3).
     function layer(n, group, more) {
-      const l = { n, t: 1, dt: 0, a: new Float32Array(n * 8), b: new Float32Array(n * 8), move: 0, dir: [1, 0], mid: [0, 0], rad: 1, self: -1, low: [null, null], pale: [0, 0], fog: [0, 0, 1e6, 2e6], ...more };
-      const each = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) each.set([rand(), rand(), rand(), group(i)], i * 4);
+      const l = { n, t: 1, dt: 0, a: null, b: room(n), move: 0, dir: [1, 0], mid: [0, 0], rad: 1e6, grow: 1, hot: () => hot, ...more };
+      l.a = l.b;
+      const each = new Float32Array(n);
+      for (let i = 0; i < n; i++) each[i] = group(i);
       l.make = () => {
         l.vao = gl.createVertexArray();
         gl.bindVertexArray(l.vao);
@@ -548,15 +572,16 @@ window.Dash = window.Dash || {};
         attr(0, 3, 6, 0, 0);
         attr(1, 3, 6, 3, 0);
         l.bufs = [l.a, l.b].map((data, j) => {
-          const b = buffer(data, gl.DYNAMIC_DRAW), i = [2, 5][j];
-          attr(i, 3, 8, 0, 1);
-          attr(i + 1, 2, 8, 3, 1);
-          attr(i + 2, 3, 8, 5, 1);
+          const b = buffer(data, gl.DYNAMIC_DRAW), i = [2, 6][j];
+          attr(i, 3, S7, 0, 1);
+          attr(i + 1, 2, S7, 3, 1);
+          [5, 6].forEach((at, k) => { gl.enableVertexAttribArray(i + 2 + k); gl.vertexAttribPointer(i + 2 + k, 4, gl.UNSIGNED_BYTE, true, S7 * 4, at * 4); gl.vertexAttribDivisor(i + 2 + k, 1); });
           return b;
         });
         l.each = buffer(each);
-        attr(8, 3, 4, 0, 1);
-        attr(9, 1, 4, 3, 1);
+        attr(11, 1, 1, 0, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, diceBuf);
+        attr(10, 3, 3, 0, 1);
         gl.bindVertexArray(null);
       };
       l.set = (which, data) => { l[which] = data; gl.bindBuffer(gl.ARRAY_BUFFER, l.bufs[which === "a" ? 0 : 1]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); stale = true; };
@@ -572,179 +597,423 @@ window.Dash = window.Dash || {};
     /* ----- What the blocks look like ----- */
 
     let stat = null; // the number on show on the map of Denmark
-    let here = null; // the area close up: closeUp(), its layers, its homes
-    let gone = []; // the area we just left for another one, on its way out
-    const heights = new Float32Array(N);
+    let here = null; // the municipality you are in: closeUp(), its homes
+    let gone = []; // homes of the one before, on their way out
+    let big = null; // the blocks of 2.5 km, all of Denmark
+    let stack = []; // the pieces of the map in smaller blocks, ever finer: cut()
 
     // One block of the big map: [height, colour].
     function look(q) {
       const v = valueOf(stat, q.b);
       return [v == null ? 1 : 1 + TALL * clamp(stat.tall(v), 0, 1), v == null ? colour("--hb-none") : ramp()[classOf(stat, v)]];
     }
-    let ramps = {};
+    let ramps = {}, epoch = 1;
     const ramp = () => ramps[stat.id] || (ramps[stat.id] = list("--hb-" + stat.id).map(rgb));
-    // The map of Denmark. hide(x, y): blocks an area's small squares stand in for.
-    function denmark(hide) {
-      const out = new Float32Array(N * 8);
+    // The same for the small blocks, remembered: many pieces show the same ones.
+    const one = [0, 0, 0, 0, 0, 0], known = [];
+    function lookAt(level, v, m) {
+      const l = fine[level], k = (known[level] = known[level] || { when: new Uint32Array(l.homes.length), h: new Float32Array(l.homes.length), c: new Uint32Array(l.homes.length) });
+      if (k.when[v] !== epoch) {
+        (one[COL.m] = m), (one[COL.n] = l.homes[v]), (one[COL.price] = l.price[v]), (one[COL.built] = l.built[v]);
+        const [h, c] = look({ b: one });
+        (k.when[v] = epoch), (k.h[v] = h), (k.c[v] = pack(c));
+      }
+      return k;
+    }
+    // The land's colours: the area you are in, and the rest mixed with paper.
+    let grounds = null;
+    function groundColours() {
+      if (grounds) return grounds;
+      const paper = colour("--hb-paper"), own = LAND.map((n) => (n ? colour("--hb-land-" + n) : [0, 0, 0]));
+      return (grounds = { own: own.map(pack), rest: own.map((c) => pack(c.map((x, i) => mix(x, paper[i], PALE)))) });
+    }
+    const PALE = 0.55;
+    const self = () => (here ? D().munis.findIndex((m) => m.code === here.code.split("-")[0]) : -1);
+
+    // All of Denmark in big blocks. Its land is only field: by then there are smaller ones.
+    function denmark() {
+      const out = room(N), c = groundColours(), me = self();
       L.cells.forEach((q, i) => {
-        const [h, c] = look(q);
-        heights[i] = h;
-        const s = hide && hide(q.x, q.y) ? 0 : 1;
-        out.set([q.x, q.y, h / 2, s, h, ...c], i * 8);
+        const [h, p] = look(q), o = i * S7;
+        (out[o] = q.x), (out[o + 1] = q.y), (out[o + 2] = 1), (out[o + 3] = h), (out[o + 4] = RISE[1]);
+        out.u[o + 5] = pack(p);
+        out.u[o + 6] = (me < 0 || (q.b[COL.m] === me && !here.district) ? c.own : c.rest)[1];
       });
       return out;
-    }
-    // The piece of Denmark on show in smaller blocks: { level, rect, cells,
-    // layer, high, find }, or null. The big blocks leave it free (uHole).
-    let patch = null;
-    const within = (r, x, y) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
-    // The blocks of a patch: each one's place, width and municipality.
-    function cut(level, rect) {
-      const cells = [], k = 2 ** level, wide = Math.round((rect[2] - rect[0]) * k), tall = Math.round((rect[3] - rect[1]) * k), index = new Int32Array(wide * tall).fill(-1);
-      const add = (n, x, y) => {
-        if (n < level) {
-          const q = 0.25 / 2 ** n;
-          return add(n + 1, x - q, y + q), add(n + 1, x + q, y + q), add(n + 1, x - q, y - q), add(n + 1, x + q, y - q);
-        }
-        const g = 1 / 2 ** n, b = fineBlock(level, x, y), from = b ? -1 : L.find(x, y);
-        if (!b && from < 0 && !fineBlock(1, x, y) && !fineBlock(2, x, y)) return;
-        const c = Math.floor((x - g / 2 - rect[0]) * k + 0.5), r = Math.floor((rect[3] - y - g / 2) * k + 0.5), s = Math.round(g * k);
-        for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) index[(r + i) * wide + c + j] = cells.length;
-        cells.push({ x, y, g, b, rim: 0, m: b ? b[COL.m] : from < 0 ? -9 : L.cells[from].b[COL.m] });
-      };
-      for (let x = rect[0] + 0.5; x < rect[2]; x++) for (let y = rect[1] + 0.5; y < rect[3]; y++) add(0, x, y);
-      // The sides where the neighbour is another municipality's: left, right, below, above.
-      const find = (x, y) => (within(rect, x, y) ? index[Math.floor((rect[3] - y) * k) * wide + Math.floor((x - rect[0]) * k)] : -1);
-      cells.forEach((q) => {
-        if (!q.b) return;
-        const by = q.g / 2 + 0.25 / k;
-        [[-by, 0], [by, 0], [0, -by], [0, by]].forEach(([x, y], i) => {
-          const o = cells[find(q.x + x, q.y + y)];
-          if (o && o.b && o.b[COL.m] !== q.m) q.rim |= 1 << i;
-        });
-      });
-      return { level, rect, cells, find, high: new Float32Array(cells.length) };
-    }
-    // How a patch looks: as itself, or as pieces of another level's blocks.
-    function finely(p, level = p.level) {
-      const out = new Float32Array(p.cells.length * 8);
-      p.cells.forEach((q, i) => {
-        let b = q.b;
-        if (level !== p.level) { const n = level ? -1 : L.find(q.x, q.y); b = level ? fineBlock(level, q.x, q.y) : n < 0 ? null : L.cells[n].b; }
-        if (!b) return out.set([q.x, q.y, 0, 0, 0, 0.5, 0.5, 0.5], i * 8);
-        const [h, c] = look({ b });
-        if (level === p.level) p.high[i] = h;
-        out.set([q.x, q.y, h / 2, q.g, h, ...c], i * 8);
-      });
-      return out;
-    }
-    function heal() { // big blocks everywhere again
-      if (!patch) return;
-      patch.layer.drop();
-      patch = null;
-      stale = true;
-      redraw();
-    }
-    // The piece of the map in the picture, and some around it, on whole blocks.
-    function region(more) {
-      const ps = [[0, 0], [W, 0], [0, H], [W, H]].map((p) => ground(...p)), reach = cam.d * 1.2, e = [L.cells[0].x - 0.5, L.cells[0].y - 0.5];
-      const side = (i, sign, end) => {
-        const at = clamp(Math[sign > 0 ? "max" : "min"](...ps.map((p) => p[i])), cam[i ? "y" : "x"] - reach, cam[i ? "y" : "x"] + reach);
-        return clamp(Math[sign > 0 ? "ceil" : "floor"](at + sign * more * cam.d - e[i]) + e[i], ...(sign > 0 ? [-Infinity, Math.floor(end - e[i]) + e[i]] : [Math.ceil(end - e[i]) + e[i], Infinity]));
-      };
-      return [side(0, -1, EDGE[0] - 4), side(1, -1, EDGE[1] - 4), side(0, 1, EDGE[2] + 4), side(1, 1, EDGE[3] + 4)];
-    }
-    // Zoomed in on Denmark the blocks break up into smaller ones, so they stay
-    // about as small on the screen as they are from afar.
-    const FINER = [0.52, 0.25, 0.125]; // closer than this part of the whole distance: level 1, 2, 3
-    function detail() {
-      if (here || !stat || flying() || tweens.some((w) => w.id === "fly" || w.id === "fine")) return;
-      const near = cam.d / whole, now = patch ? patch.level : 0;
-      if (near < 0.93 && !fining["housing-fine"]) fetchFine("housing-fine", "HOUSING_FINE").then(redraw);
-      if (near < 0.3 && !fining["housing-finest"]) fetchFine("housing-finest", "HOUSING_FINEST").then(redraw);
-      let want = Math.min(FINER.filter((x) => near < x).length, fine[2] && fine[0] ? 3 : fine[0] ? 2 : 0);
-      if (want < now && near < FINER[now - 1] * 1.12) want = now; // not back and forth
-      if (want === now) {
-        if (!patch) return;
-        const v = region(0.02), r = patch.rect;
-        if (v[0] >= r[0] && v[1] >= r[1] && v[2] <= r[2] && v[3] <= r[3]) return;
-      }
-      const quick = Dash.motion.reduced();
-      if (want < now && !quick) {
-        // The small blocks grow together again.
-        const l = patch.layer;
-        l.set("a", finely(patch, want));
-        l.rad = 1e6;
-        return run(l, "fine", 320, 0, () => (want ? sharpen(want) : heal()));
-      }
-      if (!want) return heal();
-      sharpen(want, want > now && !quick ? now : null);
-    }
-    function sharpen(level, from = null) {
-      const p = cut(level, region(0.14)), old = patch;
-      p.layer = layer(p.cells.length, (i) => p.cells[i].m + (level > 1 ? p.cells[i].rim / 16 : 0), { rad: 1e6 });
-      p.layer.set("b", finely(p));
-      if (old) old.layer.drop();
-      patch = p;
-      stale = true;
-      if (from == null) return redraw();
-      p.layer.set("a", finely(p, from));
-      p.layer.t = 0;
-      run(p.layer, "fine", 420, 1);
     }
 
-    // Around an area close up: Denmark as flat, pale land.
-    function around(area) {
-      const out = new Float32Array(N * 8), c = colour("--hb-land-field"), h = area.g * RISE[1];
-      L.cells.forEach((q, i) => out.set([q.x, q.y, h / 2, area.covers(q.x, q.y) ? 0 : 1, h, ...c], i * 8));
-      return out;
+    /* ----- Denmark in ever smaller blocks ----- */
+
+    // Zoomed in, the blocks in the picture split into four, and those again, so
+    // they stay as small on the screen as they are from afar: level 1 = 1.25 km
+    // … 3 = 312 m (from the numbers' own files), 4 = 156 m … 11 = 1.2 m (the
+    // number of the 312 m around them; land, streets and buildings from
+    // js/housing-streets-worker.js). Each piece is a rectangle; the coarser
+    // ones stay under it, so zooming out only has to let go of the finest.
+    const TOP = 11, SPLIT = 0.62; // closer than this part of the whole distance: level 1; half of it: 2 …
+    const levelAtD = (d) => { const n = (SPLIT * whole) / d; return n <= 1 ? 0 : Math.min(TOP, Math.floor(Math.log2(n)) + 1); };
+    const within = (r, x, y) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
+    const holds = (a, b) => a[0] <= b[0] + 1e-6 && a[1] <= b[1] + 1e-6 && a[2] >= b[2] - 1e-6 && a[3] >= b[3] - 1e-6;
+    const spotIn = (p, x, y) => p.index[Math.min(p.h - 1, Math.floor((p.rect[3] - y) / p.size)) * p.w + Math.min(p.w - 1, Math.floor((x - p.rect[0]) / p.size))];
+    const ORIGIN = [L.cells[0].x - 0.5, L.cells[0].y - 0.5];
+    // The ground in the picture and some around it, on whole blocks of a grid.
+    function region(c, more, grid) {
+      const ps = [[0, 0], [W, 0], [0, H], [W, H]].map((p) => ground(...p, c)), reach = c.d * 1.15;
+      const side = (i, sign) => {
+        const mid = i ? c.y : c.x, v = clamp(Math[sign > 0 ? "max" : "min"](...ps.map((p) => p[i])), mid - reach, mid + reach) + sign * more * c.d;
+        const at = clamp(v, EDGE[i] - 6, EDGE[i + 2] + 6);
+        return ORIGIN[i] + Math[sign > 0 ? "ceil" : "floor"]((at - ORIGIN[i]) / grid - sign * 1e-6) * grid;
+      };
+      return [side(0, -1), side(1, -1), side(0, 1), side(1, 1)];
     }
-    // The area's squares as pieces of the big blocks they come from.
-    function pieces(area) {
-      const out = new Float32Array(area.cells.length * 8);
-      area.cells.forEach((q, i) => {
-        const b = patch && within(patch.rect, q.x, q.y) ? fineBlock(patch.level, q.x, q.y) : q.from < 0 ? null : L.cells[q.from].b;
-        if (!b) return out.set([q.x, q.y, 0, 0, 0, 0, 0, 0], i * 8);
-        const [h, c] = look({ b });
-        out.set([q.x, q.y, h / 2, area.g, h, ...c], i * 8);
-      });
-      return out;
+
+    // The piece of level `level` on this rectangle. tile: what the worker
+    // painted there, or null: then the land comes from what is known already.
+    const near3 = new Map(); // for coasts: the nearest small block to one that isn't there
+    function cut(level, rect, tile) {
+      const size = 1 / 2 ** level, w = Math.round((rect[2] - rect[0]) / size), h = Math.round((rect[3] - rect[1]) / size), n0 = w * h;
+      const kl = Math.min(level, 3) - 1, l = fine[kl], deep = level > 3;
+      const index = new Int32Array(n0).fill(-1), cell = new Int32Array(n0), V = new Int32Array(n0), M = new Int16Array(n0), T = new Uint8Array(n0);
+      const cols = [false, true].map((isle) => Int32Array.from({ length: w }, (_, c) => Math.floor(L.column(rect[0] + (c + 0.5) * size, isle) * l.k)));
+      const boxed = Uint8Array.from({ length: w }, (_, c) => +L.boxed(rect[0] + (c + 0.5) * size, null));
+      const below = stack.filter((p) => p.rect[0] < rect[2] && p.rect[2] > rect[0] && p.rect[1] < rect[3] && p.rect[3] > rect[1]).reverse();
+      const block = (a, b, isle) => { // its place in the numbers' file, or -1
+        if (a < 0 || b < 0 || a >= l.W || b >= l.H) return -1;
+        const i = b * l.W + a, o = l.own[i];
+        return o && (o - 1 === L.isle) === isle ? i : -1;
+      };
+      const coast = (a, b, isle) => {
+        const key = b * l.W + a;
+        if (near3.has(key)) return near3.get(key);
+        let best = -1, bd = 9;
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const q = i * i + j * j < bd ? block(a + i, b + j, isle) : -1; if (q >= 0) (best = q), (bd = i * i + j * j); }
+        near3.set(key, best);
+        return best;
+      };
+      const land = here && here.rect, inTile = tile && tile.isle;
+      let n = 0;
+      for (let r = 0, i = 0; r < h; r++) {
+        const y = rect[3] - (r + 0.5) * size, rowBox = L.boxed(null, y), rows = [false, true].map((isle) => Math.floor(L.row(y, isle) * l.k));
+        for (let c = 0; c < w; c++, i++) {
+          const isle = !!boxed[c] && rowBox, a = cols[+isle][c], b = rows[+isle], x = rect[0] + (c + 0.5) * size;
+          const known = tile && isle === inTile;
+          let q = block(a, b, isle), t = known ? tile.land[i] : 0;
+          if (deep && known) { if (!t) q = -1; else if (q < 0) q = coast(a, b, isle); }
+          if (q < 0) {
+            // Nothing here; a block that was here has to shrink away.
+            const p = below.find((p) => within(p.rect, x, y)), was = p ? spotIn(p, x, y) >= 0 && p.V[spotIn(p, x, y)] >= 0 : L.find(x, y) >= 0;
+            if (!was) continue;
+            V[n] = -1;
+          } else {
+            V[n] = l.at[q];
+            M[n] = l.own[q] - 1;
+            if (!known) {
+              if (land && within(land, x, y)) { const j = here.find(x, y); t = j < 0 ? 0 : here.cells[j].land; }
+              if (!t) { const p = below.find((p) => within(p.rect, x, y)), j = p ? spotIn(p, x, y) : -1; t = j < 0 ? 0 : p.T[j]; }
+            }
+            T[n] = t || 1;
+          }
+          cell[n] = i;
+          index[i] = n++;
+        }
+      }
+      // From 625 m: the sides where the neighbour is another municipality's: left, right, below, above.
+      let rim = null;
+      if (level > 1) {
+        rim = new Uint8Array(n);
+        for (let j = 0; j < n; j++) {
+          if (V[j] < 0) continue;
+          const i = cell[j], c = i % w, m = M[j], other = (k) => { const o = index[k]; return o >= 0 && V[o] >= 0 && M[o] !== m; };
+          rim[j] = (c > 0 && other(i - 1) ? 1 : 0) | (c < w - 1 && other(i + 1) ? 2 : 0) | (i + w < n0 && other(i + w) ? 4 : 0) | (i >= w && other(i - w) ? 8 : 0);
+        }
+      }
+      return { level, size, rect, w, h, n, index, cell: cell.slice(0, n), V: V.slice(0, n), M: M.slice(0, n), T: T.slice(0, n), rim, kl, tile };
     }
-    function asPieces(from) {
-      const out = from.slice();
-      for (let i = 0; i < out.length; i += 8) {
-        const n = L.find(out[i], out[i + 1]);
-        if (n < 0) { out[i + 2] = out[i + 3] = out[i + 4] = 0; continue; }
-        const [h, c] = look(L.cells[n]);
-        out[i + 2] = h / 2;
-        out[i + 4] = h;
-        out.set(c, i + 5);
+    // Is this block in the area you are in?
+    function owner(p) {
+      if (!here) return () => true;
+      const mask = p.tile && p.tile.area === here.code && p.tile.own;
+      if (mask) return (j) => mask[p.cell[j]] === 1;
+      if (here.district) return (j) => { const i = p.cell[j], q = here.cells[here.find(p.rect[0] + ((i % p.w) + 0.5) * p.size, p.rect[3] - (Math.floor(i / p.w) + 0.5) * p.size)]; return !!q && q.own === 1; };
+      const me = self();
+      return (j) => p.M[j] === me;
+    }
+    function looks(p) {
+      const { n, w, rect, size, cell, V, M, T, tile } = p, out = room(n), u = out.u, cs = groundColours(), mine = owner(p), tall = 1.3 / (D().cell * 1000) / (0.9 * size);
+      for (let j = 0, o = 0; j < n; j++, o += S7) {
+        const i = cell[j];
+        out[o] = rect[0] + ((i % w) + 0.5) * size;
+        out[o + 1] = rect[3] - (Math.floor(i / w) + 0.5) * size;
+        if (V[j] < 0) { u[o + 5] = u[o + 6] = 0xff808080; continue; }
+        const k = lookAt(p.kl, V[j], M[j]), t = T[j], own = mine(j);
+        out[o + 2] = size;
+        out[o + 3] = k.h[V[j]];
+        // Trees aren't all as tall; a building is about as high as it is.
+        out[o + 4] = (own ? 1 : 0.8) * (RISE[t] + (t === 4 ? 0.5 * ((((i * 7919 + j * 104729) >>> 0) % 1000) / 1000 - 0.5) : t === 8 ? Math.max(0.5, tile ? tile.rise[i] * tall : 0) : 0));
+        u[o + 5] = k.c[V[j]];
+        u[o + 6] = (own ? cs.own : cs.rest)[t];
       }
       return out;
     }
-    const nothing = (from) => { const out = from.slice(); for (let i = 0; i < out.length; i += 8) out[i + 2] = out[i + 3] = out[i + 4] = 0; return out; };
-    // … and as land.
-    function landscape(area) {
-      const cs = LAND.map((n) => (n ? colour("--hb-land-" + n) : [0, 0, 0]));
-      const out = new Float32Array(area.cells.length * 8);
-      const high = (area.high = new Float32Array(area.cells.length)); // how high each square is
-      let k = 11;
-      area.cells.forEach((q, i) => {
-        k = (k * 16807) % 2147483647;
-        if (!q.own) return out.set([q.x, q.y, 0, 0, 0, ...cs[1]], i * 8);
-        // Trees aren't all as tall.
-        const h = area.g * (q.own === 1 ? 1 : 0.7) * (RISE[q.land] + (LAND[q.land] === "wood" ? 0.5 * (k / 2147483647 - 0.5) : 0));
-        high[i] = h;
-        out.set([q.x, q.y, h / 2, area.g, h, ...cs[q.land]], i * 8);
-      });
+    // The blocks of a piece looking like what is there without it (or before it).
+    function asUnder(p, b, others) {
+      const out = copy(b), u = out.u;
+      for (let o = 0; o < out.length; o += S7) {
+        const x = out[o], y = out[o + 1];
+        let from = big.b, i = -1, k = 0;
+        for (; k < others.length && !within(others[k].rect, x, y); k++);
+        if (k < others.length) (from = others[k].layer.b), (i = spotIn(others[k], x, y));
+        else i = L.find(x, y);
+        out[o + 2] = p.size;
+        if (i < 0 || !from[i * S7 + 2]) { out[o + 3] = out[o + 4] = 0; continue; }
+        const f = i * S7;
+        (out[o + 3] = from[f + 3]), (out[o + 4] = from[f + 4]), (u[o + 5] = from.u[f + 5]), (u[o + 6] = from.u[f + 6]);
+      }
       return out;
     }
+    const finest = () => stack[stack.length - 1] || null;
+    // A new piece takes its place; the finest one grows out of what was there.
+    // It is made in a few steps, one per frame, so no frame has to wait for all of it.
+    let making = null;
+    function lift(level, rect, tile, ms) {
+      making = steps(level, rect, tile, ms);
+      making.tile = tile;
+      if (Dash.motion.reduced()) while (making) onward();
+      redraw();
+    }
+    function onward() {
+      if (making && making.next().done) making = null;
+      redraw();
+    }
+    function forget() { // something changed: start over
+      if (making && making.tile) ASK.got = making.tile;
+      making = null;
+    }
+    function* steps(level, rect, tile, ms) {
+      const p = cut(level, rect, tile);
+      yield;
+      const b = looks(p);
+      yield;
+      const others = stack.slice().reverse(), at = stack.findIndex((q) => q.level >= level), same = at >= 0 && stack[at].level === level, top = at < 0 || (same && at === stack.length - 1);
+      p.layer = layer(p.n, (j) => p.M[j] + (p.rim ? p.rim[j] / 16 : 0), { soft: level === 2 }); // the borders come with level 2
+      p.layer.set("b", b);
+      yield;
+      if (top && ms && !Dash.motion.reduced()) {
+        p.layer.set("a", asUnder(p, b, others));
+        p.layer.t = 0;
+      }
+      if (same) {
+        stop("split" + stack[at].id);
+        stack[at].layer.drop();
+        stack[at] = p;
+      } else stack.splice(at < 0 ? stack.length : at, 0, p);
+      p.id = ++count;
+      if (p.layer.t < 1) run(p.layer, "split" + p.id, ms, 1);
+      stale = true;
+      if (top) settle(ms);
+    }
+    let count = 0;
+    function sink(ms) { // the finest blocks grow together again
+      const p = finest(), l = p.layer;
+      if (p.leaving) return;
+      p.leaving = true;
+      const done = () => { stack = stack.filter((q) => q !== p); l.drop(); stale = true; settle(200); redraw(); };
+      if (!ms || Dash.motion.reduced()) return done();
+      if (l.t === 1) l.set("a", asUnder(p, l.b, stack.filter((q) => q !== p).reverse()));
+      run(l, "split" + p.id, ms, 0, done);
+    }
+
+    // The worker paints one piece at a time: what it is on, what it brought.
+    const ASK = { id: 0, wait: null, got: null, later: 0 };
+    let helper = null;
+    const samePlace = (a, b) => !!a && !!b && a.level === b.level && holds(a.rect, b.rect) && holds(b.rect, a.rect);
+    function post(message) {
+      if (!helper) {
+        try { helper = new Worker("js/housing-streets-worker.js?v=" + STREETS_V); } catch (e) { ASK.later = Infinity; return false; }
+        helper.onmessage = (e) => {
+          const q = ASK.wait;
+          if (!q || e.data.id !== q.id) return;
+          ASK.wait = null;
+          if (e.data.error) (ASK.later = performance.now() + 5000), setTimeout(redraw, 5100);
+          else ASK.got = Object.assign(q, e.data);
+          redraw();
+        };
+        helper.onerror = () => { ASK.wait = null; ASK.later = Infinity; };
+      }
+      helper.postMessage(message);
+      return true;
+    }
+    const zoomFor = (meters) => (meters < 16 ? 14 : meters < 45 ? 13 : meters < 90 ? 12 : meters < 200 ? 11 : 10);
+    const isleAt = (rect) => { const x = (rect[0] + rect[2]) / 2, y = (rect[1] + rect[3]) / 2; return L.boxed(x, null) && L.boxed(null, y); };
+    function order(level, rect) {
+      const size = 1 / 2 ** level, q = D().cell * 1000, meters = size * q, isle = isleAt(rect), [x, y] = L.spot(10.5, 56, isle ? "bornholm" : ""), [u, v] = xy(10.5, 56);
+      return { z: zoomFor(meters), rect, w: Math.round((rect[2] - rect[0]) / size), h: Math.round((rect[3] - rect[1]) / size), size, meters, ax: x - u / q, ay: y - v / q, isle };
+    }
+    const told = new Set();
+    function ask(level, rect) {
+      if (performance.now() < ASK.later) return;
+      const o = order(level, rect), area = here ? here.code : null;
+      if (area && !told.has(area)) {
+        const top = area.split("-")[0];
+        o.outline = hooks.outline(area).map((ring) => Float64Array.from(ring.flatMap((p) => L.spot(p[0], p[1], top))));
+        told.add(area);
+      }
+      const wait = { id: ++ASK.id, level, rect, area, isle: o.isle, w: o.w, h: o.h, since: performance.now() };
+      if (post({ id: ASK.id, area, ...o })) ASK.wait = wait;
+    }
+    // Fetches what the next step in will need, so it is there in time.
+    function warm(c) {
+      const level = levelAtD(c.d);
+      if (level < 3 || performance.now() < ASK.later) return;
+      const rect = region(c, 0.1, 1 / 2 ** Math.max(0, level - 4)), key = level + "|" + rect.map((x) => x.toFixed(4)).join();
+      if (key !== warm.key) (warm.key = key), post({ warm: true, ...order(level, rect) });
+    }
+
+    const MOST = 125000;
+    function rectFor(level, c) {
+      const grid = 1 / 2 ** Math.max(0, level - 4), many = (r) => (r[2] - r[0]) * (r[3] - r[1]) * 4 ** level;
+      let rect = region(c, 0.13, grid);
+      if (many(rect) > MOST) rect = region(c, 0.02, grid);
+      return many(rect) > MOST * 1.5 ? null : rect;
+    }
+    // Every frame: are the blocks the right size, and do they fill the picture?
+    function detail() {
+      if (!stat || tweens.some((w) => w.id === "fly")) return;
+      if (making) return onward();
+      const near = cam.d / whole;
+      if (near < 0.93 && !fining["housing-fine"]) fetchFine("housing-fine", "HOUSING_FINE").then(redraw);
+      if (near < 0.4 && !fining["housing-finest"]) fetchFine("housing-finest", "HOUSING_FINEST").then(redraw);
+      const top = finest(), now = top ? top.level : 0;
+      if (top && top.leaving) return;
+      // On a flight in, a little ahead.
+      const ahead = soon();
+      let want = Math.min(levelAtD(ahead), fine[2] && fine[0] ? TOP : fine[0] ? 2 : 0);
+      if (want === now - 1 && levelAtD(ahead / 1.12) === now) want = now; // not back and forth
+      const half = top && top.layer.t < 0.6;
+      if (want < now) {
+        if (half) return;
+        // What is under the finest blocks has to be there first.
+        const next = stack[stack.length - 2], view = region(cam, 0, 0.001);
+        if (want && !(next && next.level >= want && holds(next.rect, view))) {
+          const rect = rectFor(want, cam);
+          if (rect) {
+            const tile = want > 2 && taken(want, rect, view), w = ASK.wait;
+            if (want > 2 && !tile) {
+              if (!w || w.level !== want || !holds(w.rect, view)) ask(want, rect);
+              if (ASK.wait && performance.now() - ASK.wait.since < 250 && levelAtD(cam.d / 3) >= now) return redraw();
+            }
+            warm({ ...cam, d: cam.d * 2 });
+            return lift(want, tile ? tile.rect : rect, tile || null, 0);
+          }
+        }
+        return sink([260, 260, 110][now - want] || 0); // far behind: too small to see anyway
+      }
+      if (!want) return;
+      let rect = rectFor(want, cam); // (cam, not ahead: it has to fill the picture now)
+      while (!rect && want > 1) rect = rectFor(--want, cam);
+      if (!rect || want < now) return;
+      const view = region(cam, 0.01, 0.001);
+      if (want === now && holds(top.rect, view)) {
+        // Right size, right place. The land it still has to get, or the same for the area you came into.
+        const got = ASK.got;
+        if (samePlace(got, top)) { ASK.got = null; if (!half) lift(want, top.rect, got, 260); else ASK.got = got; return; }
+        if (want > 2 && !ASK.wait && !(top.tile && (!here || top.tile.area === here.code))) return ask(want, top.rect);
+        if (!flying() && !ASK.wait && !half) foundation(top);
+        return;
+      }
+      if (half && want > now) return;
+      const tile = taken(want, rect, view);
+      if (want > 2 && !tile) {
+        const w = ASK.wait;
+        if (!w || w.level !== want || !holds(w.rect, view)) ask(want, rect);
+        // A moment for the streets to arrive; without them the blocks split first.
+        if (want > 3 && want > now && !flying() && ASK.wait && performance.now() - ASK.wait.since < 160 && cam.d > ((SPLIT * whole) / 2 ** (want - 1)) * 0.75) return redraw();
+        if (ASK.wait) rect = ASK.wait.level === want && holds(ASK.wait.rect, view) ? ASK.wait.rect : rect;
+      }
+      lift(want, tile ? tile.rect : rect, tile, want === now ? 160 : flying() ? 200 : 320);
+      const a = anchor ? anchor.g : [cam.x, cam.y];
+      warm({ ...cam, d: cam.d / 2, x: (cam.x + a[0]) / 2, y: (cam.y + a[1]) / 2 });
+    }
+    // What the worker brought, if it is for this place.
+    function taken(level, rect, view) {
+      const g = ASK.got;
+      if (!g || g.level !== level || !(view ? holds(g.rect, view) : samePlace(g, { level, rect }))) return null;
+      ASK.got = null;
+      return g;
+    }
+    // The pieces under the finest one reach further than it, for when you zoom out or drag on.
+    function foundation(top) {
+      const next = stack[stack.length - 2], base = next ? next.level : 0;
+      let level = 0;
+      if (top.level - base > 3) level = top.level - 2;
+      else if (next && !holds(next.rect, top.rect)) level = base;
+      if (!level) return;
+      const rect = rectFor(level, { ...cam, d: ((SPLIT * whole) / 2 ** (level - 1)) * 0.8 });
+      if (!rect || !holds(rect, top.rect)) return;
+      const g = ASK.got, tile = g && g.level === level && holds(g.rect, top.rect) ? g : null;
+      if (level > 2 && !tile && performance.now() >= ASK.later) return ask(level, rect);
+      if (tile) ASK.got = null;
+      lift(level, tile ? tile.rect : rect, tile, 0);
+    }
+    // The same blocks in other colours: another area, another number, dark mode.
+    // At once, or (later) one piece per frame, the finest first.
+    let todo = [];
+    function restyle(ms, later) {
+      forget();
+      tweens.filter((w) => w.id.startsWith("split")).forEach((w) => { w.step(1); if (w.done) w.done(); });
+      tweens = tweens.filter((w) => !w.id.startsWith("split"));
+      const top = finest(), soft = ms && top && !Dash.motion.reduced();
+      todo = [...stack.slice().reverse().map((p) => () => stack.includes(p) && (p.layer.set("b", looks(p)), (p.layer.t = 1))), () => (big.set("b", denmark()), (big.t = 1))];
+      if (soft) {
+        todo.shift();
+        top.layer.set("a", top.layer.b);
+        top.layer.set("b", looks(top));
+        top.layer.t = 0;
+        run(top.layer, "split" + top.id, ms, 1);
+      }
+      if (!later) while (todo.length) todo.shift()();
+      redraw();
+    }
+
+    /* ----- From the numbers to the land ----- */
+
+    // How far the land is out at this distance, 0 to 1. Scrolling in, it comes
+    // between enterAt() and less than half of that. A municipality you clicked,
+    // or have been in, stays until it is small in the picture.
+    const bias = { v: 0 }; // so that going from one area to the next is soft too
+    function blendAt(d) {
+      if (!here) return 0;
+      const f = clamp(Math.log(here.from / d) / Math.log(1 / 0.45), 0, 1);
+      const g = here.hold ? clamp(1 - Math.log(d / (here.far * 1.2)) / Math.log(1.7), 0, 1) : 0;
+      return Math.max(f, g);
+    }
+    let blend = 0, open3 = [0, 0, 1];
+    const flat = (d = cam.d) => clamp(Math.min(Math.pow(d / whole, 0.6), (1.5 * d) / whole), 0.0005, 1); // Denmark's blocks stand lower when the camera is close
+    const slab = (d = cam.d) => clamp(d / whole, 0.0004, 1); // and the land stays a thin slab
+    const landed = (x, y) => { // as in the shader, without its dice
+      if (blend <= 0 || blend >= 1) return blend >= 1 ? 1 : 0;
+      const t = clamp(blend * 1.9 - clamp((Math.hypot(x - open3[0], y - open3[1]) / open3[2]) * 0.8 + 0.1, 0, 1) * 0.9, 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    // The two heights of the ground on a place.
+    const flatland = [0, 0];
+    function surface(x, y) {
+      for (let k = stack.length - 1; k >= 0; k--) {
+        const p = stack[k];
+        if (p.leaving || !within(p.rect, x, y)) continue;
+        const i = spotIn(p, x, y) * S7;
+        return i < 0 ? flatland : [p.layer.b[i + 3], p.layer.b[i + 4]];
+      }
+      const i = L.find(x, y) * S7;
+      return i < 0 ? flatland : [big.b[i + 3], big.b[i + 4]];
+    }
+    const heightOf = (two, x, y) => mix(two[0] * flat(), two[1] * slab(), landed(x, y));
 
     // The homes for sale: one block each, side by side on a grid. A home whose
     // spot is taken goes to the nearest free one on land. The closer the camera,
     // the finer the grid (level 0, 1, 2 …), so every home comes nearer to where
     // it really is.
-    const LEVELS = 7, spotKey = (c, r) => (c + 50000) * 100000 + r + 50000;
+    const spotKey = (c, r) => (c + 5e6) * 1e7 + r + 5e6;
     function grid(area, level) {
       if (area.grids[level]) return area.grids[level];
       const hs = area.hs0 / 2 ** level, taken = new Map(), top = area.code.split("-")[0];
@@ -766,211 +1035,42 @@ window.Dash = window.Dash || {};
         taken.set(spotKey(a, b), i);
       });
       const at = new Array(area.homes.length);
-      taken.forEach((i, k) => (at[i] = [(Math.floor(k / 100000) - 50000 + 0.5) * hs, ((k % 100000) - 50000 + 0.5) * hs]));
+      taken.forEach((i, k) => (at[i] = [(Math.floor(k / 1e7) - 5e6 + 0.5) * hs, ((k % 1e7) - 5e6 + 0.5) * hs]));
       // Nowhere to go (it can't happen with today's homes): on its own spot.
       area.homes.forEach((h, i) => at[i] || (at[i] = L.spot(h.lon, h.lat, top)));
       return (area.grids[level] = { hs, taken, at });
     }
     function lay(area) {
-      const { hs, taken, at } = grid(area, area.level), out = new Float32Array(area.homes.length * 8), wide = 0.88 * hs, high = 0.95 * hs;
-      // A home stands on the highest square under it.
-      const ground = (x, y) => surface(area, x, y);
+      const { hs, taken, at } = grid(area, area.level), out = room(area.homes.length), wide = 0.88 * hs, w = 0.44 * hs;
       let most = 0;
       area.homes.forEach((h, i) => {
-        const [x, y] = at[i], w = 0.44 * hs, low = Math.max(ground(x - w, y - w), ground(x + w, y - w), ground(x - w, y + w), ground(x + w, y + w), ground(x, y)) + 0.02 * area.g;
-        most = Math.max(most, low);
-        h.at = [x, y, low];
-        out.set([...h.at, wide, high, ...rgb(h.color)], i * 8);
+        // A home stands on the highest block under it.
+        const [x, y] = at[i], g = [0, 0], o = i * S7;
+        [[-w, -w], [w, -w], [-w, w], [w, w], [0, 0]].forEach(([a, b]) => { const s = surface(x + a, y + b); (g[0] = Math.max(g[0], s[0])), (g[1] = Math.max(g[1], s[1])); });
+        most = Math.max(most, g[1]);
+        h.at = [x, y, g];
+        (out[o] = x), (out[o + 1] = y), (out[o + 2] = wide), (out[o + 3] = g[0]), (out[o + 4] = g[1] + 0.02);
+        out.u[o + 5] = out.u[o + 6] = pack(rgb(h.color));
       });
-      Object.assign(area, { hs, taken, high1: high, top: most });
+      Object.assign(area, { hs, taken, high1: 1.08 * wide, most });
       return out;
     }
     // Which grid suits this distance: the blocks grow on the screen as you come
-    // closer, but much slower than the map.
-    const levelAt = (area, d) => clamp(Math.round(0.72 * Math.log2(area.far / d)), 0, LEVELS);
-    const inTheAir = (b, up) => { const out = b.slice(); for (let i = 0; i < out.length; i += 8) { out[i + 2] += up; out[i + 3] = out[i + 4] = 0; } return out; };
-
-    // The land close up gets flatter as you come closer, so it stays a thin slab
-    // on the screen. Heights are written for the area as a whole, times this.
-    const slab = (area, d = cam.d) => clamp(d / area.far, 0.001, 1);
-    const middle = (h) => [h.at[0], h.at[1], h.at[2] * slab(here) + here.high1 / 2]; // of a home's block
-
-    /* ----- The streets, as you come closer ----- */
-
-    // The piece of the area on show in smaller squares: { level, rect, w, h,
-    // size, land, own, rise, names, numbers, index, high, layer }, or null
-    // (area.fine). The squares under it stay away (hole). A worker reads and
-    // paints it; without a connection the area's own squares stay.
-    const TOP = 9, ASK = { id: 0, wait: null, got: null, later: 0 };
-    let helper = null;
-    // How high the land is on a place, before slab().
-    function surface(area, x, y) {
-      const f = area.fine;
-      if (f && within(f.rect, x, y)) { const i = f.index[at2(f, x, y)]; return i < 0 ? 0 : f.high[i]; }
-      const i = area.find(x, y);
-      return i < 0 ? 0 : area.high[i];
-    }
-    const at2 = (f, x, y) => Math.min(f.h - 1, Math.floor((f.rect[3] - y) / f.size)) * f.w + Math.min(f.w - 1, Math.floor((x - f.rect[0]) / f.size));
-    // The picture around the goal, on whole squares of the area.
-    function around2(area, more) {
-      const c = goal, reach = c.d * 1.1, r = area.rect, g = area.g, ps = [[0, 0], [W, 0], [0, H], [W, H]].map((p) => ground(...p, c));
-      const side = (i, sign) => {
-        const mid = i ? c.y : c.x, v = clamp(Math[sign > 0 ? "max" : "min"](...ps.map((p) => p[i])), mid - reach, mid + reach) + sign * more * c.d;
-        return clamp(r[i] + Math[sign > 0 ? "ceil" : "floor"]((v - r[i]) / g - sign * 1e-6) * g, r[i], r[i + 2]);
-      };
-      return [side(0, -1), side(1, -1), side(0, 1), side(1, 1)];
-    }
-    const holds = (a, b) => a[0] <= b[0] + 1e-6 && a[1] <= b[1] + 1e-6 && a[2] >= b[2] - 1e-6 && a[3] >= b[3] - 1e-6;
-    function closer() {
-      const area = here;
-      if (!area || flying() || tweens.some((w) => ["land", "homes", "ground"].includes(w.id) || w.id.startsWith("gone"))) return;
-      if (ASK.got) {
-        const got = ASK.got;
-        ASK.got = null;
-        if (got.area === area && got.level === ASK.level) return lift(got);
-      }
-      const now = area.fine ? area.fine.level : 0, span = Math.log2(area.far / goal.d) + 0.35;
-      let want = clamp(Math.floor(span), 0, TOP);
-      if (want < now && span > now - 0.2) want = now; // not back and forth
-      if (!want) {
-        ASK.level = 0;
-        if (area.fine) sink();
-        return;
-      }
-      const view = around2(area, 0.02);
-      if (view[2] <= view[0] || view[3] <= view[1]) return;
-      if (area.fine && now === want && holds(area.fine.rect, view)) return void (ASK.level = want);
-      if (ASK.wait && ASK.wait.area === area && ASK.wait.level === want && holds(ASK.wait.rect, view)) return;
-      if (performance.now() < ASK.later) return;
-      let rect = around2(area, 0.16);
-      const count = (r, n) => ((r[2] - r[0]) * (r[3] - r[1]) * 4 ** n) / area.g ** 2;
-      if (count(rect, want) > 110000) rect = view;
-      while (want > 1 && count(rect, want) > 140000) want--;
-      if (area.fine && now === want && holds(area.fine.rect, rect)) return;
-      ask(area, want, rect);
-    }
-    function ask(area, level, rect) {
-      const size = area.g / 2 ** level, meters = size * D().cell * 1000;
-      if (!helper) {
-        try { helper = new Worker("js/housing-streets-worker.js?v=" + STREETS_V); } catch (e) { return void (ASK.later = Infinity); }
-        helper.onmessage = (e) => {
-          const q = ASK.wait;
-          if (!q || e.data.id !== q.id) return;
-          ASK.wait = null;
-          if (e.data.error) (ASK.later = performance.now() + 5000), setTimeout(redraw, 5100);
-          else ASK.got = Object.assign(q, e.data);
-          redraw();
-        };
-        helper.onerror = () => { ASK.wait = null; ASK.later = Infinity; };
-      }
-      const top = area.code.split("-")[0], [x, y] = L.spot(10.5, 56, top), [u, v] = xy(10.5, 56), q = D().cell * 1000;
-      const outline = area.told ? null : hooks.outline(area.code).map((ring) => Float64Array.from(ring.flatMap((p) => L.spot(p[0], p[1], top))));
-      area.told = true;
-      ASK.level = level;
-      ASK.wait = { id: ++ASK.id, area, level, rect, size, w: Math.round((rect[2] - rect[0]) / size), h: Math.round((rect[3] - rect[1]) / size) };
-      helper.postMessage({ id: ASK.id, z: meters < 16 ? 14 : meters < 45 ? 13 : meters < 90 ? 12 : 11, rect, w: ASK.wait.w, h: ASK.wait.h, size, meters, ax: x - u / q, ay: y - v / q, area: area.code, outline });
-    }
-    // The squares of a new piece: which are there, whose they are, how high.
-    function piece(f) {
-      const { area, w, h, size, rect, land, own } = f, big = new Map(), n0 = w * h;
-      f.index = new Int32Array(n0).fill(-1);
-      const cell = new Int32Array(n0), whose = new Uint8Array(n0);
-      let n = 0;
-      // Land the map of Denmark doesn't have (Sweden, Germany) stays away.
-      const danish = (x, y) => {
-        const k = Math.floor(x * 2) * 1000 + Math.floor(y * 2);
-        if (!big.has(k)) big.set(k, [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([a, b]) => L.find(x + a, y + b) >= 0));
-        return big.get(k);
-      };
-      for (let r = 0, i = 0; r < h; r++) for (let c = 0; c < w; c++, i++) {
-        if (!land[i]) continue;
-        const x = rect[0] + (c + 0.5) * size, y = rect[3] - (r + 0.5) * size;
-        let o = own[i];
-        if (!o) {
-          const q = area.cells[area.find(x, y)];
-          o = q && q.own > 1 ? q.own : 0;
-          if (!o && !danish(x, y)) continue;
-        }
-        whose[n] = o;
-        cell[n] = i;
-        f.index[i] = n++;
-      }
-      Object.assign(f, { n, cell, whose, high: new Float32Array(n) });
-    }
-    function groundwork(f) {
-      const { area, n, cell, whose, land, rise, high, w, size, rect } = f, out = new Float32Array(n * 8), g = area.g;
-      const cs = LAND.map((name) => (name ? colour("--hb-land-" + name) : [0, 0, 0])), tall = 1.3 / (D().cell * 1000) / (size / g);
-      let k = 11;
-      for (let j = 0; j < n; j++) {
-        const i = cell[j], t = land[i], c = cs[t];
-        k = (k * 16807) % 2147483647;
-        const up = (whose[j] === 1 ? 1 : 0.7) * (g * (RISE[t] + (t === 4 ? 0.5 * (k / 2147483647 - 0.5) : 0)) + (t === 8 ? Math.max(0.5 * g, rise[i] * tall) : 0));
-        high[j] = up;
-        const o = j * 8;
-        out[o] = rect[0] + ((i % w) + 0.5) * size;
-        out[o + 1] = rect[3] - (Math.floor(i / w) + 0.5) * size;
-        out[o + 2] = up / 2;
-        out[o + 3] = size;
-        out[o + 4] = up;
-        out[o + 5] = c[0];
-        out[o + 6] = c[1];
-        out[o + 7] = c[2];
-      }
-      return out;
-    }
-    // The new squares looking like what they replace: same height, same colour.
-    function asBefore(f, to, old) {
-      const { area } = f, out = to.slice();
-      for (let j = 0; j < out.length; j += 8) {
-        const x = out[j], y = out[j + 1];
-        let from = area.land.b, i = -1;
-        if (old && within(old.rect, x, y)) (from = old.layer.b), (i = old.index[at2(old, x, y)]);
-        else i = area.find(x, y);
-        if (i < 0) { out[j + 2] = out[j + 4] = 0; continue; }
-        out[j + 2] = from[i * 8 + 2];
-        out[j + 4] = from[i * 8 + 4];
-        for (let q = 5; q < 8; q++) out[j + q] = from[i * 8 + q];
-      }
-      return out;
-    }
-    function lift(f) {
-      const { area } = f, old = area.fine;
-      piece(f);
-      const to = groundwork(f), from = asBefore(f, to, old);
-      f.layer = layer(f.n, (j) => f.whose[j], { self: 1, rad: 1e6, mid: area.mid, low: area.land.low, pale: [PALE, PALE], fog: area.land.fog, hot: area.land.hot, t: 0 });
-      f.layer.set("a", from);
-      f.layer.set("b", to);
-      area.fine = f;
-      area.land.hole = f.rect;
-      if (old) old.layer.drop();
-      run(f.layer, "ground", 420, 1);
-      if (area.homesLayer) settle(420);
-    }
-    // Back to the area's own squares.
-    function sink() {
-      const area = here, f = area.fine;
-      f.layer.set("a", asBefore(f, f.layer.b, null));
-      area.fine = null;
-      if (area.homesLayer) settle(320);
-      area.fine = f;
-      run(f.layer, "ground", 320, 0, () => bury(area));
-    }
-    function bury(area) {
-      if (!area.fine) return;
-      area.fine.layer.drop();
-      area.fine = area.land.hole = null;
-      stale = true;
-      redraw();
-    }
+    // closer than the whole area, but much slower than the map.
+    const levelAt = (area, d) => { const l = Math.log2(whole / d), l0 = Math.log2(whole / area.far); return Math.max(0, Math.round(l < l0 ? l : l0 + 0.72 * (l - l0))); };
+    const middle = (h) => [h.at[0], h.at[1], heightOf(h.at[2], h.at[0], h.at[1]) + here.high1 / 2]; // of a home's block
 
     /* ----- The camera ----- */
 
     // Where it looks (x, y on the ground), how far away it is, and how it is
     // turned. "cam" is what you see; "goal" is where it glides to.
+    // The closer, the more it leans, all the way in and out.
     const HOME = { yaw: 0, tilt: 30 * RAD }, CLOSE = { yaw: 0, tilt: 42 * RAD };
+    const lean = (d) => { const t = clamp(Math.log(whole * 0.6 / d) / Math.log(20), 0, 1); return mix(HOME.tilt, CLOSE.tilt, t * t * (3 - 2 * t)); };
     let cam = { x: 0, y: 0, d: 300, ...HOME }, goal = { ...cam };
     let W = 0, H = 0, quality = 1;
     let whole = 300; // how far away all of Denmark fits
+    let mid = { x: 0, y: 0 }; // and where the camera looks then
 
     // The camera at this angle that shows all these points.
     function fit(points, angle, w = W, h = H, pad = PAD) {
@@ -996,9 +1096,14 @@ window.Dash = window.Dash || {};
     }
     const PAD = [18, 26, 18, 56]; // left, top, right, bottom (the key)
     const NEAR = [40, 72, 64, 44];
-    const homeView = (w, h) => (here ? fit(here.points, CLOSE, w, h, NEAR) : fit(L.points, HOME, w, h));
-// Closer than this to a municipality and you go in: about 30 km from top
-    // to bottom anywhere, closer still at a small one.
+    const homeView = (w, h) => {
+      if (!here) return fit(L.points, HOME, w, h);
+      let v = fit(here.points, CLOSE, w, h, NEAR);
+      for (let i = 0; i < 2; i++) v = fit(here.points, { yaw: 0, tilt: lean(v.d) }, w, h, NEAR);
+      return v;
+    };
+    // Closer than this to a municipality its land and homes begin to come:
+    // about 30 km from top to bottom anywhere, closer still at a small one.
     const LOW = 0.055, reachOf = {};
     function enterAt(code) {
       const id = code.split("-")[0], key = W + "x" + H;
@@ -1006,16 +1111,18 @@ window.Dash = window.Dash || {};
       return (reachOf[id] = reachOf[id] || clamp(2 * fit(L.cells.filter((q) => D().munis[q.b[COL.m]].code === id).flatMap((q) => [[q.x - 0.5, q.y - 0.5], [q.x + 0.5, q.y + 0.5]]), CLOSE, W, H, NEAR).d, whole * LOW, whole * 0.08));
     }
     const EDGE = [-90, -76, Math.max(90, L.frame[1][0]), Math.max(76, L.frame[2][1])]; // Denmark with Bornholm's box
+    const LOWEST = 0.16; // the closest: a few houses
+    // The further out, the nearer to the middle, so zooming out always ends
+    // with all of Denmark in the picture.
     function limits(c) {
-      const b = here ? here.box : EDGE, m = here ? Math.min(Math.max(b[2] - b[0], b[3] - b[1]) * 0.25, c.d * 0.25) : 0;
-      c.x = clamp(c.x, b[0] - m, b[2] + m);
-      c.y = clamp(c.y, b[1] - m, b[3] + m);
-      c.d = here ? clamp(c.d, Math.min(here.far * 0.05, 0.16), here.far * 1.7) : clamp(c.d, whole * LOW * 0.9, whole * 1.15);
+      c.d = clamp(c.d, LOWEST, whole * 1.15);
+      const k = clamp((1 - c.d / whole) / 0.5, 0, 1), side = (lo, hi, v, m) => clamp(v, mix(m - 30, lo, k), mix(m + 30, hi, k));
+      c.x = side(EDGE[0], EDGE[2], c.x, mid.x);
+      c.y = side(EDGE[1], EDGE[3], c.y, mid.y);
       c.tilt = clamp(c.tilt, 0, 62 * RAD);
       return c;
     }
 
-    const flat = () => clamp(Math.min(Math.pow(cam.d / whole, 0.6), (1.5 * cam.d) / whole), 0.02, 1); // Denmark's blocks stand lower when the camera is close
     const eye = (c) => { const m = basis(c.yaw, c.tilt), b = col(m, 2); return { m, from: [c.x + b[0] * c.d, c.y + b[1] * c.d, b[2] * c.d] }; };
     // The line of sight through a point of the picture.
     function ray(px, py, c = cam) {
@@ -1036,21 +1143,16 @@ window.Dash = window.Dash || {};
 
     /* ----- One picture ----- */
 
-    // What the light sees: all of Denmark, or the area close up.
-    let box = { x: 0, y: 0, r: SUN };
-    let hot = -1, hotT = 0, sel = -1;
+    let hot = -1, hotT = 0, hotHome = -1, sel = -1;
     function draw(w, h, c = cam) {
       if (gl.isContextLost()) return;
       const m = basis(c.yaw, c.tilt), light = Float32Array.from(LIGHT), sunM = Float32Array.from(sun);
       const lens = [(F * h) / w, F, c.d, c.d * 0.06], far = c.d * 4 + 30, at = [c.x, c.y, 0];
-      const paper = colour("--hb-paper"), dark = document.documentElement.dataset.mode === "dark", low = flat();
+      const paper = colour("--hb-paper"), dark = document.documentElement.dataset.mode === "dark", low = flat(c.d), out = blendAll(c.d);
       // Close to the ground the light looks at a smaller piece, so the shadows
       // stay sharp: half, a quarter … of it, in steps, so they don't swim.
-      const under = [box.x, box.y, 0, box.r];
-      if ((here || patch) && !flying()) {
-        const need = c.d * (0.3 + (0.3 * w) / h) * 1.3, r = box.r / 2 ** clamp(Math.floor(Math.log2(box.r / need)), 0, 8);
-        if (r < box.r) (under[0] = Math.round(c.x / (r / 4)) * (r / 4)), (under[1] = Math.round(c.y / (r / 4)) * (r / 4)), (under[3] = r);
-      }
+      const need = c.d * (0.3 + (0.3 * w) / h) * 1.3, r = SUN / 2 ** clamp(Math.floor(Math.log2(SUN / need)), 0, 12);
+      const under = r < SUN ? [Math.round(c.x / (r / 4)) * (r / 4), Math.round(c.y / (r / 4)) * (r / 4), 0, r] : [0, 0, 0, SUN];
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
       blocks.use();
@@ -1065,32 +1167,38 @@ window.Dash = window.Dash || {};
       gl.uniform3fv(u("uPaper"), paper);
       gl.uniform1i(u("uShadow"), 0);
       gl.uniform1f(u("uHotT"), hotT);
-      const layers = [big, patch && patch.layer, ...gone, ...(here ? [here.land, here.fine && here.fine.layer, here.homesLayer] : [])].filter((l) => l && l.n);
+      gl.uniform1f(u("uFlat"), low);
+      gl.uniform1f(u("uSlab"), slab(c.d));
+      gl.uniform1f(u("uBlend"), out);
+      gl.uniform3fv(u("uOpen"), open3);
+      // A piece that finer ones hide completely isn't drawn at all.
+      const view = region(c, 0.02, 0.001), pieces = [{ layer: big, rect: null }, ...stack];
+      const layers = pieces.map((p, i) => ({ l: p.layer, holes: pieces.slice(i + 1).map((q) => q.rect) })).filter((p) => !(c === cam && p.holes.some((q) => holds(q, view))));
+      if (out > 0) [...gone, here && here.homesLayer].forEach((l) => l && l.n && layers.push({ l, holes: [] }));
       // The sides of a box, as in the buffer: left, right, front, back, bottom, top.
       const wide = Math.sin(Math.atan(Math.hypot(1, w / h) / F)), b = col(m, 2);
       const seen = (v, tol) => [-v[0], v[0], -v[1], v[1], -v[2], v[2]].flatMap((x, i) => (x > -tol && i !== 4 ? [i] : []));
-      const paint = (faces) => layers.forEach((l) => {
+      const paint = (faces) => layers.forEach(({ l, holes }) => {
         gl.uniform1i(u("uHomes"), l.homes ? 1 : 0);
         gl.uniform1f(u("uT"), l.t);
         gl.uniform1f(u("uDt"), l.t > 0 && l.t < 1 ? l.dt : 0);
         gl.uniform1f(u("uRad"), l.rad);
+        gl.uniform1f(u("uGrow"), l.grow);
+        gl.uniform1i(u("uSoft"), l.soft ? 1 : 0);
         gl.uniform2fv(u("uMid"), l.mid);
         gl.uniform1i(u("uMove"), l.t < 1 ? l.move : 0);
         gl.uniform2fv(u("uDir"), l.dir);
-        gl.uniform4fv(u("uHole"), l === big && patch ? patch.rect : l.hole || [0, 0, 0, 0]);
-        gl.uniform2fv(u("uLow"), l.low.map((x) => (typeof x === "function" ? x() : x ?? low)));
-        gl.uniform2fv(u("uPale"), l.pale);
-        gl.uniform4fv(u("uFog"), l.fog);
-        gl.uniform1f(u("uSelf"), l.self);
-        gl.uniform1f(u("uHot"), l.hot ? l.hot() : hot);
-        gl.uniform1f(u("uSel"), l.homes ? sel : -1);
+        gl.uniform1i(u("uHoleN"), Math.min(14, holes.length));
+        if (holes.length) gl.uniform4fv(u("uHoles"), holes.slice(-14).flat());
+        gl.uniform1f(u("uHot"), l.homes ? (here && l === here.homesLayer ? hotHome : -1) : hot);
+        gl.uniform1f(u("uSel"), l.homes && here && l === here.homesLayer ? sel : -1);
         gl.bindVertexArray(l.vao);
         // Blocks between two numbers can show any side; the others only those towards you.
         if (l.move && l.t < 1) gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, l.n);
         else faces.forEach((f) => gl.drawArraysInstanced(gl.TRIANGLES, f * 6, 6, l.n));
       });
       // 1. What the light sees; only when something but the camera moved.
-      const shade = (here ? slab(here) : low) + "|" + under.join();
+      const shade = [low, out, ...(out > 0 && out < 1 ? open3 : []), ...under].join();
       if (stale || shade !== draw.shade) {
         draw.shade = shade;
         gl.uniform1i(u("uLightPass"), 1);
@@ -1145,7 +1253,7 @@ window.Dash = window.Dash || {};
 
     // The blocks of the homes are small, so a near miss counts too.
     function nearest(px, py) {
-      if (!here || !here.taken) return null;
+      if (!here || !here.taken || !(blend > 0.7)) return null;
       const m = basis(cam.yaw, cam.tilt), k0 = (F * H) / 2;
       let best = null, bd = 7;
       here.homes.forEach((h, i) => {
@@ -1159,33 +1267,53 @@ window.Dash = window.Dash || {};
     function pick(px, py) {
       if (!W) return null;
       const by = nearest(px, py);
-      const { from, dir } = ray(px, py), low = flat(), thin = here ? slab(here) : 1;
-      const top = here ? Math.max((here.top || 0) * thin + (here.high1 || 0), here.g * 2 * thin) : (TALL + 1) * low, unit = here ? Math.min(here.fine ? here.fine.size : here.g, here.hs || 1) : patch ? 1 / 2 ** patch.level : 1;
-      const step = (0.2 * unit) / Math.hypot(...dir);
-      for (let t = (top - from[2]) / dir[2], end = -from[2] / dir[2]; t <= end + step; t += step) {
+      const { from, dir } = ray(px, py), low = flat(), thin = slab();
+      const top = Math.max(blend < 1 ? (TALL + 1) * low : 0, blend > 0 ? 4 * thin + (here && here.taken ? here.most * thin + here.high1 : 0) : 0), p0 = finest(), unit = Math.min(p0 ? p0.size : 1, blend > 0.7 && here && here.hs ? here.hs : 1);
+      const step = (0.25 * unit) / Math.hypot(...dir), t0 = (top - from[2]) / dir[2], end = -from[2] / dir[2];
+      for (let t = t0, dt = Math.max(step, (end - t0) / 600); t <= end + dt; t += dt) {
         const x = from[0] + dir[0] * t, y = from[1] + dir[1] * t, z = Math.max(0, from[2] + dir[2] * t);
-        if (here) {
-          const q = here.taken ? here.taken.get(spotKey(Math.floor(x / here.hs), Math.floor(y / here.hs))) : null;
+        if (here && here.taken && blend > 0.7) {
+          const q = here.taken.get(spotKey(Math.floor(x / here.hs), Math.floor(y / here.hs)));
           if (q != null) {
-            const a = here.homes[q].at, w = 0.46 * here.hs;
-            if (Math.abs(x - a[0]) < w && Math.abs(y - a[1]) < w && Math.abs(z - a[2] * thin - here.high1 / 2) < 0.5 * here.hs) return { home: q };
+            const a = middle(here.homes[q]), w = 0.46 * here.hs;
+            if (Math.abs(x - a[0]) < w && Math.abs(y - a[1]) < w && Math.abs(z - a[2]) < 0.55 * here.hs) return { home: q };
           }
-          const i = here.find(x, y), c = i >= 0 && here.cells[i];
-          if (c && c.own && z <= surface(here, x, y) * thin) return by != null ? { home: by } : { code: here.near[c.own - 1], near: c.own };
         }
-        if (!here && patch && within(patch.rect, x, y)) {
-          const i = patch.find(x, y), q = i >= 0 && patch.cells[i];
-          if (q && q.b && z <= patch.high[i] * low) return { code: D().munis[q.m].code, muni: q.m, block: q.b, fine: true };
-          continue;
-        }
-        const i = z <= (here ? here.g * thin : 1e9) && !(here && here.covers(x, y)) ? L.find(x, y) : -1;
-        if (i >= 0 && (here || z <= heights[i] * low)) { const m = L.cells[i].b[COL.m]; return { code: D().munis[m].code, muni: m, block: L.cells[i].b }; }
+        const two = surface(x, y);
+        if (!two[0] || z > heightOf(two, x, y)) continue;
+        if (by != null) return { home: by };
+        return blockAt(x, y);
       }
       return null;
+    }
+    // Which municipality (or district) and which of its blocks is on a place.
+    function blockAt(x, y) {
+      let m = -1, b = null, fine = false;
+      const p = stack.slice().reverse().find((q) => !q.leaving && within(q.rect, x, y)), i = p ? spotIn(p, x, y) : L.find(x, y);
+      if (i < 0 || (p && p.V[i] < 0)) return null;
+      if (p) (m = p.M[i]), (b = [0, 0, m, fineOf(p, i, "homes"), fineOf(p, i, "price"), fineOf(p, i, "built")]), (fine = true);
+      else (b = L.cells[i].b), (m = b[COL.m]);
+      let code = D().munis[m].code;
+      if (here) {
+        const q = here.cells[here.find(x, y)];
+        if (p && p.tile && p.tile.own && p.tile.area === here.code && p.tile.own[p.cell[i]]) code = here.code;
+        else if (q && q.own && (q.own > 1 || here.district)) code = here.near[q.own - 1];
+      }
+      return { code, muni: m, block: b, fine };
+    }
+    const fineOf = (p, i, what) => fine[p.kl][what][p.V[i]];
+    // The municipality on a place, or the nearest one when that is the sea.
+    function codeAt(x, y) {
+      const q = blockAt(x, y);
+      if (q) return q.code;
+      let best = null, bd = 15;
+      L.cells.forEach((c) => { const d = Math.hypot(c.x - x, c.y - y); if (d < bd) (bd = d), (best = c.b[COL.m]); });
+      return best == null ? null : D().munis[best].code;
     }
 
     /* ----- Moving ----- */
 
+    const blendAll = (d) => (here ? clamp(blendAt(d) + bias.v, 0, 1) : 0);
     let raf = 0, tweens = [], dead = false, last = 0, moving = false;
     let anchor = null; // the spot that stays under the pointer while zooming
     let glide = 45; // how softly the camera follows, in ms
@@ -1234,8 +1362,14 @@ window.Dash = window.Dash || {};
       });
       ended.forEach((done) => done());
       if (!flying()) follow(dt);
-      if (here) refine(), closer();
+      if (here && !here.hold && blend >= 1) here.hold = true;
+      // The land opens around the spot you zoom at.
+      const at = anchor ? anchor.g : [cam.x, cam.y], by = blend > 0 ? 1 - Math.exp(-dt / 250) : 1;
+      open3 = [mix(open3[0], at[0], by), mix(open3[1], at[1], by), cam.d * 0.55];
+      blend = blendAll(cam.d);
+      if (todo.length) (todo.shift()(), redraw());
       else detail();
+      refine();
       if (settled()) {
         moving = false;
         slow = 0;
@@ -1261,6 +1395,8 @@ window.Dash = window.Dash || {};
       tween(id, ms * Math.max(0.3, Math.abs(to - from)), (t) => { l.t = from + (to - from) * t; stale = true; }, done, wait);
     }
     const flying = () => tweens.some((w) => w.id === "cam");
+    // How far away the camera is, or on a flight in is about to be.
+    const soon = () => (flying() && goal.d < cam.d ? Math.max(goal.d, cam.d * 0.6) : cam.d);
     function pixels() {
       const dpr = Math.min(2, window.devicePixelRatio || 1) * quality;
       canvas.width = Math.round(W * dpr);
@@ -1284,25 +1420,24 @@ window.Dash = window.Dash || {};
       }
       anchor = null;
       goal = { ...to };
-      const from = { ...box }, light = here ? { x: here.mid[0], y: here.mid[1], r: here.size * 1.25 } : { x: 0, y: 0, r: SUN };
-      const time = ms ?? clamp(420 * S, 450, 1900);
+      const time = ms ?? clamp(780 * S, 600, 3200);
       tween("cam", time, (t) => {
-        const e = ease(t), [m, d] = t === 1 ? [1, to.d] : at(e * S);
+        const e = 0.5 - Math.cos(Math.PI * t) / 2, [m, d] = t === 1 ? [1, to.d] : at(e * S);
         cam = { x: mix(a.x, to.x, m), y: mix(a.y, to.y, m), d, yaw: a.yaw + turn * e, tilt: mix(a.tilt, to.tilt, e) };
-        box = { x: mix(from.x, light.x, e), y: mix(from.y, light.y, e), r: from.r * Math.pow(light.r / from.r, e) };
-        if (t === 1) (cam = { ...to }), (goal = { ...to }), (box = light);
+        if (t === 1) (cam = { ...to }), (goal = { ...to });
       }, done);
       return time;
     }
     // The pointer takes over: the camera stops where it is, the light doesn't.
     function grab() {
-      if (flying()) {
-        stop("cam");
-        box = here ? { x: here.mid[0], y: here.mid[1], r: here.size * 1.25 } : { x: 0, y: 0, r: SUN };
-        stale = true;
-      }
+      if (flying()) stop("cam");
       goal = { ...cam };
       anchor = null;
+    }
+
+    // The rest of a zoom goes on without a spot to hold on to.
+    function loose() {
+      if (anchor) (goal.x = cam.x), (goal.y = cam.y), (anchor = null);
     }
 
     /* ----- The map of Denmark ----- */
@@ -1324,27 +1459,21 @@ window.Dash = window.Dash || {};
       const q = L.cells[Math.floor(Math.random() * N)];
       return { move: move.id, dir: move.sweep ? [Math.cos(a), Math.sin(a)] : [a < Math.PI ? 1 : -1, 0], mid: move.spot ? [q.x, q.y] : [0, 0] };
     }
-    let big = null;
-    const rest = () => { [big, patch && patch.layer].forEach((l) => l && ((l.move = 0), (l.mid = [0, 0]))); };
+    const rest = () => both().forEach((l) => ((l.move = 0), (l.mid = [0, 0]), (l.rad = 1e6)));
+    const both = () => [big, ...stack.map((p) => p.layer)];
     // Shows another number. ready() is called on the way, when the blocks are
     // changing colour, so the title and key change with them.
     function show(next, { ready, landed, still } = {}) {
-      const swap = () => {
-        stat = next;
-        if (ready) ready();
-      };
-      if (here) { // close up the map of Denmark isn't on show
-        swap();
-        return landed && landed();
-      }
-      const both = () => (patch ? [big, patch.layer] : [big]);
       const put = (t) => { both().forEach((l) => (l.t = t)); stale = true; };
-      if (still || Dash.motion.reduced()) {
+      const swap = () => { stat = next; epoch++; };
+      if (still || blend > 0.01 || Dash.motion.reduced()) {
+        const first = !stat;
         stop("fly");
-        stat = next;
-        big.set("b", denmark());
-        if (patch) patch.layer.set("b", finely(patch));
+        swap();
+        if (first) (big.t = 1), big.set("b", denmark());
+        else restyle(0);
         put(1);
+        rest();
         if (ready) ready();
         redraw();
         return landed && landed();
@@ -1354,213 +1483,165 @@ window.Dash = window.Dash || {};
         const from = big.t;
         return tween("fly", 260 * (1 - from), (t) => put(from + (1 - from) * t), () => show(next, { ready, landed }));
       }
-      // The small blocks first finish breaking up.
-      const half = tweens.filter((w) => w.id === "fine");
-      stop("fine");
-      half.forEach((w) => { w.step(1); if (w.done) w.done(); });
-      const first = !stat, before = big.b, move = first ? null : nextMove();
-      stat = next;
-      const to = denmark(), from = first ? to.slice() : before;
-      // The first map rises from flat, pale land; the others go one of MOVES.
-      if (first) for (let i = 0; i < N; i++) from.set([0.5, 1, 1, ...colour("--hb-none")], i * 8 + 2);
-      big.set("a", from);
-      big.set("b", to);
-      Object.assign(big, { move: 0, mid: [0, 0], t: 0, rad: L.radius, self: -1, low: [null, null], pale: [0, 0] }, move && heading(move));
-      if (patch) {
-        const l = patch.layer;
-        l.set("a", l.b);
-        l.set("b", finely(patch));
-        Object.assign(l, { move: big.move, dir: big.dir, mid: big.mid, rad: big.rad, t: 0, dt: 24 / move.ms });
+      const first = !stat, move = first ? null : nextMove();
+      if (first) {
+        // The first map rises from flat, pale land.
+        swap();
+        const to = denmark(), from = copy(to), none = pack(colour("--hb-none"));
+        for (let o = 0; o < to.length; o += S7) (from[o + 3] = 1), (from.u[o + 5] = none);
+        big.set("a", from);
+        big.set("b", to);
+        big.rad = L.radius;
+      } else {
+        restyle(0); // the small blocks first finish breaking up
+        both().forEach((l) => l.set("a", l.b));
+        swap();
+        big.set("b", denmark());
+        stack.forEach((p) => p.layer.set("b", looks(p)));
+        const way = { rad: L.radius, ...heading(move) };
+        both().forEach((l) => Object.assign(l, way));
       }
+      put(0);
       let told = !ready;
       const tell = () => { if (!told) (told = true), ready(); };
       if (first) tell();
       const ms = first ? RISE_MS : move.ms;
-      big.dt = 24 / ms;
+      both().forEach((l) => (l.dt = 24 / ms));
       tween("fly", ms, (t) => {
         put(t);
         if (t > 0.35) tell();
       }, () => { rest(); if (landed) landed(); });
     }
 
-    /* ----- Into an area, and back ----- */
+    /* ----- Into an area, and out of it ----- */
 
-    // Everything that is on its way arrives at once.
-    function finish() {
-      const all = tweens.filter((w) => w.id !== "cam" && w.id !== "hot");
-      tweens = tweens.filter((w) => !all.includes(w));
-      all.forEach((w) => { w.step(1); if (w.done) w.done(); });
-      rest();
-    }
-    // The big blocks around an area: pale, picked out by municipality.
-    function outskirts(area) {
-      const self = D().munis.findIndex((m) => m.code === area.code.split("-")[0]);
-      Object.assign(big, { self, rad: L.radius * 0.6, mid: area.mid, low: [null, () => slab(area)], pale: [0, FAR], fog: [...area.mid, area.size * 0.5, area.size * 1.4] });
-      big.hot = () => (area.hotCode ? D().munis.findIndex((m) => m.code === area.hotCode) : -1);
-    }
-    const PALE = 0.55, FAR = 0.88;
-
-    // stay: you came by scrolling, so the camera stays over the same spot.
-    function open(code, homes, { instant, stay } = {}) {
-      finish();
+    // The area you are in from now on: its homes, its colours. The camera
+    // doesn't move and nothing changes at once: how much of it shows only
+    // follows from the distance (blendAt()).
+    function enter(code, homes) {
       const area = closeUp(code);
-      if (!area) return;
-      const old = here, quick = instant || Dash.motion.reduced();
-      hot = -1;
-      sel = -1;
+      if (!area) return false;
+      const was = blendAll(cam.d), old = here;
+      area.district = code.includes("-");
       here = area;
-      let view = homeView();
-      area.far = view.d;
-      if (stay && cam.d * 0.8 < view.d) {
-        // Over the spot under the pointer, with as much of the area in the picture as fits.
-        const d = Math.min(cam.d, goal.d) * 0.85, on = anchor ? anchor.g : [cam.x, cam.y], half = [((d / F) * W) / H, d / F];
-        const mid = [cam.x, cam.y].map((v, i) => { const a = area.box[i], b = area.box[i + 2], m = Math.min(half[i] * 0.75, (b - a) / 2); return clamp(v + (on[i] - v) * 0.3, a + m, b - m); });
-        view = limits({ x: mid[0], y: mid[1], d, ...CLOSE });
-      }
-      // A home is a little bigger than a square of the land, smaller where
+      hot = hotHome = sel = -1;
+      area.far = homeView().d;
+      area.from = old && was > 0 ? old.from : enterAt(code);
+      area.hold = !!old && old.hold && was >= 1;
+      // A home is a little bigger than a block of the land, smaller where
       // there are so many that they would hide the town.
-      const unit = area.far / whole, room = area.cells.reduce((t, q) => t + (q.own === 1 ? area.g ** 2 : 0), 0);
-      area.hs0 = clamp(Math.sqrt((0.3 * room) / (homes.length || 1)), 1.25 * unit, 1.9 * unit);
+      const unit = area.far / whole, space = area.cells.reduce((t, q) => t + (q.own === 1 ? area.g ** 2 : 0), 0);
+      area.hs0 = clamp(Math.sqrt((0.3 * space) / (homes.length || 1)) / unit, 1.25, 1.9);
       area.grids = [];
-      area.level = levelAt(area, view.d);
-      const ground = landscape(area);
+      area.level = levelAt(area, cam.d);
       area.homes = homes;
-      area.land = layer(area.cells.length, (i) => area.cells[i].own, { self: 1, rad: area.size, mid: area.mid, low: [null, () => slab(area)], pale: [0, PALE], fog: [...area.mid, area.size * 0.7, area.size * 1.5], t: 0 });
-      area.land.hot = () => (area.hotCode ? area.near.indexOf(area.hotCode) + 1 : -1);
-      area.land.set("b", ground);
-      area.land.set("a", old ? nothing(area.land.b) : pieces(area));
-      area.homesLayer = homes.length ? layer(homes.length, () => 0, { homes: true, rad: Math.max(area.box[2] - area.box[0], area.box[3] - area.box[1]) / 2, mid: area.mid, low: [() => slab(area), () => slab(area)], t: 0, hot: () => hot }) : null;
+      soften(was);
+      if (old) leave(old);
+      restyle(was > 0 || blend > 0 ? 450 : 0, true);
       if (homes.length) {
-        const b = lay(area);
-        area.homesLayer.set("b", b);
-        area.homesLayer.set("a", inTheAir(b, area.hs * 14));
+        area.homesLayer = layer(homes.length, () => 0, { homes: true });
+        area.homesLayer.set("b", lay(area));
+        area.homesLayer.set("a", area.homesLayer.b);
+        if (was > 0) (area.homesLayer.grow = 0), tween("grow", 450, (t) => { area.homesLayer.grow = ease(t); stale = true; });
       }
-      // Denmark around it.
-      const was = old ? big.b : denmark((x, y) => area.covers(x, y));
-      if (old) for (let i = 0; i < N; i++) if (area.covers(L.cells[i].x, L.cells[i].y)) was[i * 8 + 3] = 0;
-      big.set("a", was);
-      big.set("b", around(area));
-      outskirts(area);
-      if (old) (big.low = [() => slab(area), () => slab(area)]), (big.pale = [FAR, FAR]);
-      big.t = 0;
-      if (patch) {
-        const l = patch.layer, was = l.b.slice(), c = colour("--hb-land-field"), h = area.g * RISE[1], to = new Float32Array(was.length);
-        patch.cells.forEach((q, i) => {
-          if (area.covers(q.x, q.y)) was[i * 8 + 3] = 0;
-          to.set([q.x, q.y, h / 2, was[i * 8 + 3], h, ...c], i * 8);
-        });
-        l.set("a", was);
-        l.set("b", to);
-        Object.assign(l, { self: big.self, rad: big.rad, mid: big.mid, low: big.low, pale: big.pale, fog: big.fog, hot: big.hot, t: 0 });
-      }
-      if (old) {
-        // The area we come from sinks into the ground.
-        gone = [old.land, old.fine && old.fine.layer, old.homesLayer].filter(Boolean);
-        gone.forEach((l) => { l.set("a", nothing(l.b)); l.low = [() => slab(old), () => slab(old)]; l.pale = [l.pale[1], l.pale[1]]; });
-      }
-      const drop = () => { gone.forEach((l) => l.drop()); gone = []; stale = true; redraw(); };
-      if (quick) {
-        big.t = area.land.t = 1;
-        if (area.homesLayer) area.homesLayer.t = 1;
-        drop();
-        heal();
-        stop("cam");
-        cam = { ...view };
-        goal = { ...view };
-        anchor = null;
-        box = { x: area.mid[0], y: area.mid[1], r: area.size * 1.25 };
-        stale = true;
-        return redraw();
-      }
-      const ms = fly(view, { done: hooks.arrived });
-      gone.forEach((l, i) => run(l, "gone" + i, 550, 0, i ? null : drop));
-      run(big, "big", ms * 0.8, 1);
-      if (patch) run(patch.layer, "patch", ms * 0.8, 1, heal);
-      run(area.land, "land", Math.max(900, ms * 0.85), 1, null, old ? ms * 0.2 : 0);
-      if (area.homesLayer) run(area.homesLayer, "homes", 1000, 1, null, ms * 0.6);
+      return true;
+    }
+    // The land goes on from where it was (0 to 1) and is where it should be a moment later.
+    function soften(was) {
+      stop("bias");
+      const from = (bias.v = was - (here ? blendAt(cam.d) : 0));
+      if (Math.abs(from) < 0.02) return void (bias.v = 0);
+      tween("bias", 550, (t) => { bias.v = from * (1 - ease(t)); stale = true; });
+    }
+    function leave(area) { // its homes shrink away
+      const l = area.homesLayer;
+      stop("grow");
+      stop("homes");
+      if (!l) return;
+      const from = l.grow, drop = () => { gone = gone.filter((x) => x !== l); l.drop(); stale = true; };
+      if (blend <= 0 || Dash.motion.reduced()) return drop();
+      gone.push(l);
+      tween("gone" + ++count, 350, (t) => { l.grow = from * (1 - ease(t)); stale = true; }, drop);
+    }
+    // Back on the map of Denmark, where you are.
+    function exit() {
+      if (!here) return;
+      const area = here;
+      here = null;
+      hot = hotHome = sel = -1;
+      bias.v = 0;
+      stop("bias");
+      leave(area);
+      restyle(0, true);
     }
 
-    // Back to Denmark: all of it, or (near) only so far that you see what is around.
-    function close({ instant, near } = {}) {
-      if (!here) return;
-      finish();
-      const area = here, layers = [area.homesLayer, area.fine && area.fine.layer, area.land].filter(Boolean);
-      hot = -1;
-      sel = -1;
-      area.hotCode = null;
-      area.land.set("a", pieces(area));
-      if (area.fine) {
-        // The streets turn into pieces of Denmark's blocks together with the rest.
-        const l = area.fine.layer;
-        l.set("a", asPieces(l.b));
-        Object.assign(l, { low: [null, () => slab(area)], pale: [0, PALE], rad: area.land.rad, t: 1 });
-      }
-      big.set("a", denmark((x, y) => area.covers(x, y)));
-      big.low = [null, () => slab(area)];
-      big.pale = [0, FAR];
-      area.land.low = [null, () => slab(area)];
-      area.land.pale = [0, PALE];
+    // A click or the list: into an area, all of it in the picture, in one flight.
+    function open(code, homes, { instant } = {}) {
+      if (here && here.code === code) recolour(homes);
+      else if (!enter(code, homes)) return;
+      here.hold = true;
+      soften(blend);
+      go(homeView(), instant);
+    }
+    // Back to all of Denmark.
+    function close({ instant } = {}) {
+      const area = here, still = instant || Dash.motion.reduced();
+      if (still) exit();
       here = null;
-      gone = layers;
-      const landed = () => {
-        gone.forEach((l) => l.drop());
-        gone = [];
-        big.set("b", denmark());
-        Object.assign(big, { t: 1, self: -1, low: [null, null], pale: [0, 0], fog: [0, 0, 1e6, 2e6], hot: null, rad: L.radius, mid: [0, 0] });
-        redraw();
-      };
-      let view = homeView();
-      const d = Math.max(enterAt(area.code) * 1.7, area.far * 1.4);
-      if (near && d < whole * 0.7) view = limits({ x: cam.x, y: cam.y, d, ...HOME });
-      if (instant || Dash.motion.reduced()) {
-        stop("cam");
-        cam = { ...view };
-        goal = { ...view };
-        anchor = null;
-        box = { x: 0, y: 0, r: SUN };
-        return landed();
-      }
-      const ms = fly(view, { done: hooks.arrived });
-      if (area.homesLayer) run(area.homesLayer, "homes", 420, 0);
-      run(big, "big", ms * 0.85, 0);
-      if (area.fine) run(area.fine.layer, "streets", ms * 0.9, 0);
-      run(area.land, "land", ms * 0.9, 0, landed);
+      const view = homeView();
+      here = still ? null : area;
+      go(view, instant);
+    }
+    function go(view, instant) {
+      if (!instant && !Dash.motion.reduced()) return warm(view), fly(view, { done: hooks.arrived });
+      stop("cam");
+      cam = { ...view };
+      goal = { ...view };
+      anchor = null;
+      bias.v = 0;
+      stop("bias");
+      stale = true;
+      redraw();
     }
 
     // Other homes, or other colours for the same ones.
     function recolour(homes) {
       if (!here || !here.homesLayer || homes.length !== here.homes.length) return;
-      const l = here.homesLayer;
-      if (l.t < 1) return finish(), recolour(homes);
       here.homes = homes;
       settle(500);
     }
     // The homes glide to their new spots or colours.
     function settle(ms) {
-      const l = here.homesLayer, old = l.b, b = lay(here);
-      if (b.every((x, i) => x === old[i])) return;
-      l.rad = 1e6; // all at once, not from the middle out
-      l.set("a", old);
+      const l = here && here.homesLayer;
+      if (!l) return;
+      here.level = levelAt(here, soon());
+      const old = l.b, b = lay(here);
+      if (b.u.every((x, i) => x === old.u[i])) return;
+      if (l.t < 1) l.set("a", halfway(l));
+      else l.set("a", old);
       l.set("b", b);
       l.t = 0;
-      run(l, "homes", ms, 1);
+      run(l, "homes", ms || 1, 1);
+    }
+    // Where the homes are at this moment, when they have to turn round on the way.
+    function halfway(l) {
+      const out = copy(l.b), a = l.a, t = clamp(l.t * 1.2, 0, 1), e = t * t * (3 - 2 * t);
+      for (let o = 0; o < out.length; o += S7) for (let k = 0; k < 5; k++) out[o + k] = mix(a[o + k], out[o + k], e);
+      return out;
     }
     // Close enough for a finer grid (or far enough for a coarser one)?
     function refine() {
       const l = here && here.homesLayer;
-      if (!l || l.t < 1) return;
-      const want = levelAt(here, cam.d);
-      if (want === here.level) return;
-      here.level = want;
-      settle(380);
+      if (!l || (l.t < 0.6 && blend > 0) || levelAt(here, soon()) === here.level) return;
+      settle(blend > 0 ? 380 : 0);
     }
 
     setup();
-    big = layer(N, (i) => L.cells[i].b[COL.m], { rad: L.radius });
+    big = layer(N, (i) => L.cells[i].b[COL.m]);
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => {
       setup();
-      [big, patch && patch.layer, ...gone, ...(here ? [here.land, here.fine && here.fine.layer, here.homesLayer] : [])].forEach((l) => l && l.make());
+      [...both(), ...gone, here && here.homesLayer].forEach((l) => l && l.make());
       stale = true;
       redraw();
     });
@@ -1569,35 +1650,36 @@ window.Dash = window.Dash || {};
       if (flying()) grab();
       const g = anchor && near(anchor.x, px, 2) && near(anchor.y, py, 2) ? anchor.g : ground(px, py);
       const c = { ...cam, d: goal.d * k };
-      const want = c.d;
       limits(c);
       anchor = { x: px, y: py, g };
-      goal = { ...goal, d: c.d };
+      goal = { ...goal, d: c.d, tilt: clamp(goal.tilt + lean(c.d) - lean(goal.d), 0, 62 * RAD) };
       redraw();
-      return want;
     };
 
     return {
-      show, open, close, recolour, pick, redraw, project, ground, zoomBy,
+      show, open, close, enter, exit, blockIn: (x, y) => !!blockAt(x, y), recolour, pick, codeAt, redraw, project, ground, zoomBy,
       cam: () => cam,
       whole: () => whole,
-      patch: () => patch,
+      patch: finest,
+      stack: () => stack,
+      blend: () => blend,
       moves: (names) => { if (names) bag = names.map((n) => MOVES.find((m) => m.name === n)); return MOVES.map((m) => m.name); }, // what comes next (for testing)
       area: () => here,
-      slab: () => (here ? slab(here) : 1),
+      slab: () => slab(),
       middle,
-      asking: () => !!(ASK.wait || ASK.got),
+      asking: () => !!ASK.wait,
       stat: () => stat,
       enterAt,
       flying,
-      busy: () => tweens.some((w) => w.id !== "hot" && w.id !== "cam"),
+      busy: () => tweens.some((w) => w.id === "fly" || w.id === "bias"),
       moving: () => !settled(),
       size(w, h) {
         const first = !W, atHome = first || (!flying() && nearHome());
         W = w;
         H = h;
         if (!w) return;
-        whole = fit(L.points, HOME).d;
+        mid = fit(L.points, HOME);
+        whole = mid.d;
         const v = homeView();
         if (here) here.far = v.d;
         if (atHome) {
@@ -1610,23 +1692,21 @@ window.Dash = window.Dash || {};
         frame(performance.now());
       },
       // Fades the other municipalities: a little under the pointer, so the map
-      // still reads, and more from the list.
+      // still reads, and more from the list. Close by the one pointed at gets darker.
       hot(m, much = 0.3) {
         if (m === hot || (m < 0 && hot < 0)) return;
         const from = hotT;
         if (m >= 0) {
-          if (here) hotT = 0;
           hot = m;
-          tween("hot", 140, (t) => (hotT = here ? t : from + (much - from) * t));
+          hotHome = -1;
+          tween("hot", 140, (t) => (hotT = from + (much - from) * t));
         } else tween("hot", 200, (t) => (hotT = from * (1 - t)), () => (hot = -1));
       },
-      // Lights up a neighbour of the area close up.
-      hotArea(code) {
-        if (!here || here.hotCode === code) return;
-        here.hotCode = code;
+      hotHome(i) {
+        if (i === hotHome) return;
+        hotHome = i;
         hot = -1;
-        hotT = 0;
-        if (code) tween("hot", 160, (t) => (hotT = t));
+        if (i >= 0) tween("hot", 140, (t) => (hotT = t));
         redraw();
       },
       choose(i) { sel = i; redraw(); },
@@ -1649,7 +1729,7 @@ window.Dash = window.Dash || {};
       goal: () => goal,
       turn(yaw, tilt) {
         if (flying()) grab();
-        anchor = null;
+        loose();
         goal.yaw = yaw;
         goal.tilt = tilt;
         limits(goal);
@@ -1657,6 +1737,7 @@ window.Dash = window.Dash || {};
       },
       shift(dx, dy) { // by a share of the picture (the arrow keys)
         if (flying()) grab();
+        loose();
         const s = (goal.d / F) * 2, [c, n] = [Math.cos(goal.yaw), Math.sin(goal.yaw)];
         glide = 90;
         goal.x += (dx * c - dy * n) * s;
@@ -1665,7 +1746,7 @@ window.Dash = window.Dash || {};
         redraw();
       },
       home() { fly(homeView()); },
-      straight() { fly({ ...goal, ...(here ? CLOSE : HOME) }, { ms: 500 }); },
+      straight() { fly({ ...goal, yaw: 0, tilt: lean(goal.d) }, { ms: 500 }); },
       nearHome,
       // Flies to one home, in the part of the picture a panel of this width
       // leaves free. Without closer: only when the panel would hide it.
@@ -1683,18 +1764,12 @@ window.Dash = window.Dash || {};
       // Light or dark: the same picture in the other colours.
       repaint(homes) {
         ramps = {};
+        grounds = null;
+        epoch++;
         if (!stat) return;
-        finish();
-        if (!here) {
-          big.set("b", denmark());
-          if (patch) patch.layer.set("b", finely(patch));
-        } else {
-          here.homes = homes || here.homes;
-          here.land.set("b", landscape(here));
-          big.set("b", around(here));
-          if (here.fine) here.fine.layer.set("b", groundwork(here.fine));
-          if (here.homesLayer) here.homesLayer.set("b", lay(here));
-        }
+        if (here && homes) here.homes = homes;
+        restyle(0);
+        settle(0);
         redraw();
       },
       // The map as it stands, drawn again in another shape (the download).
@@ -1752,8 +1827,11 @@ window.Dash = window.Dash || {};
 
   // Puts the map into `stage`. js/housing.js tells it what to show and hears
   // what is picked through hooks:
-  //   area(code)   a municipality or district was clicked or zoomed into
-  //   out()        zoomed out far enough to go back to Denmark
+  //   area(code, quiet)   a municipality or district was clicked; quiet: you
+  //                are in it already, by scrolling
+  //   out(quiet)   back on the map of Denmark
+  //   homes(code)  its homes for sale: [{ id, lon, lat, color }]
+  //   outline(code)   its outline: rings of [lon, lat]
   //   home(id)     a home was clicked
   //   homeTip(id), areaTip(code)   HTML for the box at the pointer
   function mount(stage, hooks) {
@@ -1777,16 +1855,29 @@ window.Dash = window.Dash || {};
     );
     const $ = (q) => stage.querySelector(q);
     const canvas = $("canvas"), tip = $(".hb-tip"), island = $(".hb-island"), names = $(".hb-names:not(.hb-streets)"), signs = $(".hb-streets"), needle = $(".hb-north svg");
-    let view = null, stat = "price", mouse = null, drag = null, going = false /* on the way in or out */, spans = [], cover = 0;
+    let view = null, stat = "price", mouse = null, drag = null, spans = [], cover = 0;
 
+    // Everything on the map that belongs to only one end of the zoom fades with it.
+    let shown = "";
+    const key = $(".hb-key"), help = $(".hb-help"), back = $(".hb-back");
+    function fade() {
+      const area = view.area(), out = area ? view.blend() : 0, close = out > 0.5;
+      key.style.opacity = clamp(1 - out * 2, 0, 1).toFixed(2);
+      back.style.opacity = clamp(out * 2 - 1, 0, 1).toFixed(2);
+      help.style.opacity = clamp(Math.abs(out - 0.5) * 4, 0, 1).toFixed(2);
+      if (shown === String(close)) return;
+      shown = String(close);
+      back.hidden = !close;
+      help.textContent = close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into a municipality to see its homes for sale. Drag to move, right-drag to turn.";
+      stage.classList.toggle("is-area", close);
+    }
     const write = () => {
-      const s = statOf(stat), area = view && view.area();
-      $(".hb-key").hidden = !!area || !view;
+      const s = statOf(stat);
       $(".hb-key p").textContent = s.key;
       $(".hb-ramp").innerHTML = list("--hb-" + s.id).map((c, i) => '<span><i style="background:' + c + '"></i>' + (i ? esc(s.tick(s.breaks[i - 1])) : "") + "</span>").join("");
-      $(".hb-back").hidden = !area;
-      $(".hb-help").textContent = area ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into a municipality to see its homes for sale. Drag to move, right-drag to turn.";
-      stage.classList.toggle("is-area", !!area);
+      shown = "";
+      if (view) fade();
+      else (key.hidden = true), (back.hidden = true);
     };
 
     // The names of an area's towns: the biggest five, and more as you come
@@ -1795,13 +1886,16 @@ window.Dash = window.Dash || {};
       const area = view.area();
       if (names.at !== area) {
         names.at = area;
+        names.style.opacity = 0;
         names.innerHTML = area ? area.names.map((n) => "<span>" + esc(n.name) + "</span>").join("") : "";
         spans = area ? [...names.children].map((el, i) => ({ el, at: area.names[i].at, w: el.offsetWidth / 2 + 8 })) : [];
       }
-      const W = stage.clientWidth - cover, H = stage.clientHeight, put = [];
+      const W = stage.clientWidth - cover, H = stage.clientHeight, put = [], out = area ? view.blend() : 0;
+      names.style.opacity = clamp((out - 0.6) / 0.4, 0, 1).toFixed(2);
+      signs.style.opacity = names.style.opacity;
       const most = area ? Math.round(5 * (area.far / view.cam().d) ** 1.5) : 0;
       spans.forEach((s) => {
-        const [x, y] = view.project([...s.at, area.g * 1.5 * view.slab()]);
+        const [x, y] = view.project([...s.at, 1.2 * view.slab()]);
         const free = put.length < most && x > s.w && x < W - s.w && y > 30 && y < H - 12 && !put.some((p) => Math.abs(p.x - x) < p.w + s.w && Math.abs(p.y - y) < 24);
         if (free) put.push({ x, y, w: s.w });
         s.el.classList.toggle("is-on", free);
@@ -1817,9 +1911,9 @@ window.Dash = window.Dash || {};
       return widths.get(t);
     }
     function plates(area, project, W, H, put) {
-      const f = area && area.fine, out = [];
-      if (!f || !f.names) return out;
-      const z = area.g * view.slab(), taken = put.map((p) => [p.x, p.y, p.w, 12]), seen = {};
+      const f = area && (view.patch() || {}).tile, out = [];
+      if (!f || !f.names || !(view.blend() > 0.6)) return out;
+      const z = view.slab(), taken = put.map((p) => [p.x, p.y, p.w, 12]), seen = {};
       // Never across a home.
       if (area.hs) area.homes.forEach((h) => { if (!f.names.length || !h.at) return; const [x, y] = project(view.middle(h)); if (x > 0 && x < W && y > 0 && y < H) { const r = Math.abs(project([h.at[0] + area.hs / 2, h.at[1], h.at[2]])[0] - project([h.at[0] - area.hs / 2, h.at[1], h.at[2]])[0]) / 2; taken.push([x, y, r, r]); } });
       const free = (x, y, a, b) => !taken.some((t) => Math.abs(t[0] - x) < t[2] + a && Math.abs(t[1] - y) < t[3] + b);
@@ -1864,18 +1958,17 @@ window.Dash = window.Dash || {};
         outline: hooks.outline,
         frame(ink, settled) {
           const cam = view.cam(), c = layout().frame[0];
-          island.hidden = ink < 0.3 || !!view.area();
+          island.hidden = ink < 0.3;
           if (!island.hidden) { const p = view.project([c[0], c[1], 0]); island.style.transform = "translate(" + p[0].toFixed(1) + "px," + p[1].toFixed(1) + "px)"; }
           needle.style.transform = "rotate(" + ((cam.yaw * 180) / Math.PI).toFixed(2) + "deg)";
           stage.classList.toggle("is-close", cam.d < view.whole() * 0.9);
           stage.classList.toggle("is-flying", view.flying());
+          fade();
           towns();
+          follow(settled);
           if (settled && mouse && !drag) point();
         },
-        arrived() {
-          landedAt = performance.now();
-          going = false;
-        },
+        arrived() {},
       });
     } catch (e) {
       console.error(e);
@@ -1895,20 +1988,19 @@ window.Dash = window.Dash || {};
     function hide() {
       tip.hidden = true;
       canvas.style.cursor = "";
-      if (view) (view.hotArea(null), view.hot(-1));
+      if (view) (view.hotHome(-1), view.hot(-1));
     }
     function point() {
-      const { x, y } = mouse, over = view.busy() || view.flying() ? null : view.pick(x, y), area = view.area();
+      const { x, y } = mouse, over = view.busy() || view.flying() ? null : view.pick(x, y), area = view.blend() > 0.5 ? view.area() : null;
       if (!over) return hide();
       const own = area && over.code === area.code;
       if (over.home != null) {
-        view.hotArea(null);
-        view.hot(over.home);
+        view.hotHome(over.home);
         tip.innerHTML = hooks.homeTip(area.homes[over.home].id);
       } else if (area) {
-        view.hot(-1);
-        view.hotArea(own ? null : over.code);
-        if (own) return (tip.hidden = true), (canvas.style.cursor = "");
+        view.hotHome(-1);
+        if (own) return hide();
+        view.hot(over.muni);
         soon(over.code);
         tip.innerHTML = hooks.areaTip(over.code);
       } else {
@@ -1926,24 +2018,60 @@ window.Dash = window.Dash || {};
       tip.style.transform = "translate(" + Math.round(x + 18 + w > W - cover ? Math.max(4, x - w - 14) : x + 18) + "px," + Math.round(clamp(y - h / 2, 4, H - h - 4)) + "px)";
     }
 
-    let outNear = false, stay = false; // scrolled out of an area, or into one: stay close by
-    let landedAt = 0, wheelAt = 0, tail = false;
     const spot = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    // Zooms at a point; close enough to a municipality you go in, far enough away you go out.
+    // Zooms at a point. That is all: which municipality you are in follows from
+    // where you are (follow()), and the page around the map catches up when the
+    // map is at rest, so nothing gets in the way of the movement.
+    let inward = null, free = false; // zooming in: where the pointer is; may the next municipality take over? Not on the way out
     function zoom(k, x, y) {
       hide();
-      const before = view.area(), want = view.zoomBy(k, x, y);
-      if (before) {
-        if (k > 1 && want > before.far * 1.45) (outNear = true), hooks.out(), (outNear = false);
-      } else if (k < 1 && want < view.whole() * 0.1) {
-        const over = view.pick(x, y);
-        if (over && want < view.enterAt(over.code)) (stay = true), hooks.area(over.code), (stay = false);
+      inward = k < 1 ? [x, y] : null;
+      free = k < 1;
+      view.zoomBy(k, x, y);
+    }
+    let coming = null, page = null, resting = 0;
+    function follow(settled) {
+      const area = view.area(), d = view.cam().d, whole = view.whole();
+      clearTimeout(resting);
+      if (asked || view.flying()) return;
+      if (area && !view.blend() && d > area.from * 1.03 && !(d < area.far * 1.9)) view.exit();
+      else if (d < whole * 0.16 && (free || !area) && !cover && !(drag && drag.on)) {
+        const c = view.cam(), at = inward && !settled ? view.ground(...inward) : [c.x, c.y], code = view.codeAt(...at);
+        if (code && !(area && area.code.split("-")[0] === code)) {
+          if (d < view.enterAt(code) && (!area || !settled || view.blockIn(...at))) step(code);
+          else if (!area && !has(code)) fetchLand(code).catch(() => {});
+        }
       }
+      if (settled) {
+        inward = null;
+        resting = setTimeout(catchUp, 220);
+      }
+    }
+    // Into the municipality under you, without a stop.
+    function step(code) {
+      const go = () => {
+        if (coming !== code) return;
+        coming = null;
+        if (!view.flying() && !asked) view.enter(code, hooks.homes(code));
+        view.redraw();
+      };
+      if (coming === code) return;
+      coming = code;
+      if (has(code)) return go();
+      fetchLand(code).then(go, () => setTimeout(() => coming === code && (coming = null), 3000));
+    }
+    // The page's title, numbers and list follow the map.
+    function catchUp() {
+      const area = view.area(), code = area ? area.code : null;
+      if (code === page || view.moving() || (drag && drag.on) || playing) return;
+      page = code;
+      if (code) hooks.area(code, true);
+      else hooks.out(true);
     }
     const act = {
       in: () => zoom(0.6, (stage.clientWidth - cover) / 2, stage.clientHeight / 2),
       out: () => zoom(1 / 0.6, (stage.clientWidth - cover) / 2, stage.clientHeight / 2),
-      fit: () => view.home(),
+      fit: () => (page || view.blend() > 0.5 ? view.home() : view.close()),
       north: () => view.straight(),
     };
 
@@ -1957,13 +2085,13 @@ window.Dash = window.Dash || {};
       canvas.addEventListener("pointermove", (e) => {
         const p = spot(e);
         mouse = p;
-        if (!drag) return view.moving() && !view.area() && view.busy() ? hide() : point();
+        if (!drag) return view.moving() && view.busy() ? hide() : point();
         if (e.pointerId !== drag.id) return;
         if (!drag.on) {
           if (Math.hypot(p.x - drag.x0, p.y - drag.y0) < 4) return;
           drag.on = true;
-          going = false;
           hide();
+          free = true;
           stage.classList.add("is-moving");
           view.grab();
           drag.ground = view.ground(drag.x0, drag.y0);
@@ -1984,12 +2112,19 @@ window.Dash = window.Dash || {};
         if (!d.on) {
           if (e.type !== "pointerup" || d.turn) return;
           // A click.
-          if (going) return;
           mouse = spot(e);
-          const over = view.pick(mouse.x, mouse.y), area = view.area();
+          const over = view.pick(mouse.x, mouse.y), area = view.blend() > 0.5 ? view.area() : null;
           if (!over) return;
-          if (over.home != null) hooks.home(area.homes[over.home].id);
-          else if (!area || over.code !== area.code) (hide(), hooks.area(over.code));
+          if (over.home != null) {
+            catchUp();
+            return hooks.home(area.homes[over.home].id);
+          }
+          if (area && over.code === area.code) return;
+          hide();
+          // Next door, close by: only the homes change. From afar: a flight to it.
+          if (area && view.cam().d < view.enterAt(over.code) * 0.8) step(over.code);
+          else if (page === over.code) view.home();
+          else hooks.area(over.code);
           return;
         }
         // Let go while moving: the map glides on.
@@ -2009,11 +2144,6 @@ window.Dash = window.Dash || {};
       });
       canvas.addEventListener("wheel", (e) => {
         e.preventDefault();
-        const now = performance.now(), gap = now - wheelAt;
-        wheelAt = now;
-        // The tail of the scroll that brought you in or out doesn't count.
-        if (going || (tail && gap < 140 && now - landedAt < 900)) return (tail = true);
-        tail = false;
         const by = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), p = spot(e);
         zoom(clamp(Math.exp(by * (e.ctrlKey ? 0.01 : 0.0017)), 0.6, 1.7), p.x, p.y);
       }, { passive: false });
@@ -2076,35 +2206,36 @@ window.Dash = window.Dash || {};
       playing: () => playing,
       pick: (id) => { play(false); if (id !== stat) pick(id); },
       play,
-      // Into an area with its homes for sale: [{ id, lon, lat, color }].
-      open(code, homes, opts) {
+      // Into an area with its homes for sale: [{ id, lon, lat, color }]. quiet:
+      // the map is there already, only the page has caught up.
+      open(code, homes, { quiet, ...opts } = {}) {
         play(false);
         if (!view) return;
+        page = code;
         if (!stage.clientWidth || !view.stat()) return (waiting = [code, homes]);
+        if (quiet && view.area() && view.area().code === code) return view.recolour(homes);
         hide();
-        going = true;
-        const me = (asked = [code, homes]), how = { stay, ...opts };
+        coming = null;
+        const me = (asked = [code, homes]);
         const go = () => {
           if (asked !== me) return;
           asked = null;
-          view.open(code, me[1], how);
-          going = view.flying();
+          view.open(code, me[1], opts);
           write();
         };
         if (has(code)) return go();
         fetchLand(code).then(go, () => {
           if (asked !== me) return;
           asked = null;
-          going = false;
-          $(".hb-help").textContent = "The close-up map couldn't load. Check your connection and try again.";
+          help.style.opacity = 1;
+          help.textContent = "The close-up map couldn't load. Check your connection and try again.";
         });
       },
-      close(opts) {
-        waiting = asked = null;
-        if (!view) return;
+      close({ quiet, ...opts } = {}) {
+        page = waiting = asked = coming = null;
+        if (!view || quiet) return;
         hide();
-        view.close({ near: outNear, ...opts });
-        going = view.flying();
+        view.close(opts);
         write();
       },
       homes: (homes) => { if (waiting) waiting[1] = homes; if (asked) asked[1] = homes; else if (view) view.recolour(homes); },
@@ -2121,7 +2252,7 @@ window.Dash = window.Dash || {};
       },
       // From the list next to the map: the municipality alone.
       light(code) {
-        if (!view || view.area()) return;
+        if (!view || view.blend() > 0.5) return;
         view.hot(code ? D().munis.findIndex((m) => m.code === code) : -1, 0.72);
       },
       focus: () => view && canvas.focus({ preventScroll: true }),
@@ -2138,7 +2269,7 @@ window.Dash = window.Dash || {};
           ctx.strokeStyle = Dash.cssColor("--hb-paper");
           ctx.fillStyle = Dash.cssColor("--text");
           area.names.forEach((n) => {
-            const [x, y] = project([...n.at, area.g * 1.5 * view.slab()]), w = ctx.measureText(n.name).width / 2 + 8;
+            const [x, y] = project([...n.at, 1.2 * view.slab()]), w = ctx.measureText(n.name).width / 2 + 8;
             if (x < w || x > b.w - w || y < 16 || y > b.h - 8 || put.some((p) => Math.abs(p.x - x) < p.w + w && Math.abs(p.y - y) < 24)) return;
             put.push({ x, y, w });
             ctx.strokeText(n.name, x, y + 4);
@@ -2178,5 +2309,5 @@ window.Dash = window.Dash || {};
     return api;
   }
 
-  Dash.housingBlocks = { mount, STATS, labels, source: sourceHtml, ramp: (id) => list("--hb-" + id), munis: () => D().munis };
+  Dash.housingBlocks = { mount, spot: (lon, lat, code = "") => layout().spot(lon, lat, code), STATS, labels, source: sourceHtml, ramp: (id) => list("--hb-" + id), munis: () => D().munis };
 })();
