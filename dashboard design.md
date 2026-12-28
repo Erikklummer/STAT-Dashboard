@@ -494,7 +494,12 @@ along one smooth curve, through the same steps. A click on a neighbour close by
 doesn't move the camera.
 The land is quiet so the homes stand
 out: `--hb-land-field`, `-park`, `-town`, `-wood` (a little higher, uneven),
-`-lake` and `-road`; the neighbours are the same land mixed 55% with paper. Homes
+`-lake` and `-road`; the neighbours are the same land mixed 55% with paper.
+The neighbours' homes show too, up to half as strong from afar and in full
+colour close by, so nothing disappears when you drag across a border. Streets,
+houses and trees stay while you drag: the next piece of the map is made before
+you reach its edge. Scrolling out drops the finest blocks at once and goes
+straight to the size that fits the distance (Erik, 28 Dec 2026). Homes
 are blocks in `--up` / `--down`, one each, side by side and never piled up. The
 squares are as small on the screen as Denmark's blocks (about 3.5 px, a home at
 most twice that), so both maps have the same definition; scrolling in puts the
