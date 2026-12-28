@@ -1,6 +1,6 @@
 /*
- * build-housing-blocks.js — makes js/data/housing-blocks.js, the numbers
- * behind Housing > Map (js/housing-blocks.js).
+ * build-housing-blocks.js — makes js/data/housing-blocks.js and
+ * js/data/housing-fine.js, the numbers behind Housing > Map (js/housing-blocks.js).
  *
  *   node tools/build-housing-blocks.js
  *
@@ -11,6 +11,9 @@
  * sale stand in it, and the middle asking price per m² and building year of
  * the NEAR homes for sale nearest to it; per municipality, the same numbers
  * for the whole municipality and Finans Danmark's.
+ * housing-fine.js has the same in blocks a half, a quarter and (around small
+ * municipalities) an eighth as wide, for when you zoom in. Raise FINE_V in
+ * js/housing-blocks.js when it changes.
  */
 const { fs, path, ROOT, CELL, codes, dataOf, xy, shapes, inside, x0, y1 } = require("./housing-grid.js");
 const NEAR = 15; // homes
@@ -149,3 +152,97 @@ const range = (k, l = munis) => { const v = l.map((m) => m[k]).filter((x) => x !
 console.log(cells.length, "blocks", cols, "x", rows, homes.length, "homes with a place of", out.homes, out.dates);
 ["homes", "price", "built", "days", "cut", "since"].forEach((k) => console.log(k, range(k).join(" "), "missing:", munis.filter((m) => m[k] == null).map((m) => m.name).join()));
 ["n", "price", "built"].forEach((k) => console.log("block", k, range(k, cells).join(" ")));
+
+/* ---------- Smaller squares, for when you zoom in ---------- */
+
+const FINEST = 8, SUB = 2, SMALL = 110e6; // squares along a big one; test points along a small one; m²: up to this size a municipality gets the finest
+const area2 = (m) => Math.abs(m.polys.reduce((t, p) => t + p.reduce((u, ring, i) => { let a = 0; for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) a += ring[j][0] * ring[k][1] - ring[k][0] * ring[j][1]; return u + (i ? -1 : 1) * Math.abs(a / 2); }, 0), 0));
+const small = munis.map((m) => area2(m) < SMALL);
+// Whose land it is, on a grid of test points: line by line through the outlines.
+const n0 = FINEST * SUB, w0 = cols * n0, h0 = rows * n0, step = CELL / n0, dots = new Uint8Array(w0 * h0);
+munis.forEach((m, i) => {
+  const edges = m.polys.flat().flatMap((ring) => ring.map((a, k) => [a, ring[(k + 1) % ring.length]]));
+  const cuts = new Map();
+  edges.forEach(([a, b]) => {
+    if (a[1] === b[1]) return;
+    const [lo, hi] = a[1] < b[1] ? [a, b] : [b, a];
+    for (let r = Math.max(0, Math.ceil((y1 - hi[1]) / step - 0.5)); r < h0; r++) {
+      const y = y1 - (r + 0.5) * step;
+      if (y < lo[1]) break;
+      if (y >= hi[1]) continue;
+      if (!cuts.has(r)) cuts.set(r, []);
+      cuts.get(r).push(lo[0] + ((hi[0] - lo[0]) * (y - lo[1])) / (hi[1] - lo[1]));
+    }
+  });
+  cuts.forEach((xs, r) => {
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) for (let c = Math.max(0, Math.ceil((xs[k] - x0) / step - 0.5)); c < w0 && x0 + (c + 0.5) * step < xs[k + 1]; c++) dots[r * w0 + c] = i + 1;
+  });
+});
+// The homes in buckets of one big square, to find the nearest ones quickly.
+const bucket = new Map(), at = (x, y) => Math.floor((x - x0) / CELL) + "," + Math.floor((y1 - y) / CELL);
+homes.forEach((h) => { const k = at(h.x, h.y); if (!bucket.has(k)) bucket.set(k, []); bucket.get(k).push(h); });
+function numbers(x, y) {
+  const c = Math.floor((x - x0) / CELL), r = Math.floor((y1 - y) / CELL);
+  let n = 0;
+  const near = { price: [], year: [] };
+  for (let ring = 0; ring < 60; ring++) {
+    for (let a = -ring; a <= ring; a++) for (let b = -ring; b <= ring; b++) {
+      if (Math.max(Math.abs(a), Math.abs(b)) !== ring) continue;
+      for (const h of bucket.get(c + a + "," + (r + b)) || []) {
+        if (Math.max(Math.abs(h.x - x), Math.abs(h.y - y)) <= CELL / 2) n++;
+        const d = (h.x - x) ** 2 + (h.y - y) ** 2;
+        for (const k of ["price", "year"]) if (h[k] != null) near[k].push([d, h[k]]);
+      }
+    }
+    // Everything within ring × CELL has been seen.
+    const sure = (l) => l.filter((q) => q[0] <= (ring * CELL) ** 2).length >= NEAR;
+    if (ring && sure(near.price) && sure(near.year)) break;
+  }
+  const mid = (l) => median(l.sort((a, b) => a[0] - b[0]).slice(0, NEAR).map((q) => q[1]));
+  return [n, Math.round(mid(near.price) / 100), Math.round(mid(near.year))];
+}
+const DIGITS = [...Array(91)].map((_, i) => String.fromCharCode(35 + i)).filter((c) => c !== "\\").join(""), two = (v) => DIGITS[Math.floor(v / 90)] + DIGITS[v % 90];
+const NONE = munis.length + 1; // no square here: the one twice as wide stays
+const majority = (k) => {
+  const s = n0 / k, W = cols * k, H = rows * k, own = new Uint8Array(W * H);
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const by = new Map();
+    let land = 0;
+    for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) { const o = dots[(r * s + a) * w0 + c * s + b]; if (o) land++, by.set(o, (by.get(o) || 0) + 1); }
+    if (land >= s * s * 0.45) own[r * W + c] = [...by].sort((a, b) => b[1] - a[1])[0][0];
+  }
+  return own;
+};
+const levels = [2, 4, 8].map((k) => {
+  const W = cols * k, H = rows * k, own = majority(k);
+  if (k === FINEST) for (let r = 0; r < H; r += 2) for (let c = 0; c < W; c += 2) {
+    const four = [r * W + c, r * W + c + 1, (r + 1) * W + c, (r + 1) * W + c + 1];
+    if (!four.some((i) => own[i] && small[own[i] - 1])) four.forEach((i) => (own[i] = NONE));
+  }
+  const runs = [], out = ["", "", ""];
+  let count = 0;
+  own.forEach((o, i) => {
+    if (i && o === own[i - 1]) runs[runs.length - 1]++;
+    else runs.push(o, 1);
+    if (!o || o === NONE) return;
+    count++;
+    numbers(x0 + (((i % W) + 0.5) * CELL) / k, y1 - ((Math.floor(i / W) + 0.5) * CELL) / k).forEach((v, j) => (out[j] += two(v)));
+  });
+  console.log("fine", CELL / k, "m:", count, "blocks;", new Set(own).size, "owners");
+  return { k, own: runs, homes: out[0], price: out[1], built: out[2] };
+});
+fs.writeFileSync(path.join(ROOT, "js/data/housing-fine.js"), `/*
+ * housing-fine.js (data) — the map of Denmark on Housing > Map in smaller
+ * blocks, for when you zoom in (js/housing-blocks.js fetches it then). Made
+ * by tools/build-housing-blocks.js; don't edit it by hand.
+ *   k      blocks along one of ${CELL / 1000} km
+ *   own    row by row, in runs: whose land, how many. 0 = sea, 1 = the first
+ *          municipality in housing-blocks.js …, ${NONE} = not cut this small
+ *   homes  per block of land: homes for sale in the ${CELL / 1000} × ${CELL / 1000} km around it
+ *   price  … middle asking price per m² (100 kr) of the ${NEAR} nearest
+ *   built  … and their middle building year. Two characters a number, in base
+ *          90 with the characters from # on, without the backslash
+ */
+window.Dash = window.Dash || {};
+Dash.HOUSING_FINE = ` + JSON.stringify(levels) + ";\n");
