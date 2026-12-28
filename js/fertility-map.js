@@ -1,9 +1,11 @@
 /*
  * fertility-map.js — the "Fertility decline map" page.
  *
- * A world map where each country is coloured by how much its fertility rate
- * (births per woman) fell over ten years. Pick a starting year and the map
- * shows the fall from that year to ten years later (2010 shows 2010 → 2020).
+ * A world map in small 3D blocks (js/fertility-blocks.js), where each country
+ * is coloured, and stands as high, as its fertility rate (births per woman)
+ * fell over ten years. Pick a starting year and the map shows the fall from
+ * that year to ten years later (2010 shows 2010 → 2020). Scroll in and the
+ * blocks get smaller and the mountains, forests and lakes come out.
  * Hover a country (or tap it on a touch screen) to see its numbers; click it to see
  * which countries have lower fertility (on a touch screen the tapped box stays).
  *
@@ -11,10 +13,10 @@
  * countries have 2.1 or more births per woman in the picked year (in "Latest":
  * their newest number), the level a population needs to replace itself.
  *
- * The numbers (js/data/fertility-un.js) and country outlines
- * (js/data/world-shapes.js) are stored with the dashboard, because the UN's
- * numbers go back to 1950 and the World Bank's only to 1960. To refresh
- * them, see tools/build-fertility-map.js.
+ * The numbers (js/data/fertility-un.js) are stored with the dashboard, because
+ * the UN's go back to 1950 and the World Bank's only to 1960. To refresh
+ * them, see tools/build-fertility-map.js. The list of countries and their
+ * names come from js/data/world-shapes.js.
  *
  * js/app.js shows this page for topics with view: "map" (see js/config.js).
  */
@@ -22,7 +24,7 @@ window.Dash = window.Dash || {};
 
 (function () {
   const $ = (id) => document.getElementById(id);
-  const SVG = "http://www.w3.org/2000/svg";
+  let map = null; // js/fertility-blocks.js, once the page is built
 
   /*
    * The starting years, in the groups they're shown in. Each shows the fall
@@ -61,11 +63,22 @@ window.Dash = window.Dash || {};
    */
   const isSmall = (code) => Boolean(Dash.isSmallCountry && Dash.isSmallCountry(code));
   const LEGEND = [
-    { bin: "none", label: "No fall, or a rise", note: "Fertility stayed the same or went up" },
+    { bin: "none", label: "No fall", note: "Fertility stayed the same or went up" },
     ...STEPS.map((s, i) => ({ bin: String(i + 1), label: s.label, note: "Fertility fell by " + s.label })),
     { bin: "nodata", label: "No data", note: "No UN numbers for this place" },
   ];
-  const fill = (bin) => (bin === "nodata" ? "url(#map-hatch)" : "var(--map-" + bin + ")");
+  const fill = (bin) => "var(--map-" + bin + ")";
+
+  /*
+   * How high a country stands, in blocks: the bigger the fall, the higher.
+   * With "Above replacement level" on: the more births, the higher.
+   */
+  const FLAT = 0.6; // no fall, or no data
+  const heightOf = (row) => {
+    if (!row || row.small) return FLAT;
+    if (state.above) return row.level == null ? FLAT : 1 + 1.35 * row.level;
+    return row.change == null || row.change <= 0.05 ? FLAT : 1 + (10 * Math.min(row.change, 65)) / 65;
+  };
 
   /*
    * Replacement level: about 2.1 births per woman keeps a population the same
@@ -90,6 +103,7 @@ window.Dash = window.Dash || {};
     hover: null, // the country under the pointer
     pinned: null, // the country you clicked (its numbers stay on screen)
     pinAt: null, // where the pinned box sits: { x, y } inside the map
+    only: null, // the step in the key under the pointer: the other countries fade
     keepBox: false, // the pinned country's box stays on screen (touch screens only)
     rank: "fall", // the list under the map: "fall" (biggest falls) or "lowest" (lowest fertility)
     above: false, // showing which countries are above replacement level
@@ -180,56 +194,39 @@ window.Dash = window.Dash || {};
       });
     });
 
-    // The map: one shape per country.
-    const s = shapes();
-    const svg = document.createElementNS(SVG, "svg");
-    svg.id = "map-svg";
-    // A little sea around the land.
-    const view = [-10, -8, s.width + 20, s.height + 18];
-    svg.setAttribute("viewBox", view.join(" "));
-    svg.setAttribute("class", "map-svg");
-    svg.setAttribute("role", "img");
-    svg.innerHTML =
-      '<defs><pattern id="map-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
-      '<rect width="5" height="5" style="fill: var(--map-nodata-bg)"/>' +
-      '<line x1="0" y1="0" x2="0" y2="5" style="stroke: var(--map-nodata); stroke-width: 1.6"/></pattern></defs>' +
-      Dash.mapSea(view, Object.values(s.shapes).join(""));
-    const countries = document.createElementNS(SVG, "g");
-    countries.setAttribute("class", "map-countries");
-    Object.keys(s.shapes).forEach((code) => {
-      const p = document.createElementNS(SVG, "path");
-      p.setAttribute("d", s.shapes[code]);
-      p.dataset.code = code;
-      countries.appendChild(p);
+    // The map. Names and picking leave out the smallest countries.
+    map = Dash.fertilityBlocks.mount($("map-box"), {
+      name: (code) => (isSmall(code) || !state.rows[code] ? "" : state.rows[code].name),
+      point(code, at) {
+        state.hover = code;
+        state.lastAt = at;
+        if (code) showTip(code, at);
+        else restoreTip();
+        colour();
+      },
+      click(code, at, touch) {
+        if (code && code !== state.pinned) pinCountry(code, at, touch);
+        else unpin();
+      },
+      move() { // a box that stays put would point at the wrong country
+        state.keepBox = false;
+        hideTip();
+      },
     });
-    const hover = document.createElementNS(SVG, "path");
-    hover.setAttribute("class", "map-outline map-hover");
-    const pin = document.createElementNS(SVG, "path");
-    pin.setAttribute("class", "map-outline map-pin");
-    svg.append(countries, pin, hover);
-    $("map-box").prepend(svg);
-
-    svg.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch") return; // on touch screens a tap picks the country instead
-      const code = codeAt(e.target);
-      state.hover = code;
-      state.lastAt = pointIn(e);
-      if (code) showTip(code, state.lastAt);
-      else restoreTip();
-      drawOutlines();
+    new MutationObserver(() => paint()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+    const full = $("map-full"), card = full.closest(".card");
+    full.addEventListener("click", () => {
+      if (document.fullscreenElement === card) document.exitFullscreen();
+      else if (card.requestFullscreen) card.requestFullscreen().catch(() => {});
     });
-    svg.addEventListener("pointerleave", () => {
-      state.hover = null;
-      restoreTip();
-      drawOutlines();
-    });
-    svg.addEventListener("click", (e) => {
-      const code = codeAt(e.target);
-      if (code && code !== state.pinned) pinCountry(code, pointIn(e), e.pointerType === "touch");
-      else unpin();
+    card.addEventListener("fullscreenchange", () => {
+      const on = document.fullscreenElement === card;
+      card.classList.toggle("is-full", on);
+      full.setAttribute("aria-pressed", String(on));
+      full.textContent = on ? "Exit full screen" : "Full screen";
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.pinned && !$("map-view").hidden) unpin();
+      if (e.key === "Escape" && state.pinned && !$("map-view").hidden && !document.fullscreenElement) unpin();
     });
     $("map-tip-close").innerHTML = Dash.icon("close");
     $("map-tip-close").addEventListener("click", unpin);
@@ -242,10 +239,10 @@ window.Dash = window.Dash || {};
       li.dataset.bin = item.bin;
       li.title = item.note;
       li.innerHTML = '<span class="map-key" aria-hidden="true"></span><span class="map-legend-label"></span><span class="map-legend-count"></span>';
-      li.querySelector(".map-key").style.background = item.bin === "nodata" ? "" : fill(item.bin);
+      li.querySelector(".map-key").style.background = fill(item.bin);
       li.querySelector(".map-legend-label").textContent = item.label;
-      li.addEventListener("pointerenter", () => svg.setAttribute("data-only", item.bin));
-      li.addEventListener("pointerleave", () => svg.removeAttribute("data-only"));
+      li.addEventListener("pointerenter", () => only(item.bin));
+      li.addEventListener("pointerleave", () => only(null));
       legend.appendChild(li);
     });
     ABOVE_LEGEND.forEach((item) => {
@@ -254,10 +251,10 @@ window.Dash = window.Dash || {};
       li.dataset.bin = item.bin;
       li.title = item.note;
       li.innerHTML = '<span class="map-key" aria-hidden="true"></span><span class="map-legend-label"></span><span class="map-legend-count"></span>';
-      li.querySelector(".map-key").style.background = item.bin === "nodata" ? "" : fill(item.bin);
+      li.querySelector(".map-key").style.background = fill(item.bin);
       li.querySelector(".map-legend-label").textContent = item.label;
-      li.addEventListener("pointerenter", () => svg.setAttribute("data-only", item.bin));
-      li.addEventListener("pointerleave", () => svg.removeAttribute("data-only"));
+      li.addEventListener("pointerenter", () => only(item.bin));
+      li.addEventListener("pointerleave", () => only(null));
       legend.appendChild(li);
     });
 
@@ -267,25 +264,10 @@ window.Dash = window.Dash || {};
     );
   }
 
-  const codeAt = (el) => {
-    const code = (el && el.dataset && el.dataset.code) || null;
-    return code && !isSmall(code) ? code : null; // the left-out small countries can't be picked
+  const only = (bin) => {
+    state.only = bin;
+    colour();
   };
-
-  // A point inside the map box, in screen pixels from its top left corner.
-  function pointIn(e) {
-    const box = $("map-box").getBoundingClientRect();
-    return { x: e.clientX - box.left, y: e.clientY - box.top };
-  }
-
-  // The middle of a country on screen (for countries picked from the list).
-  function centreOf(code) {
-    const p = document.querySelector('#map-svg path[data-code="' + code + '"]');
-    const box = $("map-box").getBoundingClientRect();
-    if (!p) return { x: box.width / 2, y: 40 };
-    const r = p.getBoundingClientRect();
-    return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
-  }
 
   // ---------- The box with a country's numbers ----------
 
@@ -375,9 +357,8 @@ window.Dash = window.Dash || {};
     state.keepBox = Boolean(keepBox);
     if (state.keepBox) showTip(code, at);
     else restoreTipOrHover();
-    drawOutlines();
     renderRanks();
-    paintLower();
+    colour();
   }
 
   function restoreTipOrHover() {
@@ -391,40 +372,55 @@ window.Dash = window.Dash || {};
     state.keepBox = false;
     if (state.hover) showTip(state.hover, state.lastAt);
     else hideTip();
-    drawOutlines();
     renderRanks();
-    paintLower();
+    colour();
   }
 
   /*
-   * Lower than the clicked country (Erik, Dec 2026): after a click, the
-   * countries with fewer births per woman turn red and the rest grey (CSS);
-   * a second click, a click on the sea, or Esc brings the colours back.
-   * The number compared is the same one the replacement button uses: the
-   * picked year itself, or in "Latest" each country's newest number.
+   * The colour of every country on the map right now. After a click the
+   * countries with fewer births per woman turn red and the rest grey (Erik,
+   * Dec 2026); a second click, a click on the sea, or Esc brings the colours
+   * back. The number compared is the same one the replacement button uses: the
+   * picked year itself, or in "Latest" each country's newest number. The
+   * country, or the step in the key, under the pointer stays; the rest fades.
    */
   const rounded = (v) => Math.round(v * 100) / 100;
 
-  function paintLower() {
-    const svg = $("map-svg");
-    if (!svg) return;
+  function colour(changed) {
+    if (!map) return;
+    const css = {};
+    const of = (name) => (css[name] = css[name] || toRgb(name));
+    const pale = (c, much) => c.map((v, i) => v + (of("--hb-paper")[i] - v) * much);
     const pick = state.pinned && state.rows[state.pinned];
     const level = pick && pick.level != null ? rounded(pick.level) : null;
     let lower = 0;
-    document.querySelectorAll("#map-svg .map-countries path").forEach((p) => {
-      const row = state.rows[p.dataset.code];
-      let mark = "";
+    const looks = {};
+    Object.keys(state.rows).forEach((code) => {
+      const row = state.rows[code];
+      const bin = binOf(code);
+      let c = of("--map-" + bin);
       if (level != null) {
-        if (p.dataset.code === state.pinned) mark = "self";
-        else if (row && !row.small && row.level != null && rounded(row.level) < level) mark = "yes";
+        if (code === state.pinned) c = of("--text");
+        else if (row && !row.small && row.level != null && rounded(row.level) < level) {
+          c = of("--revised");
+          lower++;
+        } else c = pale(of("--map-none"), 0.45);
       }
-      if (mark === "yes") lower++;
-      if (mark) p.dataset.lower = mark;
-      else delete p.dataset.lower;
+      if (state.only ? bin !== state.only : state.hover && code !== state.hover) c = pale(c, state.only ? 0.8 : 0.3);
+      looks[code] = { color: c, h: heightOf(row) };
     });
-    svg.classList.toggle("is-lower", level != null);
+    map.show((code) => looks[code], changed);
     // How many, for screen readers (no visible line, so the map doesn't jump).
-    svg.setAttribute("aria-description", level == null ? "" : lower + " countries have lower fertility than " + pick.name + ", shown in red.");
+    map.canvas.setAttribute("aria-description", level == null ? "" : lower + " countries have lower fertility than " + pick.name + ", shown in red.");
+  }
+
+  // Any colour in the CSS (also a color-mix) as three numbers from 0 to 1.
+  const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  function toRgb(name) {
+    probe.canvas.width = probe.canvas.height = 1;
+    probe.fillStyle = Dash.cssColor(name);
+    probe.fillRect(0, 0, 1, 1);
+    return Array.from(probe.getImageData(0, 0, 1, 1).data.slice(0, 3), (v) => v / 255);
   }
 
   function showNational(code) {
@@ -487,15 +483,6 @@ window.Dash = window.Dash || {};
     $("map-tip-spark-last").textContent = data().first + span;
   }
 
-  function drawOutlines() {
-    const outline = (cls, code) => {
-      const el = document.querySelector("#map-svg ." + cls);
-      el.setAttribute("d", code && shapes().shapes[code] ? shapes().shapes[code] : "");
-    };
-    outline("map-hover", state.hover);
-    outline("map-pin", state.pinned);
-  }
-
   // ---------- Colours, legend and the list ----------
 
   // A country's colour: by its fall, or (with the button on) above or below 2.1.
@@ -506,13 +493,8 @@ window.Dash = window.Dash || {};
     return state.above ? row.aboveBin : row.bin;
   }
 
-  function paint() {
-    paintLower();
-    document.querySelectorAll("#map-svg .map-countries path").forEach((p) => {
-      const bin = binOf(p.dataset.code);
-      p.dataset.bin = bin;
-      p.style.fill = fill(bin);
-    });
+  function paint(changed) {
+    colour(changed);
     const counts = {};
     Object.keys(shapes().shapes).forEach((code) => {
       const bin = binOf(code);
@@ -523,6 +505,12 @@ window.Dash = window.Dash || {};
       li.querySelector(".map-legend-count").textContent = counts[li.dataset.bin] || 0;
     });
     $("map-legend").setAttribute("aria-label", state.above ? "Colour key: above or below replacement level" : "Colour key: how much fertility fell");
+  }
+
+  // From the list: picks the country, and flies to it when it is outside the picture.
+  function findCountry(code) {
+    pinCountry(code, map.where(code));
+    if (!map.where(code)) map.visit(code);
   }
 
   // The ten biggest falls, as a list you can click to find the country on the map.
@@ -583,7 +571,7 @@ window.Dash = window.Dash || {};
         b.setAttribute("aria-pressed", String(r.code === state.pinned));
         b.addEventListener("click", () => {
           if (state.pinned === r.code) return unpin();
-          pinCountry(r.code, centreOf(r.code));
+          findCountry(r.code);
           $("map-box").scrollIntoView({ block: "nearest", behavior: Dash.motion && Dash.motion.reduced && Dash.motion.reduced() ? "auto" : "smooth" });
         });
         cells[2].textContent = births(r.start);
@@ -649,7 +637,7 @@ window.Dash = window.Dash || {};
       b.setAttribute("aria-pressed", String(r.code === state.pinned));
       b.addEventListener("click", () => {
         if (state.pinned === r.code) return unpin();
-        pinCountry(r.code, centreOf(r.code));
+        findCountry(r.code);
         $("map-box").scrollIntoView({ block: "nearest", behavior: Dash.motion && Dash.motion.reduced && Dash.motion.reduced() ? "auto" : "smooth" });
       });
       cells[2].textContent = r.fromNational && isLatest() ? nationalText(national(r.code)) : births(r.level);
@@ -736,13 +724,13 @@ window.Dash = window.Dash || {};
           (end - state.year) +
           " years, not ten."
         : "How much lower each country's fertility rate was ten years later. Point at a country to see its numbers; click it to see which countries have lower fertility (in red), and click again to go back.";
-    $("map-svg").setAttribute(
-      "aria-label",
+    $("map-key-title").textContent = state.above ? "Births per woman" : "Fall in births per woman";
+    map.label(
       state.above
-        ? "World map of the countries at or above replacement level (2.1 births per woman) " + (isLatest() ? "by their newest figure" : "in " + state.year) + ". They are listed below the map."
-        : "World map of the fall in fertility rates from " + start + " to " + (isLatest() ? "the newest figure" : end) + ". The biggest falls are listed below the map.",
+        ? "World map of the countries at or above replacement level (2.1 births per woman) " + (isLatest() ? "by their newest figure" : "in " + state.year) + ". They are listed below the map. Arrow keys move the map, plus and minus zoom."
+        : "World map of the fall in fertility rates from " + start + " to " + (isLatest() ? "the newest figure" : end) + ". The biggest falls are listed below the map. Arrow keys move the map, plus and minus zoom.",
     );
-    paint();
+    paint(true);
     renderRanks();
     if (state.pinned && state.keepBox) showTip(state.pinned, state.pinAt);
     else if (!state.hover) hideTip();
@@ -762,6 +750,9 @@ window.Dash = window.Dash || {};
     },
     setRank: (rank) => setRank(rank, false),
     render,
+    // The map in the shape of a download (js/export.js), and itself, for tests.
+    picture: (box, scale) => map && map.picture(box, scale),
+    view: () => map && map.view(),
     onChange: null, // set by js/app.js to save the year in the page address
   };
 })();
