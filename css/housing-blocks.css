@@ -22,6 +22,11 @@
   user-select: none;
 }
 
+/* Greenland and the Faroe Islands (js/housing-north.js), on top of Denmark. */
+.hb-stage .hb-egg {
+  pointer-events: none;
+}
+
 .hb-stage.is-moving canvas {
   cursor: grabbing !important;
 }

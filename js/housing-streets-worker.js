@@ -7,18 +7,19 @@
  * fetches the vector tiles under it (OpenStreetMap, from OpenFreeMap, the same
  * as the site's street maps), reads them and paints them on squares.
  *
- *   in   { id, z, rect: [left, bottom, right, top], w, h, size, meters, ax, ay, area, outline }
- *        places in blocks of 2.5 km, as on the page; outline = the area's
+ *   in   { id, z, rect: [left, bottom, right, top], w, h, size, meters, ax, ay, lon0, cell, base, area, outline }
+ *        places in blocks of `cell` metres, as on the page, from a flat map
+ *        around the line lon0; base = land where nothing else is known; outline = the area's
  *        rings, sent the first time only; w × h squares of `size` blocks
  *        or { warm: true, … }: only fetch the tiles, they are needed soon
  *        or { hills: address, w, h }: read the heights of the ground
  *   out  { id, land, own, rise, names, numbers } or { id, error }
  *        land: 0 sea, 1 field, 2 park, 3 town, 4 forest, 5 lake, 6 main road,
- *        7 street, 8 building; own: 1 = inside the area (null without an area); rise: a building's
+ *        7 street, 8 building, 9 ice; own: 1 = inside the area (null without an area); rise: a building's
  *        height in metres; names: [name, x0, y0, x1, y1, rank] along a street
  */
 const PLANET = "https://tiles.openfreemap.org/planet";
-const [FIELD, PARK, TOWN, WOOD, LAKE, ROAD, STREET, HOUSE] = [1, 2, 3, 4, 5, 6, 7, 8];
+const [PARK, TOWN, WOOD, LAKE, ROAD, STREET, HOUSE, ICE] = [2, 3, 4, 5, 6, 7, 8, 9];
 const GREEN = new Set(["grass", "park"]);
 const BUILT = new Set(["residential", "suburb", "quarter", "neighbourhood", "commercial", "industrial", "retail", "school", "university", "kindergarten", "college", "hospital", "railway", "bus_station", "stadium", "library"]);
 // How wide a road is in metres, and from which square size (metres) on it is drawn.
@@ -101,23 +102,23 @@ function read(bytes, place) {
 
 /* ---------- Tiles ---------- */
 
-const R = 6371000, RAD = Math.PI / 180, CELL = 2500;
+const R = 6371000, RAD = Math.PI / 180;
 // The flat map of the page, there and back (tools/housing-grid.js), in blocks.
-function xy(lon, lat, ax, ay) {
-  const l = (lon - 10.5) * RAD, p = lat * RAD, b = Math.cos(p) * Math.sin(l);
-  return [((R / 2) * Math.log((1 + b) / (1 - b))) / CELL + ax, (R * Math.atan2(Math.tan(p), Math.cos(l))) / CELL + ay];
+function xy(lon, lat, { ax, ay, lon0, cell }) {
+  const l = (lon - lon0) * RAD, p = lat * RAD, b = Math.cos(p) * Math.sin(l);
+  return [((R / 2) * Math.log((1 + b) / (1 - b))) / cell + ax, (R * Math.atan2(Math.tan(p), Math.cos(l))) / cell + ay];
 }
-function lonlat(x, y, ax, ay) {
-  const d = ((y - ay) * CELL) / R, a = ((x - ax) * CELL) / R;
-  return [10.5 + Math.atan2(Math.sinh(a), Math.cos(d)) / RAD, Math.asin(Math.sin(d) / Math.cosh(a)) / RAD];
+function lonlat(x, y, { ax, ay, lon0, cell }) {
+  const d = ((y - ay) * cell) / R, a = ((x - ax) * cell) / R;
+  return [lon0 + Math.atan2(Math.sinh(a), Math.cos(d)) / RAD, Math.asin(Math.sin(d) / Math.cosh(a)) / RAD];
 }
 const col = (lon, z) => ((lon + 180) / 360) * 2 ** z;
 const row = (lat, z) => ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * 2 ** z;
 
 let address = null;
 const kept = new Map(); // the last tiles, read
-function tile(z, X, Y, ax, ay) {
-  const key = [z, X, Y, ax].join();
+function tile(z, X, Y, map) {
+  const key = [z, X, Y, map.lon0, map.ax].join();
   if (kept.has(key)) {
     const t = kept.get(key);
     kept.delete(key);
@@ -130,7 +131,9 @@ function tile(z, X, Y, ax, ay) {
     .then((r) => { if (!r.ok && r.status !== 404 && r.status !== 204) throw new Error("tile " + r.status); return r.ok && r.status !== 204 ? r.arrayBuffer() : new ArrayBuffer(0); })
     .then((b) => {
       // A tile is small enough to bend its corners only.
-      const n = 2 ** z, at = (u, v) => xy(((X + u) / n) * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - (2 * (Y + v)) / n))) / RAD, ax, ay);
+      const n = 2 ** z, at = (u, v) => xy(((X + u) / n) * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - (2 * (Y + v)) / n))) / RAD, map);
+      // Except far out, where one is as big as a country.
+      if (z < 10) return read(new Uint8Array(b), (u, v, to) => to.push(...at(u, v)));
       const [a, b1, c, d] = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
       return read(new Uint8Array(b), (u, v, to) => to.push((a[0] * (1 - u) + b1[0] * u) * (1 - v) + (c[0] * (1 - u) + d[0] * u) * v, (a[1] * (1 - u) + b1[1] * u) * (1 - v) + (c[1] * (1 - u) + d[1] * u) * v));
     });
@@ -143,10 +146,11 @@ function tile(z, X, Y, ax, ay) {
 /* ---------- Painting ---------- */
 
 const outlines = {};
-function under({ rect, z, ax, ay }) { // the tiles under a piece of the map
-  const ps = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => lonlat(rect[0] + u * (rect[2] - rect[0]), rect[1] + v * (rect[3] - rect[1]), ax, ay)));
+function under(q) { // the tiles under a piece of the map
+  const { rect, z } = q;
+  const ps = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => lonlat(rect[0] + u * (rect[2] - rect[0]), rect[1] + v * (rect[3] - rect[1]), q)));
   const cs = ps.map((p) => col(p[0], z)), rs = ps.map((p) => row(p[1], z)), want = [];
-  for (let X = Math.floor(Math.min(...cs)); X <= Math.max(...cs); X++) for (let Y = Math.floor(Math.min(...rs)); Y <= Math.max(...rs); Y++) want.push(tile(z, X, Y, ax, ay));
+  for (let X = Math.floor(Math.min(...cs)); X <= Math.max(...cs); X++) for (let Y = Math.floor(Math.min(...rs)); Y <= Math.max(...rs); Y++) want.push(tile(z, X, Y, q));
   return Promise.all(want);
 }
 async function paint(q) {
@@ -154,7 +158,7 @@ async function paint(q) {
   if (q.outline) outlines[q.area] = q.outline;
   const tiles = await under(q);
 
-  const land = new Uint8Array(w * h).fill(FIELD), rise = new Uint8Array(w * h), own = outlines[q.area] ? new Uint8Array(w * h) : null;
+  const land = new Uint8Array(w * h).fill(q.base), rise = new Uint8Array(w * h), own = outlines[q.area] ? new Uint8Array(w * h) : null;
   // Fills rings, even-odd, row by row.
   const fill = (rings, put) => {
     let lo = Infinity, hi = -Infinity;
@@ -190,6 +194,7 @@ async function paint(q) {
   all("landcover", (s) => s.type === 3 && GREEN.has(s.p.class) && fill(s.g, set(PARK)));
   all("landuse", (s) => s.type === 3 && BUILT.has(s.p.class) && fill(s.g, set(TOWN)));
   all("landcover", (s) => s.type === 3 && s.p.class === "wood" && fill(s.g, set(WOOD)));
+  all("landcover", (s) => s.type === 3 && s.p.class === "ice" && fill(s.g, set(ICE)));
   all("water", (s) => s.type === 3 && s.p.brunnel !== "tunnel" && fill(s.g, set(s.p.class === "ocean" ? 0 : LAKE)));
   if (meters < 16) all("building", (s) => s.type === 3 && fill(s.g, (i) => { if (land[i] && land[i] !== LAKE) (land[i] = HOUSE), (rise[i] = Math.max(1, Math.min(255, s.p.render_height || 5))); }));
   ORDER.forEach((c) => {

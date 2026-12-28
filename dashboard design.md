@@ -520,6 +520,12 @@ with the ground it looks at.
 Street names lie along their street at 11px with a paper-coloured glow, main
 streets first, the same name at least 260 px apart, never across a home. The
 land gets flatter as you come closer, so it stays a thin slab on the screen.
+Greenland and the Faroe Islands are an Easter egg (Erik, 28 Dec 2026): a few
+pale specks in the top left corner, with no name, tip or line in the search.
+Scroll in on them and they glide to the middle and open as the same block map,
+down to the streets of Nuuk and Tórshavn, with ice in `--hb-land-ice`. Only up
+there does the title say "You found Greenland". Never mention them elsewhere on
+the page.
 Movement, for this and any later 3D map: the camera glides towards a goal and
 never jumps. The ground under the pointer stays under it while you drag and
 zoom; a drag you let go of glides on; the view never re-centres by itself while
