@@ -460,10 +460,10 @@ paper that turns grey towards the bottom (`--hb-paper` to `--hb-floor`), with on
 soft shadow down to the right. This is the one place with shadows and with many
 colours: each number has its own seven steps (`--hb-<number>`, least to most;
 flipped in dark mode), and the top of a block is exactly the colour in the key.
-Height follows the same number. Between two numbers the blocks open from the
-middle, swirl into a small object that stands for the next number (house, coins,
-windmill, hourglass, price tag, bars; 0.5 s) and fly out again, 2.7 s in all; with
-"reduce motion" the maps change at once. Seen 30° from above; drag turns,
+Height follows the same number. Between two numbers the blocks lift off from the
+middle, swirl once around the map while they change colour, and land as the next
+map, 1.7 s in all (no objects in between: Erik, 28 Dec 2026); with "reduce
+motion" the maps change at once. Seen 30° from above; drag turns,
 double-click turns back. The key is bottom left; right of the map the seven
 highest and lowest municipalities, which light up on the map under the mouse.
 
