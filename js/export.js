@@ -56,7 +56,7 @@ window.Dash = window.Dash || {};
       .trim();
   }
 
-  // A file name from the title: "GDP over time" -> "stat-dashboard-gdp-over-time.png".
+  // A file name from the title: "GDP over time" -> "statisticus-gdp-over-time.png".
   function fileName(title) {
     const slug = title
       .toLowerCase()
@@ -65,7 +65,7 @@ window.Dash = window.Dash || {};
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 70);
-    return "stat-dashboard-" + (slug || "chart") + ".png";
+    return "statisticus-" + (slug || "chart") + ".png";
   }
 
   // ---------- The key above the chart, read from the page ----------

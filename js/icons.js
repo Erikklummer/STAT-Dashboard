@@ -71,7 +71,6 @@ window.Dash = window.Dash || {};
       '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5Z"/>',
 
     // Interface icons
-    logo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 15.5v-3M12 15.5v-7M16 15.5v-5"/>',
     // A folded map (Denmark maps).
     map: '<path d="m3.5 6.5 5.7-2.5 5.6 2.5 5.7-2.5v13.5l-5.7 2.5-5.6-2.5-5.7 2.5V6.5Z"/><path d="M9.2 4v13.5M14.8 6.5V20"/>',
     // Four corners: show everything again.

@@ -1,6 +1,6 @@
-# STAT Dashboard design language: "Juice" (v3)
+# Statisticus design language: "Juice" (v3)
 
-This file describes how the STAT Dashboard looks and behaves, so the same style
+This file describes how Statisticus looks and behaves, so the same style
 can be rebuilt somewhere else: another website, a slide deck, a chart made in
 Python, or a prompt for an AI tool. Every value here is read from the live code
 (December 2026). The code is the final word if the two ever disagree.
@@ -265,7 +265,12 @@ There is no strict 4/8 grid; these are the values in use.
 ## 7. Components
 
 **Sidebar.** A plain column of words on the page paper with a 1px rule on its
-right. Brand "STAT" in Roboto Mono 20px bold. The top level is a few
+right. At the top the **STATISTICUS
+wordmark** (Erik's logo, Dec 2026) as wide as the column: the letters and most of
+the dotted bar in `--text`, the bar's end in copper `--brand-copper` #A66A35, the
+same in light and dark. Only the logo uses the copper; the page's accent stays
+green. The **pyramid** is the browser tab icon: ink #111111 on paper #F4F1EA on a
+light computer, the reverse on a dark one. The top level is a few
 **categories** (Economy, Population and, last, Niche; Erik, Dec 2026) and one
 standalone page, the **Singularity index** (a glyph and name sized like a
 category, no chevron or Overview), split by 1px
@@ -574,7 +579,7 @@ and 20px source and note lines (line pitch about 29px). **(Erik's blueprint,
   are dropped from the subtitle.
 - The file holds the picture only: no text chunks, no date, no link to the site.
   **(Erik)**
-- File name: `stat-dashboard-<title-in-lowercase-with-dashes>.png` (can be
+- File name: `statisticus-<title-in-lowercase-with-dashes>.png` (can be
   changed in the editor).
 
 ## 10. Motion
@@ -658,7 +663,7 @@ each slide. The square corners and green-up / red-down rules still apply.
 Copy this into a new site to start in the same style.
 
 ```css
-/* Juice tokens (STAT Dashboard design language) */
+/* Juice tokens (Statisticus design language) */
 :root, [data-mode="light"] {
   color-scheme: light;
   --bg:#F7F7F6; --panel:#FBFBFA; --surface:#FBFBFA; --plot:#FCFCFB;
