@@ -1113,17 +1113,13 @@ window.Dash = window.Dash || {};
     return dot("Within budget", verdictColour("ok")) + dot("Over budget", verdictColour("no")) + ground;
   }
 
-  // The homes for sale as blocks for the map. In a pile the ones within
-  // budget (or the cheapest per m²) stand on top.
+  // The homes for sale as blocks for the map.
   function homeBlocks() {
     const r = compute();
     const cuts = state.colorBy === "price" ? priceSteps() : null;
     return LIST()
       .filter((l) => l.lat != null && l.lon != null)
-      .map((l) => {
-        const x = r.get(l.id);
-        return { id: l.id, lon: l.lon, lat: l.lat, color: houseColour(l, x, cuts), z: cuts ? (l.m2 ? -l.udbudspris / l.m2 : -1e9) : x && verdict(x.res) === "ok" ? 1 : 0 };
-      });
+      .map((l) => ({ id: l.id, lon: l.lon, lat: l.lat, color: houseColour(l, r.get(l.id), cuts) }));
   }
 
   // An area's outline: its outer rings, and the holes in it (Frederiksberg
@@ -1280,7 +1276,7 @@ window.Dash = window.Dash || {};
       $("map-sub").textContent = num(n) + " " + things() + " for sale" + (R.kind === "house" ? ", " + (n - villas) + " of them terraced" : "");
       $("map-legend").innerHTML = legendHtml();
       if (blocks) blocks.label("Map of the " + n + " " + things() + " for sale in " + R.full + " in 3D blocks. Arrow keys move it, plus and minus zoom, Shift and arrow keys turn it.");
-      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && R.boundary !== AR(R.parent).boundary ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Each block is one home, piled up where several are on the same spot. Land: OpenStreetMap contributors, via OpenFreeMap. Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
+      $("map-source").innerHTML = sourceHtml([SRC.listings, SRC.model].concat(R.parent && R.boundary !== AR(R.parent).boundary ? [{ text: "Postcode outline: DAWA (Danish Agency for Data Supply), 2017, via the Internet Archive" }] : []), "Each block is one home; where several share a spot, they stand side by side. Land: OpenStreetMap contributors, via OpenFreeMap. Expected price = asking price minus the typical discount in " + MR().short + " (" + nf1.format(A().afslag.median_pct) + "%). A guide, not financial advice: ask your bank.", true);
       if (selectedId) renderHouse(selectedId);
     }
     if (!changingArea) refreshMap();

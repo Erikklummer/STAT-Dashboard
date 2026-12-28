@@ -1,5 +1,5 @@
 /*
- * build-housing-land.js — makes js/data/housing-land.js: every municipality
+ * build-housing-land.js — makes js/data/housing-land/<code>.js: every municipality
  * (and every postcode district of Copenhagen and Gentofte) in small squares
  * of town, forest, field, park, lake and main road, for the close-up view of
  * Housing > Map (js/housing-blocks.js).
@@ -18,30 +18,31 @@ const CACHE = process.argv[2];
 if (!CACHE) throw new Error("give a folder to keep the tiles in");
 fs.mkdirSync(CACHE, { recursive: true });
 
-const STEPS = [4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48]; // squares along one block of the big map
-const WANT = 5500; // squares inside one municipality
+// The blocks look as small close up as on the map of Denmark (Erik, 28 December
+// 2026): SAME ÷ the size of the area = squares along one big block. Measured
+// from the page's camera (home view of Denmark ÷ home view of the area).
+const SAME = 199, WIDE = 1.1, HIGH = 1.34;
+const MOST = 70000; // squares in one file; tiny districts get a little fewer
 const AROUND = 0.2; // how much of the surroundings to show, against the longest side
 // 0 sea, 1 field, 2 park or grass, 3 town, 4 forest, 5 lake, 6 main road
 const FIELD = 1, PARK = 2, TOWN = 3, WOOD = 4, LAKE = 5, ROAD = 6;
 
 /* ---------- The areas ---------- */
 
-const metres = (s) => s.polys.reduce((t, p) => t + p.reduce((u, ring, i) => u + (i ? -1 : 1) * Math.abs(ring.reduce((a, c, j) => { const n = ring[(j + 1) % ring.length]; return a + (c[0] * n[1] - n[0] * c[1]) / 2; }, 0)), 0), 0);
 const districts = {
   kbh: Object.entries(Dash.HOUSING_KBH_POSTCODES).map(([k, g]) => ({ code: "kbh-" + k, ...shape(g) })),
   gentofte: Object.entries(dataOf("gentofte").postnumre).filter(([, p]) => p.shape).map(([k, p]) => ({ code: "gentofte-" + k, ...shape(p.shape) })),
 };
 const areas = [...shapes.map((s) => ({ ...s, around: shapes })), ...Object.entries(districts).flatMap(([p, l]) => l.map((s) => ({ ...s, around: [...l, ...shapes.filter((m) => m.code !== p), shapes.find((m) => m.code === p)] })))];
 areas.forEach((a) => {
-  const want = Math.sqrt(WANT / (metres(a) / CELL ** 2));
-  a.k = STEPS.reduce((b, k) => (Math.abs(Math.log(k / want)) < Math.abs(Math.log(b / want)) ? k : b));
   const more = Math.max(a.bb[2] - a.bb[0], a.bb[3] - a.bb[1]) * AROUND;
   // Whole blocks of the big map, so the small squares can take their place.
   a.c0 = Math.floor((a.bb[0] - more - x0) / CELL);
   a.r0 = Math.floor((y1 - a.bb[3] - more) / CELL);
   a.w = Math.ceil((a.bb[2] + more - x0) / CELL) - a.c0;
   a.h = Math.ceil((y1 - a.bb[1] + more) / CELL) - a.r0;
-  a.zoom = a.k >= 16 ? 13 : a.k >= 8 ? 12 : 11;
+  a.k = Math.floor(Math.min(SAME / Math.max((WIDE * (a.bb[2] - a.bb[0])) / CELL, (HIGH * (a.bb[3] - a.bb[1])) / CELL), Math.sqrt(MOST / (a.w * a.h))));
+  a.zoom = a.k >= 32 ? 13 : a.k >= 14 ? 12 : 11;
 });
 
 /* ---------- Painting shapes on squares ---------- */
@@ -82,6 +83,7 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const GREEN = new Set(["grass", "park"]);
 const BUILT = new Set(["residential", "suburb", "quarter", "neighbourhood", "commercial", "industrial", "retail", "school", "university", "kindergarten", "college", "hospital", "railway", "bus_station", "stadium", "library"]);
 const MAIN = { 11: ["motorway", "trunk"], 12: ["motorway", "trunk", "primary"], 13: ["motorway", "trunk", "primary", "secondary"] };
+const SMALL = [...MAIN[13], "tertiary"]; // where a square is under 60 metres
 
 function paint(a) {
   const W = a.w * a.k, H = a.h * a.k, size = CELL / a.k;
@@ -109,7 +111,7 @@ function paint(a) {
     each("landcover", (q, g) => { const c = q.properties.class; if (q.type === 3 && (c === "wood" || GREEN.has(c))) layers[c === "wood" ? WOOD : PARK].push(g()); });
     each("landuse", (q, g) => { if (q.type === 3 && BUILT.has(q.properties.class)) layers[TOWN].push(g()); });
     each("water", (q, g) => { if (q.type === 3 && q.properties.class !== "ocean") layers[LAKE].push(g()); });
-    each("transportation", (q, g) => { if (q.type === 2 && MAIN[z].includes(q.properties.class) && !q.properties.ramp && q.properties.brunnel !== "tunnel") layers[ROAD].push(g()); });
+    each("transportation", (q, g) => { if (q.type === 2 && (a.k > 42 ? SMALL : MAIN[z]).includes(q.properties.class) && !q.properties.ramp && q.properties.brunnel !== "tunnel") layers[ROAD].push(g()); });
     each("place", (q, g) => {
       if (q.type !== 1 || !/^(city|town|village|hamlet|suburb|quarter|neighbourhood)$/.test(q.properties.class)) return;
       const [c, r] = g()[0][0], i = Math.floor(r) * W + Math.floor(c);
@@ -148,10 +150,10 @@ function paint(a) {
   }));
   const out = Object.fromEntries(areas.map((a) => [a.code, paint(a)]));
   areas.forEach((a) => console.log(a.code.padEnd(18), "k" + a.k, a.squares, "squares; own", a.count.slice(1).join(" "), "|", out[a.code].names.slice(0, 6).map((n) => n[0]).join(", ")));
-  const head = `/*
- * housing-land.js (data) — every municipality, and every postcode district
- * of Copenhagen and Gentofte, in small squares for the close-up view of
- * Housing > Map (js/housing-blocks.js). Made by tools/build-housing-land.js
+  const head = (a) => `/*
+ * housing-land/${a.code}.js (data) — this area and its surroundings in small
+ * squares, for the close-up view of Housing > Map (js/housing-blocks.js,
+ * which fetches it when you go there). Made by tools/build-housing-land.js
  * from OpenStreetMap (OpenFreeMap's tiles); don't edit it by hand.
  *   k      squares along one 2.5 km block of the big map
  *   at     the piece of the big map: first column, first row, columns, rows
@@ -163,6 +165,8 @@ function paint(a) {
  *   names  towns and districts, biggest first: name, column, row
  */
 window.Dash = window.Dash || {};
-Dash.HOUSING_LAND = `;
-  fs.writeFileSync(path.join(ROOT, "js/data/housing-land.js"), head + JSON.stringify(out) + ";\n");
+(Dash.HOUSING_LAND = Dash.HOUSING_LAND || {})["${a.code}"] = `;
+  const dir = path.join(ROOT, "js/data/housing-land");
+  fs.mkdirSync(dir, { recursive: true });
+  areas.forEach((a) => fs.writeFileSync(path.join(dir, a.code + ".js"), head(a) + JSON.stringify(out[a.code]) + ";\n"));
 })();
