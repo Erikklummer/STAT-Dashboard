@@ -122,6 +122,8 @@
 }
 [data-palette="juice"] {
   --radius:0px;
+  /* The copper in the Statisticus logo. Only the logo uses it. */
+  --brand-copper:#A66A35;
   --font-body:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Erik's text style (Dec 2026): Roboto Mono for headings, labels and
      tables, Roboto Slab for large numbers, Inter for menus and buttons. */

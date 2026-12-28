@@ -143,17 +143,6 @@
   padding-inline-start: 0;
 }
 
-[data-palette="juice"] .brand {
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-/* The logo stays for the narrow sidebar; wide, the word is enough. */
-[data-palette="juice"] .brand .icon {
-  color: var(--text);
-}
-
 [data-palette="juice"] .topic-search {
   height: 34px;
   border: 1px solid var(--outline);

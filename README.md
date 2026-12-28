@@ -1,4 +1,6 @@
-# STAT-Dashboard
+# Statisticus
+
+(The site was called STAT Dashboard until December 2026. The repository and the web address keep the old name.)
 
 A clean dashboard for comparing countries on statistics like GDP, purchasing power, prices and fertility.
 
@@ -39,7 +41,7 @@ A clean dashboard for comparing countries on statistics like GDP, purchasing pow
 - **Light and dark mode:** the switch in the top right corner flips between Light and Dark and remembers your pick. On a first visit the page starts in your computer's setting. Switching fades softly between the two looks.
 - **Colours and fonts:** the dashboard uses design v3 **Juice** (Erik's design, `data-palette="juice"`, colours in `css/themes.css`, components in `css/juice.css`): white paper, thin rules, square corners, Newsreader serif titles over Inter, one dark green accent, in a light and a dark version. The older designs (Quiet Desk and Mono Ledger) were removed from the code in Dec 2026; zips of them are in the project files. `css/style.css` only uses its variables (like `--surface`, `--fill`, `--c1`), never raw colours. The fonts load from Google Fonts, and a similar built-in font is used until they arrive.
 - **Rises are green, falls are red:** the changes under the headline numbers, the biggest-change number, the drag-to-measure box and the dumbbell chart's "Up/Down since" line.
-- The STAT logo is the icon in the browser tab and on a home screen (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`).
+- **Name and logo** (Erik, Dec 2026): the STATISTICUS wordmark is at the top of the sidebar (drawn as shapes in `index.html`, so it follows light and dark mode). The pyramid is the icon in the browser tab and on a home screen (`favicon.svg`, `favicon.ico`, `apple-touch-icon.png`). `media/brand/link-preview.png` is the picture a shared link shows.
 - Made for computer screens only (desktop and ultrawide); there is no phone version. Works with the keyboard.
 
 The numbers come live from the free [World Bank Open Data](https://data.worldbank.org/) API. No account or key is needed.

@@ -448,7 +448,6 @@
   }
 
   function buildSidebar() {
-    $("brand-icon").innerHTML = Dash.icon("logo", "brand-icon");
     $("search-icon").innerHTML = Dash.icon("search");
 
     const nav = $("topic-nav");
@@ -1476,7 +1475,7 @@
     assignSlots();
     updateSidebar();
     renderMetricTabs();
-    document.title = t.label + " · STAT Dashboard";
+    document.title = t.label + " · Statisticus";
     $("topic-title").textContent = titleOf(t);
     $("topic-subtitle").textContent = t.description;
     $("metric-description").textContent = metric().description;
@@ -1590,7 +1589,7 @@
     const t = topic();
     updateSidebar();
     writeHash();
-    document.title = t.label + " · STAT Dashboard";
+    document.title = t.label + " · Statisticus";
     $("topic-title").textContent = titleOf(t);
     $("topic-subtitle").textContent = t.description;
     setViewShown(true);
@@ -1878,7 +1877,7 @@
     const blob = new Blob([Dash.toCSV(rows)], { type: "text/csv" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "stat-dashboard-" + state.viewMetricId + (second ? "-" + second : "") + ".csv";
+    link.download = "statisticus-" + state.viewMetricId + (second ? "-" + second : "") + ".csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }

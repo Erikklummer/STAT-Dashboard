@@ -196,17 +196,19 @@ input {
 }
 
 .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  display: block;
+  width: 100%;
 }
 
-.brand .icon {
-  width: 26px;
-  height: 26px;
-  color: var(--accent);
+.brand-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: var(--text);
+}
+
+.brand-copper {
+  fill: var(--brand-copper);
 }
 
 /* Buttons that are just an icon */
@@ -1797,7 +1799,6 @@ html:active-view-transition-type(theme)::view-transition-new(topic-content) {
 h1,
 h2,
 h3,
-.brand-name,
 .measure-title {
   font-family: var(--font-heading, inherit);
 }
