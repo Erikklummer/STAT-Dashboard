@@ -309,14 +309,11 @@ window.Dash = window.Dash || {};
   // way = its delays in own(), its road in at() and its size and turn in main().
   const MOVES = [
     { id: 1, name: "swirl", ms: 1700 }, // up, once around the map, and down again
-    { id: 2, name: "wave", ms: 1900, sweep: true }, // a wave rolls over the country
-    { id: 3, name: "ripple", ms: 2000, spot: true }, // rings around a spot, like a drop in water
-    { id: 4, name: "rain", ms: 1900 }, // the old blocks melt away, the new ones rain down
-    { id: 5, name: "flip", ms: 1800, sweep: true }, // row by row the blocks tumble over
-    { id: 6, name: "spring", ms: 1900, sweep: true }, // pressed flat, then they spring up
-    { id: 7, name: "burst", ms: 1700, spot: true }, // out from a spot in all directions, and back
-    { id: 8, name: "slide", ms: 1800, sweep: true, square: true }, // strips slide out one side and in at the other
-    { id: 9, name: "twist", ms: 2000, sweep: true }, // the whole map turns over like a ribbon
+    { id: 2, name: "ripple", ms: 2000, spot: true }, // rings around a spot, like a drop in water
+    { id: 3, name: "rain", ms: 1900 }, // the old blocks melt away, the new ones rain down
+    { id: 4, name: "flip", ms: 1800, sweep: true }, // row by row the blocks tumble over
+    { id: 5, name: "spring", ms: 1900, sweep: true }, // pressed flat, then they spring up
+    { id: 6, name: "burst", ms: 1700, spot: true }, // out from a spot in all directions, and back
   ];
 
   // Every kind of block is one box the graphics card moves from state A to
@@ -341,32 +338,28 @@ window.Dash = window.Dash || {};
   mat3 turn(vec3 a, float g) { float c = cos(g), d = sin(g); return mat3(c) + (1. - c) * outerProduct(a, a) + d * mat3(0., a.z, -a.y, -a.z, 0., a.x, a.y, -a.x, 0.); }
   float ease(float q) { return q * q * (3. - 2. * q); }
   vec3 axis() { return vec3(-uDir.y, uDir.x, 0.); }
-  float strip() { return floor(dot(aB.xy, axis().xy) / 4.); }
   // How far one block is, 0 to 1. Not all leave at once: d is its place in the
   // queue, k how long the queue is.
   float own(float t) {
     float across = dot(aB.xy, uDir) / uRad * .5 + .5, d = length(aB.xy - uMid) / uRad * .8 + aR.x * .2, k = .9;
-    if (uMove == 2) { d = across; k = 1.7; }
-    else if (uMove == 3) { d = length(aB.xy - uMid) / uRad * .6; k = 1.1; }
-    else if (uMove == 4) { d = aR.x * .75 + across * .25; k = 1.; }
-    else if (uMove == 5) { d = across + aR.x * .05; k = 1.6; }
-    else if (uMove == 6) { d = across + aR.x * .08; k = 1.; }
-    else if (uMove == 7) k = .5;
-    else if (uMove == 8) { d = fract(sin(strip() * 12.9898) * 43758.5453); k = .45; }
-    else if (uMove == 9) { d = dot(aB.xy, axis().xy) / uRad * .5 + .5; k = .6; }
+    if (uMove == 2) { d = length(aB.xy - uMid) / uRad * .6; k = 1.1; }
+    else if (uMove == 3) { d = aR.x * .75 + across * .25; k = 1.; }
+    else if (uMove == 4) { d = across + aR.x * .05; k = 1.6; }
+    else if (uMove == 5) { d = across + aR.x * .08; k = 1.; }
+    else if (uMove == 6) k = .5;
     return clamp(t * (1. + k) - clamp(d, 0., 1.) * k, 0., 1.);
   }
   // Width and height on the way.
   vec2 sizeAt(float q) {
     float e = ease(q), w = sin(PI * e);
     vec2 s = mix(aSA * vec2(1., uLow.x), aSB * vec2(1., uLow.y), e);
-    if (uMove == 1 || uMove == 7) s *= 1. - .2 * w;
-    else if (uMove == 4) s = q < .4 ? aSA * vec2(1., uLow.x) * (1. - ease(q / .4)) : aSB * vec2(1., uLow.y) * smoothstep(.4, .55, q);
-    else if (uMove == 5) s.y = mix(s.y, min(s.y, s.x), smoothstep(0., .3, q) * (1. - smoothstep(.7, 1., q)));
-    else if (uMove == 6) {
+    if (uMove == 1 || uMove == 6) s *= 1. - .2 * w;
+    else if (uMove == 3) s = q < .4 ? aSA * vec2(1., uLow.x) * (1. - ease(q / .4)) : aSB * vec2(1., uLow.y) * smoothstep(.4, .55, q);
+    else if (uMove == 4) s.y = mix(s.y, min(s.y, s.x), smoothstep(0., .3, q) * (1. - smoothstep(.7, 1., q)));
+    else if (uMove == 5) {
       float g = clamp((q - .4) / .6, 0., 1.);
       s.y = q < .4 ? mix(aSA.y * uLow.x, .12, ease(q / .4)) : mix(.12, aSB.y * uLow.y, 1. - (1. - g) * exp(-2.5 * g) * cos(11. * g));
-    } else if (uMove == 8) s *= smoothstep(0., .1, abs(q - .5));
+    }
     return s;
   }
   vec3 at(float q) {
@@ -378,21 +371,15 @@ window.Dash = window.Dash || {};
       v = rot(-2. * PI * uDir.x * e) * v;
       v = mix(v, v / (length(v) + .01) * uRad * (.36 + .38 * aR.y), .8 * w);
       up = w * (8. + 22. * aR.z);
-    } else if (uMove == 2) { up = 30. * w * w; v += uDir * 6. * sin(2. * PI * e); }
-    else if (uMove == 3) up = 26. * (1. - q) * (1. - q) * sin(5. * PI * q);
-    else if (uMove == 4) {
+    } else if (uMove == 2) up = 26. * (1. - q) * (1. - q) * sin(5. * PI * q);
+    else if (uMove == 3) {
       float g = clamp((q - .4) / .6, 0., 1.);
       z = sizeAt(q).y * .5;
       up = q < .4 ? 0. : g < .72 ? 75. * (1. - g * g / .5184) : 3. * sin(PI * (g - .72) / .28);
-    } else if (uMove == 5) { z = sizeAt(q).y * .5; up = 14. * w; }
-    else if (uMove == 6) z = sizeAt(q).y * .5;
-    else if (uMove == 7) { vec2 o = v - uMid; v += normalize(o + (aR.xy - .5) * 6.) * uRad * (.15 + .75 * aR.y) * w; up = w * (4. + 34. * aR.z); }
-    else if (uMove == 8) {
-      float side = mod(strip(), 2.) * 2. - 1., g = q < .5 ? 2. * q : 2. - 2. * q;
-      v += uDir * side * (q < .5 ? 1. : -1.) * uRad * 2.4 * g * g;
-    }
-    vec3 p = vec3(v, z + up * uLow.y);
-    return uMove == 9 ? turn(axis(), 2. * PI * e) * p : p;
+    } else if (uMove == 4) { z = sizeAt(q).y * .5; up = 14. * w; }
+    else if (uMove == 5) z = sizeAt(q).y * .5;
+    else if (uMove == 6) { vec2 o = v - uMid; v += normalize(o + (aR.xy - .5) * 6.) * uRad * (.15 + .75 * aR.y) * w; up = w * (4. + 34. * aR.z); }
+    return vec3(v, z + up * uLow.y);
   }
   void main() {
     float r = own(uT), e = ease(r), w = sin(PI * e);
@@ -412,11 +399,11 @@ window.Dash = window.Dash || {};
     }
     vec3 p = aP * size;
     mat3 o = mat3(1.);
-    if ((uMove == 1 || uMove == 7) && w > .001) o = turn(normalize(aR - .5 + vec3(.01, .02, .03)), w * 7. * (aR.y - .5));
-    else if (uMove == 5 || uMove == 9) o = turn(axis(), 2. * PI * e);
+    if ((uMove == 1 || uMove == 6) && w > .001) o = turn(normalize(aR - .5 + vec3(.01, .02, .03)), w * 7. * (aR.y - .5));
+    else if (uMove == 4) o = turn(axis(), 2. * PI * e);
     vec3 c = at(r), off = o * p, q = c + off;
     // A streak behind blocks that move fast.
-    if (uMove == 1 || uMove == 4 || uMove == 7 || uMove == 8) { vec3 go = c - at(own(uT - uDt)); q -= go * .5 * min(1., 7. / (length(go) + .001)) * step(dot(off, go), 0.); }
+    if (uMove == 1 || uMove == 3 || uMove == 6) { vec3 go = c - at(own(uT - uDt)); q -= go * .5 * min(1., 7. / (length(go) + .001)) * step(dot(off, go), 0.); }
     vN = o * aN; vL = p; vS = size; vC = mix(aCA, aCB, uMove > 1 ? smoothstep(.35, .65, e) : e); vW = q;
     // A block without a size isn't there.
     if (s.x < .0005 || (all(greaterThan(aB.xy, uHole.xy)) && all(lessThan(aB.xy, uHole.zw)))) { gl_Position = vec4(2., 2., 2., 1.); return; }
@@ -1156,9 +1143,9 @@ window.Dash = window.Dash || {};
     }
     // It never looks quite the same: from another side, or around another spot.
     function heading(move) {
-      const a = Math.random() * 2 * Math.PI, dir = move.square ? Math.round(a / (Math.PI / 2)) * (Math.PI / 2) : a;
+      const a = Math.random() * 2 * Math.PI;
       const q = L.cells[Math.floor(Math.random() * N)];
-      return { move: move.id, dir: move.sweep ? [Math.cos(dir), Math.sin(dir)] : [a < Math.PI ? 1 : -1, 0], mid: move.spot ? [q.x, q.y] : [0, 0] };
+      return { move: move.id, dir: move.sweep ? [Math.cos(a), Math.sin(a)] : [a < Math.PI ? 1 : -1, 0], mid: move.spot ? [q.x, q.y] : [0, 0] };
     }
     let big = null;
     const rest = () => { [big, patch && patch.layer].forEach((l) => l && ((l.move = 0), (l.mid = [0, 0]))); };

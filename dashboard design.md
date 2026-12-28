@@ -458,9 +458,9 @@ soft shadow down to the right. This is the one place with shadows and with many
 colours: each number has its own seven steps (`--hb-<number>`, least to most;
 flipped in dark mode), and the top of a block is exactly the colour in the key.
 Height follows the same number. It starts with the asking price per m². Between
-two numbers the blocks go one of nine ways (`MOVES` in `js/housing-blocks.js`):
-swirl, wave, ripple, rain, flip, spring, burst, slide or twist, each about 1.8 s
-and from a random side or spot. All nine come by in a random order before one
+two numbers the blocks go one of six ways (`MOVES` in `js/housing-blocks.js`):
+swirl, ripple, rain, flip, spring or burst, each about 1.8 s
+and from a random side or spot. All six come by in a random order before one
 comes again, never the same twice in a row. The blocks themselves are the show:
 no objects in between (Erik, 28 Dec 2026). The key is bottom left.
 Scrolling in on Denmark the blocks break up into 1.25 km, 625 m and, around small
