@@ -412,9 +412,11 @@
   // category's list, and the rest are its pages. A standalone: true topic (the Singularity
   // index) is one link of its own, with no category to fold.
   // Clicking a category's name only shows or hides its list (one click, one
-  // job: see NN/g "Don't use split buttons for navigation"). Every category is
+  // job: see NN/g "Don't use split buttons for navigation"). Categories are
   // open at first; one you close stays closed (remembered in this browser)
-  // until you close it again or go to one of its pages.
+  // until you open it again or go to one of its pages. Those in
+  // Dash.CLOSED_AT_START (Niche) are folded at every visit until you click
+  // them, unless the page you open is one of theirs.
   const categoryOf = (t) => t.group || "Topics";
   const CLOSED_KEY = "stat-sidebar-closed";
   const closedCategories = new Set();
@@ -423,6 +425,7 @@
   } catch (e) {
     /* private mode or bad value: start with everything open */
   }
+  (Dash.CLOSED_AT_START || []).forEach((name) => closedCategories.add(name));
 
   function topicLink(t, isHead) {
     const link = document.createElement("a");
@@ -448,7 +451,6 @@
   }
 
   function buildSidebar() {
-    $("brand-icon").innerHTML = Dash.icon("logo", "brand-icon");
     $("search-icon").innerHTML = Dash.icon("search");
 
     const nav = $("topic-nav");
@@ -1476,7 +1478,7 @@
     assignSlots();
     updateSidebar();
     renderMetricTabs();
-    document.title = t.label + " · STAT Dashboard";
+    document.title = t.label + " · Statisticus";
     $("topic-title").textContent = titleOf(t);
     $("topic-subtitle").textContent = t.description;
     $("metric-description").textContent = metric().description;
@@ -1590,7 +1592,7 @@
     const t = topic();
     updateSidebar();
     writeHash();
-    document.title = t.label + " · STAT Dashboard";
+    document.title = t.label + " · Statisticus";
     $("topic-title").textContent = titleOf(t);
     $("topic-subtitle").textContent = t.description;
     setViewShown(true);
@@ -1877,7 +1879,7 @@
     const blob = new Blob([Dash.toCSV(rows)], { type: "text/csv" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "stat-dashboard-" + state.viewMetricId + (second ? "-" + second : "") + ".csv";
+    link.download = "statisticus-" + state.viewMetricId + (second ? "-" + second : "") + ".csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
