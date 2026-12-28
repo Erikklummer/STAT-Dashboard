@@ -463,14 +463,25 @@ swirl, ripple, rain, flip, spring or burst, each about 1.8 s
 and from a random side or spot. All six come by in a random order before one
 comes again, never the same twice in a row. The blocks themselves are the show:
 no objects in between (Erik, 28 Dec 2026). The key is bottom left.
-Scrolling in on Denmark the blocks break up into 1.25 km, 625 m and 312 m, so they stay about as small on the screen as from afar
-(Erik, 28 Dec 2026). From 625 m a thin line in `--hb-paper` runs between
-municipalities. Scrolling out of a municipality stops close by; "All of Denmark"
-goes all the way.
-Going into a municipality (click, or scroll until the picture is about 30 km from top to bottom; then the camera stays over the same spot) is one
-flight of at most 1.9 s: out, across and in along one smooth curve, while the
-municipality's blocks break into small squares that sink to flat land and the
-homes drop onto it from the middle out. The land is quiet so the homes stand
+From Denmark to a single house is ONE movement (Erik, 28 Dec 2026: "one fluid
+transition ... no hard transitions"). There is one set of blocks. Each time the
+camera is about twice as close they split in four, from 2.5 km down to about
+1.2 m, growing out of the ones they replace in about 0.3 s, so they stay about
+as small on the screen (a few px) the whole way; scrolling out they grow
+together again. From 625 m a thin line in `--hb-paper` runs between
+municipalities. From about 30 km top to bottom the numbers turn into land:
+heights sink and colours change from the spot you zoom at outwards. How far
+follows only from the distance, never from a clock, so it stops when you stop
+and runs back when you scroll out. The camera leans over from 30° to 42° over
+the same stretch. Scrolling never starts a flight, moves the middle or stops
+at a border; the municipality you are in is the one under the pointer. The
+page around the map (title, list, numbers) follows 0.2 s after you stop, and
+the map keeps its place on the screen while it does. Scrolling all the way out
+ends with all of Denmark near the middle.
+A click, the list and "All of Denmark" do fly: 0.6 to 3.2 s, out, across and in
+along one smooth curve, through the same steps. A click on a neighbour close by
+doesn't move the camera.
+The land is quiet so the homes stand
 out: `--hb-land-field`, `-park`, `-town`, `-wood` (a little higher, uneven),
 `-lake` and `-road`; the neighbours are the same land mixed 55% with paper. Homes
 are blocks in `--up` / `--down`, one each, side by side and never piled up. The
@@ -478,11 +489,9 @@ squares are as small on the screen as Denmark's blocks (about 3.5 px, a home at
 most twice that), so both maps have the same definition; scrolling in puts the
 homes on a finer grid, closer to where they are (Erik, 28 Dec 2026). Town names
 stand on paper at 80%: the five biggest, more as you come closer.
-The land under the homes gets finer in the same way (Erik, 28 Dec 2026): its
-squares halve each time the camera is about twice as close, from 50 to 300 m
-down to about 1.5 m, and grow out of the ones they replace in 0.4 s. First the
-main roads get thinner, then every street comes (`--hb-land-street`), then the
-buildings (`--hb-land-house`, about as high as they are), then house numbers.
+Closer in, first the main roads get thinner, then every street comes
+(`--hb-land-street`), then the buildings (`--hb-land-house`, about as high as
+they are), then house numbers.
 Street names lie along their street at 11px with a paper-coloured glow, main
 streets first, the same name at least 260 px apart, never across a home. The
 land gets flatter as you come closer, so it stays a thin slab on the screen.

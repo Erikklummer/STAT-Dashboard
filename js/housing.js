@@ -1080,8 +1080,8 @@ window.Dash = window.Dash || {};
   }
 
   // Price per m² steps for "Colour by: price per m²" (asking prices).
-  function priceSteps() {
-    const kvm = LIST().filter((l) => l.m2).map((l) => l.udbudspris / l.m2).sort((a, b) => a - b);
+  function priceSteps(list = LIST()) {
+    const kvm = list.filter((l) => l.m2).map((l) => l.udbudspris / l.m2).sort((a, b) => a - b);
     const q = (p) => kvm[Math.min(kvm.length - 1, Math.floor(p * kvm.length))];
     const round = (x) => Math.round(x / 5000) * 5000;
     const cuts = [q(0.2), q(0.4), q(0.6), q(0.8)].map(round);
@@ -1089,7 +1089,7 @@ window.Dash = window.Dash || {};
   }
   const STEP_COLOURS = ["--price-1", "--price-2", "--price-3", "--price-4", "--price-5"];
 
-  function houseColour(l, r, cuts) {
+  function houseColour(l, verdict, cuts) {
     if (state.colorBy === "price") {
       if (!l.m2) return color("--map-nodata");
       const kvm = l.udbudspris / l.m2;
@@ -1097,7 +1097,7 @@ window.Dash = window.Dash || {};
       while (i < cuts.length && kvm >= cuts[i]) i++;
       return color(STEP_COLOURS[i]);
     }
-    return verdictColour(r && verdict(r.res));
+    return verdictColour(verdict);
   }
 
   function legendHtml() {
@@ -1113,13 +1113,13 @@ window.Dash = window.Dash || {};
     return dot("Within budget", verdictColour("ok")) + dot("Over budget", verdictColour("no")) + ground;
   }
 
-  // The homes for sale as blocks for the map.
-  function homeBlocks() {
-    const r = compute();
-    const cuts = state.colorBy === "price" ? priceSteps() : null;
-    return LIST()
+  // An area's homes for sale as blocks for the map.
+  function homeBlocks(code = AR().code) {
+    const all = AR(code).listings.listings, ok = okIn(code);
+    const cuts = state.colorBy === "price" ? priceSteps(all) : null;
+    return all
       .filter((l) => l.lat != null && l.lon != null)
-      .map((l) => ({ id: l.id, lon: l.lon, lat: l.lat, color: houseColour(l, r.get(l.id), cuts) }));
+      .map((l) => ({ id: l.id, lon: l.lon, lat: l.lat, color: houseColour(l, ok.get(l.id), cuts) }));
   }
 
   // An area's outline: its outer rings, and the holes in it (Frederiksberg
@@ -1176,6 +1176,7 @@ window.Dash = window.Dash || {};
     blocks = Dash.housingBlocks.mount($("map-wrap"), {
       area: goToArea,
       out: goToStart,
+      homes: homeBlocks,
       home: (id) => openHouse(id, {}),
       homeTip: (id) => tipHtml(byId(id)),
       outline: (code) => polysOf(code).flat(), // all its rings, in degrees
@@ -1294,6 +1295,14 @@ window.Dash = window.Dash || {};
     if (blocks && view === "start") blocks.light(code);
   }
 
+  // Rows above the map come and go (the postcodes of Copenhagen): the page
+  // scrolls along, so the map stays where it is on the screen.
+  function keepMapStill(change) {
+    const at = () => $("map-wrap").getBoundingClientRect().top, was = at();
+    change();
+    if (at() !== was) window.scrollBy({ top: at() - was, behavior: "instant" });
+  }
+
   // The parts of the page that change with the view slide in one by one.
   function swapIn() {
     const page = pages.map;
@@ -1304,7 +1313,8 @@ window.Dash = window.Dash || {};
     );
   }
 
-  function goToArea(code) {
+  // quiet: the map is there already (you scrolled in); only the page follows.
+  function goToArea(code, quiet = false) {
     code = areaCode(code);
     if (view === "area" && code === state.area && mapArea === code) return;
     const fromOverview = view === "start";
@@ -1316,9 +1326,9 @@ window.Dash = window.Dash || {};
       resultsKey = "";
       dropAreaPages();
     }
-    updateMapPage(true);
-    showArea();
-    if (fromOverview) {
+    keepMapStill(() => updateMapPage(true));
+    showArea({ quiet });
+    if (fromOverview && !quiet) {
       if (blocks) blocks.focus();
       const box = $("map-wrap").getBoundingClientRect();
       // Only when hardly any of the map is on the screen: scrolling while it moves is unrest.
@@ -1327,15 +1337,15 @@ window.Dash = window.Dash || {};
     swapIn();
   }
 
-  function goToStart() {
+  function goToStart(quiet = false) {
     if (view === "start") return;
     closeHouseNow();
     view = "start";
-    updateMapPage(true);
-    pages.map.querySelector('.hs-pick-area[data-code="' + (AR().parent || AR().code) + '"]')?.focus({ preventScroll: true });
+    keepMapStill(() => updateMapPage(true));
+    if (quiet !== true) pages.map.querySelector('.hs-pick-area[data-code="' + (AR().parent || AR().code) + '"]')?.focus({ preventScroll: true });
     areaHover = null;
     mapArea = null;
-    if (blocks) blocks.close();
+    if (blocks) blocks.close({ quiet: quiet === true });
     swapIn();
   }
 
