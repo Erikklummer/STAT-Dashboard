@@ -463,12 +463,11 @@ swirl, ripple, rain, flip, spring or burst, each about 1.8 s
 and from a random side or spot. All six come by in a random order before one
 comes again, never the same twice in a row. The blocks themselves are the show:
 no objects in between (Erik, 28 Dec 2026). The key is bottom left.
-Scrolling in on Denmark the blocks break up into 1.25 km, 625 m and, around small
-municipalities, 312 m, so they stay about as small on the screen as from afar
+Scrolling in on Denmark the blocks break up into 1.25 km, 625 m and 312 m, so they stay about as small on the screen as from afar
 (Erik, 28 Dec 2026). From 625 m a thin line in `--hb-paper` runs between
 municipalities. Scrolling out of a municipality stops close by; "All of Denmark"
 goes all the way.
-Going into a municipality (click, or scroll until it takes up half the picture) is one
+Going into a municipality (click, or scroll until the picture is about 30 km from top to bottom; then the camera stays over the same spot) is one
 flight of at most 1.9 s: out, across and in along one smooth curve, while the
 municipality's blocks break into small squares that sink to flat land and the
 homes drop onto it from the middle out. The land is quiet so the homes stand
