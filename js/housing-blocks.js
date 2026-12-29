@@ -458,7 +458,7 @@ window.Dash = window.Dash || {};
   const FRAGMENT = `#version 300 es
   precision highp float;
   in vec3 vN, vC, vL, vS, vW; flat in float vDim, vGlow, vRim, vLand, vEdge; out vec4 o;
-  uniform bool uLightPass; uniform vec3 uLight, uPaper; uniform mat3 uCam;
+  uniform bool uLightPass, uHomes; uniform vec3 uLight, uPaper; uniform mat3 uCam;
   ${SHADE}
   void main() {
     if (uLightPass) { o = vec4(1.); return; }
@@ -470,8 +470,9 @@ window.Dash = window.Dash || {};
     vec3 edge = (1. - smoothstep(vec3(0.), max(px * 1.1, vec3(.09 * vS.x)), h + side)) * clamp(.35 * vS.x / px, 0., 1.);
     b += .1 * max(edge.x * step(vL.x, 0.), edge.y * step(0., vL.y)) - .17 * max(edge.x * step(0., vL.x), edge.y * step(vL.y, 0.));
     // Close by, a square of land is itself drawn in smaller squares, so the map
-    // stays as fine as it was from afar.
-    if (vLand > .5) {
+    // stays as fine as it was from afar. A home stays one solid block: lines on
+    // it would look like several homes.
+    if (vLand > .5 && !uHomes) {
       float big = max(length(px.xy), px.z), l = log2(vS.x / (big * 7.)), n = exp2(floor(l));
       if (l > 0.) for (int i = 0; i < 2; i++) {
         float q = vS.x / n, on = i == 0 ? 1. : fract(l);
@@ -481,7 +482,7 @@ window.Dash = window.Dash || {};
       }
     }
     // Tall blocks look stacked.
-    if (vS.z > 1.7 * vS.x && abs(n.z) < .5) { float g = fract((vL.z + vS.z * .5) / vS.x); b -= .12 * (1. - smoothstep(0., .16, g)) * clamp(.35 * vS.x / px.z, 0., 1.); }
+    if (!uHomes && vS.z > 1.7 * vS.x && abs(n.z) < .5) { float g = fract((vL.z + vS.z * .5) / vS.x); b -= .12 * (1. - smoothstep(0., .16, g)) * clamp(.35 * vS.x / px.z, 0., 1.); }
     float s = d > 0. ? lit(vW + n * .0009 * uBox.w) : 1.;
     vec3 c = mix(vC, vec3(1.), vGlow) * b * mix(vec3(.66, .68, .76), vec3(1.), s);
     if (vRim > .5 && n.z > .5) {
