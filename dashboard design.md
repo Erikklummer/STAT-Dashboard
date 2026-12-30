@@ -468,12 +468,18 @@ paper that turns grey towards the bottom (`--hb-paper` to `--hb-floor`), with on
 soft shadow down to the right. This is the one place with shadows and with many
 colours: each number has its own seven steps (`--hb-<number>`, least to most;
 flipped in dark mode), and the top of a block is exactly the colour in the key.
-Height follows the same number. It starts with the asking price per m². Between
-two numbers the blocks go one of six ways (`MOVES` in `js/housing-blocks.js`):
-swirl, ripple, rain, flip, spring or burst, each about 1.8 s
-and from a random side or spot. All six come by in a random order before one
-comes again, never the same twice in a row. The blocks themselves are the show:
-no objects in between (Erik, 28 Dec 2026). The key is bottom left.
+Height follows the same number. It starts with the asking price per m². The
+switch between numbers is a slide projector (Erik, 30 Dec 2026: a carousel slide
+projector together with the transition of a video he sent), bottom right on the
+map: a round tray seen from above with one slide per number, each a small
+picture of the map in that number's colours (`js/housing-projector.js`, colours
+`--pj-*`). The slide on show stands up over the lens. Pick another (a slide, the
+arrows on its front, or the names above the map) and the tray turns there the
+shortest way, while the blocks leave on that side as long thin streaks, squeeze
+through a narrow lens halfway, take their new colour there and fan out as the
+next map: `beam` in `MOVES`, 2.1 s. The blocks at the front leave first and land
+first. The six random moves from before (swirl, ripple, rain, flip, spring,
+burst) are still in the code but not in use. The key is bottom left.
 From Denmark to a single house is ONE movement (Erik, 28 Dec 2026: "one fluid
 transition ... no hard transitions"). There is one set of blocks. Each time the
 camera is about twice as close they split in four, from 2.5 km down to about

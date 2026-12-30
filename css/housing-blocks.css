@@ -109,6 +109,80 @@
   text-align: left;
 }
 
+/* The slide projector (js/housing-projector.js), over the line of help. */
+.hb-projector {
+  --pj: 1;
+  position: absolute;
+  right: 12px;
+  bottom: 48px;
+  z-index: 1;
+  width: calc(232px * var(--pj));
+  height: calc(196px * var(--pj));
+}
+
+.hb-projector[hidden] {
+  display: none;
+}
+
+.hb-stage .hb-projector canvas {
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+
+/* On its front, next to the lens: the slide's name, and back and forward. */
+.hb-projector p,
+.hb-projector button {
+  position: absolute;
+  bottom: calc(18px * var(--pj));
+}
+
+.hb-projector p {
+  left: 36%;
+  right: calc(16px + 52px);
+  margin: 0;
+  overflow: hidden;
+  font: 500 0.75rem/24px var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hb-projector button {
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--pj-line);
+  background: var(--pj-top);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.hb-projector button[data-way="-1"] {
+  right: 40px;
+}
+
+.hb-projector button:hover {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.hb-projector button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hb-projector svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+
 /* Close up the blocks fill the picture, so the words get paper behind them. */
 .hb-stage.is-close :is(.hb-key, .hb-help) {
   margin: -8px;

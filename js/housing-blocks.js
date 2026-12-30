@@ -313,10 +313,13 @@ window.Dash = window.Dash || {};
   const F = 1 / Math.tan(13 * RAD); // a long lens: 26° from top to bottom
   const SUN = 150; // how far the shadows reach on the map of Denmark, in blocks
 
-  // The ways the blocks can go from one number to the next (Erik, 28 December
-  // 2026: different ones, at random). "id" is uMove in the shader below; one
-  // way = its delays in own(), its road in at() and its size and turn in main().
+  // The ways the blocks can go from one number to the next. "id" is uMove in the
+  // shader below; one way = its delays in own(), its road in at() and its size
+  // and turn in main(). The map uses "beam", which goes with the slide projector
+  // (Erik, 30 December 2026); the others were there before it, at random, and
+  // come only when asked for: moves() below.
   const MOVES = [
+    { id: 7, name: "beam", ms: 2100 }, // out to the side through a narrow lens, and wide again as the next map
     { id: 1, name: "swirl", ms: 1700 }, // up, once around the map, and down again
     { id: 2, name: "ripple", ms: 2000, spot: true }, // rings around a spot, like a drop in water
     { id: 3, name: "rain", ms: 1900 }, // the old blocks melt away, the new ones rain down
@@ -338,11 +341,11 @@ window.Dash = window.Dash || {};
   layout(location=10) in vec3 aR; layout(location=11) in float aM;
   uniform float uPale, uT, uDt, uRad, uHot, uHotT, uSel, uGrow; uniform bool uLightPass, uHomes, uSoft;
   uniform vec4 uHoles[14]; uniform int uHoleN; // left, bottom, right, top: smaller blocks stand here
-  uniform int uMove; uniform vec2 uDir; // which of MOVES (0: straight from A to B), and where to
+  uniform int uMove; uniform vec2 uDir; uniform float uRun; // which of MOVES (0: straight from A to B), and where to; how far the next map stands
   uniform vec2 uMid; uniform float uFlat, uSlab, uHill; // the middle; how high the numbers and the land stand
   uniform float uBlend; uniform vec3 uOpen; // how far the land is out, and the circle it opens in
   uniform mat3 uCam, uSun; uniform vec3 uAt; uniform vec4 uLens, uBox; uniform float uFar;
-  out vec3 vN, vC, vL, vS, vW; flat out float vDim, vGlow, vRim, vLand, vEdge;
+  out vec3 vN, vC, vL, vS, vW; out float vTail; flat out float vDim, vGlow, vRim, vLand, vEdge;
   const float PI = 3.14159265;
   vec2 SA, SB; // width and height in A and B, as they are now
   mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
@@ -367,6 +370,7 @@ window.Dash = window.Dash || {};
     else if (uMove == 4) { d = across + aR.x * .05; k = 1.6; }
     else if (uMove == 5) { d = across + aR.x * .08; k = 1.; }
     else if (uMove == 6) k = .5;
+    else if (uMove == 7) { d = .5 - dot(aB.xy, uDir) / uRad * .5 + aR.x * .12; k = 1.1; }
     return clamp(t * (1. + k) - clamp(d, 0., 1.) * k, 0., 1.);
   }
   // Width and height on the way.
@@ -379,10 +383,22 @@ window.Dash = window.Dash || {};
     else if (uMove == 5) {
       float g = clamp((q - .4) / .6, 0., 1.);
       s.y = q < .4 ? mix(SA.y, .12, ease(q / .4)) : mix(.12, SB.y, 1. - (1. - g) * exp(-2.5 * g) * cos(11. * g));
-    }
+    } else if (uMove == 7) { s.x *= 1. - .4 * w; s.y = mix(s.y, s.x, min(1., w * 3.)); }
     return s;
   }
+  // The beam: the next map stands uRun further on, and halfway is a lens that
+  // every block goes through. along: how far it is; lens: 0 on a map, 1 in the lens.
+  float along, lens;
+  vec3 beam(float q) {
+    vec2 n = vec2(-uDir.y, uDir.x); float a = dot(aA.xy, uDir), b = dot(aB.xy, uDir) + uRun, half_ = uRun * .5, m = dot(uMid, n);
+    along = mix(a, b, ease(q));
+    bool before = along < half_;
+    lens = smoothstep(0., 1., before ? (along - a) / max(1., half_ - a) : (b - along) / max(1., b - half_));
+    float side = m + (dot(before ? aA.xy : aB.xy, n) - m) * (1. - .87 * lens);
+    return vec3(uDir * along + n * side, sizeAt(q).y * .5 + lens * (9. + (aR.z - .5) * 11.) * uFlat);
+  }
   vec3 at(float q) {
+    if (uMove == 7) return beam(q);
     float e = ease(q), w = sin(PI * e), up = 0.;
     vec2 v = mix(aA.xy, aB.xy, e);
     float z = mix(SA.y, SB.y, e) * .5;
@@ -432,10 +448,21 @@ window.Dash = window.Dash || {};
     vec3 off = o * p, q = c + off;
     // A streak behind blocks that move fast.
     if (uMove == 1 || uMove == 3 || uMove == 6) { vec3 go = c - at(own(uT - uDt)); q -= go * .5 * min(1., 7. / (length(go) + .001)) * step(dot(off, go), 0.); }
+    vTail = 0.; float tint = uMove > 1 ? smoothstep(.35, .65, e) : e;
+    if (uMove == 7) {
+      // Long thin tails that fade away behind, and the picture goes along.
+      vec3 go = c - beam(own(uT - uDt)); float l = length(go), back = step(dot(off, go), 0.) * smoothstep(.05, 1.2, l);
+      c = beam(r);
+      q = c + off * (1. - .75 * back) - go * back * min(4.5, 34. / (l + .001));
+      vTail = back;
+      tint = smoothstep(-.17, .17, along / uRun - .5);
+      vGlow = .2 * lens * lens * lens;
+      q.xy -= uDir * uRun * ease(clamp((uT - .06) / .74, 0., 1.));
+    }
     vN = o * aN; vL = p; vS = size; vW = q;
     // The land's colour: lighter on slopes towards the light, darker on the others.
     vec3 la = aLA.rgb * (.5 + aLA.a), lb = aLB.rgb * (.5 + aLB.a);
-    vC = mix(mix(aPA.rgb, la, land), mix(aPB.rgb, lb, land), uMove > 1 ? smoothstep(.35, .65, e) : e);
+    vC = mix(mix(aPA.rgb, la, land), mix(aPB.rgb, lb, land), tint);
     // A block without a size isn't there, and where smaller ones stand neither.
     bool gone = size.x <= 0. || size.z <= 0.;
     vec2 lo = aB.xy - aB.z * .49, hi = aB.xy + aB.z * .49;
@@ -457,7 +484,7 @@ window.Dash = window.Dash || {};
   }`;
   const FRAGMENT = `#version 300 es
   precision highp float;
-  in vec3 vN, vC, vL, vS, vW; flat in float vDim, vGlow, vRim, vLand, vEdge; out vec4 o;
+  in vec3 vN, vC, vL, vS, vW; in float vTail; flat in float vDim, vGlow, vRim, vLand, vEdge; out vec4 o;
   uniform bool uLightPass, uHomes; uniform vec3 uLight, uPaper; uniform mat3 uCam;
   ${SHADE}
   void main() {
@@ -494,7 +521,7 @@ window.Dash = window.Dash || {};
       vec2 line = 1. - smoothstep(wide, wide + px.xy, far);
       c = mix(c, uPaper, .9 * max(line.x, line.y) * (1. - vLand) * vEdge);
     }
-    o = vec4(mix(c, uPaper, vDim), 1.);
+    o = vec4(mix(c, uPaper, vDim + (1. - vDim) * .8 * vTail), 1.);
   }`;
   const FLOOR_VERTEX = `#version 300 es
   precision highp float;
@@ -594,7 +621,7 @@ window.Dash = window.Dash || {};
     let diceBuf = null;
     // A layer of n blocks. group(i): the number its block is picked out by.
     function layer(n, group, more) {
-      const l = { n, t: 1, dt: 0, a: null, b: room(n), move: 0, dir: [1, 0], mid: [0, 0], rad: 1e6, grow: 1, hot: () => hot, ...more };
+      const l = { n, t: 1, dt: 0, a: null, b: room(n), move: 0, dir: [1, 0], mid: [0, 0], rad: 1e6, run: 0, grow: 1, hot: () => hot, ...more };
       l.a = l.b;
       const each = new Float32Array(n);
       for (let i = 0; i < n; i++) each[i] = group(i);
@@ -1312,8 +1339,19 @@ window.Dash = window.Dash || {};
     }
     const PAD = [18, 26, 18, 56]; // left, top, right, bottom (the key)
     const NEAR = [40, 72, 64, 44];
+    // All of it, a little to the left where there is room, as the slide
+    // projector stands bottom right; never smaller for it, and the worlds in
+    // the corner stay in the picture.
+    function wholeView(w = W, h = H) {
+      const v = fit(L.points, HOME, w, h);
+      for (const more of [130, 100, 70, 40]) {
+        const u = fit(L.points, HOME, w, h, [PAD[0], PAD[1], PAD[2] + more, PAD[3]]);
+        if (u.d < v.d * 1.002 && !(P === DENMARK && project([-91, 54, 0], u, w, h)[0] < 20)) return u;
+      }
+      return v;
+    }
     const homeView = (w, h, area = here) => {
-      if (!area) return fit(L.points, HOME, w, h);
+      if (!area) return wholeView(w, h);
       let v = fit(area.points, CLOSE, w, h, NEAR);
       for (let i = 0; i < 2; i++) v = fit(area.points, { yaw: 0, tilt: lean(v.d) }, w, h, NEAR);
       v.z = hill(v.x, v.y) * steep(v.d);
@@ -1406,6 +1444,7 @@ window.Dash = window.Dash || {};
         gl.uniform2fv(u("uMid"), l.mid);
         gl.uniform1i(u("uMove"), l.t < 1 ? l.move : 0);
         gl.uniform2fv(u("uDir"), l.dir);
+        gl.uniform1f(u("uRun"), l.run);
         gl.uniform1i(u("uHoleN"), Math.min(14, holes.length));
         if (holes.length) gl.uniform4fv(u("uHoles"), holes.slice(-14).flat());
         gl.uniform1f(u("uHot"), l.homes ? (hotArea && l === hotArea.homesLayer ? hotHome : -1) : hot);
@@ -1727,18 +1766,11 @@ window.Dash = window.Dash || {};
     /* ----- The map of Denmark ----- */
 
     const RISE_MS = 1200;
-    // The next way to go: every one once, in a new order each time around, and
-    // never the same twice in a row.
-    let bag = [], lastMove = null;
-    function nextMove() {
-      if (!bag.length) {
-        bag = MOVES.map((m) => [Math.random(), m]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-        if (bag[0] === lastMove) bag.push(bag.shift());
-      }
-      return (lastMove = bag.shift());
-    }
-    // It never looks quite the same: from another side, or around another spot.
-    function heading(move) {
+    let bag = []; // ways to go before "beam" again (for testing)
+    // way: to the next map on the right (1) or the left (-1). The others look
+    // different every time: from another side, or around another spot.
+    function heading(move, way) {
+      if (move.id === 7) return { move: 7, dir: [way * Math.cos(cam.yaw), way * Math.sin(cam.yaw)], mid: [cam.x, cam.y], run: 2.6 * L.radius };
       const a = Math.random() * 2 * Math.PI;
       const q = L.cells[Math.floor(Math.random() * N)];
       return { move: move.id, dir: move.sweep ? [Math.cos(a), Math.sin(a)] : [a < Math.PI ? 1 : -1, 0], mid: move.spot ? [q.x, q.y] : [0, 0] };
@@ -1747,7 +1779,7 @@ window.Dash = window.Dash || {};
     const both = () => [big, ...stack.map((p) => p.layer), ...(specks ? [specks] : [])];
     // Shows another number. ready() is called on the way, when the blocks are
     // changing colour, so the title and key change with them.
-    function show(next, { ready, landed, still } = {}) {
+    function show(next, { ready, landed, still, way = 1 } = {}) {
       const put = (t) => { both().forEach((l) => (l.t = t)); stale = true; };
       const swap = () => { stat = next; epoch++; };
       if (still || blend > 0.01 || Dash.motion.reduced()) {
@@ -1765,9 +1797,9 @@ window.Dash = window.Dash || {};
       // Still on its way to another map? Then land quickly first.
       if (tweens.some((w) => w.id === "fly")) {
         const from = big.t;
-        return tween("fly", 260 * (1 - from), (t) => put(from + (1 - from) * t), () => show(next, { ready, landed }));
+        return tween("fly", 260 * (1 - from), (t) => put(from + (1 - from) * t), () => show(next, { ready, landed, way }));
       }
-      const first = !stat, move = first ? null : nextMove();
+      const first = !stat, move = first ? null : bag.shift() || MOVES[0];
       if (first) {
         // The first map rises from flat, pale land.
         swap();
@@ -1783,8 +1815,8 @@ window.Dash = window.Dash || {};
         big.set("b", denmark());
         if (specks) specks.set("b", speckle());
         stack.forEach((p) => p.layer.set("b", looks(p)));
-        const way = { rad: L.radius, ...heading(move) };
-        both().forEach((l) => Object.assign(l, way));
+        const road = { rad: L.radius, ...heading(move, way) };
+        both().forEach((l) => Object.assign(l, road));
       }
       put(0);
       let told = !ready;
@@ -2040,7 +2072,7 @@ window.Dash = window.Dash || {};
         W = w;
         H = h;
         if (!w) return;
-        mid = fit(L.points, HOME);
+        mid = wholeView();
         whole = mid.d;
         const v = homeView();
         if (here) (here.far = v.d), around.forEach((a) => (a.far = homeView(w, h, a).d));
@@ -2143,7 +2175,7 @@ window.Dash = window.Dash || {};
         out.width = canvas.width = Math.max(1, Math.round(b.w * scale));
         out.height = canvas.height = Math.max(1, Math.round(b.h * scale));
         sel = -1;
-        const c = nearHome() ? homeView(b.w, b.h) : { ...cam, d: cam.d * Math.max(1, W / H / (b.w / b.h)) };
+        const c = nearHome() ? (here ? homeView(b.w, b.h) : fit(L.points, HOME, b.w, b.h)) : { ...cam, d: cam.d * Math.max(1, W / H / (b.w / b.h)) };
         try {
           draw(b.w, b.h, c);
           const ctx = out.getContext("2d");
@@ -2224,12 +2256,37 @@ window.Dash = window.Dash || {};
     let begun = false, main = null, now = null; // Denmark's drawing, and the world in the corner you are in: one of eggs
     const eggs = []; // { w: the world, view: its drawing, canvas }
 
+    /* ----- The slide projector: js/housing-projector.js ----- */
+
+    // A slide's picture: the map from above, one dot per block.
+    const pictures = {};
+    function slide(id) {
+      const w = now ? now.w : DENMARK, mark = w.id + id + document.documentElement.dataset.mode;
+      if (pictures[mark]) return pictures[mark];
+      const s = statOf(id), cells = w.layout().cells, xs = cells.map((q) => q.x), ys = cells.map((q) => q.y), x0 = Math.min(...xs), y1 = Math.max(...ys);
+      const c = document.createElement("canvas"), ctx = c.getContext("2d"), ramp = list("--hb-" + id), none = list("--hb-none")[0], ice = list("--hb-land-ice")[0];
+      c.width = Math.round(Math.max(...xs) - x0) + 1;
+      c.height = Math.round(y1 - Math.min(...ys)) + 1;
+      cells.forEach((q) => {
+        const frozen = w.ice && q.b[COL.price] === w.ice, v = frozen ? null : w.valueOf(s, q.b);
+        ctx.fillStyle = frozen ? ice : v == null ? none : ramp[classOf(s, v)];
+        ctx.fillRect(Math.round(q.x - x0), Math.round(y1 - q.y), 1, 1);
+      });
+      return (pictures[mark] = c);
+    }
+    const projector = Dash.housingProjector(stage, {
+      slides: STATS, picture: slide, colours: (id) => list("--hb-" + id),
+      pick: (id, way) => { play(false); pick(id, { way }); },
+    });
+    projector.el.addEventListener("wheel", (e) => { e.preventDefault(); canvas.dispatchEvent(new WheelEvent("wheel", e)); }, { passive: false });
+
     // Everything on the map that belongs to only one end of the zoom fades with it.
     let shown = "";
     const key = $(".hb-key"), help = $(".hb-help"), back = $(".hb-back");
     function fade() {
       const area = view.area(), out = area ? view.blend() : 0, close = out > 0.5, mark = String(close) + (now ? now.w.id : "");
       key.style.opacity = clamp(1 - out * 2, 0, 1).toFixed(2);
+      projector.fade(clamp(1 - out * 2, 0, 1));
       back.style.opacity = now ? 1 : clamp(out * 2 - 1, 0, 1).toFixed(2);
       help.style.opacity = clamp(Math.abs(out - 0.5) * 4, 0, 1).toFixed(2);
       if (shown === mark) return;
@@ -2244,7 +2301,8 @@ window.Dash = window.Dash || {};
       $(".hb-ramp").innerHTML = list("--hb-" + s.id).map((c, i) => '<span><i style="background:' + c + '"></i>' + (i ? esc(s.tick(s.breaks[i - 1])) : "") + "</span>").join("");
       shown = "";
       if (view) fade();
-      else (key.hidden = true), (back.hidden = true);
+      else (key.hidden = true), (back.hidden = true), projector.fade(0);
+      projector.repaint();
     };
 
     // The names of an area's towns: the biggest five, and more as you come
@@ -2372,7 +2430,7 @@ window.Dash = window.Dash || {};
     // The size, number and colours the page has now.
     function dress(v) {
       const is = (v.is = v.is || {}), W = stage.clientWidth, H = stage.clientHeight, mode = document.documentElement.dataset.mode;
-      if (is.W !== W || is.H !== H) (is.W = W), (is.H = H), v.size(W, H);
+      if (is.W !== W || is.H !== H) (is.W = W), (is.H = H), v.size(W, H), projector.size(W, H);
       if (is.mode !== mode) { if (is.mode != null) v.repaint(null); is.mode = mode; }
       if (v !== main || begun) if (v.stat() !== statOf(stat)) v.show(statOf(stat), { still: true });
     }
@@ -2666,15 +2724,16 @@ window.Dash = window.Dash || {};
       clearTimeout(timer);
       hide();
       stat = id;
+      const way = projector.show(id, opts.way, opts.still);
       const ready = () => {
         write();
         hooks.stat(statOf(id));
       };
       const landed = () => {
         if (!playing) return;
-        timer = setTimeout(() => (stage.offsetParent ? pick(after()) : play(false)), Dash.motion.reduced() ? 4000 : 2400);
+        timer = setTimeout(() => (stage.offsetParent ? pick(after(), { way: 1 }) : play(false)), Dash.motion.reduced() ? 4000 : 2400);
       };
-      if (view) view.show(statOf(id), { ready, landed, still: opts.still });
+      if (view) view.show(statOf(id), { ready, landed, way, still: opts.still });
       else {
         ready();
         landed();
@@ -2686,7 +2745,7 @@ window.Dash = window.Dash || {};
       playing = on;
       clearTimeout(timer);
       hooks.playing(on);
-      if (on) pick(after());
+      if (on) pick(after(), { way: 1 });
     }
 
     let asked = null; // the area on its way: [code, homes]
