@@ -833,7 +833,7 @@ Dash.TOPICS = [
     family: "demographics",
     tab: "All countries",
     label: "Demographics: all countries",
-    description: "How many immigrants each country needs to keep its population pyramid the same",
+    description: "How many immigrants EU and North American countries need to keep their population pyramids the same",
     icon: "users",
     group: "Population",
     view: "demographics",
