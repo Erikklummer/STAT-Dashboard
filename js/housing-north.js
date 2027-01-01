@@ -56,7 +56,7 @@ window.Dash = window.Dash || {};
     });
     const perM2 = (l) => l.udbudspris / l.m2;
     const parts = d.parts.map((p, m) => ({ ...p, homes: homes.filter((h) => h.part === m + 1) }));
-    const munis = parts.map((p) => ({ code: p.code, name: p.name, any: true, homes: p.homes.length, price: p.homes.length ? median(p.homes.map(perM2)) : null, built: p.homes.length ? Math.round(median(p.homes.map((h) => h.byggeaar))) : null, days: null, cut: null, since: null }));
+    const munis = parts.map((p) => ({ code: p.code, name: p.name, any: true, homes: p.homes.length, price: p.homes.length ? median(p.homes.map(perM2)) : null, days: null, since: null, ratio: null, need: null }));
     // The middle one of the five homes nearest to a block, in the same part and
     // no more than 300 km away (East Greenland says nothing about Nuuk).
     const reach = 300 / d.cell;
@@ -65,7 +65,7 @@ window.Dash = window.Dash || {};
       const key = part * 1e6 + r * 1000 + c;
       if (known.has(key)) return known.get(key);
       const l = parts[part - 1].homes.map((h) => [(h.c - c - 0.5) ** 2 + (h.r - r - 0.5) ** 2, h]).filter((x) => x[0] < reach ** 2).sort((a, b) => a[0] - b[0]).slice(0, 5).map((x) => x[1]);
-      const v = l.length ? [Math.round(median(l.map(perM2)) / 100), Math.round(median(l.map((h) => h.byggeaar)))] : [0, 0];
+      const v = l.length ? Math.round(median(l.map(perM2)) / 100) : 0;
       known.set(key, v);
       return v;
     }
@@ -90,10 +90,10 @@ window.Dash = window.Dash || {};
         at[i] = list.length;
         list.push(i);
       }
-      const N = list.length, out = { k, W: w, H: h, own, at, land, homes: new Uint16Array(N), price: new Uint16Array(N), built: new Uint16Array(N) };
+      const N = list.length, out = { k, W: w, H: h, own, at, land, homes: new Uint16Array(N), price: new Uint16Array(N) };
       list.forEach((i, j) => {
-        const c = i % w, r = (i - c) / w, v = around(own[i], Math.floor(c / k), Math.floor(r / k));
-        (out.price[j] = land[i] === 9 ? ICE : v[0]), (out.built[j] = v[1]);
+        const c = i % w, r = (i - c) / w;
+        out.price[j] = land[i] === 9 ? ICE : around(own[i], Math.floor(c / k), Math.floor(r / k));
       });
       homes.forEach((q) => {
         // In the block it stands in, or the nearest one with land.
@@ -102,13 +102,12 @@ window.Dash = window.Dash || {};
         for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const i = (r + a) * w + c + b, e = a * a + b * b; if (own[i] === q.part && e < bd) (best = i), (bd = e); }
         if (best < 0) return;
         out.homes[at[best]]++;
-        const v = around(q.part, Math.floor(q.c), Math.floor(q.r));
-        (out.price[at[best]] = v[0]), (out.built[at[best]] = v[1]); // never ice where a home is
+        out.price[at[best]] = around(q.part, Math.floor(q.c), Math.floor(q.r)); // never ice where a home is
       });
       return out;
     }
     const big = level(1), blocks = [];
-    big.own.forEach((o, i) => o && blocks.push([i % big.W, Math.floor(i / big.W), o - 1, big.homes[big.at[i]], big.price[big.at[i]], big.built[big.at[i]], big.land[i]]));
+    big.own.forEach((o, i) => o && blocks.push([i % big.W, Math.floor(i / big.W), o - 1, big.homes[big.at[i]], big.price[big.at[i]], big.land[i]]));
     const data = { cell: d.cell, origin: d.origin, cols: d.cols, rows: d.rows, blocks, munis };
     const fine = [];
     let coming = null;
@@ -119,7 +118,7 @@ window.Dash = window.Dash || {};
     let flat = null;
     function layout() {
       if (flat) return flat;
-      const cells = blocks.map((b) => { const [x, y] = place(b[0], b[1]); return { x, y, b, t: b[6] }; }), at = new Map(cells.map((q, i) => [q.b[1] * d.cols + q.b[0], i]));
+      const cells = blocks.map((b) => { const [x, y] = place(b[0], b[1]); return { x, y, b, t: b[5] }; }), at = new Map(cells.map((q, i) => [q.b[1] * d.cols + q.b[0], i]));
       return (flat = {
         cells, place, isle: -1, frame: [[0, 0], [0, 0], [0, 0], [0, 0]],
         radius: Math.max(...cells.map((q) => Math.hypot(q.x, q.y))),
@@ -193,7 +192,6 @@ window.Dash = window.Dash || {};
     const none = (v) => (v ? v : null);
     return {
       id, name: d.name, D: () => data, xy, layout, fine, ice: ICE, base: d.base, lon0: d.lon0, spot: WHERE[id].spot, scale, speck,
-      each: d.cell < 1 ? meters + " × " + meters + " m" : d.cell + " × " + d.cell + " km",
       fetchFine: () => (coming = coming || [2, 4, 8].reduce((p, k, i) => p.then(() => new Promise((go) => setTimeout(() => { fine[i] = fine[i] || level(k); go(); }, 0))), Promise.resolve())),
       fetched: () => !!coming,
       has: (code) => parts.some((p) => p.code === code),
@@ -203,9 +201,9 @@ window.Dash = window.Dash || {};
       hills: { ...WHERE[id].hills, file: "js/data/housing-north-" + id + ".bin?v=1" },
       edge: [-d.cols / 2 - 45, -d.rows / 2 - 45, d.cols / 2 + 45, d.rows / 2 + 45],
       // A number of a block, or null: no homes for sale there, or only ice.
-      valueOf: (s, b) => (s.block ? (s.id === "homes" ? b[3] : b[4] === ICE || !none(b[4]) ? null : s.block(b)) : s.muni(munis[b[2]])),
+      valueOf: (s, b) => (s.block ? (b[4] === ICE || !none(b[4]) ? null : s.block(b)) : s.muni(munis[b[2]])),
       unit: id === "gl" ? "municipality" : "area",
-      total: (s, m) => (m.homes ? s.muni(m) : s.id === "homes" ? 0 : null),
+      total: (s, m) => (m.homes ? s.muni(m) : null),
       parts, homes,
     };
   }

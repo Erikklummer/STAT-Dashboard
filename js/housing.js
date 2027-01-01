@@ -1077,7 +1077,7 @@ window.Dash = window.Dash || {};
     return `<button type="button" class="hs-pick-area" data-code="${esc(c)}">
       ${outlineSvg(c)}
       <span class="hs-pick-details">
-        <span class="hs-pick-line"><b>${esc(post ? post.num + " " + post.name : R.town)}</b><span class="hs-pick-value">${post ? esc(AREA_INFO[post.parent].town) : v == null ? "No number" : esc((S.short || S.text)(v))}</span></span>
+        <span class="hs-pick-line"><b>${esc(post ? post.num + " " + post.name : R.town)}</b><span class="hs-pick-value">${post ? esc(AREA_INFO[post.parent].town) : v == null ? "No number" : esc(S.text(v))}</span></span>
         <span class="hs-pick-line"><span><strong>${num(n)}</strong> of ${num(total)} within budget</span>
           <span class="hs-pick-track" aria-hidden="true"><i style="width:${total ? (n / total) * 100 : 0}%"></i></span>
         </span>
@@ -1314,7 +1314,7 @@ window.Dash = window.Dash || {};
   function writeStart() {
     const S = blockStat();
     $("map-title").textContent = north ? "You found " + north.name + ": " + S.title.charAt(0).toLowerCase() + S.title.slice(1) : S.title;
-    $("map-sub").textContent = !north ? S.sub : S.source === "fd" ? "Nobody publishes this number for " + north.name + ", so all the blocks are grey" : S.sub.replace("2.5 × 2.5 km", north.each).replace("the 15 homes", "the 5 homes").replace("middle one of the 15", "middle one of the 5") + (north.id === "gl" && S.id !== "homes" ? ", grey where there are none within 300 km" : "");
+    $("map-sub").textContent = !north ? S.sub : S.source !== "homes" ? "There is no such number for " + north.name + " here, so all the blocks are grey" : S.sub.replace("the 15 homes", "the 5 homes") + (north.id === "gl" ? ", grey where there are none within 300 km" : "");
     pages.map.querySelectorAll("[data-stat]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.stat === S.id)));
     $("map-source").innerHTML = north ? northSource() : '<p class="sg-source">' + Dash.housingBlocks.source(S) + "</p>";
     if (blocks) blocks.label((north ? cap(north.name) : "Denmark") + " in 3D blocks: " + S.title + ". Arrow keys move it, plus and minus zoom, Shift and arrow keys turn it. The search button on it has every municipality.");

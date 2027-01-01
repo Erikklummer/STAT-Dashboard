@@ -8,9 +8,10 @@
  * the Housing pages already use (js/data/housing-<code>.js): the outlines, the
  * homes for sale and Finans Danmark's quarterly tables. Run it again whenever
  * those files change. Writes, per block, its municipality, how many homes for
- * sale stand in it, and the middle asking price per m² and building year of
- * the NEAR homes for sale nearest to it; per municipality, the same numbers
- * for the whole municipality and Finans Danmark's.
+ * sale stand in it, and the middle asking price per m² of the NEAR homes for
+ * sale nearest to it; per municipality, the same numbers for the whole
+ * municipality, Finans Danmark's, and what a typical home costs against the
+ * median local income (tools/data/housing-afford/municipalities.txt).
  * housing-fine.js has the same in blocks a half and a quarter as wide, and
  * housing-finest.js an eighth, for when you zoom in. Raise FINE_V in
  * js/housing-blocks.js when it changes.
@@ -27,6 +28,44 @@ const mean = (xs) => {
   return s.length ? s.reduce((a, b) => a + b, 0) / s.length : null;
 };
 
+/* ---------- A typical home and the median household's pay ---------- */
+
+// The same sums as part 2 of Housing appreciation (js/housing-afford.js), for
+// the latest quarter: the median size of the homes people live in × the
+// average sale price per m²; pay = the median household's income before tax.
+global.window = global;
+["data/housing-appreciation.js", "data/housing-afford.js", "housing-appreciation-model.js", "housing-afford.js"].forEach((f) => require(path.join(ROOT, "js", f)));
+const AFFORD = Dash.HOUSING_AFFORD_DATA, FEW = 50; // fewer sales than this in a quarter: the last four quarters together
+const YEARS0 = 2023, [LASTYEAR, LASTQ] = AFFORD.last.split(" Q").map(Number);
+const facts = fs.readFileSync(path.join(ROOT, "tools/data/housing-afford/municipalities.txt"), "utf8").split("\n").filter((l) => l && l[0] !== "#").map((l) => l.split(" "));
+const row = (kind, name, type) => { const r = facts.find((x) => x[0] === kind && x[2] === name && (!type || x[3] === type)); return r && r[4].split(",").map((v) => (v ? Number(v) : null)); };
+// The middle value of a number of homes or households per band, with a straight line inside the band.
+function middle(counts, edges) {
+  const half = counts.reduce((a, b) => a + b, 0) / 2;
+  let below = 0;
+  for (let i = 0; i + 1 < edges.length; below += counts[i++]) if (below + counts[i] >= half) return edges[i] + ((half - below) / counts[i]) * (edges[i + 1] - edges[i]);
+  throw new Error("the middle is in the open band");
+}
+const SIZES = [0, 50, 75, 100, 125, 150, 175], PAY = [0, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
+// Pay moves like average earnings after 2025, as on the other page.
+const wages = fs.readFileSync(path.join(ROOT, "tools/data/housing-afford/dst-other.txt"), "utf8").match(/^wages \S+ (.+)$/m)[1].split(",").map(Number);
+const grown = wages[(LASTYEAR - 2025) * 4 + LASTQ - 1] / mean(wages.slice(0, 4));
+function afford(name) {
+  const [, , , type] = facts.find((r) => r[0] === "income" && r[2] === name) || [];
+  if (!type) throw new Error("no income for " + name);
+  const m2 = Math.round(middle(row("size", name, type), SIZES)), prices = row("price", name, type), sold = row("sold", name);
+  if (YEARS0 + Math.floor((prices.length - 1) / 4) !== LASTYEAR) throw new Error(name + ": other quarters than " + AFFORD.last);
+  const four = prices.slice(-4).map((p, i) => [p, sold[i]]).filter(([p]) => p), n = four.reduce((t, [, s]) => t + s, 0);
+  const perM2 = sold.at(-1) >= FEW && prices.at(-1) ? prices.at(-1) : four.reduce((t, [p, s]) => t + p * s, 0) / n;
+  const year = (list, y) => mean(list.slice((y - YEARS0) * 4, (y - YEARS0) * 4 + 4));
+  // Land tax per 1,000 kr of an average house there (on Frederiksberg hardly anyone has one: of an apartment).
+  const as = row("size", name, "house") ? "house" : type;
+  const land = (1000 * row("land", name)[0]) / (Math.round(middle(row("size", name, as), SIZES)) * year(row("price", name, as), 2025));
+  const cost = m2 * perM2, pay = 1000 * middle(row("income", name), PAY) * grown;
+  const { need } = Dash.housingAfford.sums({ price: cost, year: LASTYEAR, rate: AFFORD.rate.at(-1) + AFFORD.fee.at(-1), land, value: (y) => m2 * year(prices, Math.max(y, YEARS0)) });
+  return { m2, cost: Math.round(cost), pay: Math.round(pay), need: Math.round(need), ratio: Math.round((cost / pay) * 100) / 100 };
+}
+
 /* ---------- Municipalities and homes ---------- */
 
 const NAMES = { "København": "Copenhagen" };
@@ -38,23 +77,23 @@ const munis = codes.map((code, i) => {
   const list = d.listings.listings.filter((h) => h.lat && h.lon);
   list.forEach((h) => {
     const [x, y] = xy(h.lon, h.lat);
-    homes.push({ x, y, i, price: h.udbudspris && h.m2 ? h.udbudspris / h.m2 : null, year: h.byggeaar || null });
+    homes.push({ x, y, i, price: h.udbudspris && h.m2 ? h.udbudspris / h.m2 : null });
   });
   if (a.kvartaler.at(-1) !== "2026K2") throw new Error(code + ": last quarter is " + a.kvartaler.at(-1));
   const now = mean(a.pris_kr_m2.realiseret_handelspris.slice(-4));
   const then = mean(a.pris_2000_kr_m2.vaerdier);
   const all = d.listings.listings;
+  const own = afford(d.navn);
   return {
     code, polys: shapes[i].polys, bb: shapes[i].bb,
     name: NAMES[d.navn] || d.navn,
     flat: APARTMENTS.has(code),
     homes: all.length,
     price: Math.round(median(all.filter((h) => h.udbudspris && h.m2).map((h) => h.udbudspris / h.m2))),
-    built: Math.round(median(all.filter((h) => h.byggeaar).map((h) => h.byggeaar))),
     // The last four quarters together: one quarter is a handful of sales on a small island.
     days: Math.round(mean(a.salgstid_dage.vaerdier.slice(-4))),
-    cut: d.afslag.median_pct,
     since: then && now ? Math.round((now / then) * 100) / 100 : null,
+    ...own,
   };
 });
 
@@ -119,7 +158,6 @@ const nearest = (q, key) => {
 };
 cells.forEach((q) => {
   q.price = Math.round(nearest(q, "price") / 100);
-  q.built = Math.round(nearest(q, "year"));
 });
 cells.sort((a, b) => a.r - b.r || a.c - b.c);
 if (homes.length !== cells.reduce((s, q) => s + q.n, 0)) throw new Error("homes lost");
@@ -128,30 +166,32 @@ const dates = codes.map((c) => dataOf(c).listings.meta?.hentet).filter(Boolean).
 const out = {
   cell: CELL / 1000, origin: [Math.round(x0), Math.round(y1)], near: NEAR, cols, rows, dates: [dates[0], dates.at(-1)], homes: munis.reduce((s, m) => s + m.homes, 0),
   munis: munis.map(({ polys, bb, ...m }) => m),
-  // [column, row, municipality, homes for sale, asking price per m² in 100 kr, building year]
-  blocks: cells.map((q) => [q.c, q.r, q.i, q.n, q.price, q.built]),
+  // [column, row, municipality, homes for sale, asking price per m² in 100 kr]
+  blocks: cells.map((q) => [q.c, q.r, q.i, q.n, q.price]),
 };
 const head = `/*
  * housing-blocks.js (data) — the numbers behind Housing > Map
  * (js/housing-blocks.js). Made by tools/build-housing-blocks.js from the
  * homes for sale and Finans Danmark's tables in js/data/housing-<code>.js;
  * don't edit it by hand.
- *   munis   one per municipality: homes for sale, middle asking price per m²
- *           (kr) and building year of those homes; days to sell and the
- *           discount off the asking price (%), last four quarters; since =
- *           sale price per m² now ÷ in 2000. flat: the homes are apartments.
+ *   munis   one per municipality: homes for sale, their middle asking price per m²
+ *           (kr); days to sell, last four quarters; since = sale price per m²
+ *           now ÷ in 2000. flat: the homes are apartments. m2, cost: size and
+ *           price of a typical home; pay: the median household's income before
+ *           tax, need: the income it takes to buy that home (kr a year);
+ *           ratio = cost ÷ pay
  *   origin  the squares' top left corner, in metres (see xy in the page)
  *   blocks  one per ${CELL / 1000} × ${CELL / 1000} km: [column, row, municipality, homes for
- *           sale in it, middle asking price per m² (100 kr) and building
- *           year of the ${NEAR} nearest homes for sale]
+ *           sale in it, middle asking price per m² (100 kr) of the ${NEAR}
+ *           nearest homes for sale]
  */
 window.Dash = window.Dash || {};
 Dash.HOUSING_BLOCKS = `;
 fs.writeFileSync(path.join(ROOT, "js/data/housing-blocks.js"), head + JSON.stringify(out) + ";\n");
 const range = (k, l = munis) => { const v = l.map((m) => m[k]).filter((x) => x != null).sort((a, b) => a - b); return [0, .1, .25, .5, .75, .9, .97, 1].map((p) => v[Math.floor(p * (v.length - 1))]); };
 console.log(cells.length, "blocks", cols, "x", rows, homes.length, "homes with a place of", out.homes, out.dates);
-["homes", "price", "built", "days", "cut", "since"].forEach((k) => console.log(k, range(k).join(" "), "missing:", munis.filter((m) => m[k] == null).map((m) => m.name).join()));
-["n", "price", "built"].forEach((k) => console.log("block", k, range(k, cells).join(" ")));
+["homes", "price", "days", "since", "m2", "cost", "pay", "need", "ratio"].forEach((k) => console.log(k, range(k).join(" "), "missing:", munis.filter((m) => m[k] == null).map((m) => m.name).join()));
+["n", "price"].forEach((k) => console.log("block", k, range(k, cells).join(" ")));
 
 /* ---------- Smaller squares, for when you zoom in ---------- */
 
@@ -180,25 +220,20 @@ munis.forEach((m, i) => {
 // The homes in buckets of one big square, to find the nearest ones quickly.
 const bucket = new Map(), at = (x, y) => Math.floor((x - x0) / CELL) + "," + Math.floor((y1 - y) / CELL);
 homes.forEach((h) => { const k = at(h.x, h.y); if (!bucket.has(k)) bucket.set(k, []); bucket.get(k).push(h); });
-function numbers(x, y) {
+function priceAt(x, y) {
   const c = Math.floor((x - x0) / CELL), r = Math.floor((y1 - y) / CELL);
-  let n = 0;
-  const near = { price: [], year: [] };
+  const near = [];
   for (let ring = 0; ring < 60; ring++) {
     for (let a = -ring; a <= ring; a++) for (let b = -ring; b <= ring; b++) {
       if (Math.max(Math.abs(a), Math.abs(b)) !== ring) continue;
       for (const h of bucket.get(c + a + "," + (r + b)) || []) {
-        if (Math.max(Math.abs(h.x - x), Math.abs(h.y - y)) <= CELL / 2) n++;
-        const d = (h.x - x) ** 2 + (h.y - y) ** 2;
-        for (const k of ["price", "year"]) if (h[k] != null) near[k].push([d, h[k]]);
+        if (h.price != null) near.push([(h.x - x) ** 2 + (h.y - y) ** 2, h.price]);
       }
     }
     // Everything within ring × CELL has been seen.
-    const sure = (l) => l.filter((q) => q[0] <= (ring * CELL) ** 2).length >= NEAR;
-    if (ring && sure(near.price) && sure(near.year)) break;
+    if (ring && near.filter((q) => q[0] <= (ring * CELL) ** 2).length >= NEAR) break;
   }
-  const mid = (l) => median(l.sort((a, b) => a[0] - b[0]).slice(0, NEAR).map((q) => q[1]));
-  return [n, Math.round(mid(near.price) / 100), Math.round(mid(near.year))];
+  return Math.round(median(near.sort((a, b) => a[0] - b[0]).slice(0, NEAR).map((q) => q[1])) / 100);
 }
 const DIGITS = [...Array(91)].map((_, i) => String.fromCharCode(35 + i)).filter((c) => c !== "\\").join(""), two = (v) => DIGITS[Math.floor(v / 90)] + DIGITS[v % 90];
 const majority = (k) => {
@@ -213,17 +248,17 @@ const majority = (k) => {
 };
 const levels = [2, 4, 8].map((k) => {
   const W = cols * k, H = rows * k, own = majority(k);
-  const runs = [], out = ["", "", ""];
-  let count = 0;
+  const runs = [];
+  let count = 0, price = "";
   own.forEach((o, i) => {
     if (i && o === own[i - 1]) runs[runs.length - 1]++;
     else runs.push(o, 1);
     if (!o) return;
     count++;
-    numbers(x0 + (((i % W) + 0.5) * CELL) / k, y1 - ((Math.floor(i / W) + 0.5) * CELL) / k).forEach((v, j) => (out[j] += two(v)));
+    price += two(priceAt(x0 + (((i % W) + 0.5) * CELL) / k, y1 - ((Math.floor(i / W) + 0.5) * CELL) / k));
   });
   console.log("fine", CELL / k, "m:", count, "blocks;", new Set(own).size, "owners");
-  return { k, own: runs, homes: out[0], price: out[1], built: out[2] };
+  return { k, own: runs, price };
 });
 const write = (name, key, list) => fs.writeFileSync(path.join(ROOT, "js/data/" + name), `/*
  * ${name} (data) — the map of Denmark on Housing > Map in smaller blocks,
@@ -232,10 +267,9 @@ const write = (name, key, list) => fs.writeFileSync(path.join(ROOT, "js/data/" +
  *   k      blocks along one of ${CELL / 1000} km
  *   own    row by row, in runs: whose land, how many. 0 = sea, 1 = the first
  *          municipality in housing-blocks.js …
- *   homes  per block of land: homes for sale in the ${CELL / 1000} × ${CELL / 1000} km around it
- *   price  … middle asking price per m² (100 kr) of the ${NEAR} nearest
- *   built  … and their middle building year. Two characters a number, in base
- *          90 with the characters from # on, without the backslash
+ *   price  per block of land: the middle asking price per m² (100 kr) of the
+ *          ${NEAR} nearest homes for sale. Two characters a number, in base 90
+ *          with the characters from # on, without the backslash
  */
 window.Dash = window.Dash || {};
 Dash.${key} = ` + JSON.stringify(list) + ";\n");

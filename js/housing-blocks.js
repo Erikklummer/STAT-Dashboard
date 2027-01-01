@@ -20,7 +20,7 @@
  *              both follow from the camera alone, so zooming never stops.
  *              Land and streets: js/housing-streets-worker.js
  *              hill() is how high the ground lies (js/data/housing-hills.bin)
- *              The six numbers stand on a round table that turns and that you
+ *              The five numbers stand on a round table that turns and that you
  *              see when you zoom out: js/housing-table.js
  *   mount()    the map on the page: pointer, wheel, buttons, key, names
  *
@@ -42,28 +42,14 @@ window.Dash = window.Dash || {};
 
   /* ---------- The numbers ---------- */
 
-  const YEAR = 2026;
-  const COL = { c: 0, r: 1, m: 2, n: 3, price: 4, built: 5 };
+  const COL = { c: 0, r: 1, m: 2, price: 4 };
+  const money = (v) => num(Math.round(v / 1000) * 1000) + " kr";
+  const homeOf = (m) => (m.flat ? "apartment" : "house") + " of " + m.m2 + " m²";
   // breaks: where each colour starts, after the first. tall: 0–1, how high a
   // block stands. block: the number in one square (missing = the
   // municipality's number everywhere in it). whole: only whole numbers.
+  // more: the rows under it in the box at the pointer. labels: words for the classes.
   const STATS = [
-    {
-      id: "homes",
-      whole: true,
-      label: "Homes for sale",
-      title: "Homes for sale",
-      sub: "Homes for sale in each square of 2.5 × 2.5 km",
-      key: "Homes for sale per 2.5 × 2.5 km",
-      breaks: [1, 3, 6, 10, 20, 50],
-      block: (b) => b[COL.n],
-      muni: (m) => m.homes,
-      tall: (v) => Math.sqrt(v / 323),
-      text: (v) => num(v) + (v === 1 ? " home" : " homes"),
-      tick: (v) => num(v),
-      heads: ["Most homes for sale", "Fewest"],
-      source: "homes",
-    },
     {
       id: "price",
       label: "Asking price",
@@ -77,23 +63,6 @@ window.Dash = window.Dash || {};
       text: (v) => num(Math.round(v / 100) * 100) + " kr/m²",
       tick: (v) => v / 1000 + "k",
       heads: ["Most expensive", "Cheapest"],
-      source: "homes",
-    },
-    {
-      id: "age",
-      whole: true,
-      label: "Age",
-      title: "Age of the homes for sale",
-      sub: "How old the middle one of the 15 homes for sale nearest to each block is",
-      key: "Age in years",
-      breaks: [45, 55, 65, 75, 95, 115],
-      block: (b) => Math.max(0, YEAR - b[COL.built]),
-      muni: (m) => YEAR - m.built,
-      tall: (v) => (0.4 * v) / 180,
-      text: (v) => num(v) + " years (built " + (YEAR - v) + ")",
-      short: (v) => num(v) + " years",
-      tick: (v) => num(v),
-      heads: ["Oldest homes", "Newest homes"],
       source: "homes",
     },
     {
@@ -112,20 +81,6 @@ window.Dash = window.Dash || {};
       source: "fd",
     },
     {
-      id: "cut",
-      label: "Discount",
-      title: "Discount off the asking price",
-      sub: "How far below the last asking price homes sell in each municipality, the four quarters up to Q2 2026",
-      key: "Discount in %",
-      breaks: [2, 3, 4, 5, 6, 7],
-      muni: (m) => m.cut,
-      tall: (v) => (0.5 * v) / 11.25,
-      text: (v) => num(v, 1) + "%",
-      tick: (v) => num(v),
-      heads: ["Biggest discount", "Smallest discount"],
-      source: "fd",
-    },
-    {
       id: "since",
       label: "Since 2000",
       title: "Sale prices since 2000",
@@ -139,7 +94,39 @@ window.Dash = window.Dash || {};
       heads: ["Risen the most", "Risen the least"],
       source: "fd",
     },
+    {
+      id: "ratio",
+      label: "Housing to income",
+      title: "Housing-to-income ratio",
+      sub: "How many years of the median local household's income before tax a typical home costs",
+      key: "Years of income a typical home costs",
+      breaks: [2, 3, 4, 5, 7, 10],
+      muni: (m) => m.ratio,
+      tall: (v) => (0.75 * v) / 17.35,
+      text: (v) => num(v, 1) + " years",
+      tick: (v) => num(v),
+      more: (m) => [["A typical " + homeOf(m), money(m.cost)], ["The median household earns", money(m.pay)]],
+      heads: ["Highest ratio", "Lowest ratio"],
+      source: "pay",
+    },
+    {
+      id: "extra",
+      label: "Extra income needed",
+      title: "Income needed above the local median",
+      sub: "Extra yearly pay the median household needs to afford a typical home. Green: none",
+      key: "Extra income needed, 1,000 kr a year",
+      breaks: [-200, -100, 0, 200, 400, 700].map((v) => v * 1000),
+      muni: (m) => (m.need == null ? null : m.need - m.pay),
+      tall: (v) => (0.9 * Math.max(0, v)) / 1625000,
+      text: (v) => (v > 0 ? "+" + money(v) : "None, " + money(-v) + " to spare"),
+      tick: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + num(Math.abs(v) / 1000),
+      labels: ["Over 200 to spare", "100 to 200 to spare", "Up to 100 to spare", "Up to 200 more", "200 to 400 more", "400 to 700 more", "Over 700 more"],
+      more: (m) => [["Income needed for a typical " + homeOf(m), money(m.need)], ["The median household earns", money(m.pay)]],
+      heads: ["Most extra needed", "Most to spare"],
+      source: "pay",
+    },
   ];
+  const ALL = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight"][STATS.length]; // "All five maps"
   const statOf = (id) => STATS.find((s) => s.id === id);
   const classOf = (s, v) => s.breaks.filter((x) => v >= x).length;
 
@@ -197,7 +184,7 @@ window.Dash = window.Dash || {};
   // Level 1 = blocks half as wide, 2 = a quarter (js/data/housing-fine.js,
   // fetched at the first zoom), 3 = an eighth (housing-finest.js, fetched when
   // you come closer). Raise FINE_V when the files change.
-  const FINE_V = 2, fine = [], fining = {};
+  const FINE_V = 3, fine = [], fining = {};
   function script(src) {
     return new Promise((resolve, reject) => {
       const el = document.createElement("script");
@@ -218,7 +205,7 @@ window.Dash = window.Dash || {};
           const W = D().cols * l.k, H = D().rows * l.k, own = new Uint8Array(W * H), at = new Int32Array(W * H);
           for (let j = 0, i = 0; j < l.own.length; j += 2) (own.fill(l.own[j], i, i + l.own[j + 1])), (i += l.own[j + 1]);
           for (let i = 0, n = 0; i < own.length; i++) if (own[i]) at[i] = n++;
-          fine[Math.log2(l.k) - 1] = { k: l.k, W, H, own, at, homes: read(l.homes), price: read(l.price), built: read(l.built) };
+          fine[Math.log2(l.k) - 1] = { k: l.k, W, H, own, at, price: read(l.price) };
         });
         delete Dash[key]; // unpacked: the text isn't needed any more
       }).catch(() => setTimeout(() => delete fining[name], 5000))); // try again a little later
@@ -300,18 +287,18 @@ window.Dash = window.Dash || {};
     tilt: 30, // how it leans when all of it shows, in degrees
     reach: [0.055, 0.08], // where a municipality's land and homes begin to come: enterAt()
     stay: [Infinity, 1.7], // and by when they are gone again: blendAt()
-    table: true, // the six numbers stand on a round table, seen when you zoom out
+    table: true, // the numbers stand on a round table, seen when you zoom out
     gate: 0.16, // closer than this part of the whole distance you are in one
     steep: 8, // how much higher than they are hills are drawn, from afar
     hills: { file: "js/data/housing-hills.bin?v=" + HILLS_V, level: 4, step: 0.7 }, // heights in steps of 0.7 m, 2^4 along a block
     valueOf: (s, b) => (s.block ? s.block(b) : s.muni(D().munis[b[COL.m]])),
     total: (s, m) => s.muni(m),
-    each: "2.5 × 2.5 km", unit: "municipality",
+    unit: "municipality",
   };
 
   /* ---------- The drawing ---------- */
 
-  const TABLE = Dash.housingTable; // the round table all six numbers stand on
+  const TABLE = Dash.housingTable; // the round table all the numbers stand on
 
   const TALL = 20; // the highest block, in block widths
   const LIGHT = [-0.46, 0.5, 0.733]; // towards the light: up left, over your shoulder
@@ -699,11 +686,11 @@ window.Dash = window.Dash || {};
     let ramps = {}, epoch = 1;
     const ramp = () => ramps[stat.id] || (ramps[stat.id] = list("--hb-" + stat.id).map(rgb));
     // The same for the small blocks, remembered: many pieces show the same ones.
-    const one = [0, 0, 0, 0, 0, 0], known = [];
+    const one = [0, 0, 0, 0, 0], known = [];
     function lookAt(level, v, m) {
-      const l = fine[level], k = (known[level] = known[level] || { when: new Uint32Array(l.homes.length), h: new Float32Array(l.homes.length), c: new Uint32Array(l.homes.length) });
+      const l = fine[level], k = (known[level] = known[level] || { when: new Uint32Array(l.price.length), h: new Float32Array(l.price.length), c: new Uint32Array(l.price.length) });
       if (k.when[v] !== epoch) {
-        (one[COL.m] = m), (one[COL.n] = l.homes[v]), (one[COL.price] = l.price[v]), (one[COL.built] = l.built[v]);
+        (one[COL.m] = m), (one[COL.price] = l.price[v]);
         const [h, c] = look({ b: one });
         (k.when[v] = epoch), (k.h[v] = h), (k.c[v] = pack(c));
       }
@@ -754,7 +741,7 @@ window.Dash = window.Dash || {};
     /* ----- The round table ----- */
 
     // The number on show ("at") stands in front, in the blocks above: big and
-    // stack. The other five are layers of their own, blank (a: a flat pale
+    // stack. The others are layers of their own, blank (a: a flat pale
     // print on the slide) or full (b). turn: where the table stands, as the
     // number in front of you; between two of them while it turns.
     const table = { at: 0, turn: 0, go: null, ring: null, hot: -1, hotT: 0, all: null };
@@ -779,7 +766,7 @@ window.Dash = window.Dash || {};
         return l;
       });
     }
-    // 0: one map fills the picture, 1: all six are in it. And how much there is
+    // 0: one map fills the picture, 1: all of them are in it. And how much there is
     // to see of the table then, and how far the maps have turned to face you.
     const outward = (d) => (table.all ? clamp(Math.log(d / whole) / Math.log(table.all.d / whole), 0, 1) : 0);
     const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -1677,7 +1664,7 @@ window.Dash = window.Dash || {};
       let m = -1, b = null, fine = false;
       const p = stack.slice().reverse().find((q) => !q.leaving && within(q.rect, x, y)), i = p ? spotIn(p, x, y) : L.find(x, y);
       if (i < 0 || (p && p.V[i] < 0)) return null;
-      if (p) (m = p.M[i]), (b = [0, 0, m, fineOf(p, i, "homes"), fineOf(p, i, "price"), fineOf(p, i, "built")]), (fine = true);
+      if (p) (m = p.M[i]), (b = [0, 0, m, 0, priceOf(p, i)]), (fine = true);
       else (b = L.cells[i].b), (m = b[COL.m]);
       let code = D().munis[m].code;
       if (here) {
@@ -1687,7 +1674,7 @@ window.Dash = window.Dash || {};
       }
       return { code, muni: m, block: b, fine };
     }
-    const fineOf = (p, i, what) => fine[p.kl][what][p.V[i]];
+    const priceOf = (p, i) => fine[p.kl].price[p.V[i]];
     // The municipality on a place, or the nearest one when that is the sea.
     function codeAt(x, y) {
       const q = blockAt(x, y);
@@ -2210,7 +2197,7 @@ window.Dash = window.Dash || {};
       clear() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); },
       cam: () => cam,
       whole: () => whole,
-      // The round table: how much of it you see (0–1), and its six slides.
+      // The round table: how much of it you see (0–1), and its slides.
       out: () => outward(cam.d),
       lay: () => seats(),
       seatAt,
@@ -2379,19 +2366,28 @@ window.Dash = window.Dash || {};
   /* ---------- Words ---------- */
 
   function labels(s) {
+    if (s.labels) return s.labels;
     const t = s.breaks.map(s.tick);
     // Whole numbers: 3, 6 -> "3–5"; others: "2 to 3".
     const mid = (x, i) => (s.whole ? x + "–" + s.tick(s.breaks[i + 1] - 1) : x + " to " + t[i + 1]);
-    return [s.id === "homes" ? "None" : "Under " + t[0], ...t.slice(0, -1).map(mid), t.at(-1) + " or more"];
+    return ["Under " + t[0], ...t.slice(0, -1).map(mid), t.at(-1) + " or more"];
   }
 
   function sourceHtml(s) {
     const d = D();
     const day = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+    const link = (url, text) => '<a href="' + url + '" target="_blank" rel="noopener">' + text + "</a>", fd = (t) => "https://rkr.statistikbank.dk/statbank5a/SelectVarVal/Define.asp?MainTable=" + t;
+    if (s.source === "pay")
+      return (
+        "<span><b>Source:</b> " + link(fd("BM010"), "Finans Danmark BM010") + " (sale prices), Statistics Denmark " + link("https://www.statbank.dk/BOL103", "BOL103") + " (home sizes) and " + link("https://www.statbank.dk/INDKF122", "INDKF122") + " (incomes). <b>Period:</b> Q3 2026, or the four quarters up to it where fewer than 50 homes were sold. " +
+        "A typical home is the median size of the homes people live in there times the average sale price per m². The median household counts families and people living alone, before tax" +
+        (s.id === "extra" ? ". Income needed: a 30-year fixed-rate loan for 80% of the price, and the taxes on the home, take 30% of it; the same sum as under Housing appreciation" : "") +
+        ". Houses, but apartments in Copenhagen, Frederiksberg, Aarhus, Aalborg and Odense.</span>"
+      );
     const [src, period] =
       s.source === "homes"
         ? ['<a href="https://www.boligsiden.dk" target="_blank" rel="noopener">Boligsiden</a> and the estate agents\' own sites', day(d.dates[0]).replace(/ \D+$/, "") + " to " + day(d.dates[1]) + " " + d.dates[1].slice(0, 4)]
-        : ['<a href="https://rkr.statistikbank.dk/statbank5a/SelectVarVal/Define.asp?MainTable=' + ({ days: "BM030", cut: "BM010", since: "BM010" })[s.id] + '" target="_blank" rel="noopener">Finans Danmark ' + ({ days: "BM030", cut: "BM010 and BM020", since: "BM010" })[s.id] + "</a>", s.id === "since" ? "the four quarters up to Q2 2026 against the year 2000" : "Q3 2025 to Q2 2026"];
+        : [link(fd(s.id === "days" ? "BM030" : "BM010"), "Finans Danmark " + (s.id === "days" ? "BM030" : "BM010")), s.id === "since" ? "the four quarters up to Q2 2026 against the year 2000" : "Q3 2025 to Q2 2026"];
     return (
       "<span><b>Source:</b> " + src + ". <b>Period:</b> " + period + ". Villas and terraced houses, but apartments in Copenhagen, Frederiksberg, Aarhus, Aalborg and Odense." +
       (s.id === "since" ? " Ærø has no published price for 2000." : "") +
@@ -2431,9 +2427,9 @@ window.Dash = window.Dash || {};
         <button type="button" data-do="north" class="hb-north" aria-label="Turn north up" title="Turn north up"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="n" d="M8 1.5 11 8H5z"/><path d="M8 14.5 5 8h6z"/></svg></button>
       </div>
       <div class="hb-names hb-slides" aria-hidden="true">${STATS.map((s) => "<span>" + esc(s.label) + "</span>").join("")}</div>
-      <div class="hb-turn" role="group" aria-label="Turn the round table with the six maps">
+      <div class="hb-turn" role="group" aria-label="Turn the round table with all the maps">
         <button type="button" data-way="-1">${SVG("M10 3 5 8l5 5")}</button>
-        <button type="button" data-do="all" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((i) => '<circle cx="' + (8 + 5.4 * Math.sin((i * Math.PI) / 3)).toFixed(2) + '" cy="' + (8 + 5.4 * Math.cos((i * Math.PI) / 3)).toFixed(2) + '" r="1.9"/>').join("")}</svg><span>All six maps</span></button>
+        <button type="button" data-do="all" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true">${STATS.map((_, i) => '<circle cx="' + (8 + 5.4 * Math.sin(i * Dash.housingTable.STEP)).toFixed(2) + '" cy="' + (8 + 5.4 * Math.cos(i * Dash.housingTable.STEP)).toFixed(2) + '" r="1.9"/>').join("")}</svg><span>All ${ALL} maps</span></button>
         <button type="button" data-way="1">${SVG("m6 3 5 5-5 5")}</button>
       </div>
       <div class="hb-tip" hidden></div>`
@@ -2446,7 +2442,7 @@ window.Dash = window.Dash || {};
 
     /* ----- The round table: js/housing-table.js ----- */
 
-    const turner = $(".hb-turn"), allSix = $('[data-do="all"]'), slides = [...$(".hb-slides").children];
+    const turner = $(".hb-turn"), allMaps = $('[data-do="all"]'), slides = [...$(".hb-slides").children];
     const beside = (way) => STATS[(STATS.findIndex((s) => s.id === stat) + way + STATS.length) % STATS.length];
     turner.querySelectorAll("[data-way]").forEach((b) => b.addEventListener("click", () => { const way = +b.dataset.way; play(false); pick(beside(way).id, { side: way }); }));
     // The names on the slides, once you see them from far enough.
@@ -2472,15 +2468,15 @@ window.Dash = window.Dash || {};
       if (shown === mark) return;
       shown = mark;
       back.hidden = !close && !now;
-      allSix.hidden = !!now;
-      allSix.setAttribute("aria-pressed", String(far));
-      allSix.querySelector("span").textContent = far ? "Back to the map" : "All six maps";
-      help.textContent = far ? "Click a map to go to it. Drag to turn the table, scroll to zoom in." : close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see its homes for sale. " + (now ? "Drag to move, right-drag to turn." : "Scroll out for all six maps.");
+      allMaps.hidden = !!now;
+      allMaps.setAttribute("aria-pressed", String(far));
+      allMaps.querySelector("span").textContent = far ? "Back to the map" : "All " + ALL + " maps";
+      help.textContent = far ? "Click a map to go to it. Drag to turn the table, scroll to zoom in." : close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see its homes for sale. " + (now ? "Drag to move, right-drag to turn." : "Scroll out for all " + ALL + " maps.");
       stage.classList.toggle("is-area", close);
     }
     const write = () => {
       const s = statOf(stat);
-      $(".hb-key p").textContent = now ? s.key.replace(DENMARK.each, now.w.each) : s.key;
+      $(".hb-key p").textContent = s.key;
       $(".hb-ramp").innerHTML = list("--hb-" + s.id).map((c, i) => '<span><i style="background:' + c + '"></i>' + (i ? esc(s.tick(s.breaks[i - 1])) : "") + "</span>").join("");
       shown = "";
       if (view) fade();
@@ -2606,7 +2602,7 @@ window.Dash = window.Dash || {};
     const into = (w) => (x, y, z, d) => ({ x: (x - w.spot[0]) / w.scale, y: (y - w.spot[1]) / w.scale, z: z / w.scale, d: d / w.scale });
     const outOf = (w) => (x, y, z, d) => ({ x: w.spot[0] + x * w.scale, y: w.spot[1] + y * w.scale, z: z * w.scale, d: d * w.scale });
     function hatch() {
-      script("js/data/housing-north.js?v=1").then(() => script("js/housing-north.js?v=1")).then(() => {
+      script("js/data/housing-north.js?v=1").then(() => script("js/housing-north.js?v=2")).then(() => {
         Dash.housingNorth.worlds().forEach((w) => eggs.push({ w }));
         main.sight(eggs.map((e) => e.w));
       }).catch(() => {}); // then it stays Denmark alone
@@ -2737,7 +2733,7 @@ window.Dash = window.Dash || {};
         soon(over.code);
         tip.innerHTML =
           "<b>" + esc(m.name) + "</b><dl>" +
-          (s.block ? "<dt>" + (over.fine ? "Around here" : "This block") + "</dt><dd>" + (v == null ? "No number" : esc(s.text(v))) + "</dd><dt>Whole " + unit + "</dt><dd>" + (all == null ? "No number" : esc((s.short || s.text)(all))) + "</dd>" : "<dt>" + esc(s.label) + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>") +
+          (s.block ? "<dt>" + (over.fine ? "Around here" : "This block") + "</dt><dd>" + (v == null ? "No number" : esc(s.text(v))) + "</dd><dt>Whole " + unit + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>" : "<dt>" + esc(s.label) + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>" + (s.more && all != null ? s.more(m).map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("") : "")) +
           "</dl><span>" + num(m.homes) + (m.any ? (m.homes === 1 ? " home" : " homes") : m.flat ? " apartments" : " houses") + " for sale. Click to go in.</span>";
       }
       canvas.style.cursor = "pointer";
@@ -2750,7 +2746,7 @@ window.Dash = window.Dash || {};
     // Zooms at a point. That is all: which municipality you are in follows from
     // where you are (follow()), and the page around the map catches up when the
     // map is at rest, so nothing gets in the way of the movement.
-    let chosen = false; // on the way in from all six maps, to the one pointed at
+    let chosen = false; // on the way in from all the maps, to the one pointed at
     let inward = null, free = false; // zooming in: where the pointer is; may the next municipality take over? Not on the way out
     function zoom(k, x, y) {
       hide();
@@ -2759,7 +2755,7 @@ window.Dash = window.Dash || {};
         const W = stage.clientWidth, H = stage.clientHeight, p = view.project([0, 0, 0]);
         [x, y] = p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H ? p : [W / 2, H / 2];
       }
-      // In from all six: to the one you point at as you begin. The maps move
+      // In from all of them: to the one you point at as you begin. The maps move
       // under the pointer after that, so it isn't asked again until the map rests.
       const fresh = k < 1 && !chosen;
       chosen = k < 1;
