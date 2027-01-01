@@ -1,6 +1,6 @@
 /*
- * new-economy.css: "The new economy" page (js/new-economy.js).
- * Two halves of three cards with one hard line between them. The cards reuse
+ * new-economy.css: the "Dichotomy" page (js/new-economy.js).
+ * Two halves of cards with one hard line between them. The cards reuse
  * the Singularity classes. Uses only the palette's colour names.
  */
 
@@ -54,11 +54,29 @@
   background: var(--text);
 }
 
-/* Three cards side by side whose parts line up: title, number, key, chart, source. */
+/* Small heading above a group of cards. */
+.ne-group {
+  margin: 0;
+  font: 400 0.6875rem/1.4 var(--font-heading);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ne-cards + .ne-group {
+  margin-top: 12px;
+}
+
+/* Cards side by side whose parts line up: title, number, key, chart, source. */
 .ne-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+}
+
+.ne-cards.is-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --ne-chart-h: 280px;
 }
 
 .ne-good {
@@ -107,5 +125,9 @@
 @media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
   .ne-page {
     --ne-chart-h: clamp(220px, 26dvh, 380px);
+  }
+
+  .ne-cards.is-2 {
+    --ne-chart-h: clamp(320px, 36dvh, 520px);
   }
 }

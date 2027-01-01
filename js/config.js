@@ -488,10 +488,10 @@ Dash.TOPICS = [
     // great on paper above a hard line, and those that look like 2008 below it.
     // Numbers: js/data/new-economy.js.
     id: "new-economy",
-    label: "The new economy",
-    aka: "US jobs employment record GDP per person unemployment consumer sentiment college graduates hiring recession 2008 vibecession",
-    description: "The US economy looks great on paper, while consumers and new graduates have it about as bad as in 2008",
-    sidebarDescription: "Great on paper, like 2008 in real life",
+    label: "Dichotomy",
+    aka: "the new economy US jobs employment record GDP per person unemployment consumer sentiment college graduates hiring recession 2008 vibecession home buyers age married homeowners living with parents bars",
+    description: "Some numbers say the US economy is doing great, others that life is getting harder for the people living in it",
+    sidebarDescription: "US economy: great on paper, bad in real life",
     icon: "scale",
     group: "Economy",
     view: "new-economy",
