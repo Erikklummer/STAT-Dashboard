@@ -74,14 +74,14 @@ Dash.HOUSING_IMMIGRATION = ${JSON.stringify(out)};
 
 /* ---------- Each municipality's own graphs ---------- */
 
-const raw = { bev: {}, permit: {}, fly: {}, came: {}, left: {} };
+const raw = { bev: {}, permit: {}, fly: {}, came: {}, left: {}, fly19: {}, came19: {}, left19: {} };
 let order = [], lands = {};
 fs.readFileSync(path.join(ROOT, "tools/data/housing-immigration/moves.txt"), "utf8").split("\n").filter((l) => l && l[0] !== "#").forEach((l) => {
   const [kind, code, ...rest] = l.split(" "), list = (t) => t.split(",").map(Number);
   if (kind === "codes") order = code.split(",");
   else if (kind === "names") lands = Object.fromEntries(l.slice(6).split(";").map((t) => t.split("=")));
-  else if (kind === "fly") raw.fly[code] = list(rest[0]);
-  else if (kind === "came" || kind === "left") raw[kind][code] = Object.fromEntries(rest[0].split(",").map((t) => t.split(":").map((v, i) => (i ? Number(v) : v))));
+  else if (kind === "fly" || kind === "fly19") raw[kind][code] = list(rest[0]);
+  else if (/^(came|left)/.test(kind)) raw[kind][code] = Object.fromEntries(rest[0].split(",").map((t) => t.split(":").map((v, i) => (i ? Number(v) : v))));
   else (raw[kind][code] = raw[kind][code] || {})[rest[0]] = list(rest[1]);
 });
 const add = (code, kinds) => kinds.map((k) => raw.permit[code][k]).reduce((a, b) => a.map((v, i) => v + b[i]));
@@ -90,14 +90,20 @@ const short = Object.fromEntries(Dash.HOUSING_BLOCKS.munis.map((m) => [number[m.
 const moves = {};
 Dash.HOUSING_BLOCKS.munis.forEach((m) => {
   const c = number[m.name], b = raw.bev[c], at = order.indexOf(c);
-  const near = order.map((o, i) => [short[o], raw.fly[c][i], raw.fly[o][at]]).filter((r) => r[0] && r[0] !== m.code && r[1] !== r[2]).sort((x, y) => y[1] - y[2] - (x[1] - x[2]));
-  const came = raw.came[c] || {}, left = raw.left[c] || {};
-  const far = Object.keys({ ...came, ...left }).filter((k) => k !== "5100" && lands[k] !== "Not stated").map((k) => [lands[k], came[k] || 0, left[k] || 0]).sort((x, y) => y[1] - x[1]);
+  const came = raw.came[c] || {}, left = raw.left[c] || {}, came19 = raw.came19[c] || {}, left19 = raw.left19[c] || {};
+  // The last five years, and everything since 2019.
+  const both = (a, b) => Object.fromEntries(Object.keys({ ...a, ...b }).map((k) => [k, (a[k] || 0) + (b[k] || 0)]));
+  const nearest = (get) => {
+    const l = order.map((o, i) => [short[o], get(c, i), get(o, at)]).filter((r) => r[0] && r[0] !== m.code && r[1] !== r[2]).sort((x, y) => y[1] - y[2] - (x[1] - x[2]));
+    return [...l.filter((r) => r[1] > r[2]).slice(0, 5), ...l.filter((r) => r[1] < r[2]).slice(-5)];
+  };
+  const farthest = (a, b) => Object.keys({ ...a, ...b }).filter((k) => k !== "5100" && lands[k] !== "Not stated").map((k) => [lands[k], a[k] || 0, b[k] || 0]).sort((x, y) => y[1] - x[1]).slice(0, 8);
+  const all = both(came, came19), gone = both(left, left19);
   const o = (moves[m.code] = {
     pop: b.B01A, births: b.B04, in: b.B05, out: b.B06, came: b.B08AA, left: b.B09BA,
     why: [add(c, ["501", "502"]), add(c, ["601", "602"]), add(c, ["15", "16"]), add(c, ["13", "14", "52"]), add(c, ["999"]), add(c, ["901", "701", "801"])],
-    near: [...near.filter((r) => r[1] > r[2]).slice(0, 5), ...near.filter((r) => r[1] < r[2]).slice(-5)],
-    far: far.slice(0, 8), danes: [came["5100"] || 0, left["5100"] || 0],
+    near: nearest((to, i) => raw.fly[to][i]), far: farthest(came, left), danes: [came["5100"] || 0, left["5100"] || 0],
+    near19: nearest((to, i) => raw.fly[to][i] + raw.fly19[to][i]), far19: farthest(all, gone), danes19: [all["5100"] || 0, gone["5100"] || 0],
   });
   // The same numbers as in the other file, and the parts have to add up.
   const d = out.munis[m.code], off = (t) => { throw new Error(m.name + ": " + t); };
@@ -106,7 +112,8 @@ Dash.HOUSING_BLOCKS.munis.forEach((m) => {
   const r = rows[c];
   for (let i = 0; i < 10; i++) if (o.in[i + 10] - o.out[i + 10] !== r.moves[i] || o.came[i + 10] - o.left[i + 10] !== r.abroad[i] || o.births[i + 10] !== r.births[i]) off("moves in " + (2016 + i));
   if (sum(raw.fly[c]) !== sum(o.in.slice(-5))) off("moves between municipalities");
-  if (sum(Object.values(came)) !== sum(o.came.slice(-5))) off("citizenships");
+  if (sum(raw.fly19[c]) !== sum(o.in.slice(13, 15))) off("moves between municipalities, 2019 and 2020");
+  if (sum(Object.values(came)) !== sum(o.came.slice(-5)) || sum(Object.values(all)) !== sum(o.came.slice(-7)) || sum(Object.values(gone)) !== sum(o.left.slice(-7))) off("citizenships");
 });
 fs.writeFileSync(path.join(ROOT, "js/data/housing-immigration-moves.js"), `/*
  * housing-immigration-moves.js (data) — the graphs of each municipality on
@@ -123,6 +130,7 @@ fs.writeFileSync(path.join(ROOT, "js/data/housing-immigration-moves.js"), `/*
  *                 the five it wins most people from and the five it loses most to
  *   far, danes    [citizenship, moved in from abroad, moved out], 2021-2025: the
  *                 eight with most moving in; the same for Danish citizens
+ *   near19, far19, danes19   the same three for 2019-2025
  */
 window.Dash = window.Dash || {};
 Dash.HOUSING_IMMIGRATION_MOVES = ${JSON.stringify(moves)};
