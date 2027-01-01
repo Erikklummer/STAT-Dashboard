@@ -336,6 +336,7 @@ Dash.FIRST_YEAR = 1990;
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
  *                "housing" Denmark in 3D blocks and every home for sale in its 98 municipalities (js/housing.js),
  *                "housing-parents" compares the income needed for the same home then and now,
+ *                "housing-immigration" where immigrants who come for work settle, in 3D blocks (js/housing-immigration.js),
  *                "housing-appreciation" a house's gain from buying to pension age vs the family's income (js/housing-appreciation.js),
  *                "intl-housing" real house prices, homes completed and net migration (js/intl-housing.js),
  *                "denmark" the map of the day and the gallery of Denmark maps (js/denmark-maps.js),
@@ -512,6 +513,21 @@ Dash.TOPICS = [
     family: "housing",
     tab: "Map",
     view: "housing",
+    metrics: [],
+  },
+  {
+    // Its own page (js/housing-immigration.js, Erik, Jan 2027): where the
+    // immigrants who come for work settle, on a block map of its own, and if
+    // it is enough to push home prices up. Numbers: js/data/housing-immigration.js.
+    id: "housing-immigration",
+    family: "housing",
+    tab: "Immigration location",
+    label: "Housing: Immigration location",
+    aka: "where do work immigrants live settle municipality Copenhagen foreign workers labour demand 3D blocks block map",
+    description: "Where immigrants who come to Denmark for work settle, and whether it is enough to push home prices up",
+    icon: "house",
+    group: "Economy",
+    view: "housing-immigration",
     metrics: [],
   },
   {

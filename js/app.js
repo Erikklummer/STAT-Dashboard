@@ -140,7 +140,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "shells", "new-economy", "france-fertility", "demographics", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "denmark", "overview"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "shells", "new-economy", "france-fertility", "demographics", "videos", "housing", "housing-parents", "housing-immigration", "housing-appreciation", "intl-housing", "denmark", "overview"];
   const topic = () => topicById[state.topicId];
   // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
@@ -1619,6 +1619,7 @@
     if (t.view === "videos") Dash.videos.render(viewBox("videos"), t.id);
     if (t.view === "housing") Dash.housing.render(viewBox("housing"), t.id);
     if (t.view === "housing-parents") Dash.housingParents.render(viewBox("housing-parents"));
+    if (t.view === "housing-immigration") Dash.housingImmigration.render(viewBox("housing-immigration"));
     if (t.view === "housing-appreciation") Dash.housingAppreciation.render(viewBox("housing-appreciation"), t.id);
     if (t.view === "intl-housing") Dash.intlHousing.render(viewBox("intl-housing"));
     if (t.view === "denmark") Dash.denmarkMaps.render(viewBox(t.id), t.id);
