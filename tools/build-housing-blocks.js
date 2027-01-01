@@ -28,31 +28,41 @@ const mean = (xs) => {
   return s.length ? s.reduce((a, b) => a + b, 0) / s.length : null;
 };
 
-/* ---------- A typical home and the median household's pay ---------- */
+/* ---------- A typical home and the median couple's pay ---------- */
 
 // The same sums as part 2 of Housing appreciation (js/housing-afford.js), for
 // the latest quarter: the median size of the homes people live in × the
-// average sale price per m²; pay = the median household's income before tax.
+// average sale price per m²; but pay = the median couple's income together
+// before tax (Erik, 1 Jan 2027: closer to a family with children), not every household's.
 global.window = global;
 ["data/housing-appreciation.js", "data/housing-afford.js", "housing-appreciation-model.js", "housing-afford.js"].forEach((f) => require(path.join(ROOT, "js", f)));
 const AFFORD = Dash.HOUSING_AFFORD_DATA, FEW = 50; // fewer sales than this in a quarter: the last four quarters together
 const YEARS0 = 2023, [LASTYEAR, LASTQ] = AFFORD.last.split(" Q").map(Number);
 const facts = fs.readFileSync(path.join(ROOT, "tools/data/housing-afford/municipalities.txt"), "utf8").split("\n").filter((l) => l && l[0] !== "#").map((l) => l.split(" "));
 const row = (kind, name, type) => { const r = facts.find((x) => x[0] === kind && x[2] === name && (!type || x[3] === type)); return r && r[4].split(",").map((v) => (v ? Number(v) : null)); };
-// The middle value of a number of homes or households per band, with a straight line inside the band.
-function middle(counts, edges) {
+// The middle value of a number of homes or couples per band, with a straight line inside the band.
+function middle(counts, edges, top) {
   const half = counts.reduce((a, b) => a + b, 0) / 2;
   let below = 0;
   for (let i = 0; i + 1 < edges.length; below += counts[i++]) if (below + counts[i] >= half) return edges[i] + ((half - below) / counts[i]) * (edges[i + 1] - edges[i]);
-  throw new Error("the middle is in the open band");
+  if (!top) throw new Error("the middle is in the open band");
+  return tail(counts, edges, top);
+}
+// Most couples earn over 1 million kr in the richest municipalities: a curve (a generalised Pareto) that starts as
+// dense as the two bands below the open one and has its known average. Tried where the answer is known, with the open
+// band from 900,000 kr: 0.7% off on average, 2.2% at most, in 18 municipalities.
+function tail(counts, edges, top) {
+  const n = counts.length, open = counts[n - 1], from = edges[n - 1];
+  const scale = (open * (from - edges[n - 3])) / (counts[n - 2] + counts[n - 3]), bend = 1 - scale / (top - from);
+  return from + (scale / bend) * (Math.pow(counts.reduce((a, b) => a + b, 0) / 2 / open, -bend) - 1);
 }
 const SIZES = [0, 50, 75, 100, 125, 150, 175], PAY = [0, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
 // Pay moves like average earnings after 2025, as on the other page.
 const wages = fs.readFileSync(path.join(ROOT, "tools/data/housing-afford/dst-other.txt"), "utf8").match(/^wages \S+ (.+)$/m)[1].split(",").map(Number);
 const grown = wages[(LASTYEAR - 2025) * 4 + LASTQ - 1] / mean(wages.slice(0, 4));
 function afford(name) {
-  const [, , , type] = facts.find((r) => r[0] === "income" && r[2] === name) || [];
-  if (!type) throw new Error("no income for " + name);
+  const [, , , type] = facts.find((r) => r[0] === "couples" && r[2] === name) || [];
+  if (!type) throw new Error("no couples for " + name);
   const m2 = Math.round(middle(row("size", name, type), SIZES)), prices = row("price", name, type), sold = row("sold", name);
   if (YEARS0 + Math.floor((prices.length - 1) / 4) !== LASTYEAR) throw new Error(name + ": other quarters than " + AFFORD.last);
   const four = prices.slice(-4).map((p, i) => [p, sold[i]]).filter(([p]) => p), n = four.reduce((t, [, s]) => t + s, 0);
@@ -61,7 +71,7 @@ function afford(name) {
   // Land tax per 1,000 kr of an average house there (on Frederiksberg hardly anyone has one: of an apartment).
   const as = row("size", name, "house") ? "house" : type;
   const land = (1000 * row("land", name)[0]) / (Math.round(middle(row("size", name, as), SIZES)) * year(row("price", name, as), 2025));
-  const cost = m2 * perM2, pay = 1000 * middle(row("income", name), PAY) * grown;
+  const cost = m2 * perM2, pay = 1000 * middle(row("couples", name), PAY, facts.find((r) => r[0] === "couples" && r[2] === name)[5] / 1000) * grown;
   const { need } = Dash.housingAfford.sums({ price: cost, year: LASTYEAR, rate: AFFORD.rate.at(-1) + AFFORD.fee.at(-1), land, value: (y) => m2 * year(prices, Math.max(y, YEARS0)) });
   return { m2, cost: Math.round(cost), pay: Math.round(pay), need: Math.round(need), ratio: Math.round((cost / pay) * 100) / 100 };
 }
@@ -177,8 +187,8 @@ const head = `/*
  *   munis   one per municipality: homes for sale, their middle asking price per m²
  *           (kr); days to sell, last four quarters; since = sale price per m²
  *           now ÷ in 2000. flat: the homes are apartments. m2, cost: size and
- *           price of a typical home; pay: the median household's income before
- *           tax, need: the income it takes to buy that home (kr a year);
+ *           price of a typical home; pay: the median couple's income together
+ *           before tax, need: the income it takes to buy that home (kr a year);
  *           ratio = cost ÷ pay
  *   origin  the squares' top left corner, in metres (see xy in the page)
  *   blocks  one per ${CELL / 1000} × ${CELL / 1000} km: [column, row, municipality, homes for
