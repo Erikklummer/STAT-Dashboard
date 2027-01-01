@@ -418,10 +418,10 @@ household (the one typed in the panel) is a 2px `--c5` line whose tag, with a
 one tag says "= you".
 
 **Experimental note** (Housing appreciation). A page whose numbers are an
-experiment has a full-width note above the intro (under the 3D landscape on top): `--estimate-bg` paper,
-a 1px frame of `--estimate` at 35%, the "Experimental" badge (estimate colours)
-and one or two sentences, the first in bold. Its source lines use the same
-badge, and "How it is calculated", "Left out" and "Sources" follow folded
+experiment wears the "Experimental" badge (estimate colours) under every graph, on
+a folded source line (`<details class="sg-source ha-source">`: the badge, "Sources",
+and the links when opened). The fold "How it is calculated" opens with one bold
+sentence saying it is an experiment. "How it is calculated", "Left out" and "Sources" follow folded
 under a 1px rule, as plain text (headings in small grey capitals).
 The bar chart and the picked family's chart (income and house gain, before
 and after tax, one scale) sit **side by side** (two equal columns, 18px gap; the
@@ -453,12 +453,20 @@ they say, with a rim of paper. Several places at once: one series colour each, s
 The picker is a row of square buttons with the line's colour in a 10px box.
 
 **3D landscape** (Housing appreciation, `js/housing-surface.js`). For numbers
-with two directions (year bought × years owned) and a height. The canvas
-fills the card (Erik, Dec 2026). The numbered story is a discreet 248px box over
-its top left corner: arrows and step numbers in one row, 14px title, 13px text,
+with two directions (year bought × years owned) and a height. The graph comes
+first (Erik, Jan 2027): on this page the top holds only the page's name (no
+subtitle, no rule line), the card starts right under it, and the canvas is the
+window's height minus 150px, so the first screen is the graph down to the first
+row of settings. Its heading is only for screen readers and the downloaded
+picture. ALL settings of the page sit in one panel under the graph and also
+steer the charts below. On the graph itself: "Show guide" (left), zoom, full
+screen and the calculator (right).
+The numbered story is folded at first; open, it is a discreet 248px box over
+the top left corner: arrows and step numbers in one row, 14px title, 13px text,
 `--panel` at 72% with a 5px blur (95% under the mouse), with a Hide button. The colour scale
-sits in the bottom left corner. Flat views start to the right of the box.
-"Full screen" (or F) keeps only the switches and the graph; there the wheel zooms. `--up` (green)
+sits in the bottom left corner. Flat views start to the right of the open guide,
+or stand above the colour scale when it is folded.
+"Full screen" (or F) keeps only the graph and the settings under it; there the wheel zooms. `--up` (green)
 above zero, `--down` (red) below, 42% colour near zero and full at the far end,
 with a hard edge and a 1.4px `--text` break-even line where the value is 0
 (Erik, Dec 2026: it must be obvious where you win and lose); the ridges are 3px

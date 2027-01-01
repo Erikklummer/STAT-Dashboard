@@ -180,7 +180,7 @@ window.Dash = window.Dash || {};
           <p class="card-sub">Age when buying a home in Denmark. Filled dots are counted; everything marked "about" is our estimate.</p>
         </div></div>
         <div class="sg-chart ha-buyer-age-chart"><canvas id="ha-buyer-age-canvas" role="img" aria-labelledby="ha-buyer-age-title"></canvas></div>
-        <p class="sg-source"><span class="sg-badge is-read" title="Experimental: the graph joins sources that count different buyers">Experimental</span><span><b>Source:</b> ${SOURCES.map(link).join(" · ")}. <b>Period:</b> 1987–2024.</span></p>
+        <details class="sg-source ha-source"><summary><span class="sg-badge is-read" title="Experimental: the graph joins sources that count different buyers">Experimental</span> <span class="ha-source-word">Sources</span></summary><span><b>Source:</b> ${SOURCES.map(link).join(" · ")}. <b>Period:</b> 1987–2024.</span></details>
       </div>
       <details class="ha-method ha-fold">
         <summary>What the ages count</summary>
