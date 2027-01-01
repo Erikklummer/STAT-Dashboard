@@ -5,9 +5,13 @@
  * establishing themselves in Copenhagen, that … would be enough to pressure
  * the housing market").
  *
- * First the same 3D block map as Housing > Map, with five numbers of its own
- * (js/housing-blocks.js, make()); under it four key numbers, the answer in
- * words, and three graphs. Numbers: js/data/housing-immigration.js
+ * First a 3D block map with five numbers of its own (js/housing-blocks.js,
+ * make()). It has no close-up like Housing > Map's (Erik, the same night: "that
+ * zoom in level is not necessary"): click a municipality and its graphs come up
+ * beside the map, with who moves in and out, from the rest of Denmark and from
+ * abroad (panelHtml(), drawPanel()). Under it four key numbers, the answer in
+ * words, and three graphs. Numbers: js/data/housing-immigration.js, and
+ * housing-immigration-moves.js for the municipalities' graphs
  * (tools/build-housing-immigration.js). The texts are written from them.
  *
  * "Came for work" = the first residence permit was for work. People from the
@@ -127,7 +131,8 @@ window.Dash = window.Dash || {};
 
   /* ---------- Page ---------- */
 
-  let root = null, map = null, engine = null, area = null, charts = [], lastMode = null;
+  const MOVES_V = 1; // raise it when js/data/housing-immigration-moves.js changes
+  let root = null, map = null, engine = null, area = null, charts = [], own = [], lastMode = null;
   const $ = (q) => root.querySelector(q);
   const capital = () => Object.values(D().munis).filter((m) => m.capital);
   const nameOf = (code) => engine.munis().find((m) => m.code === code).name;
@@ -147,7 +152,7 @@ window.Dash = window.Dash || {};
   const card = (id, title, sub, legend, src) => `
     <section class="card sg-card" id="hi-${id}-card" aria-labelledby="hi-${id}-title">
       <div class="card-head"><div class="card-title"><h2 id="hi-${id}-title">${title}</h2><p class="card-sub">${sub}</p></div></div>
-      ${legend ? '<p class="chart-legend wt-legend">' + legend.map(([c, t]) => '<span><i class="hs-key" style="background:var(' + c + ')"></i>' + t + "</span>").join("") + "</p>" : ""}
+      ${legend ? '<p class="chart-legend wt-legend">' + legend.map(([c, t]) => '<span><i class="hs-key" style="background:' + (c[0] === "-" ? "var(" + c + ")" : c) + '"></i>' + t + "</span>").join("") + "</p>" : ""}
       <div class="sg-chart"><canvas id="hi-${id}" role="img"></canvas></div>
       ${source(src)}
     </section>`;
@@ -180,13 +185,16 @@ window.Dash = window.Dash || {};
       <div class="sg-page hs-page hs-map-page hs-blocks-page hi-page">
         <div class="hs-layout">
           <section class="card sg-card hs-map-card" aria-labelledby="hi-map-title">
-            <div class="hs-map-wrap" id="hi-map"></div>
+            <div class="hi-split">
+              <div class="hs-map-wrap" id="hi-map"></div>
+              <section class="hi-panel" id="hi-panel" aria-labelledby="hi-panel-title" hidden></section>
+            </div>
             <div class="hs-map-foot">
               <div class="card-title" aria-live="polite"><h2 id="hi-map-title"></h2><p class="card-sub" id="hi-map-sub"></p></div>
               <div class="hs-map-tools">
                 <div class="segmented hi-stats" role="group" aria-label="What the blocks show">${STATS.map((s) => '<button type="button" data-stat="' + s.id + '">' + esc(s.label) + "</button>").join("")}</div>
                 <div class="segmented"><button type="button" data-do-play aria-pressed="false">Play all</button></div>
-                <span class="select-button hs-area-select"><select id="hi-area" aria-label="Go to a municipality"><option value="">All of Denmark</option>${munis.map((m) => '<option value="' + m.code + '">' + esc(m.name) + "</option>").join("")}</select>${Dash.icon("chevron")}</span>
+                <span class="select-button hs-area-select"><select id="hi-area" aria-label="Show a municipality's graphs"><option value="">All of Denmark</option>${munis.map((m) => '<option value="' + m.code + '">' + esc(m.name) + "</option>").join("")}</select>${Dash.icon("chevron")}</span>
                 <div class="segmented"><button type="button" data-full aria-pressed="false">Full screen</button></div>
               </div>
             </div>
@@ -196,8 +204,8 @@ window.Dash = window.Dash || {};
         <div class="kpis wt-kpis">${kpisHtml()}</div>
         ${answerHtml()}
         <div class="sg-charts hi-charts">
-          ${card("share", "Nearly half settle in Greater Copenhagen, most of them outside the city", "Share of the new work immigrants, against the share of Denmark's residents", [["--accent", "New work immigrants, 2021 to 2026"], ["--series-8", "All residents, 2026"]], "<b>Source:</b> Statistics Denmark " + TABLE("INDOPH1") + " and " + TABLE("FOLK1E") + ". <b>Period:</b> 1 January 2021 to 1 January 2026. Greater Copenhagen is the city and the 16 municipalities Statistics Denmark counts as its surroundings.")}
-          ${card("grow", "Copenhagen grows from abroad and from births", "City of Copenhagen, people a year", [["--accent", "Net moves from abroad"], ["--series-3", "Births minus deaths"], ["--series-8", "Net moves from the rest of Denmark"], ["--text", "Growth in all"]], "<b>Source:</b> Statistics Denmark " + TABLE("BEV107") + ". <b>Period:</b> 2016 to 2025. Moves from abroad count everyone, also students and Danes coming home.")}
+          ${card("share", "Nearly half settle in Greater Copenhagen, most of them outside the city", "Share of the new work immigrants, against the share of Denmark's residents", [["--accent", "New work immigrants, 2021 to 2026"], ["color-mix(in srgb, var(--series-8) 55%, transparent)", "All residents, 2026"]], "<b>Source:</b> Statistics Denmark " + TABLE("INDOPH1") + " and " + TABLE("FOLK1E") + ". <b>Period:</b> 1 January 2021 to 1 January 2026. Greater Copenhagen is the city and the 16 municipalities Statistics Denmark counts as its surroundings.")}
+          ${card("grow", "Copenhagen grows from abroad and from births", "City of Copenhagen, people a year", [["--accent", "Net moves from abroad"], ["--series-3", "Net moves from the rest of Denmark"], ["color-mix(in srgb, var(--series-8) 55%, transparent)", "Births minus deaths"], ["--text", "Growth in all"]], "<b>Source:</b> Statistics Denmark " + TABLE("BEV107") + ". <b>Period:</b> 2016 to 2025. Moves from abroad count everyone, also students and Danes coming home.")}
           ${card("link", "Prices rise a little more where they settle", "", [["--accent", "Greater Copenhagen"], ["--series-8", "The rest of Denmark"]], "<b>Source:</b> Statistics Denmark " + TABLE("INDOPH1") + " and " + TABLE("FOLK1E") + ", " + FD + ". <b>Period:</b> immigrants 1 January 2021 to 2026, prices 2020 to the four quarters up to Q3 2026. Læsø is left out because too few homes are sold there. Two things that rise together don't have to cause each other: jobs attract both immigrants and Danish buyers.")}
         </div>
       </div>`;
@@ -205,29 +213,30 @@ window.Dash = window.Dash || {};
 
   /* ---------- The map ---------- */
 
-  // The title and the line under it: Denmark by the number on show, or the municipality you are in.
+  // The title and the line under it: the number on show.
   function write() {
-    const s = S(), m = area && engine.munis().find((x) => x.code === area), d = m && of(m);
-    $("#hi-map-title").textContent = m ? m.name : s.title;
-    $("#hi-map-sub").textContent = m
-      ? people(d.work[6]) + " who came for work, " + plus(fresh(d)) + " in five years. That is " + num(nowPer(d)) + " per 1,000 residents. " + (grown(d) > 0 ? num(perHome(d), 1) + " new residents per new home. " : "Fewer residents than in 2021. ") + (m.flat ? "Apartment" : "House") + " prices " + plus(d.price) + "% since 2020."
-      : s.sub + ".";
+    const s = S();
+    $("#hi-map-title").textContent = s.title;
+    $("#hi-map-sub").textContent = s.sub + ".";
     root.querySelectorAll("[data-stat]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.stat === s.id)));
     $("#hi-area").value = area || "";
-    $("#hi-map-source").innerHTML = source(SOURCES[s.id] + " Land: OpenStreetMap contributors, via OpenFreeMap. Hills: Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under Copernicus by the European Union and ESA).");
-    if (map) map.label("Denmark in 3D blocks: " + s.title + ". Arrow keys move it, plus and minus zoom, Shift and arrow keys turn it. The list under it goes to a municipality.");
+    $("#hi-map-source").innerHTML = source(SOURCES[s.id] + " Land: OpenStreetMap contributors, via OpenFreeMap.");
+    if (map) map.label("Denmark in 3D blocks: " + s.title + ". Arrow keys move it, plus and minus zoom, Shift and arrow keys turn it. The list under it shows a municipality's graphs.");
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === "housing-immigration"));
   }
-  function go(code, quiet = false) {
+  // A municipality: marked on the map, its graphs beside it.
+  function go(code) {
     if (code === area) return;
     area = code;
+    fill(true);
+    if (map) map.open(code, []);
     write();
-    if (map) map.open(code, [], { quiet });
   }
-  function out(quiet = false) {
+  function out() {
     area = null;
+    fill();
+    if (map) map.close();
     write();
-    if (map) map.close({ quiet: quiet === true });
   }
   function startMap() {
     const stage = $("#hi-map"), play = $("[data-do-play]"), full = $("[data-full]"), box = $(".hs-map-card");
@@ -238,7 +247,7 @@ window.Dash = window.Dash || {};
       home() {},
       homeTip: () => "",
       outline: () => [],
-      areaTip: (code) => "<b>" + esc(nameOf(code)) + "</b><span>" + plus(fresh(D().munis[code])) + " new work immigrants in five years. Click to go there.</span>",
+      areaTip: (code) => "<b>" + esc(nameOf(code)) + "</b>",
       world() {},
       stat: write,
       playing(on) {
@@ -248,12 +257,13 @@ window.Dash = window.Dash || {};
     });
     root.querySelector(".hi-stats").addEventListener("click", (e) => {
       const b = e.target.closest("[data-stat]");
-      if (!b) return;
-      if (area) out();
-      map.pick(b.dataset.stat);
+      if (b) map.pick(b.dataset.stat);
     });
-    play.addEventListener("click", () => { if (area) out(); map.play(!map.playing()); });
+    play.addEventListener("click", () => map.play(!map.playing()));
     $("#hi-area").addEventListener("change", (e) => (e.target.value ? go(e.target.value) : out()));
+    $("#hi-panel").addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) (out(), map.focus());
+    });
     full.addEventListener("click", () => {
       if (document.fullscreenElement === box) document.exitFullscreen();
       else if (box.requestFullscreen) box.requestFullscreen().catch(() => {});
@@ -264,7 +274,7 @@ window.Dash = window.Dash || {};
       full.setAttribute("aria-pressed", String(on));
       full.textContent = on ? "Exit full screen" : "Full screen";
     });
-    new MutationObserver(() => map.repaint(area ? [] : null)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+    new MutationObserver(() => map.repaint(null)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
   }
 
   /* ---------- The graphs ---------- */
@@ -310,15 +320,156 @@ window.Dash = window.Dash || {};
     },
   };
 
-  function draw(animate) {
-    const p = Dash.chartTheme(), accent = color("--accent"), grey = color("--series-8"), green = color("--series-3"), paper = color("--panel"), text = color("--text");
-    const ticks = { color: p.textSecondary, font: Dash.chartNumberFont(), padding: 8 }, words = { ...ticks, font: Dash.chartFont() };
-    const base = { responsive: true, maintainAspectRatio: false, animation: animate ? { duration: 700, easing: "easeOutQuart" } : false };
-    const make = (id, label, cfg) => {
-      const el = $("#hi-" + id);
-      el.setAttribute("aria-label", label);
-      charts.push(new window.Chart(el, cfg));
+  // What every graph shares: the colours now, and how axes look.
+  function style(animate) {
+    const p = Dash.chartTheme(), ticks = { color: p.textSecondary, font: Dash.chartNumberFont(), padding: 8 };
+    return {
+      p, ticks, words: { ...ticks, font: Dash.chartFont() }, accent: color("--accent"), blue: color("--series-3"), grey: color("--series-8"), paper: color("--panel"), text: color("--text"),
+      base: { responsive: true, maintainAspectRatio: false, animation: animate ? { duration: 700, easing: "easeOutQuart" } : false },
     };
+  }
+  const maker = (list) => (id, label, cfg) => {
+    const el = $("#hi-" + id);
+    el.setAttribute("aria-label", label);
+    list.push(new window.Chart(el, cfg));
+  };
+  // Years along the bottom, people up (moving in) and down (moving out), and a line for the two together.
+  function byYear(years, bars, line, base, tip) {
+    const { p, ticks, text } = style();
+    return {
+      type: "bar",
+      data: {
+        labels: years,
+        datasets: [
+          ...bars.map(([label, data, c]) => ({ type: "bar", label, data, backgroundColor: c, stack: "a", order: 1, categoryPercentage: 0.82, barPercentage: 0.9 })),
+          ...(line ? [{ type: "line", label: line[0], data: line[1], borderColor: text, backgroundColor: text, borderWidth: 2, pointRadius: years.length > 12 ? 2 : 3, order: 0 }] : []),
+        ],
+      },
+      options: {
+        ...base, interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { ...ticks, maxRotation: 0, autoSkipPadding: 12 } },
+          y: { stacked: true, grid: { color: (c) => (c.tick.value === 0 ? p.textSecondary : p.grid), drawTicks: false }, border: { display: false }, ticks: { ...ticks, maxTicksLimit: 7, callback: (v) => (v % 1 ? "" : num(v)) } },
+        },
+        plugins: { legend: { display: false }, tooltip: { ...Dash.chartTooltipStyle(p), callbacks: { label: (i) => " " + i.dataset.label + ": " + (tip ? tip(i.raw) : plus(i.raw)) } } },
+      },
+    };
+  }
+  function growth(abroad, inside, births, from, base) {
+    const { accent, blue, grey } = style(), years = abroad.map((_, i) => from + i), total = years.map((_, i) => abroad[i] + inside[i] + births[i]);
+    return [
+      "People a year. " + years.map((y, i) => y + ": " + plus(abroad[i]) + " from abroad, " + plus(inside[i]) + " from the rest of Denmark, " + plus(births[i]) + " from births minus deaths").join(". "),
+      byYear(years, [["Net moves from abroad", abroad, accent], ["Net moves from the rest of Denmark", inside, blue], ["Births minus deaths", births, Dash.withAlpha(grey, 0.55)]], ["In all", total], base),
+    ];
+  }
+
+  /* ---------- A municipality's own graphs ---------- */
+
+  const MV = () => Dash.HOUSING_IMMIGRATION_MOVES;
+  const last5 = (l) => sum(l.slice(-5));
+  const less = (a, b) => a.map((v, i) => v - b[i]);
+  const NET = { inside: (o) => less(o.in, o.out), abroad: (o) => less(o.came, o.left) };
+  const per1000 = (kind, o) => (1000 * last5(NET[kind](o))) / o.pop[15]; // pop[15] = 1 January 2021
+  function rank(kind, code) { // 1 = most people won for its size
+    return 1 + Object.keys(MV()).filter((k) => per1000(kind, MV()[k]) > per1000(kind, MV()[code])).length;
+  }
+  const WHY = [["Work", "--accent"], ["Study", "--series-3"], ["Family", "--series-10"], ["Refugees and their families", "--series-7"], ["Nordic citizens (need no permit)", "--series-12"], ["Other", "--series-8"]];
+
+  function panelHtml(code) {
+    const o = MV()[code], d = D().munis[code], name = esc(nameOf(code)), moved = (kind) => {
+      const n = last5(NET[kind](o));
+      return "From 2021 to 2025, " + (n ? num(Math.abs(n)) + " more people moved " + (n > 0 ? "in than out" : "out than in") : "as many people moved in as out") + ". That is " + plus(per1000(kind, o), 1) + " per 1,000 residents, number " + rank(kind, code) + " of the 98 municipalities counted from the highest";
+    };
+    const pale = (c) => "color-mix(in srgb, var(" + c + ") 45%, transparent)", bev = "<b>Source:</b> Statistics Denmark " + TABLE("BEV107") + ". <b>Period:</b> 2006 to 2025.";
+    const grew = grown(d), b = last5(o.births);
+    return `
+      <header class="hi-panel-head">
+        <div class="card-title"><h2 id="hi-panel-title" tabindex="-1">${name}</h2>
+          <p class="card-sub">${people(d.pop[3])} live here, ${num(Math.abs(grew))} ${grew < 0 ? "fewer" : "more"} than in 2021. ${num(d.work[6])} of them came to Denmark for work, ${num(Math.abs(fresh(d)))} ${fresh(d) < 0 ? "fewer" : "more"} than in 2021.</p></div>
+        <button type="button" class="icon-button" data-close aria-label="Close ${name}'s graphs" title="Close">${Dash.icon("close")}</button>
+      </header>
+      <div class="hi-own">
+        ${card("m-grow", grew > 0 ? "What makes " + name + " grow" : "Why " + name + " isn't growing", "From 2021 to 2025: " + plus(last5(NET.abroad(o))) + " from abroad, " + plus(last5(NET.inside(o))) + " from the rest of Denmark and " + plus(b) + " from births minus deaths", [["--accent", "Net moves from abroad"], ["--series-3", "Net moves from the rest of Denmark"], ["color-mix(in srgb, var(--series-8) 55%, transparent)", "Births minus deaths"], ["--text", "Growth in all"]], bev)}
+        ${card("m-inside", "Moves between " + name + " and the rest of Denmark", moved("inside"), [["--series-3", "Moved in"], [pale("--series-3"), "Moved out"], ["--text", "Difference"]], bev + " Only moves between municipalities, not within one.")}
+        ${card("m-abroad", "Moves between " + name + " and other countries", moved("abroad"), [["--accent", "Moved in"], [pale("--accent"), "Moved out"], ["--text", "Difference"]], bev + " Everyone who moved, also students, refugees and Danes.")}
+        ${card("m-near", "Where in Denmark " + name + " wins and loses people", "Moved in minus moved out, 2021 to 2025: the municipalities with the biggest differences", [["--series-3", "More moved in from there"], [pale("--series-3"), "More moved out to there"]], "<b>Source:</b> Statistics Denmark " + TABLE("FLY66") + ". <b>Period:</b> 2021 to 2025.")}
+        ${card("m-far", "Who moves to " + name + " from abroad", "By citizenship, 2021 to 2025: the eight with most moving in. Danish citizens aren't in the graph: " + num(o.danes[0]) + " moved in and " + num(o.danes[1]) + " moved out", [["--accent", "Moved in"], [pale("--accent"), "Moved out"]], "<b>Source:</b> Statistics Denmark " + TABLE("VAN1AAR") + " and " + TABLE("VAN2AAR") + ". <b>Period:</b> 2021 to 2025.")}
+        ${card("m-why", "Why immigrants in " + name + " came to Denmark", "Immigrants living here on 1 January, by their first residence permit", WHY.map(([t, c]) => [c, t]), "<b>Source:</b> Statistics Denmark " + TABLE("INDOPH1") + ". <b>Period:</b> 2008 to 2026. Family joined a Dane or an immigrant who isn't a refugee. Ukrainians count as refugees. Other is mostly EU citizens who came for another reason.")}
+      </div>`;
+  }
+  // Shows the panel for the municipality you chose, or takes it away.
+  let fetching = null;
+  function fill(animate) {
+    const panel = $("#hi-panel");
+    own.forEach((c) => c.destroy());
+    own = [];
+    panel.hidden = !area;
+    root.querySelector(".hi-split").classList.toggle("is-open", !!area);
+    if (!area) return void (panel.innerHTML = "");
+    if (!MV()) {
+      panel.innerHTML = '<p class="hi-wait" role="status">Loading the graphs…</p>';
+      load().then(() => { fill(true); write(); }, () => {
+        fetching = null;
+        if (area) panel.innerHTML = '<p class="hi-wait" role="status">The graphs couldn\'t load. Check your connection and choose the municipality again.</p>';
+      });
+      return;
+    }
+    panel.innerHTML = panelHtml(area);
+    panel.scrollTop = 0;
+    drawPanel(animate && !Dash.motion.reduced());
+  }
+  const load = () => (fetching = fetching || new Promise((done, fail) => {
+    const el = document.createElement("script");
+    el.src = "js/data/housing-immigration-moves.js?v=" + MOVES_V;
+    el.onload = done;
+    el.onerror = fail;
+    document.head.append(el);
+  }));
+  function drawPanel(animate) {
+    if (!area || !MV()) return;
+    own.forEach((c) => c.destroy());
+    own = [];
+    const o = MV()[area], name = nameOf(area), { p, ticks, words, accent, blue, paper, text, base } = style(animate), make = maker(own);
+    const years = o.in.map((_, i) => 2006 + i), minus = (l) => l.map((v) => -v), pale = (c) => Dash.withAlpha(c, 0.45);
+    make("m-grow", ...growth(NET.abroad(o), NET.inside(o), o.births, 2006, base));
+    const flow = (id, into, from, c, where) =>
+      make(id, "Moves between " + name + " and " + where + ". " + years.map((y, i) => y + ": " + num(into[i]) + " in, " + num(from[i]) + " out").join(". "), byYear(years, [["Moved in", into, c], ["Moved out", minus(from), pale(c)]], ["Difference", less(into, from)], base));
+    flow("m-inside", o.in, o.out, blue, "the rest of Denmark");
+    flow("m-abroad", o.came, o.left, accent, "other countries");
+
+    const across = (labels, datasets, extra, tip, write) => ({
+      type: "bar",
+      data: { labels, datasets },
+      options: {
+        ...base, indexAxis: "y", layout: { padding: { right: 40, left: 4 } },
+        scales: {
+          x: { ...extra, grid: { color: (c) => (c.tick.value === 0 ? p.textSecondary : p.grid), drawTicks: false }, border: { display: false }, ticks: { ...ticks, maxTicksLimit: 6, callback: (v) => (v % 1 ? "" : num(v)) } },
+          y: { grid: { display: false }, border: { display: false }, ticks: { ...words, autoSkip: false } },
+        },
+        plugins: { legend: { display: false }, tooltip: { ...Dash.chartTooltipStyle(p), callbacks: { label: tip } }, hiNotes: { paper, write } },
+      },
+      plugins: [notes],
+    });
+    const near = o.near.map(([code, a, b]) => ({ name: nameOf(code), a, b, n: a - b }));
+    make("m-near", near.map((q) => q.name + ": " + num(q.a) + " moved in from there, " + num(q.b) + " moved out to there").join(". "), across(
+      near.map((q) => q.name),
+      [{ label: "Difference", data: near.map((q) => q.n), backgroundColor: near.map((q) => (q.n > 0 ? blue : pale(blue))), barPercentage: 0.9, categoryPercentage: 0.8 }],
+      { grace: "14%" },
+      (i) => { const q = near[i.dataIndex]; return [" " + num(q.a) + " moved in from there", " " + num(q.b) + " moved out to there"]; },
+      (c, put) => c.getDatasetMeta(0).data.forEach((b, i) => { const q = near[i]; put(plus(q.n), b.x + (q.n > 0 ? 6 : -6), b.y, text, q.n > 0 ? "left" : "right"); })
+    ));
+    make("m-far", o.far.map(([land, a, b]) => land + ": " + num(a) + " moved in, " + num(b) + " moved out").join(". "), across(
+      o.far.map((q) => q[0]),
+      [["Moved in", 1, accent], ["Moved out", 2, pale(accent)]].map(([label, k, c]) => ({ label, data: o.far.map((q) => q[k]), backgroundColor: c, barPercentage: 0.95, categoryPercentage: 0.78 })),
+      { beginAtZero: true },
+      (i) => " " + i.dataset.label + ": " + num(i.raw),
+      (c, put) => c.getDatasetMeta(0).data.forEach((b, i) => put(num(o.far[i][1]), b.x + 6, b.y, text))
+    ));
+    make("m-why", WHY.map(([t], k) => t + ": " + num(o.why[k][0]) + " in 2008, " + num(o.why[k][18]) + " in 2026").join(". "), byYear(o.why[0].map((_, i) => 2008 + i), WHY.map(([t, c], k) => [t, o.why[k], color(c)]), null, base, (v) => num(v)));
+  }
+
+  function draw(animate) {
+    const { p, ticks, words, accent, grey, paper, text, base } = style(animate), make = maker(charts);
 
     const P = places();
     make("share", P.map((x) => x.label + ": " + num(x.fresh) + "% of the new work immigrants, " + num(x.pop) + "% of all residents").join(". "), {
@@ -345,28 +496,8 @@ window.Dash = window.Dash || {};
       plugins: [notes],
     });
 
-    const K = D().munis.kbh, years = K.abroad.map((_, i) => 2016 + i), total = years.map((_, i) => K.abroad[i] + K.births[i] + K.moves[i]);
-    const bar = (label, data, c) => ({ type: "bar", label, data, backgroundColor: c, stack: "a", order: 1, categoryPercentage: 0.78, barPercentage: 0.9 });
-    make("grow", "Growth of the City of Copenhagen: " + years.map((y, i) => y + ": " + num(K.abroad[i]) + " from abroad, " + num(K.births[i]) + " from births, " + num(K.moves[i]) + " from the rest of Denmark").join(". "), {
-      type: "bar",
-      data: {
-        labels: years,
-        datasets: [
-          bar("Net moves from abroad", K.abroad, accent),
-          bar("Births minus deaths", K.births, green),
-          bar("Net moves from the rest of Denmark", K.moves, Dash.withAlpha(grey, 0.55)),
-          { type: "line", label: "In all", data: total, borderColor: text, backgroundColor: text, borderWidth: 2, pointRadius: 3, order: 0 },
-        ],
-      },
-      options: {
-        ...base, interaction: { mode: "index", intersect: false },
-        scales: {
-          x: { stacked: true, grid: { display: false }, border: { display: false }, ticks },
-          y: { stacked: true, grid: { color: (c) => (c.tick.value === 0 ? p.textSecondary : p.grid), drawTicks: false }, border: { display: false }, ticks: { ...ticks, callback: (v) => num(v) } },
-        },
-        plugins: { legend: { display: false }, tooltip: { ...Dash.chartTooltipStyle(p), callbacks: { label: (i) => " " + i.dataset.label + ": " + plus(i.raw) } } },
-      },
-    });
+    const K = D().munis.kbh;
+    make("grow", ...growth(K.abroad, K.moves, K.births, 2016, base));
 
     const dots = Object.entries(D().munis).filter(([code, d]) => code !== "laeso" && d.price != null).map(([code, d]) => ({ x: freshPer(d), y: d.price, r: clamp(Math.sqrt(d.pop[3]) / 45, 3, 19), name: nameOf(code), d, flat: FLATS.has(code) }));
     const r = follow(dots.map((q) => [q.x, q.y])), rIn = follow(dots.filter((q) => q.d.capital).map((q) => [q.x, q.y]));
@@ -401,8 +532,9 @@ window.Dash = window.Dash || {};
     if (first) {
       engine = engine || Dash.housingBlocks.make({
         stats: STATS,
-        help: "it close up",
-        foot: (m) => people(of(m).pop[3]) + " live there.",
+        help: "Click a municipality to see who moves there.",
+        foot: (m, on) => people(of(m).pop[3]) + " live there. " + (on ? "Click to close its graphs." : "Click to see who moves there."),
+        nearest: 0.3,
       });
       area = null;
       root.innerHTML = pageHtml();
@@ -412,6 +544,7 @@ window.Dash = window.Dash || {};
       charts.forEach((c) => c.destroy());
       charts = [];
       draw(first && !Dash.motion.reduced());
+      if (!first) drawPanel();
     }
     lastMode = mode;
     write();
@@ -426,7 +559,7 @@ window.Dash = window.Dash || {};
       build: () => ({
         title: $("#hi-map-title").textContent,
         subtitle: $("#hi-map-sub").textContent,
-        legend: area ? [] : engine.labels(s).map((label, i) => ({ kind: "box", color: engine.ramp(s.id)[i], label })),
+        legend: engine.labels(s).map((label, i) => ({ kind: "box", color: engine.ramp(s.id)[i], label })),
         parts: [{ picture: map.picture }],
         source: $("#hi-map-source").textContent.replace(/^.*?Source:\s*/, "").split(" Period:")[0].replace(/\.$/, "") + "; land © OpenStreetMap contributors",
         background: getComputedStyle($(".hs-map-card")).backgroundColor,
