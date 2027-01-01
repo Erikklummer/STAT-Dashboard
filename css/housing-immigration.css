@@ -88,13 +88,17 @@
   position: sticky;
   top: 0;
   z-index: 3;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 16px;
   padding: 16px 20px 14px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
+}
+
+.hi-panel-head .segmented {
+  justify-self: start;
 }
 
 .hi-panel-head h2 {

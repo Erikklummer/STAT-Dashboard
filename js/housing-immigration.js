@@ -131,8 +131,9 @@ window.Dash = window.Dash || {};
 
   /* ---------- Page ---------- */
 
-  const MOVES_V = 1; // raise it when js/data/housing-immigration-moves.js changes
+  const MOVES_V = 2; // raise it when js/data/housing-immigration-moves.js changes
   let root = null, map = null, engine = null, area = null, charts = [], own = [], lastMode = null;
+  let since = false; // the panel's graphs: each year, or added up since 2019 (Erik, 2 January 2027)
   const $ = (q) => root.querySelector(q);
   const capital = () => Object.values(D().munis).filter((m) => m.capital);
   const nameOf = (code) => engine.munis().find((m) => m.code === code).name;
@@ -262,7 +263,14 @@ window.Dash = window.Dash || {};
     play.addEventListener("click", () => map.play(!map.playing()));
     $("#hi-area").addEventListener("change", (e) => (e.target.value ? go(e.target.value) : out()));
     $("#hi-panel").addEventListener("click", (e) => {
-      if (e.target.closest("[data-close]")) (out(), map.focus());
+      if (e.target.closest("[data-close]")) return (out(), map.focus());
+      const b = e.target.closest("[data-since]"), panel = $("#hi-panel"), at = panel.scrollTop;
+      if (!b || !!b.dataset.since === since) return;
+      since = !since;
+      fill(true);
+      panel.scrollTop = at; // the same graph, the other way
+      panel.querySelector('[data-since][aria-pressed="true"]').focus({ preventScroll: true });
+      write();
     });
     full.addEventListener("click", () => {
       if (document.fullscreenElement === box) document.exitFullscreen();
@@ -334,8 +342,9 @@ window.Dash = window.Dash || {};
     list.push(new window.Chart(el, cfg));
   };
   // Years along the bottom, people up (moving in) and down (moving out), and a line for the two together.
-  function byYear(years, bars, line, base, tip) {
-    const { p, ticks, text } = style();
+  // end: writes where the line ends.
+  function byYear(years, bars, line, base, tip, end) {
+    const { p, ticks, text, paper } = style();
     return {
       type: "bar",
       data: {
@@ -346,20 +355,23 @@ window.Dash = window.Dash || {};
         ],
       },
       options: {
-        ...base, interaction: { mode: "index", intersect: false },
+        ...base, interaction: { mode: "index", intersect: false }, layout: { padding: { right: end ? 58 : 0 } },
         scales: {
           x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { ...ticks, maxRotation: 0, autoSkipPadding: 12 } },
           y: { stacked: true, grid: { color: (c) => (c.tick.value === 0 ? p.textSecondary : p.grid), drawTicks: false }, border: { display: false }, ticks: { ...ticks, maxTicksLimit: 7, callback: (v) => (v % 1 ? "" : num(v)) } },
         },
-        plugins: { legend: { display: false }, tooltip: { ...Dash.chartTooltipStyle(p), callbacks: { label: (i) => " " + i.dataset.label + ": " + (tip ? tip(i.raw) : plus(i.raw)) } } },
+        plugins: { legend: { display: false }, tooltip: { ...Dash.chartTooltipStyle(p), callbacks: { label: (i) => " " + i.dataset.label + ": " + (tip ? tip(i.raw) : plus(i.raw)) } },
+          hiNotes: end ? { paper, write: (c, put) => { const dot = c.getDatasetMeta(bars.length).data.at(-1), bar = c.getDatasetMeta(0).data.at(-1); put(plus(line[1].at(-1)), bar.x + bar.width / 2 + 7, dot.y, text); } } : {},
+        },
       },
+      plugins: end ? [notes] : [],
     };
   }
-  function growth(abroad, inside, births, from, base) {
+  function growth(abroad, inside, births, from, base, end) {
     const { accent, blue, grey } = style(), years = abroad.map((_, i) => from + i), total = years.map((_, i) => abroad[i] + inside[i] + births[i]);
     return [
-      "People a year. " + years.map((y, i) => y + ": " + plus(abroad[i]) + " from abroad, " + plus(inside[i]) + " from the rest of Denmark, " + plus(births[i]) + " from births minus deaths").join(". "),
-      byYear(years, [["Net moves from abroad", abroad, accent], ["Net moves from the rest of Denmark", inside, blue], ["Births minus deaths", births, Dash.withAlpha(grey, 0.55)]], ["In all", total], base),
+      (end ? "People, added up since 1 January 2019. " : "People a year. ") + years.map((y, i) => y + ": " + plus(abroad[i]) + " from abroad, " + plus(inside[i]) + " from the rest of Denmark, " + plus(births[i]) + " from births minus deaths").join(". "),
+      byYear(years, [["Net moves from abroad", abroad, accent], ["Net moves from the rest of Denmark", inside, blue], ["Births minus deaths", births, Dash.withAlpha(grey, 0.55)]], ["In all", total], base, null, end),
     ];
   }
 
@@ -369,32 +381,42 @@ window.Dash = window.Dash || {};
   const last5 = (l) => sum(l.slice(-5));
   const less = (a, b) => a.map((v, i) => v - b[i]);
   const NET = { inside: (o) => less(o.in, o.out), abroad: (o) => less(o.came, o.left) };
-  const per1000 = (kind, o) => (1000 * last5(NET[kind](o))) / o.pop[15]; // pop[15] = 1 January 2021
+  const FROM19 = 13; // 2019 in the lists that begin in 2006
+  const last = (l) => (since ? sum(l.slice(FROM19)) : last5(l)); // since 1 January 2019, or the last five years
+  const added = (l) => l.slice(FROM19).reduce((to, v) => [...to, (to.at(-1) || 0) + v], []);
+  const per1000 = (kind, o) => (1000 * last(NET[kind](o))) / o.pop[since ? FROM19 : 15]; // the residents when it begins
   function rank(kind, code) { // 1 = most people won for its size
     return 1 + Object.keys(MV()).filter((k) => per1000(kind, MV()[k]) > per1000(kind, MV()[code])).length;
   }
+  const WHY19 = 11; // 2019 in the lists of permits, which begin in 2008
   const WHY = [["Work", "--accent"], ["Study", "--series-3"], ["Family", "--series-10"], ["Refugees and their families", "--series-7"], ["Nordic citizens (need no permit)", "--series-12"], ["Other", "--series-8"]];
 
   function panelHtml(code) {
-    const o = MV()[code], d = D().munis[code], name = esc(nameOf(code)), moved = (kind) => {
-      const n = last5(NET[kind](o));
-      return "From 2021 to 2025, " + (n ? num(Math.abs(n)) + " more people moved " + (n > 0 ? "in than out" : "out than in") : "as many people moved in as out") + ". That is " + plus(per1000(kind, o), 1) + " per 1,000 residents, number " + rank(kind, code) + " of the 98 municipalities counted from the highest";
+    const o = MV()[code], d = D().munis[code], name = esc(nameOf(code)), span = since ? "2019 to 2025" : "2021 to 2025";
+    const moved = (kind, into, from) => {
+      const n = last(NET[kind](o)), more = n ? num(Math.abs(n)) + " more people moved " + (n > 0 ? "in than out" : "out than in") : "as many people moved in as out";
+      return (since ? "Since 1 January 2019, " + num(last(into)) + " people moved in and " + num(last(from)) + " moved out: " + more.replace(/people moved /, "") : "From 2021 to 2025, " + more) + ". That is " + plus(per1000(kind, o), 1) + " per 1,000 residents, number " + rank(kind, code) + " of the 98 municipalities counted from the highest";
     };
-    const pale = (c) => "color-mix(in srgb, var(" + c + ") 45%, transparent)", bev = "<b>Source:</b> Statistics Denmark " + TABLE("BEV107") + ". <b>Period:</b> 2006 to 2025.";
-    const grew = grown(d), b = last5(o.births);
+    const pale = (c, n = 45) => "color-mix(in srgb, var(" + c + ") " + n + "%, transparent)", bev = "<b>Source:</b> Statistics Denmark " + TABLE("BEV107") + ". <b>Period:</b> " + (since ? "1 January 2019 to the end of 2025, each year added to the ones before." : "2006 to 2025.");
+    const twice = since ? " Someone who moved twice counts twice." : "";
+    const grew = grown(d), parts = [NET.abroad(o), NET.inside(o), o.births].map(last), all = sum(parts), why = o.why.map((w) => w[18] - w[WHY19]);
+    const danes = since ? o.danes19 : o.danes, change = (n) => num(Math.abs(n)) + (n < 0 ? " fewer" : " more") + " than in " + (since ? 2019 : 2021);
+    const off = d.pop[3] - o.pop[FROM19] - all; // Statistics Denmark corrects its registers a little
+    const button = (on, t) => '<button type="button" data-since="' + (on ? 1 : "") + '" aria-pressed="' + (on === since) + '">' + t + "</button>";
     return `
       <header class="hi-panel-head">
         <div class="card-title"><h2 id="hi-panel-title" tabindex="-1">${name}</h2>
-          <p class="card-sub">${people(d.pop[3])} live here, ${num(Math.abs(grew))} ${grew < 0 ? "fewer" : "more"} than in 2021. ${num(d.work[6])} of them came to Denmark for work, ${num(Math.abs(fresh(d)))} ${fresh(d) < 0 ? "fewer" : "more"} than in 2021.</p></div>
+          <p class="card-sub">${people(d.pop[3])} live here, ${change(d.pop[3] - (since ? o.pop[FROM19] : d.pop[1]))}. ${num(d.work[6])} of them came to Denmark for work, ${change(since ? why[0] : fresh(d))}.</p></div>
         <button type="button" class="icon-button" data-close aria-label="Close ${name}'s graphs" title="Close">${Dash.icon("close")}</button>
+        <div class="segmented" role="group" aria-label="What the graphs show">${button(false, "Each year")}${button(true, "Added up since 2019")}</div>
       </header>
       <div class="hi-own">
-        ${card("m-grow", grew > 0 ? "What makes " + name + " grow" : "Why " + name + " isn't growing", "From 2021 to 2025: " + plus(last5(NET.abroad(o))) + " from abroad, " + plus(last5(NET.inside(o))) + " from the rest of Denmark and " + plus(b) + " from births minus deaths", [["--accent", "Net moves from abroad"], ["--series-3", "Net moves from the rest of Denmark"], ["color-mix(in srgb, var(--series-8) 55%, transparent)", "Births minus deaths"], ["--text", "Growth in all"]], bev)}
-        ${card("m-inside", "Moves between " + name + " and the rest of Denmark", moved("inside"), [["--series-3", "Moved in"], [pale("--series-3"), "Moved out"], ["--text", "Difference"]], bev + " Only moves between municipalities, not within one.")}
-        ${card("m-abroad", "Moves between " + name + " and other countries", moved("abroad"), [["--accent", "Moved in"], [pale("--accent"), "Moved out"], ["--text", "Difference"]], bev + " Everyone who moved, also students, refugees and Danes.")}
-        ${card("m-near", "Where in Denmark " + name + " wins and loses people", "Moved in minus moved out, 2021 to 2025: the municipalities with the biggest differences", [["--series-3", "More moved in from there"], [pale("--series-3"), "More moved out to there"]], "<b>Source:</b> Statistics Denmark " + TABLE("FLY66") + ". <b>Period:</b> 2021 to 2025.")}
-        ${card("m-far", "Who moves to " + name + " from abroad", "By citizenship, 2021 to 2025: the eight with most moving in. Danish citizens aren't in the graph: " + num(o.danes[0]) + " moved in and " + num(o.danes[1]) + " moved out", [["--accent", "Moved in"], [pale("--accent"), "Moved out"]], "<b>Source:</b> Statistics Denmark " + TABLE("VAN1AAR") + " and " + TABLE("VAN2AAR") + ". <b>Period:</b> 2021 to 2025.")}
-        ${card("m-why", "Why immigrants in " + name + " came to Denmark", "Immigrants living here on 1 January, by their first residence permit", WHY.map(([t, c]) => [c, t]), "<b>Source:</b> Statistics Denmark " + TABLE("INDOPH1") + ". <b>Period:</b> 2008 to 2026. Family joined a Dane or an immigrant who isn't a refugee. Ukrainians count as refugees. Other is mostly EU citizens who came for another reason.")}
+        ${card("m-grow", since ? "How much " + name + " has " + (all < 0 ? "shrunk" : "grown") + " since 2019" : grew > 0 ? "What makes " + name + " grow" : "Why " + name + " isn't growing", (since ? "Since 1 January 2019: " + plus(all) + " people in all, " : "From 2021 to 2025: ") + plus(parts[0]) + " from abroad, " + plus(parts[1]) + " from the rest of Denmark and " + plus(parts[2]) + " from births minus deaths", [["--accent", "Net moves from abroad"], ["--series-3", "Net moves from the rest of Denmark"], [pale("--series-8", 55), "Births minus deaths"], ["--text", since ? "Change in all" : "Growth in all"]], bev + (since && off ? " Statistics Denmark's own corrections, " + plus(off) + " here, are left out." : ""))}
+        ${card("m-inside", (since ? "Everyone who moved between " : "Moves between ") + name + " and the rest of Denmark", moved("inside", o.in, o.out), [["--series-3", "Moved in"], [pale("--series-3"), "Moved out"], ["--text", "Difference"]], bev + " Only moves between municipalities, not within one." + twice)}
+        ${card("m-abroad", (since ? "Everyone who moved between " : "Moves between ") + name + " and other countries", moved("abroad", o.came, o.left), [["--accent", "Moved in"], [pale("--accent"), "Moved out"], ["--text", "Difference"]], bev + " Everyone who moved, also students, refugees and Danes." + twice)}
+        ${card("m-near", "Where in Denmark " + name + " wins and loses people", "Moved in minus moved out, " + span + ": the municipalities with the biggest differences", [["--series-3", "More moved in from there"], [pale("--series-3"), "More moved out to there"]], "<b>Source:</b> Statistics Denmark " + TABLE("FLY66") + ". <b>Period:</b> " + span + ".")}
+        ${card("m-far", "Who moves to " + name + " from abroad", "By citizenship, " + span + ": the eight with most moving in. Danish citizens aren't in the graph: " + num(danes[0]) + " moved in and " + num(danes[1]) + " moved out", [["--accent", "Moved in"], [pale("--accent"), "Moved out"]], "<b>Source:</b> Statistics Denmark " + TABLE("VAN1AAR") + " and " + TABLE("VAN2AAR") + ". <b>Period:</b> " + span + ".")}
+        ${card("m-why", since ? "More or fewer immigrants in " + name + " since 2019" : "Why immigrants in " + name + " came to Denmark", since ? "Change in how many live here since 1 January 2019, by their first residence permit: " + plus(sum(why)) + " in all, " + plus(why[0]) + " of them for work" : "Immigrants living here on 1 January, by their first residence permit", [...WHY.map(([t, c]) => [c, t]), ...(since ? [["--text", "Change in all"]] : [])], "<b>Source:</b> Statistics Denmark " + TABLE("INDOPH1") + ". <b>Period:</b> " + (since ? "1 January 2019 to 1 January 2026." : "2008 to 2026.") + " Family joined a Dane or an immigrant who isn't a refugee. Ukrainians count as refugees. Other is mostly EU citizens who came for another reason.")}
       </div>`;
   }
   // Shows the panel for the municipality you chose, or takes it away.
@@ -430,12 +452,12 @@ window.Dash = window.Dash || {};
     own.forEach((c) => c.destroy());
     own = [];
     const o = MV()[area], name = nameOf(area), { p, ticks, words, accent, blue, paper, text, base } = style(animate), make = maker(own);
-    const years = o.in.map((_, i) => 2006 + i), minus = (l) => l.map((v) => -v), pale = (c) => Dash.withAlpha(c, 0.45);
-    make("m-grow", ...growth(NET.abroad(o), NET.inside(o), o.births, 2006, base));
+    const years = (since ? o.in.slice(FROM19) : o.in).map((_, i) => (since ? 2019 : 2006) + i), over = since ? added : (l) => l, minus = (l) => l.map((v) => -v), pale = (c) => Dash.withAlpha(c, 0.45);
+    make("m-grow", ...growth(over(NET.abroad(o)), over(NET.inside(o)), over(o.births), years[0], base, since));
     const flow = (id, into, from, c, where) =>
-      make(id, "Moves between " + name + " and " + where + ". " + years.map((y, i) => y + ": " + num(into[i]) + " in, " + num(from[i]) + " out").join(". "), byYear(years, [["Moved in", into, c], ["Moved out", minus(from), pale(c)]], ["Difference", less(into, from)], base));
-    flow("m-inside", o.in, o.out, blue, "the rest of Denmark");
-    flow("m-abroad", o.came, o.left, accent, "other countries");
+      make(id, "Moves between " + name + " and " + where + ". " + years.map((y, i) => y + ": " + num(into[i]) + " in, " + num(from[i]) + " out").join(". "), byYear(years, [["Moved in", into, c], ["Moved out", minus(from), pale(c)]], ["Difference", less(into, from)], base, null, since));
+    flow("m-inside", over(o.in), over(o.out), blue, "the rest of Denmark");
+    flow("m-abroad", over(o.came), over(o.left), accent, "other countries");
 
     const across = (labels, datasets, extra, tip, write) => ({
       type: "bar",
@@ -450,7 +472,7 @@ window.Dash = window.Dash || {};
       },
       plugins: [notes],
     });
-    const near = o.near.map(([code, a, b]) => ({ name: nameOf(code), a, b, n: a - b }));
+    const near = (since ? o.near19 : o.near).map(([code, a, b]) => ({ name: nameOf(code), a, b, n: a - b }));
     make("m-near", near.map((q) => q.name + ": " + num(q.a) + " moved in from there, " + num(q.b) + " moved out to there").join(". "), across(
       near.map((q) => q.name),
       [{ label: "Difference", data: near.map((q) => q.n), backgroundColor: near.map((q) => (q.n > 0 ? blue : pale(blue))), barPercentage: 0.9, categoryPercentage: 0.8 }],
@@ -458,14 +480,16 @@ window.Dash = window.Dash || {};
       (i) => { const q = near[i.dataIndex]; return [" " + num(q.a) + " moved in from there", " " + num(q.b) + " moved out to there"]; },
       (c, put) => c.getDatasetMeta(0).data.forEach((b, i) => { const q = near[i]; put(plus(q.n), b.x + (q.n > 0 ? 6 : -6), b.y, text, q.n > 0 ? "left" : "right"); })
     ));
-    make("m-far", o.far.map(([land, a, b]) => land + ": " + num(a) + " moved in, " + num(b) + " moved out").join(". "), across(
-      o.far.map((q) => q[0]),
-      [["Moved in", 1, accent], ["Moved out", 2, pale(accent)]].map(([label, k, c]) => ({ label, data: o.far.map((q) => q[k]), backgroundColor: c, barPercentage: 0.95, categoryPercentage: 0.78 })),
+    const far = since ? o.far19 : o.far;
+    make("m-far", far.map(([land, a, b]) => land + ": " + num(a) + " moved in, " + num(b) + " moved out").join(". "), across(
+      far.map((q) => q[0]),
+      [["Moved in", 1, accent], ["Moved out", 2, pale(accent)]].map(([label, k, c]) => ({ label, data: far.map((q) => q[k]), backgroundColor: c, barPercentage: 0.95, categoryPercentage: 0.78 })),
       { beginAtZero: true },
       (i) => " " + i.dataset.label + ": " + num(i.raw),
-      (c, put) => c.getDatasetMeta(0).data.forEach((b, i) => put(num(o.far[i][1]), b.x + 6, b.y, text))
+      (c, put) => c.getDatasetMeta(0).data.forEach((b, i) => put(num(far[i][1]), b.x + 6, b.y, text))
     ));
-    make("m-why", WHY.map(([t], k) => t + ": " + num(o.why[k][0]) + " in 2008, " + num(o.why[k][18]) + " in 2026").join(". "), byYear(o.why[0].map((_, i) => 2008 + i), WHY.map(([t, c], k) => [t, o.why[k], color(c)]), null, base, (v) => num(v)));
+    const why = since ? o.why.map((w) => w.slice(WHY19 + 1).map((v) => v - w[WHY19])) : o.why, whyYears = why[0].map((_, i) => (since ? 2020 : 2008) + i);
+    make("m-why", WHY.map(([t], k) => t + ": " + num(why[k][0]) + " in " + whyYears[0] + ", " + num(why[k].at(-1)) + " in 2026").join(". "), byYear(whyYears, WHY.map(([t, c], k) => [t, why[k], color(c)]), since ? ["In all", whyYears.map((_, i) => sum(why.map((w) => w[i])))] : null, base, since ? null : (v) => num(v), since));
   }
 
   function draw(animate) {
