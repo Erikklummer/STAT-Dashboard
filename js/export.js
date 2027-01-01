@@ -388,6 +388,13 @@ window.Dash = window.Dash || {};
       .filter(Boolean);
   };
 
+  // Housing > Immigration location (js/housing-immigration.js): the map as it is on
+  // screen, and one item per graph.
+  PAGES["housing-immigration"] = () =>
+    [Dash.housingImmigration.exportItem()]
+      .concat(Array.from(document.querySelectorAll("#custom-view [data-view='housing-immigration'] .sg-card:not(.hs-map-card)")).map((card) => cardItem(card, sgSource)))
+      .filter(Boolean);
+
   // Videos (js/videos.js): the frame on screen (the year the video is at),
   // without the video's own title and footer.
   PAGES.videos = () => {

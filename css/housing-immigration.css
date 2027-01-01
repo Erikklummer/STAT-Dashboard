@@ -1,0 +1,100 @@
+/*
+ * housing-immigration.css — Housing > Immigration location
+ * (js/housing-immigration.js). The map and its card are Housing > Map's
+ * (css/housing.css, css/housing-blocks.css); here is only what is different.
+ */
+
+/* The map needs the room, as on Housing > Map. */
+.app:has(#custom-view:not([hidden]) [data-view="housing-immigration"]:not([hidden])) .topic-subtitle {
+  display: none;
+}
+
+[data-palette="juice"] .app:has(#custom-view:not([hidden]) [data-view="housing-immigration"]:not([hidden])) .panel {
+  padding-top: 14px;
+}
+
+/* Under the map the title and the buttons stand on a line each. */
+.hi-page.hs-blocks-page {
+  --map-height: clamp(440px, calc(100vh - 232px), 1300px);
+}
+
+.hi-page .hs-map-foot .card-title {
+  flex-basis: 100%;
+}
+
+.hi-page .hs-map-foot .card-sub {
+  max-width: none;
+}
+
+.hi-page .hs-map-tools {
+  flex: 1;
+  justify-content: flex-start;
+}
+
+.hi-page .hs-area-select select {
+  min-width: 170px;
+}
+
+.hi-page .hi-charts {
+  align-items: stretch;
+}
+
+.hi-page .hi-charts .card-head {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  padding: 0;
+}
+
+.hi-page .hi-charts .sg-source {
+  margin-top: auto;
+}
+
+/* No search and household icons on this one. */
+.hi-page .hb-back {
+  left: 12px;
+}
+
+.hi-page .hs-map-tools {
+  align-items: center;
+}
+
+/* The answer in words, in three columns. */
+.hi-answer > h2,
+.hi-answer p {
+  margin: 0;
+}
+
+.hi-answer .hi-lead {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.hi-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 32px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule, var(--border));
+}
+
+.hi-columns > div {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.hi-columns h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.hi-columns p {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.hi-columns a {
+  color: var(--accent);
+}

@@ -34,6 +34,14 @@
 window.Dash = window.Dash || {};
 
 (function () {
+  // Every page with such a map gets one of its own. SET = its five numbers and
+  // its words, when they aren't Housing > Map's (js/housing-immigration.js):
+  //   stats   like STATS below, with "ramp": whose --hb-* colours it borrows
+  //   help    what you see when you go into a municipality
+  //   foot(m) the last line of the box at the pointer
+  // Without a SET it is Housing > Map. With one there are no homes for sale on
+  // it, and no Greenland and Faroe Islands in the corner.
+  const make = (SET) => {
   const D = () => Dash.HOUSING_BLOCKS;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const num = (n, d = 0) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -49,7 +57,7 @@ window.Dash = window.Dash || {};
   // block stands. block: the number in one square (missing = the
   // municipality's number everywhere in it). whole: only whole numbers.
   // more: the rows under it in the box at the pointer. labels: words for the classes.
-  const STATS = [
+  const STATS = SET ? SET.stats : [
     {
       id: "price",
       label: "Asking price",
@@ -684,7 +692,7 @@ window.Dash = window.Dash || {};
       return [v == null ? 1 : 1 + TALL * clamp(stat.tall(v), 0, 1), v == null ? colour("--hb-none") : ramp()[classOf(stat, v)]];
     }
     let ramps = {}, epoch = 1;
-    const ramp = () => ramps[stat.id] || (ramps[stat.id] = list("--hb-" + stat.id).map(rgb));
+    const ramp = () => ramps[stat.id] || (ramps[stat.id] = list("--hb-" + (stat.ramp || stat.id)).map(rgb));
     // The same for the small blocks, remembered: many pieces show the same ones.
     const one = [0, 0, 0, 0, 0], known = [];
     function lookAt(level, v, m) {
@@ -2436,7 +2444,7 @@ window.Dash = window.Dash || {};
     );
     const $ = (q) => stage.querySelector(q);
     const canvas = $("canvas"), tip = $(".hb-tip"), island = $(".hb-island"), names = $(".hb-names:not(.hb-streets, .hb-slides)"), signs = $(".hb-streets"), needle = $(".hb-north svg");
-    let view = null, stat = "price", mouse = null, drag = null, spans = [], cover = 0;
+    let view = null, stat = STATS[0].id, mouse = null, drag = null, spans = [], cover = 0;
     let begun = false, main = null, now = null; // Denmark's drawing, and the world in the corner you are in: one of eggs
     const eggs = []; // { w: the world, view: its drawing, canvas }
 
@@ -2471,13 +2479,13 @@ window.Dash = window.Dash || {};
       allMaps.hidden = !!now;
       allMaps.setAttribute("aria-pressed", String(far));
       allMaps.querySelector("span").textContent = far ? "Back to the map" : "All " + ALL + " maps";
-      help.textContent = far ? "Click a map to go to it. Drag to turn the table, scroll to zoom in." : close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see its homes for sale. " + (now ? "Drag to move, right-drag to turn." : "Scroll out for all " + ALL + " maps.");
+      help.textContent = far ? "Click a map to go to it. Drag to turn the table, scroll to zoom in." : close ? (SET ? "" : "Click a home for the full calculation. ") + "Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see " + (SET ? SET.help : "its homes for sale") + ". " + (now ? "Drag to move, right-drag to turn." : "Scroll out for all " + ALL + " maps.");
       stage.classList.toggle("is-area", close);
     }
     const write = () => {
       const s = statOf(stat);
       $(".hb-key p").textContent = s.key;
-      $(".hb-ramp").innerHTML = list("--hb-" + s.id).map((c, i) => '<span><i style="background:' + c + '"></i>' + (i ? esc(s.tick(s.breaks[i - 1])) : "") + "</span>").join("");
+      $(".hb-ramp").innerHTML = list("--hb-" + (s.ramp || s.id)).map((c, i) => '<span><i style="background:' + c + '"></i>' + (i ? esc(s.tick(s.breaks[i - 1])) : "") + "</span>").join("");
       shown = "";
       if (view) fade();
       else (key.hidden = true), (back.hidden = true), (turner.hidden = true);
@@ -2734,7 +2742,7 @@ window.Dash = window.Dash || {};
         tip.innerHTML =
           "<b>" + esc(m.name) + "</b><dl>" +
           (s.block ? "<dt>" + (over.fine ? "Around here" : "This block") + "</dt><dd>" + (v == null ? "No number" : esc(s.text(v))) + "</dd><dt>Whole " + unit + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>" : "<dt>" + esc(s.label) + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>" + (s.more && all != null ? s.more(m).map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("") : "")) +
-          "</dl><span>" + num(m.homes) + (m.any ? (m.homes === 1 ? " home" : " homes") : m.flat ? " apartments" : " houses") + " for sale. Click to go in.</span>";
+          "</dl><span>" + (SET ? esc(SET.foot(m)) : num(m.homes) + (m.any ? (m.homes === 1 ? " home" : " homes") : m.flat ? " apartments" : " houses") + " for sale.") + " Click to go in.</span>";
       }
       canvas.style.cursor = "pointer";
       tip.hidden = false;
@@ -3088,7 +3096,7 @@ window.Dash = window.Dash || {};
       // Starts when the page first has a size (it can be drawn while hidden).
       begun = true;
       pick(stat, { still: !!waiting });
-      setTimeout(hatch, 2500);
+      if (!SET) setTimeout(hatch, 2500);
       (window.requestIdleCallback || setTimeout)(() => main.lay(), { timeout: 4000 }); // the other five maps, before they are needed
       if (waiting) {
         const [code, homes] = waiting;
@@ -3100,5 +3108,8 @@ window.Dash = window.Dash || {};
     return api;
   }
 
-  Dash.housingBlocks = { mount, spot: (lon, lat, code = "") => layout().spot(lon, lat, code), STATS, labels, source: sourceHtml, ramp: (id) => list("--hb-" + id), munis: () => D().munis };
+  return { mount, spot: (lon, lat, code = "") => layout().spot(lon, lat, code), STATS, labels, source: sourceHtml, ramp: (id) => list("--hb-" + (statOf(id).ramp || id)), munis: () => D().munis };
+  };
+  Dash.housingBlocks = make();
+  Dash.housingBlocks.make = make;
 })();
