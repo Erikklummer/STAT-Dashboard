@@ -5,6 +5,8 @@ global.window = global;
 require("../js/data/housing-appreciation.js");
 require("../js/housing-appreciation-model.js");
 require("../js/data/housing-afford.js");
+require("../js/data/housing-buyer-age.js");
+require("../js/housing-buyer-age.js");
 require("../js/housing-afford.js");
 require("../js/housing-appreciation.js");
 const model = Dash.housingAppreciationModel;
@@ -148,4 +150,14 @@ test("your own house: reads prices and rates the way people write them", () => {
   assert.equal(check(draft).mine.price, 2000000);
   assert.equal(check({ ...draft, sold: 2000 }).field, "sold");
   assert.equal(check({ ...draft, loans: [{ year: 2010, rate: "" }] }).field, "loan0");
+});
+
+test("age of home buyers: counted years stay as published, the years between follow the house buyers' average", () => {
+  const at = (y) => Dash.housingBuyerAge.median().find((p) => p.x === y);
+  assert.equal(at(2000).y, 35);
+  assert.equal(at(2024).y, 39);
+  assert.equal(at(2000).estimate || at(2024).estimate, false);
+  assert.equal(Math.round(at(2006).y), 36);
+  assert.equal(Math.round(at(2016).y), 38);
+  assert.ok(at(2006).estimate && at(2016).estimate);
 });

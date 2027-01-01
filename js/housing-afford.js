@@ -414,6 +414,7 @@ window.Dash = window.Dash || {};
           <p class="sg-source"><span class="sg-badge is-read" title="Experimental: the page joins several sources and makes assumptions">Experimental</span><span><b>Source:</b> ${SOURCES.map(([s, url]) => '<a href="' + url + '" target="_blank" rel="noopener">' + esc(s) + "</a>").join(" · ")}. <b>Period:</b> ${D().first}–${esc(D().last)}.</span></p>
         </div>
         ${methodHtml()}
+        ${Dash.housingBuyerAge.html()}
       </section>`;
   }
 
@@ -481,9 +482,11 @@ window.Dash = window.Dash || {};
     root = container;
     wire(onChange);
     update(animate);
+    Dash.housingBuyerAge.create(container, animate);
   }
 
   function destroy() {
+    Dash.housingBuyerAge.destroy();
     if (chart) chart.destroy();
     chart = null;
   }
