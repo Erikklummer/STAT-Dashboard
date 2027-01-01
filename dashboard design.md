@@ -578,7 +578,12 @@ changes at once.
 **A second block map.** `Dash.housingBlocks.make({ stats, help, foot })` gives another page its own
 block map and round table with its own numbers. Immigration location
 (`js/housing-immigration.js`, Erik, Jan 2027) uses it. Its numbers borrow the colour
-steps above (`ramp` on a number), so no new colours are needed.
+steps above (`ramp` on a number), so no new colours are needed. It has no close-up
+(`nearest`): a click marks the municipality with its name and fades the others, and
+its graphs come up in a panel to the right, so you can keep clicking around (Erik,
+Jan 2027: it "shouldn't be a complete copy of the other block map"). In those graphs
+moves from abroad are green, moves within Denmark blue, and moving out is the same
+colour at 45%.
 
 **Population pyramid** (Demographics, `js/demographics.js`; Erik, Dec 2026, after
 a picture he sent). One bar per year of age, men left in `--dm-men` (blue), women

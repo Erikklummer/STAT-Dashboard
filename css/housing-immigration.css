@@ -49,9 +49,126 @@
   margin-top: auto;
 }
 
-/* No search and household icons on this one. */
-.hi-page .hb-back {
+/* A municipality's graphs come up to the right of the map, which makes room. */
+.hi-split {
+  display: flex;
+  flex: 1 0 var(--map-height);
+  min-height: 0;
+}
+
+.hi-page .hi-split .hs-map-wrap {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.hi-panel {
+  box-sizing: border-box;
+  flex: 0 0 clamp(420px, 54%, 1500px);
+  height: var(--map-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  scrollbar-width: thin;
+}
+
+.hi-panel[hidden] {
+  display: none;
+}
+
+.hs-map-card.is-full .hi-split {
+  flex: 1 1 0;
+}
+
+.hs-map-card.is-full .hi-panel {
+  height: auto;
+}
+
+.hi-panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.hi-panel-head h2 {
+  margin: 0 0 4px;
+}
+
+.hi-panel-head .card-sub {
+  margin: 0;
+}
+
+.hi-wait {
+  margin: 0;
+  padding: 24px 20px;
+  color: var(--text-secondary);
+}
+
+/* One graph under the other, or in columns on a wide screen. */
+.hi-own {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  --sg-h: 250px;
+}
+
+.hs-map-page .hi-own .sg-card {
+  align-content: start;
+  padding: 18px 20px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--rule, var(--border));
+}
+
+.hs-map-page .hi-own .card-head {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  padding: 0;
+}
+
+/* The name of the municipality you chose, over its blocks. */
+.hb-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 3px 8px;
+  border: 1px solid var(--text);
+  background: var(--panel);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hb-pin[hidden] {
+  display: none;
+}
+
+/* Beside the graphs the map is narrow: the buttons go to the other corner, away
+   from Bornholm's box, and what it says stands higher up. */
+.hi-split.is-open .hb-buttons {
+  right: auto;
   left: 12px;
+}
+
+.hi-split.is-open .hb-help {
+  display: none;
+}
+
+.hi-split.is-open .hb-turn {
+  bottom: 12px;
+}
+
+@media (max-width: 1500px) {
+  .hi-split.is-open .hb-key {
+    bottom: 56px;
+  }
 }
 
 .hi-page .hs-map-tools {

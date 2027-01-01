@@ -37,11 +37,15 @@ window.Dash = window.Dash || {};
   // Every page with such a map gets one of its own. SET = its five numbers and
   // its words, when they aren't Housing > Map's (js/housing-immigration.js):
   //   stats   like STATS below, with "ramp": whose --hb-* colours it borrows
-  //   help    what you see when you go into a municipality
-  //   foot(m) the last line of the box at the pointer
+  //   help    what you can do with it, in a corner of the map
+  //   foot(m, on) the last line of the box at the pointer; on: the one you chose
+  //   nearest how close you can come, as a part of the whole distance. Then there
+  //           is no land and no flight in: the municipality you click is marked
+  //           (pin()) and the page is told, which shows more about it
   // Without a SET it is Housing > Map. With one there are no homes for sale on
   // it, and no Greenland and Faroe Islands in the corner.
   const make = (SET) => {
+  const NEAREST = SET && SET.nearest; // no close-up: no nearer than this part of the whole distance, and a click only marks a municipality
   const D = () => Dash.HOUSING_BLOCKS;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const num = (n, d = 0) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -1170,7 +1174,7 @@ window.Dash = window.Dash || {};
       if (making) return onward();
       const near = cam.d / whole;
       if (near < 0.93 && !P.fetched(0)) P.fetchFine(0).then(redraw);
-      if (near < 0.6 || flying()) fetchHills();
+      if (!NEAREST && (near < 0.6 || flying())) fetchHills();
       if (near < 0.4 && !P.fetched(1)) P.fetchFine(1).then(redraw);
       const top = finest(), now = top ? top.level : 0;
       if (top && top.leaving) return;
@@ -1446,7 +1450,7 @@ window.Dash = window.Dash || {};
     // The further out, the nearer to the middle, so zooming out always ends
     // with all of Denmark in the picture, and then the whole table.
     function limits(c) {
-      c.d = clamp(c.d, P.lowest, table.all ? table.all.d : whole * P.out);
+      c.d = clamp(c.d, NEAREST ? NEAREST * whole : P.lowest, table.all ? table.all.d : whole * P.out);
       if (table.all && c.d > whole) {
         const to = way(c.d), loose = P.loose * (1 - smooth(0, 0.3, outward(c.d)));
         c.x = clamp(c.x, to.x - loose, to.x + loose);
@@ -2233,6 +2237,7 @@ window.Dash = window.Dash || {};
       area: () => here,
       slab: () => slab(),
       middle,
+      top: (x, y) => heightOf(surface(x, y), x, y), // the top of the block there
       high: standing, // how high the ground lies on a place, in the picture as it is now
       asking: () => !!ASK.wait,
       stat: () => stat,
@@ -2425,6 +2430,7 @@ window.Dash = window.Dash || {};
       <div class="hb-names hb-streets" aria-hidden="true"></div>
       <div class="hb-names" aria-hidden="true"></div>
       <span class="hb-island" hidden>Bornholm</span>
+      <span class="hb-pin" hidden></span>
       <button type="button" class="hb-back" hidden>← All of Denmark</button>
       <p class="hb-help"></p>
       <div class="hb-key"><p></p><div class="hb-ramp"></div></div>
@@ -2479,7 +2485,7 @@ window.Dash = window.Dash || {};
       allMaps.hidden = !!now;
       allMaps.setAttribute("aria-pressed", String(far));
       allMaps.querySelector("span").textContent = far ? "Back to the map" : "All " + ALL + " maps";
-      help.textContent = far ? "Click a map to go to it. Drag to turn the table, scroll to zoom in." : close ? (SET ? "" : "Click a home for the full calculation. ") + "Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see " + (SET ? SET.help : "its homes for sale") + ". " + (now ? "Drag to move, right-drag to turn." : "Scroll out for all " + ALL + " maps.");
+      help.textContent = far ? "Click a map to go to it. Drag to turn the table, scroll to zoom in." : close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : (SET ? SET.help : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see its homes for sale.") + " " + (now ? "Drag to move, right-drag to turn." : "Scroll out for all " + ALL + " maps.");
       stage.classList.toggle("is-area", close);
     }
     const write = () => {
@@ -2592,6 +2598,7 @@ window.Dash = window.Dash || {};
           fade();
           plaques();
           towns();
+          wave();
           follow(settled);
           if (settled && mouse && !drag) point();
           if (now) shore();
@@ -2706,12 +2713,37 @@ window.Dash = window.Dash || {};
     // Pointed at for a moment: fetch its land, so a click goes straight in.
     let pointed = 0;
     const has = (code) => view.world.has(code), fetchLand = (code) => view.world.fetchLand(code);
-    const soon = (code) => { clearTimeout(pointed); if (!has(code)) pointed = setTimeout(() => fetchLand(code).catch(() => {}), 90); };
+    const soon = (code) => { if (NEAREST) return; clearTimeout(pointed); if (!has(code)) pointed = setTimeout(() => fetchLand(code).catch(() => {}), 90); };
+
+    // A map without a close-up: the municipality you chose stays marked, with its name.
+    let pinned = null;
+    const flag = $(".hb-pin");
+    function pin(code) {
+      const M = D().munis, i = M.findIndex((m) => m.code === code);
+      pinned = null;
+      if (i >= 0) {
+        const own = layout().cells.filter((q) => q.b[COL.m] === i), x = own.reduce((t, q) => t + q.x, 0) / own.length;
+        // Over its northernmost block, so the name hides as little of it as can be.
+        const north = (q) => q.y - 0.3 * Math.abs(q.x - x), q = own.reduce((a, b) => (north(b) > north(a) ? b : a));
+        pinned = { code, i, at: [q.x, q.y] };
+        flag.textContent = M[i].name;
+      }
+      flag.hidden = !pinned;
+      if (!view) return;
+      hide();
+      view.redraw();
+    }
+    function wave() { // its name goes along with the map
+      if (!pinned) return;
+      const [x, y] = view.project([...pinned.at, view.top(...pinned.at)]), w = flag.offsetWidth / 2 + 4;
+      flag.style.opacity = view.out() > 0.3 || view.busy() ? 0 : 1;
+      flag.style.transform = "translate(-50%,-100%) translate(" + clamp(x, w, stage.clientWidth - w).toFixed(1) + "px," + (y - 10).toFixed(1) + "px)";
+    }
 
     function hide() {
       tip.hidden = true;
       canvas.style.cursor = "";
-      if (view) (view.hotHome(-1), view.hot(-1), view.hotSeat(-1));
+      if (view) (view.hotHome(-1), view.hot(pinned ? pinned.i : -1, 0.45), view.hotSeat(-1));
     }
     function point() {
       const { x, y } = mouse;
@@ -2742,7 +2774,7 @@ window.Dash = window.Dash || {};
         tip.innerHTML =
           "<b>" + esc(m.name) + "</b><dl>" +
           (s.block ? "<dt>" + (over.fine ? "Around here" : "This block") + "</dt><dd>" + (v == null ? "No number" : esc(s.text(v))) + "</dd><dt>Whole " + unit + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>" : "<dt>" + esc(s.label) + "</dt><dd>" + (all == null ? "No number" : esc(s.text(all))) + "</dd>" + (s.more && all != null ? s.more(m).map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("") : "")) +
-          "</dl><span>" + (SET ? esc(SET.foot(m)) : num(m.homes) + (m.any ? (m.homes === 1 ? " home" : " homes") : m.flat ? " apartments" : " houses") + " for sale.") + " Click to go in.</span>";
+          "</dl><span>" + (SET ? esc(SET.foot(m, pinned && pinned.code === m.code)) : num(m.homes) + (m.any ? (m.homes === 1 ? " home" : " homes") : m.flat ? " apartments" : " houses") + " for sale. Click to go in.") + "</span>";
       }
       canvas.style.cursor = "pointer";
       tip.hidden = false;
@@ -2779,7 +2811,8 @@ window.Dash = window.Dash || {};
     function follow(settled) {
       const area = view.area(), d = view.cam().d, whole = view.whole();
       clearTimeout(resting);
-      if (asked || view.flying()) return;
+      if (NEAREST && settled) chosen = false;
+      if (NEAREST || asked || view.flying()) return;
       if (area && !view.blend() && d > area.from * 1.03 && !(d < area.far * 1.9)) view.exit();
       else if (d < whole * view.world.gate && (free || !area) && !cover && !(drag && drag.on)) {
         const c = view.cam(), at = inward ? view.ground(...inward) : [c.x, c.y], code = view.codeAt(...at);
@@ -2897,6 +2930,7 @@ window.Dash = window.Dash || {};
           }
           if (area && over.code === area.code) return;
           hide();
+          if (NEAREST) return pinned && pinned.code === over.code ? hooks.out() : hooks.area(over.code);
           // Next door, close by: only the homes change. From afar: a flight to it.
           if (area && view.cam().d < view.enterAt(over.code) * 0.8) step(over.code);
           else if (page === over.code) view.home();
@@ -2991,6 +3025,7 @@ window.Dash = window.Dash || {};
       // Into an area with its homes for sale: [{ id, lon, lat, color }]. quiet:
       // the map is there already, only the page has caught up.
       open(code, homes, { quiet, ...opts } = {}) {
+        if (NEAREST) return pin(code);
         play(false);
         if (!view) return;
         const e = eggs.find((x) => x.w.has(code)) || null;
@@ -3019,6 +3054,7 @@ window.Dash = window.Dash || {};
         });
       },
       close({ quiet, ...opts } = {}) {
+        if (NEAREST) return pin(null);
         page = waiting = asked = coming = null;
         if (!view || quiet) return;
         hide();
