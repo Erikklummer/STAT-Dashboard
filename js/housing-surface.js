@@ -253,7 +253,9 @@ window.Dash = window.Dash || {};
       // The guide lies over the top left corner. The hill mostly passes beside it;
       // a flat view fills the whole canvas, so it starts to the right of the box.
       const beside = clamp(0.3 + (1500 - W) / 2000, 0.3, 0.6); // more on a laptop, where the corner is small
-      const pad = { l: 74 + guide * lerp(beside, 1, cam.flat), r: 44 + aside, t: 52, b: 66 };
+      // With the guide folded it starts at the left edge: then it stands above the colour scale.
+      const under = cam.flat * 62 * (1 - clamp(guide / 200, 0, 1));
+      const pad = { l: 74 + guide * lerp(beside, 1, cam.flat), r: 44 + aside, t: 30 + cam.flat * 36, b: 62 + under };
       // Seen flat from one side the picture may be stretched to fill the canvas.
       const sx = (W - pad.l - pad.r) / (x1 - x0);
       const sy = (H - pad.t - pad.b) / (y1 - y0);
@@ -1217,21 +1219,18 @@ window.Dash = window.Dash || {};
     '<div class="wt-control"><span class="wt-control-label" id="hs3-' + attr + '-label">' + label + '</span><div class="segmented" role="group" aria-labelledby="hs3-' + attr +
     '-label" data-hs3-' + attr + ">" + options.map(([v, t]) => '<button type="button" data-value="' + v + '" aria-pressed="' + (v === current) + '">' + t + "</button>").join("") + "</div></div>";
 
-  function html({ areaControl, source, view }) {
+  // The graph first, the settings of the whole page under it (Erik, January 2027).
+  // `first` and `last` are the page's own switches, `after` what opens under them.
+  function html({ first, last, after, source, view }) {
     const s = view;
     return `
       <div class="card sg-card hs3-card" id="ha-card-surface">
-        <div class="card-head"><div class="card-title">
+        <div class="visually-hidden">
           <h2 id="ha-surface-title">The best and worst years to own a house</h2>
           <p class="card-sub">What the house gained after taxes, next to the income the family kept after tax. Every year of buying since ${FIRST}, for every length of owning it from ${MIN_OWNED} years up.</p>
-        </div></div>
-        <div class="wt-controls ha-controls">
-          ${areaControl}
-          ${seg("mode", "Height shows", [["share", "Gain ÷ income"], ["gain", "House gain, kr"], ["both", "Income and house, kr"]], s.mode)}
-          ${seg("cost", "House gain after", [["no", "Taxes"], ["yes", "Taxes and mortgage"]], s.mortgage ? "yes" : "no")}
         </div>
           <div class="hs3-stage">
-            <canvas tabindex="0" role="img"></canvas>
+            <canvas tabindex="0" role="img" title="Drag to turn it, Shift and drag to move it. Click a line to follow that family below."></canvas>
             <div class="hs3-guide">
               <div class="hs3-nav">
                 <button type="button" class="hs3-go" data-hs3-go="-1" aria-label="Previous step">←</button>
@@ -1253,17 +1252,23 @@ window.Dash = window.Dash || {};
             </div>
             <div class="hs3-tip" hidden></div>
             <div class="hs3-tools">
-              <div class="segmented" role="group" aria-label="Look at it">${VIEW_BUTTONS.map(([v, t]) => '<button type="button" data-hs3-view="' + v + '" aria-pressed="false">' + t + "</button>").join("")}</div>
               <div class="segmented" role="group" aria-label="Zoom"><button type="button" data-hs3-zoom="0.8" aria-label="Zoom out">−</button><button type="button" data-hs3-zoom="1.25" aria-label="Zoom in">+</button></div>
               <div class="segmented"><button type="button" class="hs3-full" aria-pressed="false" title="Full screen (F)">Full screen</button></div>
               ${Dash.housingOwn.button()}
             </div>
             ${Dash.housingOwn.html()}
           </div>
-        <p class="hs3-help">Drag to turn it. Hold Shift and drag to move it. Pinch or use + and − to zoom. Click a line to follow that family in the charts below. The calculator button in the corner adds your own house. Not counted: the rent they saved and the upkeep they paid.</p>
+        <div class="wt-controls ha-controls">
+          ${first}
+          ${seg("mode", "Height shows", [["share", "Gain ÷ income"], ["gain", "House gain, kr"], ["both", "Income and house, kr"]], s.mode)}
+          <div class="wt-control"><span class="wt-control-label" id="hs3-view-label">View</span><div class="segmented" role="group" aria-labelledby="hs3-view-label">${VIEW_BUTTONS.map(([v, t]) => '<button type="button" data-hs3-view="' + v + '" aria-pressed="false">' + t + "</button>").join("")}</div></div>
+          ${seg("cost", "Gain after", [["no", "Taxes"], ["yes", "Taxes and mortgage"]], s.mortgage ? "yes" : "no")}
+          ${last}
+        </div>
+        ${after}
         ${source}
       </div>`;
   }
 
-  Dash.housingSurface = { create, html, start: () => ({ step: 0, mode: "share", mortgage: false, free: false, closed: false, cam: null, mine: null, draft: null, ownOpen: false }) };
+  Dash.housingSurface = { create, html, start: () => ({ step: 0, mode: "share", mortgage: false, free: false, closed: true, cam: null, mine: null, draft: null, ownOpen: false }) };
 })();

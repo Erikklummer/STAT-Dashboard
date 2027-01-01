@@ -418,7 +418,7 @@ window.Dash = window.Dash || {};
             <p class="card-sub" id="ha-afford-sub"></p>
           </div></div>
           <div class="sg-chart ha-afford-chart"><canvas id="ha-afford-canvas" role="img" aria-labelledby="ha-afford-title"></canvas></div>
-          <p class="sg-source"><span class="sg-badge is-read" title="Experimental: the page joins several sources and makes assumptions">Experimental</span><span><b>Source:</b> ${SOURCES.map(([s, url]) => '<a href="' + url + '" target="_blank" rel="noopener">' + esc(s) + "</a>").join(" · ")}. <b>Period:</b> ${D().first}–${esc(D().last)}.</span></p>
+          <details class="sg-source ha-source"><summary><span class="sg-badge is-read" title="Experimental: the page joins several sources and makes assumptions">Experimental</span> <span class="ha-source-word">Sources</span></summary><span><b>Source:</b> ${SOURCES.map(([s, url]) => '<a href="' + url + '" target="_blank" rel="noopener">' + esc(s) + "</a>").join(" · ")}. <b>Period:</b> ${D().first}–${esc(D().last)}.</span></details>
         </div>
         ${methodHtml()}
         ${Dash.housingBuyerAge.html()}

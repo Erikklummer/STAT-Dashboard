@@ -5,22 +5,41 @@
  * css/worktime.css). Uses only the palette's colour names.
  */
 
-/* "Experimental" note at the very top: the estimate colours, a 1px frame. */
-.ha-experimental {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px solid color-mix(in srgb, var(--estimate, var(--text)) 35%, transparent);
-  background: var(--estimate-bg, var(--raised));
-  color: var(--text);
-  font-size: 0.875rem;
-  line-height: 1.5;
+/* Only the page's name on top, so the 3D graph starts right under it (Erik, January 2027). */
+[data-palette="juice"] .app:has(#custom-view:not([hidden]) > [data-view="housing-appreciation"]:not([hidden])) .topbar {
+  padding: 20px 0 0;
+  border-bottom: 0;
 }
 
-.ha-experimental p {
-  margin: 0;
-  max-width: 110ch;
+.app:has(#custom-view:not([hidden]) > [data-view="housing-appreciation"]:not([hidden])) .topic-subtitle {
+  display: none;
+}
+
+/* Sources, folded to one line. */
+.ha-source {
+  display: block;
+}
+
+.ha-source summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.ha-source summary:hover {
+  color: var(--text);
+}
+
+.ha-source summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ha-source[open] summary {
+  margin-bottom: 6px;
+}
+
+.gv .ha-source-word {
+  display: none;
 }
 
 .ha-controls {
@@ -691,10 +710,15 @@
 }
 
 /* ---------- The 3D landscape on top (js/housing-surface.js; Erik, Dec 2026) ----------
-   A column with the numbered steps beside a canvas you can turn. */
+   The canvas takes the first screen; the settings of the page sit under it (Erik, January 2027). */
+.sg-card.hs3-card:not(.is-full) {
+  gap: 12px;
+  padding-top: 12px;
+}
+
 .hs3-stage {
   position: relative;
-  height: clamp(560px, 100dvh - 300px, 1000px); /* the graph fills the screen under the switches */
+  height: clamp(520px, 100dvh - 150px, 1200px); /* the first screen, down to the first row of settings */
   min-width: 0;
   overflow: hidden;
 }
@@ -728,6 +752,10 @@
 
 .hs3-card.is-full .wt-controls {
   margin: 0;
+}
+
+.hs3-card.is-full .ha-info-btn {
+  display: none; /* its box opens under the graph on the page */
 }
 
 .hs3-card.is-full .hs3-stage {
@@ -787,6 +815,8 @@
   padding: 4px 8px;
 }
 
+.hs3-guide.is-closed .hs3-go,
+.hs3-guide.is-closed .hs3-dots,
 .hs3-guide.is-closed .hs3-story {
   display: none;
 }
@@ -933,12 +963,6 @@
   margin-right: 6px;
   border: 1px solid var(--c5);
   background: color-mix(in srgb, var(--c5) 16%, transparent);
-}
-
-.hs3-help {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
 }
 
 .hs3-tip {

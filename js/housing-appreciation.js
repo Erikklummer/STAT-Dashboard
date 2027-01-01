@@ -345,13 +345,9 @@ window.Dash = window.Dash || {};
 
   function keptSub() {
     const c = M().cohort(state.pick, options());
-    const land = c.path.reduce((s, r) => s + r.taxYear.land, 0);
     return (
-      "The family that bought in " + c.buyYear + ". They earned <b>" + esc(kr(c.income)) + "</b> in " + c.buyYear + "–" + (c.lastYear - 1) +
-      " and paid " + esc(kr(c.incomeTax)) + " (" + pct(c.incomeTax / c.income) + ") in income tax. The house gained <b>" + esc(kr(c.gain)) +
-      "</b> in " + units() + ". Taxes on the home took " + esc(kr(c.propertyTax)) + " (land tax " + esc(kr(land)) + ", tax on its value " +
-      esc(kr(c.propertyTax - land)) + "). Selling is tax-free, so if they sold they would keep <b>" + esc(kr(c.gainAfterTax)) +
-      "</b>: " + pct(c.shareAfterTax, 1) + " of the income they kept (" + pct(c.share, 1) + " before tax)."
+      "The family that bought in " + c.buyYear + ". After tax the house gave them <b>" + esc(kr(c.gainAfterTax)) + "</b>, " +
+      pct(c.shareAfterTax, 1) + " of the income they kept."
     );
   }
 
@@ -633,9 +629,9 @@ window.Dash = window.Dash || {};
   };
   function sourceHtml(keys, period) {
     return (
-      '<p class="sg-source"><span class="sg-badge is-read" title="Experimental: the page joins several sources and makes assumptions (see below the charts)">Experimental</span><span><b>Source:</b> ' +
+      '<details class="sg-source ha-source"><summary><span class="sg-badge is-read" title="Experimental: the page joins several sources and makes assumptions (see below the charts)">Experimental</span> <span class="ha-source-word">Sources</span></summary><span><b>Source:</b> ' +
       keys.map((k) => '<a href="' + esc(SRC[k].url) + '" target="_blank" rel="noopener">' + esc(SRC[k].text) + "</a>").join(" · ") +
-      ". <b>Period:</b> " + esc(period) + ".</span></p>"
+      ". <b>Period:</b> " + esc(period) + ".</span></details>"
     );
   }
 
@@ -655,11 +651,7 @@ window.Dash = window.Dash || {};
   const boxKey = (label, c) => '<span><i class="wt-swatch" style="background:' + c + '"></i>' + esc(label) + "</span>";
 
   function barSub() {
-    return (
-      "For each year a family bought a house in " + esc(areaInfo().long) + " at age " + state.buyAge +
-      ", the bars compare the house's gain with the couple's income in " + units() +
-      " up to pension age or " + D().last + ", whichever came first. Click a bar to see that family's charts and budgets."
-    );
+    return "Families who bought in " + esc(areaInfo().long) + " at " + state.buyAge + ", in " + units() + ". Click a bar to follow that family.";
   }
 
   function pageHtml() {
@@ -668,29 +660,20 @@ window.Dash = window.Dash || {};
       <div class="sg-page ha-page">
         ${Dash.housingSurface.html({
           view,
-          areaControl: segmentedHtml("area3d", "Area", AREAS, state.area),
+          first:
+            segmentedHtml("area", "Area", AREAS, state.area) +
+            segmentedHtml("basis", "Prices", [{ value: "real", label: "Real" }, { value: "nominal", label: "Nominal" }], state.basis),
+          last: `
+            ${segmentedHtml("age", "Buyer's age", AGES.map((a) => ({ value: a, label: String(a) })), state.buyAge)}
+            <div class="ha-refi">
+              ${segmentedHtml("refi", "When rates fall", [{ value: "yes", label: "Refinance" }, { value: "no", label: "Keep the loan" }], state.refinance ? "yes" : "no")}
+              <button type="button" class="ha-info-btn" id="ha-refi-info-btn" aria-expanded="false" aria-controls="ha-refi-info" aria-label="How refinancing works" title="How refinancing works">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><circle cx="8" cy="4.9" r=".6" class="dot"/></svg>
+              </button>
+            </div>`,
+          after: refiInfoHtml(),
           source: sourceHtml(["ej", "fd", "bis", "inc", "tax", "na", "land", "lv", "evs", "nb", "rate", "deduct", "cpi"], "bought 1970–" + (D().last - MIN_YEARS) + ", followed to pension age or " + D().last),
         })}
-        <div class="ha-experimental" role="note">
-          <span class="sg-badge is-read">Experimental</span>
-          <p><b>This is an experiment, not an official statistic.</b> It joins several sources and makes simple
-          assumptions about a "typical" family (listed at the bottom). Read the numbers as rough sizes, not exact answers.</p>
-        </div>
-        <p class="metric-description sg-intro"><b>Real</b> adjusts prices, income, taxes and loan payments to ${D().last} kroner.
-          <b>Nominal</b> uses the original amounts from each year.</p>
-        <div class="wt-controls ha-controls">
-          ${segmentedHtml("basis", "Prices", [{ value: "real", label: "Real" }, { value: "nominal", label: "Nominal" }], state.basis)}
-          ${segmentedHtml("area", "Area", AREAS, state.area)}
-          ${segmentedHtml("age", "Age when buying", AGES.map((a) => ({ value: a, label: String(a) })), state.buyAge)}
-          <div class="ha-refi">
-            ${segmentedHtml("refi", "When rates fall", [{ value: "yes", label: "Refinance" }, { value: "no", label: "Keep the loan" }], state.refinance ? "yes" : "no")}
-            <button type="button" class="ha-info-btn" id="ha-refi-info-btn" aria-expanded="false" aria-controls="ha-refi-info" title="How refinancing works">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><circle cx="8" cy="4.9" r=".6" class="dot"/></svg>
-              How refinancing works
-            </button>
-          </div>
-        </div>
-        ${refiInfoHtml()}
         <div class="ha-pair">
         ${card(
           "bars",
@@ -802,6 +785,8 @@ window.Dash = window.Dash || {};
     return `
       <details class="ha-method ha-fold">
         <summary>How the numbers above are calculated, and their sources</summary>
+        <p><b>This is an experiment, not an official statistic.</b> It joins several sources and makes simple assumptions
+          about a "typical" family. Read the numbers as rough sizes, not exact answers.</p>
         <ol>
           <li><b>The family.</b> The couple buy their first house at <span id="ha-method-age">${state.buyAge}</span>. 32 is the median age of Danish
             first-time buyers every year 2012–2022 (<a href="${SRC.age.url}" target="_blank" rel="noopener">DST Analyse 2024:01</a>).
@@ -968,16 +953,13 @@ window.Dash = window.Dash || {};
       box.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-value]");
         if (!b) return;
-        // The area can be picked at the 3D landscape and above the charts below it: keep both the same.
-        const twins = id.startsWith("area") ? [$("area3d"), $("area")] : [box];
-        twins.forEach((t) => t.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.value === b.dataset.value))));
+        box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
         apply(b.dataset.value);
         selectionChanged();
       });
     };
     wire("basis", (v) => (state.basis = v));
     wire("area", (v) => (state.area = v));
-    wire("area3d", (v) => (state.area = v));
     wire("age", (v) => (state.buyAge = Number(v)));
     wire("refi", (v) => (state.refinance = v === "yes"));
   }
@@ -1002,7 +984,7 @@ window.Dash = window.Dash || {};
       state,
       view,
       areas: AREAS,
-      onArea: (area) => $("area3d").querySelector('[data-value="' + area + '"]').click(),
+      onArea: (area) => $("area").querySelector('[data-value="' + area + '"]').click(),
       onPick: (year) => {
         state.pick = year;
         selectionChanged();
