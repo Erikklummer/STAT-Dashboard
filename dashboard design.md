@@ -488,16 +488,17 @@ above), because exact values are hard to read in 3D.
 paper that turns grey towards the bottom (`--hb-paper` to `--hb-floor`), with one
 soft shadow down to the right. This is the one place with shadows and with many
 colours: each number has its own seven steps (`--hb-<number>`, least to most;
-flipped in dark mode), and the top of a block is exactly the colour in the key.
+flipped in dark mode; a number with a turning point, such as the extra income
+needed, goes from green over pale to red, pale at zero), and the top of a block is exactly the colour in the key.
 Height follows the same number. It starts with the asking price per m². The
-six numbers stand on one big round table, like slides in a carousel projector
+five numbers stand on one big round table, like slides in a carousel projector
 (Erik, 30 Dec 2026 and 1 Jan 2027; `js/housing-table.js`, colours `--pj-*`): a
 dark tray with notches along the edge and a lens in the middle that shines in the
 colour of the number on show. Each map lies on its own slide with its name on the
 front. Close by, the slide in front is as wide as the picture, so there is only
 paper; scroll out and its edges come in from the sides, the table appears, and at
-the end all six are in the picture, each turned to face you. Pick another number
-(a slide, the arrows or **All six maps** bottom right, or the names above the map)
+the end all five are in the picture, each turned to face you. Pick another number
+(a slide, the arrows or **All five maps** bottom right, or the names above the map)
 and the camera swings back and home while the table turns the shortest way. The blocks leave
 on that side as long thin streaks, squeeze together over a light between the two
 slides, take their new colour there and fan out as the next map: `beam` in `MOVES`,

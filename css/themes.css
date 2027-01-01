@@ -59,14 +59,14 @@
   --dk-dot:#1F5740; --dk-land:#F4F0E7; --dk-border:#D6D0C2; --dk-coast:#8FA9A8;
   /* Block map (js/housing-blocks.js, Dec 2026): one set of seven steps per
      number, least to most. */
-  --hb-homes:#DFE6FB,#B7C6F6,#8AA0EF,#5F72E4,#4A45CC,#6A22AC,#A3125F;
   --hb-price:#FBE9A9,#FBCB62,#F79B45,#EC6A58,#CB3F85,#8A2D9B,#471F82;
-  --hb-age:#F5E8C6,#ECCD90,#DFA75F,#CB7B45,#AA5135,#7E3029,#4B1A22;
   --hb-days:#D3F4E5,#97E2CE,#55C6C0,#2B9EBE,#2A70C0,#3A43AE,#38207C;
-  --hb-cut:#FCE1DC,#F9B9B1,#F28681,#E24C5E,#C02651,#8C1549,#540E38;
   --hb-since:#E6F3B8,#C2E17D,#8ECB5C,#50AF53,#208C58,#106859,#0B4150;
+  --hb-ratio:#DFE6FB,#B7C6F6,#8AA0EF,#5F72E4,#4A45CC,#6A22AC,#A3125F;
+  /* Green: the median income is enough; red: how much more you need. */
+  --hb-extra:#4FA67F,#8FCDA9,#CFE9D1,#FBE3BE,#F5A873,#DE5648,#8E1740;
   --hb-none:#C9C9C5; --hb-paper:#FBFBFA; --hb-floor:#E3E4E2;
-  /* The round table its six maps stand on (js/housing-table.js). */
+  /* The round table its maps stand on (js/housing-table.js). */
   --pj-tray:#2B2E2C; --pj-rim:#191B1A; --pj-line:#8C908D; --pj-slide:#FBFBFA; --pj-ink:#232523;
   --hb-land-field:#EDE6D3; --hb-land-park:#D9E0C2; --hb-land-town:#D3CDC8; --hb-land-wood:#B5C3A8; --hb-land-lake:#A9CFE4; --hb-land-road:#8A8D9C; --hb-land-street:#A3A5B1; --hb-land-house:#C9B49E; --hb-land-ice:#F1F6F9;
   --fm-wood:#4F7A4C; --fm-sand:#E8C98C; --fm-field:#D8CF8E; --fm-wet:#5F9C95; --fm-ice:#FFFFFF; --fm-lake:#8CC4E6;
@@ -115,12 +115,11 @@
   --dk-1:#22392E; --dk-2:#2F6049; --dk-3:#42906B; --dk-4:#6CC498; --dk-5:#CFF5DD;
   --dk-dot:#74D3A2; --dk-land:#26324C; --dk-border:#3A4866; --dk-coast:#4C6A8C;
   /* Block map, flipped for the dark page: the most is the brightest. */
-  --hb-homes:#2C3560,#3B4C96,#4C6BD0,#6F8CF2,#A58DF5,#E08AE8,#FFC2DC;
   --hb-price:#43306E,#6D3796,#A63E99,#DB507F,#F57E58,#FBB351,#FFE98C;
-  --hb-age:#46302E,#6E3F34,#9B543B,#C6744A,#E09C62,#EFC68C,#FBEBC4;
   --hb-days:#2B2F66,#34489C,#3270C2,#339DC4,#55C6C0,#97E2CE,#DDF8EC;
-  --hb-cut:#4F2340,#7F2A52,#B0345A,#DD5563,#F28681,#F9B9B1,#FFE7E2;
   --hb-since:#1C4650,#1E6460,#2A8961,#50AF5B,#8ECB5C,#C2E17D,#F0F9C6;
+  --hb-ratio:#2C3560,#3B4C96,#4C6BD0,#6F8CF2,#A58DF5,#E08AE8,#FFC2DC;
+  --hb-extra:#43A379,#2C7658,#1F4F3F,#6B3A34,#B4483F,#F0705A,#FFBE9C;
   --hb-none:#4A4F4A; --hb-paper:#1B1D1B; --hb-floor:#0F100F;
   --pj-tray:#121412; --pj-rim:#070807; --pj-line:#6B706B; --pj-slide:#2A2E2A; --pj-ink:#ECEDEA;
   --hb-land-field:#4B4C40; --hb-land-park:#48553F; --hb-land-town:#666363; --hb-land-wood:#34483A; --hb-land-lake:#2C4C66; --hb-land-road:#A5A7B4; --hb-land-street:#8B8D99; --hb-land-house:#7A6A5C; --hb-land-ice:#8FA0AB;

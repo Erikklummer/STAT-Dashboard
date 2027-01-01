@@ -1,5 +1,5 @@
 /*
- * housing-table.js — the round table the six maps of Housing > Map stand on
+ * housing-table.js — the round table the maps of Housing > Map stand on
  * (Erik, 1 January 2027: "like you're in a carousel slide projector … on a
  * round table rotating around", and zoomed out "all the different block maps
  * at the same time"). It looks like the tray of a slide projector: a slide for
@@ -10,17 +10,17 @@
  * The map in front stands exactly where Denmark stands without a table, so
  * zooming in from there is the same as ever; the table's middle lies R behind it.
  *
- * A seat's angle: 0 = in front, and on to the right (1/6 turn = the next number).
+ * A seat's angle: 0 = in front, and on to the right (STEP = the next number).
  * "face": 0 = the maps are fixed to the table, as on a real one; 1 = they all
- * stay north up, so you can read them when you see all six.
+ * stay north up, so you can read them when you see them all.
  *
  * Colours: --pj-* in css/themes.css.
  */
 window.Dash = window.Dash || {};
 
 Dash.housingTable = (function () {
-  const N = 6, STEP = (2 * Math.PI) / N;
-  const R = 186, EDGE = 300, THICK = 13; // the seats' distance from the middle, and the table's size
+  const N = 5, STEP = (2 * Math.PI) / N;
+  const R = 172, EDGE = 286, THICK = 13; // the seats' distance from the middle, and the table's size
   const MID = [0, R];
   const SLIDE = [-65, -92, 65, 77]; // a slide around its map: left, front, right, back. The name stands in front
   const wrap = (a) => a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
@@ -86,10 +86,10 @@ Dash.housingTable = (function () {
     c = mix(c, mix(uRim, uGlow, .55 + .45 * uLit), 1. - smoothstep(20., 20. + px, r));
     c = mix(c, vec3(1.), (.18 + .5 * uLit) * exp(-dot(p - vec2(-5., 6.), p - vec2(-5., 6.)) / 60.));
     // The slides, the one in front last: close by it is a sheet that fills the picture.
-    int front = int(floor(uTurn / PI * 3. + .5));
+    int front = int(floor(uTurn / ${STEP.toFixed(6)} + .5));
     for (int i = 1; i <= ${N}; i++) {
       int k = front + i;
-      float a = float(k) * PI / 3. - uTurn; a -= 2. * PI * floor((a + PI) / (2. * PI));
+      float a = float(k) * ${STEP.toFixed(6)} - uTurn; a -= 2. * PI * floor((a + PI) / (2. * PI));
       float more = uSheet.x * (1. - smoothstep(.1, .6, abs(a)));
       vec2 q = rot(-a * (1. - uTable.w)) * (p - rot(a) * vec2(0., -uTable.z)) - vec2(0., ${((SLIDE[1] + SLIDE[3]) / 2).toFixed(1)});
       float d = box(q, vec2(${SLIDE[2].toFixed(1)}, ${((SLIDE[3] - SLIDE[1]) / 2).toFixed(1)}) + more, 7.), hot = abs(mod(float(k), ${N}.) - uHot.x) < .5 ? uHot.y : 0.;

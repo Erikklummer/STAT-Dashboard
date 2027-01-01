@@ -53,6 +53,19 @@ window.Dash = window.Dash || {};
     return r ? (loan * r) / (1 - Math.pow(1 + r, -YEARS)) : loan / YEARS;
   }
 
+  // The income it takes to buy a home for `price` in `year`: the yearly payment and
+  // the taxes ÷ SHARE. rate: interest and fee, %. land: land tax, kr per 1,000 kr of
+  // price. value(y): the price of the home in year y. tools/build-housing-blocks.js
+  // uses it too, so the map and this page say the same.
+  function sums({ price, year, rate, land, value }) {
+    const payment = yearlyPayment(price * LOAN, rate);
+    // The rules end in 2025: later years use 2025's, on the valuation two years before.
+    const late = year - RULES_END;
+    const valueTax = Dash.housingAppreciationModel.homeValueTax(Math.min(year, RULES_END), late > 0 ? (y) => value(y === 2022 ? 2024 : y) : value, year).tax;
+    const tax = valueTax + (price * land) / 1000;
+    return { payment, tax, need: (payment + tax) / SHARE };
+  }
+
   // One row per quarter: what a typical home costs, the income it takes and the
   // median household's pay. null where a quarter has no price.
   const cache = {};
@@ -72,16 +85,10 @@ window.Dash = window.Dash || {};
       if (p == null) return null;
       const year = yearOf(i);
       const price = p * h.sqm;
-      const loan = price * LOAN;
       const rate = d.rate[i] + d.fee[i];
-      const payment = yearlyPayment(loan, rate);
-      // The rules end in 2025: later years use 2025's, on the valuation two years before.
-      const late = year - RULES_END;
-      const valueTax = Dash.housingAppreciationModel.homeValueTax(Math.min(year, RULES_END), late > 0 ? (y) => value(y === 2022 ? 2024 : y) : value, year).tax;
-      const landTax = (price * c.land[Math.min(year, RULES_END) - d.first]) / 1000;
-      const need = (payment + valueTax + landTax) / SHARE;
+      const { payment, tax, need } = sums({ price, year, rate, land: c.land[Math.min(year, RULES_END) - d.first], value });
       const pay = c.income[i];
-      return { i, x: xOf(i), price, rate, payment, tax: valueTax + landTax, need, pay, share: pay / need };
+      return { i, x: xOf(i), price, rate, payment, tax, need, pay, share: pay / need };
     }));
   }
   const rowsOf = (id) => series(id, state.home).filter(Boolean);
@@ -505,5 +512,5 @@ window.Dash = window.Dash || {};
     if (state.show !== DEFAULTS.show) params.set("pay", state.show);
   }
 
-  Dash.housingAfford = { html, create, destroy, readParams, writeParams, series, notes, state };
+  Dash.housingAfford = { html, create, destroy, readParams, writeParams, series, sums, notes, state };
 })();
