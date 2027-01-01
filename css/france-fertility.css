@@ -1,7 +1,8 @@
 /*
- * france-fertility.css — the "France's early fertility decline" pages
+ * france-fertility.css — the "France's early decline" page under Fertility
  * (js/france-fertility.js). The cards, charts, switches and source lines reuse
- * the Singularity, Work time and Baumol classes; this file adds the answer line
+ * the Singularity, Work time and Baumol classes, the parts and "On this page"
+ * links those of css/tinder.css; this file adds the answer line
  * and the list of laws. Uses only the palette's colour names.
  */
 

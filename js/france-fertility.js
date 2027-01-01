@@ -1,10 +1,11 @@
 /*
- * france-fertility.js — the "France's early fertility decline" pages.
+ * france-fertility.js — the "France's early decline" page under Fertility.
  *
  * Erik asked for this in December 2026: how French families got smaller about
  * a century before those in Germany and Britain, what that did to the number
  * of men of military age in 1939, and how fertility held up after the war.
- * The pages are tabs of one sidebar entry (see Dash.TOPICS in js/config.js):
+ * It was three tabs of its own; since January 2027 (Erik) it is one page to
+ * scroll, a tab of Fertility (see Dash.TOPICS in js/config.js), in three parts:
  *
  *   A century early   children per woman since 1800, how many years later the
  *                     other countries followed, and what it did to population
@@ -98,8 +99,7 @@ window.Dash = window.Dash || {};
     '<div class="kpi"><span class="kpi-label">' + esc(k.label) + '</span><span class="kpi-value">' + esc(k.value) + '</span><p class="kpi-meta">' + esc(k.meta) + "</p></div>";
   const boxKey = (label, c) => '<span><i class="wt-swatch" style="background:' + c + '"></i>' + esc(label) + "</span>";
   const introHtml = (text) => '<p class="metric-description sg-intro">' + text + "</p>";
-  const kpisHtml = '<div class="kpis wt-kpis" id="ff-kpis"></div>';
-  const pageHtml = (inner) => '<div class="sg-page wt-page bm-page ff-page">' + inner + "</div>";
+  const kpisHtml = (part) => '<div class="kpis wt-kpis" id="ff-kpis-' + part + '"></div>';
 
   function cardHtml(id, label, o = {}) {
     return `
@@ -132,17 +132,6 @@ window.Dash = window.Dash || {};
       redraw(true);
     });
   }
-
-  function wireTabLinks() {
-    root.querySelectorAll("a[data-tab]").forEach((a) =>
-      a.addEventListener("click", (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !Dash.goToTopic) return;
-        e.preventDefault();
-        Dash.goToTopic(a.dataset.tab);
-      })
-    );
-  }
-  const tabLink = (id, text) => '<a href="#topic=' + id + '" data-tab="' + id + '">' + text + "</a>";
 
   /* ---------- Charts ---------- */
 
@@ -298,7 +287,7 @@ window.Dash = window.Dash || {};
 
   const lineKeys = (ids, names) => ids.map((id) => boxKey((names && names[id]) || COUNTRIES[id].name, colorOf(id))).join("");
 
-  /* ---------- Page 1: a century early ---------- */
+  /* ---------- Part 1: a century early ---------- */
 
   const BIG3 = ["fra", "deu", "gbr"];
   const TFR_NOTE =
@@ -383,13 +372,12 @@ window.Dash = window.Dash || {};
   }
 
   function earlyPage() {
-    return pageHtml(
+    return (
       introHtml(`French couples began having fewer children around 1800. Germany and England did not follow until about 1890, almost a century later.
         France went from the largest of the three to the smallest: from 1820 to 1940 its population grew by about a third, while Germany's and the UK's roughly tripled. Why France went first is
         still debated. <a href="https://hummedia.manchester.ac.uk/schools/soss/economics/discussionpapers/EDP-2309.pdf" target="_blank" rel="noopener">A 2023 study by Guillaume Blanc</a>
-        points to the Church losing its hold on people in the 1700s. See ${tabLink("france-fertility-men", "Men in 1939")} for what it meant when war came, and
-        ${tabLink("france-fertility-after", "After 1945")} for how the tables turned.`) +
-        kpisHtml +
+        points to the Church losing its hold on people in the 1700s.`) +
+        kpisHtml("early") +
         cardHtml("fert", "Fertility in France, Germany and the UK since 1800", {
           top: segmentedHtml("fert", "Show", [{ value: "tfr", label: "Children per woman" }, { value: "rate", label: "Births per 1,000 people" }], state.fert),
         }) +
@@ -402,7 +390,7 @@ window.Dash = window.Dash || {};
     );
   }
 
-  /* ---------- Page 2: men in 1939 ---------- */
+  /* ---------- Part 2: men in 1939 ---------- */
 
   // Birth years of the age groups in 1939.
   const AGES = {
@@ -527,13 +515,13 @@ window.Dash = window.Dash || {};
   }
 
   function menPage() {
-    return pageHtml(
+    return (
       introHtml(`When war came in 1939 Germany had about two men of military age for every Frenchman. The main cause was not the years between the wars:
         from 1923 to 1934 French women had slightly <b>more</b> children than German women. It was decided earlier. The men who fought in 1939 and 1940 were mostly born
         before 1920, when Germany had more than twice as many babies as France. Then World War I halved French births, and those missing babies were the missing
         20 to 24 year olds of 1939. The army called them the lean years, and <a href="https://www.foreignaffairs.com/articles/france/1936-04-01/french-army-1936" target="_blank" rel="noopener">went
         back to two years of military service</a> to fill the gap.`) +
-        kpisHtml +
+        kpisHtml("men") +
         cardHtml("men", "Men in France and Germany by year of birth, 1890 to 1925", {
           top: segmentedHtml("men", "Highlight men aged", Object.entries(AGES).map(([value, a]) => ({ value, label: a.label })), state.men),
           after: '<p class="ff-answer" id="ff-men-answer" aria-live="polite"></p>',
@@ -547,7 +535,7 @@ window.Dash = window.Dash || {};
     );
   }
 
-  /* ---------- Page 3: after 1945 ---------- */
+  /* ---------- Part 3: after 1945 ---------- */
 
   const BIG5 = ["fra", "deu", "gbr", "ita", "esp"];
 
@@ -635,12 +623,12 @@ window.Dash = window.Dash || {};
       </section>`;
 
   function afterPage() {
-    return pageHtml(
+    return (
       introHtml(`After the war the roles were swapped. French births jumped in 1946 and stayed high for almost thirty years. Like everywhere else they fell after 1964, but in France the
         fall stopped at about 1.8 children per woman in the mid-1970s, while Germany, and later Italy and Spain, dropped to 1.5 or less. France has had the
         most children per woman of these five countries every year since 1998. It was not always on top: Spain was ahead from 1964 to 1983, and the UK in much of the 1960s and early 1990s. Since 2014 France
         has been falling again too.`) +
-        kpisHtml +
+        kpisHtml("after") +
         cardHtml("after", "Children per woman in five European countries since 1946") +
         '<div class="sg-charts">' +
         cardHtml("family", "Completed family size by the mother's year of birth") +
@@ -653,36 +641,68 @@ window.Dash = window.Dash || {};
   /* ---------- Drawing ---------- */
 
   let root = null;
-  let lastKey = "";
+  let lastMode = null;
   const charts = new Map();
   const state = { fert: "tfr", pop: "people", men: "all", births: "births" };
   const $ = (id) => root.querySelector("#ff-" + id);
 
-  const PAGES = {
-    "france-fertility": { html: earlyPage, kpis: earlyKpis, draw: [drawFert, drawStart, drawPop], wire: { fert: drawFert, pop: drawPop } },
-    "france-fertility-men": { html: menPage, kpis: menKpis, draw: [drawMen, drawBirths, drawGap], wire: { men: drawMen, births: drawBirths } },
-    "france-fertility-after": { html: afterPage, kpis: afterKpis, draw: [drawAfter, drawFamily, drawSwap], wire: {} },
-  };
+  // The parts of the page, top to bottom.
+  const PARTS = [
+    { id: "early", name: "A century early", html: earlyPage, kpis: earlyKpis, draw: [drawFert, drawStart, drawPop], wire: { fert: drawFert, pop: drawPop } },
+    { id: "men", name: "Men in 1939", html: menPage, kpis: menKpis, draw: [drawMen, drawBirths, drawGap], wire: { men: drawMen, births: drawBirths } },
+    { id: "after", name: "After 1945", html: afterPage, kpis: afterKpis, draw: [drawAfter, drawFamily, drawSwap], wire: {} },
+  ];
 
+  const partHtml = (part, i) => `
+      <section class="td-section" id="ff-sec-${part.id}" aria-labelledby="ff-sec-${part.id}-name">
+        <p class="td-step wt-control-label" id="ff-sec-${part.id}-name">${i + 1} · ${esc(part.name)}</p>
+        ${part.html()}
+      </section>`;
+
+  const pageHtml = () => `
+      <div class="sg-page wt-page bm-page td-page ff-page">
+        ${introHtml(`France was the first big country in Europe where families got smaller. How early was it, what did it mean when war came in 1939,
+          and how did France end up with more children per woman than its neighbours?`)}
+        <nav class="td-toc" aria-label="On this page">
+          <span class="wt-control-label">On this page</span>
+          ${PARTS.map((part, i) => '<a href="#" data-jump="' + part.id + '">' + (i + 1) + " · " + esc(part.name) + "</a>").join("")}
+        </nav>
+        ${PARTS.map(partHtml).join("")}
+      </div>`;
+
+  // "On this page" links scroll to their part. The address bar's # is used for
+  // the page itself, so the links don't change it.
+  function wireJumps() {
+    root.querySelectorAll("a[data-jump]").forEach((a) =>
+      a.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        $("sec-" + a.dataset.jump).scrollIntoView({ behavior: Dash.motion.reduced() ? "auto" : "smooth", block: "start" });
+      })
+    );
+  }
+
+  // `topicId` is "france-fertility"; old links to the former tabs
+  // (#topic=france-fertility-men …) are sent here by Dash.TOPIC_ALIASES.
   function render(container, topicId) {
     root = container;
     const mode = document.documentElement.dataset.mode || document.documentElement.dataset.theme || "";
-    const key = topicId + "|" + mode;
-    if (key === lastKey && charts.size) return; // nothing changed
-    // Animate the first time a page is shown, not when only the colours change.
-    const animate = !Dash.motion.reduced() && topicId !== lastKey.split("|")[0];
-    lastKey = key;
+    if (mode === lastMode && charts.size) return; // nothing changed
+    // Animate the first time the page is shown, not when only the colours change.
+    const animate = !Dash.motion.reduced() && lastMode === null;
+    lastMode = mode;
     charts.forEach((c) => c.destroy());
     charts.clear();
-    const page = PAGES[topicId] || PAGES["france-fertility"];
-    root.innerHTML = page.html();
-    $("kpis").innerHTML = page.kpis().map(kpiHtml).join("");
-    page.draw.forEach((draw) => draw(animate));
-    Object.entries(page.wire).forEach(([id, draw]) => wireSegmented(id, draw));
-    wireTabLinks();
+    root.innerHTML = pageHtml();
+    PARTS.forEach((part) => {
+      $("kpis-" + part.id).innerHTML = part.kpis().map(kpiHtml).join("");
+      part.draw.forEach((draw) => draw(animate));
+      Object.entries(part.wire).forEach(([id, draw]) => wireSegmented(id, draw));
+    });
+    wireJumps();
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
 
-  // Draws the page for `topicId` (one of the three tabs) into `container`.
+  // Draws the page into `container`.
   Dash.franceFertility = { render };
 })();

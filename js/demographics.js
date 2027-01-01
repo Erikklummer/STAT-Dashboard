@@ -8,7 +8,8 @@
  *   One country     the pyramid at the end of each five-year period with nobody
  *                   moving in, the gaps filled with immigrants, and how many a
  *                   year that takes next to how many come (the UN's numbers)
- *   All countries   the same number for every country, per 1,000 inhabitants
+ *   All countries   the same number for the EU's members and North America side by
+ *                   side, per 1,000 inhabitants (Erik, Jan 2027: only those)
  *
  * The numbers are in js/data/demographics.js, made by tools/build-demographics.py
  * (the method is explained at the top of that file). It loads the first time one
@@ -60,6 +61,13 @@ window.Dash = window.Dash || {};
     rest: { label: "Africa and Oceania", codes: "AUS NZL ZAF NGA".split(" ") },
   };
   const CODES = Object.values(AREAS).flatMap((a) => a.codes);
+  // The All countries tab. Two EU members are missing: Cyprus (not in the numbers
+  // fetched) and Malta (smaller than Luxembourg, see js/data/population.js).
+  const RANKED = {
+    eu: { label: "EU", codes: "DNK SWE FIN DEU NLD BEL LUX AUT FRA IRL ESP ITA PRT GRC POL CZE SVK HUN ROU BGR SVN HRV EST LVA LTU".split(" ") },
+    namerica: { label: "North America", codes: ["USA", "CAN", "MEX"] },
+  };
+  const RANKED_CODES = Object.values(RANKED).flatMap((a) => a.codes);
   const nameOf = (code) => (code === "TWN" ? "Taiwan" : (Dash.COUNTRIES.find((c) => c.code === code) || { name: code }).name);
   // In a sentence: "the United States".
   const inText = (code) => (["GBR", "USA", "NLD"].includes(code) ? "the " : "") + nameOf(code);
@@ -622,7 +630,7 @@ window.Dash = window.Dash || {};
   /* ---------- Page 2: all countries ---------- */
 
   function ranking() {
-    const codes = state.area === "all" ? CODES : AREAS[state.area].codes;
+    const codes = state.area === "all" ? RANKED_CODES : RANKED[state.area].codes;
     return codes
       .map((code) => {
         const s = run(code, state.start, state.goal);
@@ -635,7 +643,7 @@ window.Dash = window.Dash || {};
   function drawAll(animate) {
     const p = Dash.chartTheme();
     const rows = ranking();
-    const t = run(CODES[0], state.start, state.goal).periods[state.k];
+    const t = run(RANKED_CODES[0], state.start, state.goal).periods[state.k];
     const need = color("--dm-new");
     const grey = Dash.withAlpha(p.textSecondary, 0.6);
     const some = rows.filter((r) => r.per >= 0.05);
@@ -676,12 +684,12 @@ window.Dash = window.Dash || {};
       title: "Immigrants needed for every 1,000 inhabitants",
       sub: "A year, " + spanText(t) + ", next to the UN's net migration. Counted per 1,000 people in " + state.start + ". Click a country to see its pyramid.",
       legend: boxKey("Needed", need) + boxKey("Net migration, UN", grey),
-      source: sourceHtml(FORECAST, true),
+      source: sourceHtml(FORECAST + " Of the EU's 27 members, Cyprus and Malta are not included.", true),
     });
   }
 
   const allPage = () => `<div class="sg-page wt-page bm-page dm-page">
-      <div class="bm-toolbar">${startSeg()}${goalSeg()}${segmentedHtml("area", "Countries", [{ value: "all", label: "All " + CODES.length }].concat(Object.entries(AREAS).map(([value, a]) => ({ value, label: a.label }))), state.area)}</div>
+      <div class="bm-toolbar">${startSeg()}${goalSeg()}${segmentedHtml("area", "Countries", [{ value: "all", label: "All " + RANKED_CODES.length }].concat(Object.entries(RANKED).map(([value, a]) => ({ value, label: a.label }))), state.area)}</div>
       <p class="metric-description sg-intro dm-answer" id="dm-answer" aria-live="polite"></p>
       ${cardHtml("all", "Immigrants needed per 1,000 inhabitants, by country", { box: "bm-tall", top: '<div class="bm-toolbar" id="dm-periods"></div>' })}
       ${methodHtml()}
