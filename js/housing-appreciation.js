@@ -17,9 +17,9 @@
  *            on the home
  *   Budgets  under each chart, the picked family as a budget: income and its
  *            tax; the house from price paid to its gain after taxes
- *   Chart 3  how the share grew year by year after buying, for a few years
- *   Chart 3  what goes in: house price vs income, mortgage rate vs inflation
  *   Text     how it is calculated, sources, what's left out
+ *   Part 2   can a typical household buy a home in the big cities?
+ *            (js/housing-afford.js)
  *
  * Sums: js/housing-appreciation-model.js. Numbers: js/data/housing-appreciation.js.
  */
@@ -41,7 +41,6 @@ window.Dash = window.Dash || {};
     return (v < 0 ? "−" : "") + s + " kr";
   };
   const pct = (v, d = 0) => (v < 0 ? "−" : "") + num(Math.abs(v * 100), d) + "%";
-  const signedPct = (v) => (v > 0 ? "+" : "") + pct(v);
 
   // Four single municipalities first (Erik, Dec 2026), then the wider areas.
   const AREAS = [
@@ -54,12 +53,11 @@ window.Dash = window.Dash || {};
     { value: "dk", label: "All Denmark", long: "all of Denmark" },
   ];
   const AGES = [28, 30, 32, 34, 36];
-  const PATH_YEARS = [1970, 1980, 1990, 2000, 2010];
   const MIN_YEARS = 5; // the bar chart shows families that have owned their house this long
 
   // What is picked, kept while the page is open.
   const { area, buyAge, refinance, basis } = M().DEFAULTS;
-  const defaults = { area, buyAge, refinance, basis, show: "share", pick: 1980 };
+  const defaults = { area, buyAge, refinance, basis, pick: 1980 };
   const state = { ...defaults };
   const options = () => ({ area: state.area, buyAge: state.buyAge, refinance: state.refinance, basis: state.basis });
   const nominal = () => state.basis === "nominal";
@@ -76,7 +74,7 @@ window.Dash = window.Dash || {};
     if (Number.isInteger(year) && year >= 1970 && year <= D().last - MIN_YEARS) state.pick = year;
     if (params.get("basis") === "nominal") state.basis = "nominal";
     if (params.get("refi") === "no") state.refinance = false;
-    if (["net", "tax"].includes(params.get("gain"))) state.show = params.get("gain");
+    Dash.housingAfford.readParams(params);
     lastKey = "";
   }
 
@@ -87,7 +85,7 @@ window.Dash = window.Dash || {};
     if (state.area !== defaults.area) params.set("area", state.area);
     if (state.buyAge !== defaults.buyAge) params.set("age", state.buyAge);
     if (!state.refinance) params.set("refi", "no");
-    if (state.show !== defaults.show) params.set("gain", state.show);
+    Dash.housingAfford.writeParams(params);
     const query = params.toString();
     return query ? "&" + query : "";
   }
@@ -100,11 +98,7 @@ window.Dash = window.Dash || {};
       gain: color("--c2"), // ochre: the price gain
       net: color("--c3"), // blue: after the mortgage
       income: color("--c5"), // purple: the family's income
-      up: color("--up"),
-      down: color("--down"),
       tint: color("--tint"),
-      lines: [color("--c1"), color("--c2"), color("--c3"), color("--c5"), color("--series-6"), color("--series-7")],
-      pick: color("--text"),
     };
   }
 
@@ -359,130 +353,6 @@ window.Dash = window.Dash || {};
       esc(kr(c.propertyTax - land)) + "). Selling is tax-free, so if they sold they would keep <b>" + esc(kr(c.gainAfterTax)) +
       "</b>: " + pct(c.shareAfterTax, 1) + " of the income they kept (" + pct(c.share, 1) + " before tax)."
     );
-  }
-
-  function pathChart(p, animate) {
-    const years = PATH_YEARS.slice();
-    if (!years.includes(state.pick)) years.push(state.pick);
-    const key = { share: "share", net: "netShare", tax: "shareAfterTax" }[state.show];
-    const datasets = years
-      .map((y, i) => {
-        const c = M().cohort(y, options());
-        if (!c) return null;
-        const picked = y === state.pick;
-        const col = picked ? p.pick : p.lines[i % p.lines.length];
-        return {
-          label: String(y),
-          haName: String(y) + (picked ? " (picked)" : ""),
-          data: [{ x: 0, y: 0 }].concat(c.path.map((r) => ({ x: r.owned, y: r[key] * 100 }))),
-          borderColor: col,
-          backgroundColor: col,
-          borderWidth: picked ? 3 : 2,
-          pointRadius: 0,
-          pointHoverRadius: 5,
-          pointHoverBorderWidth: 2,
-          pointHoverBorderColor: p.surface,
-          tension: 0,
-          cubicInterpolationMode: "monotone",
-          haCohort: c,
-        };
-      })
-      .filter(Boolean);
-    return {
-      type: "line",
-      data: { datasets },
-      plugins: [endLabels],
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
-        layout: { padding: { top: 8, right: 96 } },
-        interaction: { mode: "nearest", intersect: false },
-        scales: {
-          x: xAxis(p, { type: "linear", min: 0, title: axisTitle(p, "Years since they bought"), ticks: { ...xAxis(p).ticks, stepSize: 5 } }),
-          y: yAxis(p, { share: "House gain as a share of income so far", net: "Gain after the mortgage as a share of income so far", tax: "Gain after property tax ÷ income after tax, so far" }[state.show], (v) => v + "%"),
-        },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            ...Dash.chartTooltipStyle(p),
-            footerColor: p.textSecondary,
-            footerFont: { ...Dash.chartFont(), weight: "400" },
-            callbacks: {
-              title: (items) => (items.length ? "Bought in " + items[0].dataset.label + ", after " + items[0].raw.x + " years" : ""),
-              label: (item) => " " + pct(item.raw.y / 100, 1) + " of their income so far",
-            },
-          },
-          endLabels: {},
-        },
-      },
-    };
-  }
-
-  function inputChart(p, which, animate) {
-    const d = D();
-    const area = d.areas[state.area];
-    const years = [];
-    for (let y = 1970; y <= d.last; y++) years.push(y);
-    const at = (arr, y) => arr[y - d.first];
-    const line = (name, col, data, dash) => ({
-      label: name,
-      haName: name,
-      data,
-      borderColor: col,
-      backgroundColor: col,
-      borderWidth: 2,
-      borderDash: dash || [],
-      pointRadius: 0,
-      pointHoverRadius: 5,
-      pointHoverBorderWidth: 2,
-      pointHoverBorderColor: p.surface,
-      cubicInterpolationMode: "monotone",
-    });
-    let datasets;
-    let y;
-    let fmt;
-    if (which === "prices") {
-      datasets = [
-        line("House", p.gain, years.map((t) => ({ x: t, y: M().money(at(area.price, t), t, state.basis) }))),
-        line("Couple's income", p.net, years.map((t) => ({ x: t, y: M().money(at(area.income["30-34"], t), t, state.basis) }))),
-      ];
-      fmt = (v) => kr(v).replace(" kr", "");
-      y = yAxis(p, units(), fmt, { min: 0 });
-    } else {
-      datasets = [
-        line("Mortgage rate", p.down, years.map((t) => ({ x: t, y: at(d.rate, t) }))),
-        line("Inflation", p.textSecondary, years.map((t) => ({ x: t, y: (at(d.cpi, t) / at(d.cpi, t - 1) - 1) * 100 })), [6, 4]),
-      ];
-      fmt = (v) => v + "%";
-      y = yAxis(p, "% a year", fmt);
-    }
-    return {
-      type: "line",
-      data: { datasets },
-      plugins: [endLabels],
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: animate ? { duration: 700, easing: "easeOutQuart" } : { duration: 420, easing: "easeOutQuart" },
-        layout: { padding: { top: 8, right: 110 } },
-        interaction: { mode: "index", intersect: false },
-        scales: { x: xAxis(p, { type: "linear", min: 1970, max: d.last, ticks: { ...xAxis(p).ticks, stepSize: 10, callback: (v) => String(v) } }), y },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            ...Dash.chartTooltipStyle(p),
-            footerColor: p.textSecondary,
-            footerFont: { ...Dash.chartFont(), weight: "400" },
-            callbacks: {
-              title: (items) => (items.length ? String(items[0].raw.x) : ""),
-              label: (item) => " " + item.dataset.label + ": " + (which === "prices" ? kr(item.raw.y) : num(item.raw.y, 1) + "%"),
-            },
-          },
-          endLabels: {},
-        },
-      },
-    };
   }
 
   /* ---------- Page parts ---------- */
@@ -792,14 +662,6 @@ window.Dash = window.Dash || {};
     );
   }
 
-  function pathSub() {
-    return "Gain so far divided by income so far, both in " + units() + ". The thick line shows the selected purchase year.";
-  }
-
-  function priceSub() {
-    return "Average house price and estimated annual income before tax for a couple aged 30–34, in " + units() + ".";
-  }
-
   function pageHtml() {
     const p = palette();
     return `
@@ -863,20 +725,8 @@ window.Dash = window.Dash || {};
         </div>
         ${taxInfoHtml()}
         <dialog class="ha-calc" id="ha-calc" aria-labelledby="ha-calc-title"></dialog>
-        ${card(
-          "path",
-          "How the share grew, year by year",
-          pathSub(),
-          '<div class="wt-controls">' + segmentedHtml("show", "Show", [{ value: "share", label: "House gain" }, { value: "net", label: "After the mortgage" }, { value: "tax", label: "After taxes" }], state.show) + "</div>",
-          ["ej", "fd", "bis", "inc", "nb", "rate", "deduct", "cpi"],
-          "1970–2025",
-          420
-        )}
-        <div class="sg-charts">
-          ${card("prices", "House price vs a couple's income", priceSub(), "", ["ej", "fd", "bis", "inc", "na", "cpi"], "1970–2025", 340)}
-          ${card("rates", "Mortgage rate vs inflation", "The interest on a new fixed-rate mortgage and the rise in consumer prices. When inflation is close to the rate, the debt melts away in real terms.", "", ["nb", "rate", "cpi"], "1970–2025", 340)}
-        </div>
         ${methodHtml()}
+        ${Dash.housingAfford.html()}
       </div>`;
   }
 
@@ -950,8 +800,8 @@ window.Dash = window.Dash || {};
 
   function methodHtml() {
     return `
-      <section class="ha-method" aria-labelledby="ha-method-title">
-        <h2 id="ha-method-title">How it is calculated</h2>
+      <details class="ha-method ha-fold">
+        <summary>How the numbers above are calculated, and their sources</summary>
         <ol>
           <li><b>The family.</b> The couple buy their first house at <span id="ha-method-age">${state.buyAge}</span>. 32 is the median age of Danish
             first-time buyers every year 2012–2022 (<a href="${SRC.age.url}" target="_blank" rel="noopener">DST Analyse 2024:01</a>).
@@ -1033,7 +883,7 @@ window.Dash = window.Dash || {};
             <a href="https://www.nationalbanken.dk/en/publications/Documents/2011/05/MON1Q_P2_2011_Developments%20in%20the%20Market%20for%20Owner.pdf" target="_blank" rel="noopener">Nationalbanken 2011</a> (the 2000s) and
             <a href="https://nationalbanken.dk/media/omxessxd/big-shocks-to-the-economy-have-fuelled-house-prices.pdf" target="_blank" rel="noopener">Nationalbanken 2024</a> (2020–2022).</li>
         </ul>
-      </section>`;
+      </details>`;
   }
 
   /* ---------- Drawing ---------- */
@@ -1069,15 +919,10 @@ window.Dash = window.Dash || {};
     make("bars", barChart(p, list, animate));
     make("kept", keptChart(p, animate));
     $("kept-sub").innerHTML = keptSub();
-    make("path", pathChart(p, animate));
-    make("prices", inputChart(p, "prices", animate));
-    make("rates", inputChart(p, "rates", animate));
     const b = budgets();
     $("budget-income").innerHTML = b.income;
     $("budget-house").innerHTML = b.house;
     $("bars-sub").innerHTML = barSub();
-    $("prices-sub").textContent = priceSub();
-    $("path-sub").textContent = pathSub();
     $("method-age").textContent = state.buyAge;
   }
 
@@ -1135,7 +980,6 @@ window.Dash = window.Dash || {};
     wire("area3d", (v) => (state.area = v));
     wire("age", (v) => (state.buyAge = Number(v)));
     wire("refi", (v) => (state.refinance = v === "yes"));
-    wire("show", (v) => (state.show = v));
   }
 
   function render(container, topicId) {
@@ -1150,6 +994,7 @@ window.Dash = window.Dash || {};
       delete charts[id];
     });
     if (surface) surface.destroy();
+    Dash.housingAfford.destroy();
     view = view || Dash.housingSurface.start();
     root.innerHTML = pageHtml();
     surface = Dash.housingSurface.create({
@@ -1168,6 +1013,7 @@ window.Dash = window.Dash || {};
     wireCalc();
     update(animate);
     surface.open(animate);
+    Dash.housingAfford.create(root, () => Dash.housingAppreciation.onChange && Dash.housingAppreciation.onChange(), animate);
     if (Dash.chartExport && Dash.chartExport.sync) Dash.chartExport.sync(Dash.TOPICS.find((t) => t.id === topicId));
   }
 

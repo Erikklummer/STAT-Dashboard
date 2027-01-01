@@ -1,0 +1,155 @@
+/*
+ * housing-afford.css — part 2 of the Housing appreciation page
+ * (js/housing-afford.js): the break between the two parts, the city picker and
+ * the big chart. Uses only the palette's colour names.
+ */
+
+/* A new part of the page: a band of its own paper from edge to edge, under a
+   thick ink line, with a big heading (Erik, January 2027: "a little more
+   obvious that you're going from one section to the other"). */
+.ha-part {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+  /* Out over the page's own margins (.content in css/juice.css), so the band runs from the sidebar to the edge. */
+  margin: 88px -48px -48px -40px;
+  padding: 56px 48px 64px 40px;
+  border-top: 4px solid var(--text);
+  background: var(--raised);
+}
+
+@media (max-width: 1100px) {
+  .ha-part {
+    margin: 88px -24px -32px;
+    padding-inline: 24px;
+  }
+}
+
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .ha-part {
+    margin-inline: -64px;
+    padding-inline: 64px;
+  }
+}
+
+.ha-part-head {
+  display: grid;
+  gap: 10px;
+}
+
+.ha-part-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+[data-palette="juice"] .custom-view .ha-part-head h2:not([class*="sp-"]) {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-heading, inherit);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.ha-part-lead {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.ha-afford-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 28px;
+}
+
+.ha-cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ha-cities button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.ha-cities i {
+  width: 10px;
+  height: 10px;
+  opacity: 0.35;
+}
+
+.ha-cities button:hover {
+  background: var(--surface-hover);
+}
+
+.ha-cities button[aria-pressed="true"] {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ha-cities button[aria-pressed="true"] i {
+  opacity: 1;
+}
+
+.ha-cities button:focus-visible,
+.ha-fold summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-palette="juice"] .custom-view .ha-afford .card-title h2:not([class*="sp-"]) {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  text-transform: none;
+}
+
+.ha-afford .card-sub {
+  max-width: 100ch;
+}
+
+/* Big: most of the window, so the heading, the picks and the whole chart fit together. */
+.ha-afford .ha-afford-chart {
+  height: clamp(440px, 100dvh - 320px, 820px);
+}
+
+/* "How it is calculated", folded until you ask for it. */
+.ha-fold summary {
+  width: fit-content;
+  color: var(--text);
+  font-family: var(--font-heading, inherit);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.ha-fold[open] summary {
+  margin-bottom: 12px;
+}
+
+.ha-fold p {
+  margin: 12px 0 0;
+}

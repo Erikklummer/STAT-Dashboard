@@ -53,7 +53,7 @@ test("shared links restore the price basis and family, old links use real kroner
   assert.equal(page.hashOptions(), "");
   read(shared);
   assert.deepEqual(page.state, {
-    area: "herlev", pick: 2002, buyAge: 36, refinance: false, show: "tax", basis: "nominal",
+    area: "herlev", pick: 2002, buyAge: 36, refinance: false, basis: "nominal",
   });
 });
 
