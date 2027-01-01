@@ -575,6 +575,11 @@ you move. Drag moves, the wheel zooms, right-drag or Shift-drag turns (0 to 62°
 from above), and the same is on the keyboard. With "reduce motion" everything
 changes at once.
 
+**A second block map.** `Dash.housingBlocks.make({ stats, help, foot })` gives another page its own
+block map and round table with its own numbers. Immigration location
+(`js/housing-immigration.js`, Erik, Jan 2027) uses it. Its numbers borrow the colour
+steps above (`ramp` on a number), so no new colours are needed.
+
 **Population pyramid** (Demographics, `js/demographics.js`; Erik, Dec 2026, after
 a picture he sent). One bar per year of age, men left in `--dm-men` (blue), women
 right in `--dm-women` (orange), with a thin gap between the bars and "Men" and

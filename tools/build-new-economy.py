@@ -1,5 +1,6 @@
 """
-build-new-economy.py: makes js/data/new-economy.js for "The new economy" page.
+build-new-economy.py: makes js/data/new-economy.js for the "Dichotomy" page
+(called "The new economy" on its first day, 1 January 2027).
 
 Run from the repository root:
     python3 tools/build-new-economy.py           uses the stored files
@@ -102,6 +103,8 @@ def main():
         # The lowest month of consumer sentiment since the survey began.
         "sentimentLow": min(([m, v] for m, v in full["sentiment"].items()), key=lambda r: r[1]),
         "sentimentStart": int(min(full["sentiment"])[:4]),
+        # Typed in by hand from charts and reports, [year, value] (life.json, see SOURCES.md).
+        "life": json.load(open(os.path.join(D, "life.json"), encoding="utf-8")),
         # US recessions since 2000 (NBER): peak month to trough month.
         "recessions": [["2001-03", "2001-11"], ["2007-12", "2009-06"], ["2020-02", "2020-04"]],
     }
