@@ -20,6 +20,8 @@
  *              both follow from the camera alone, so zooming never stops.
  *              Land and streets: js/housing-streets-worker.js
  *              hill() is how high the ground lies (js/data/housing-hills.bin)
+ *              The six numbers stand on a round table that turns and that you
+ *              see when you zoom out: js/housing-table.js
  *   mount()    the map on the page: pointer, wheel, buttons, key, names
  *
  * The camera glides towards a goal: dragging and zooming only move the goal,
@@ -298,6 +300,7 @@ window.Dash = window.Dash || {};
     tilt: 30, // how it leans when all of it shows, in degrees
     reach: [0.055, 0.08], // where a municipality's land and homes begin to come: enterAt()
     stay: [Infinity, 1.7], // and by when they are gone again: blendAt()
+    table: true, // the six numbers stand on a round table, seen when you zoom out
     gate: 0.16, // closer than this part of the whole distance you are in one
     steep: 8, // how much higher than they are hills are drawn, from afar
     hills: { file: "js/data/housing-hills.bin?v=" + HILLS_V, level: 4, step: 0.7 }, // heights in steps of 0.7 m, 2^4 along a block
@@ -308,6 +311,8 @@ window.Dash = window.Dash || {};
 
   /* ---------- The drawing ---------- */
 
+  const TABLE = Dash.housingTable; // the round table all six numbers stand on
+
   const TALL = 20; // the highest block, in block widths
   const LIGHT = [-0.46, 0.5, 0.733]; // towards the light: up left, over your shoulder
   const F = 1 / Math.tan(13 * RAD); // a long lens: 26° from top to bottom
@@ -315,11 +320,11 @@ window.Dash = window.Dash || {};
 
   // The ways the blocks can go from one number to the next. "id" is uMove in the
   // shader below; one way = its delays in own(), its road in at() and its size
-  // and turn in main(). The map uses "beam", which goes with the slide projector
-  // (Erik, 30 December 2026); the others were there before it, at random, and
+  // and turn in main(). The map uses "beam", around the table (Erik, 30 December
+  // 2026 and 1 January 2027); the others were there before it, at random, and
   // come only when asked for: moves() below.
   const MOVES = [
-    { id: 7, name: "beam", ms: 2100 }, // out to the side through a narrow lens, and wide again as the next map
+    { id: 7, name: "beam", ms: 2300 }, // out to the side through a narrow lens, and wide again as the next map
     { id: 1, name: "swirl", ms: 1700 }, // up, once around the map, and down again
     { id: 2, name: "ripple", ms: 2000, spot: true }, // rings around a spot, like a drop in water
     { id: 3, name: "rain", ms: 1900 }, // the old blocks melt away, the new ones rain down
@@ -348,7 +353,10 @@ window.Dash = window.Dash || {};
   out vec3 vN, vC, vL, vS, vW; out float vTail; flat out float vDim, vGlow, vRim, vLand, vEdge;
   const float PI = 3.14159265;
   vec2 SA, SB; // width and height in A and B, as they are now
-  mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+  // The round table (js/housing-table.js): at which angle the map stands on it,
+  // and the one the blocks go to.
+  ${TABLE.GLSL}
+  uniform vec2 uSeats;
   // Turned by g around the line a.
   mat3 turn(vec3 a, float g) { float c = cos(g), d = sin(g); return mat3(c) + (1. - c) * outerProduct(a, a) + d * mat3(0., a.z, -a.y, -a.z, 0., a.x, a.y, -a.x, 0.); }
   float ease(float q) { return q * q * (3. - 2. * q); }
@@ -388,8 +396,19 @@ window.Dash = window.Dash || {};
   }
   // The beam: the next map stands uRun further on, and halfway is a lens that
   // every block goes through. along: how far it is; lens: 0 on a map, 1 in the lens.
+  // On the table they go around its middle instead, to the seat of the next map.
   float along, lens;
+  float off(vec2 p, float a) { p = rot(-a) * (p - uTable.xy); return atan(p.x, -p.y); }
   vec3 beam(float q) {
+    if (uTable.z > 0.) {
+      vec2 pa = seat(aA.xy, uSeats.x), pb = seat(aB.xy, uSeats.y); float e = ease(q), m = (uSeats.x + uSeats.y) * .5;
+      float a = uSeats.x + off(pa, uSeats.x), b = uSeats.y + off(pb, uSeats.y), bend = 2. * m - (a + b) * .5;
+      // Halfway all of them are at the same angle, close together.
+      a = mix(mix(a, bend, e), mix(bend, b, e), e); along = e;
+      lens = smoothstep(0., 1., 1. - abs(2. * e - 1.));
+      float far = mix(mix(length(pa - uTable.xy), length(pb - uTable.xy), e), uTable.z * .97, .88 * lens);
+      return vec3(uTable.xy + far * vec2(sin(a), -cos(a)), sizeAt(q).y * .5 + (lens * (9. + (aR.z - .5) * 12.) + uRun * sin(PI * e)) * uFlat);
+    }
     vec2 n = vec2(-uDir.y, uDir.x); float a = dot(aA.xy, uDir), b = dot(aB.xy, uDir) + uRun, half_ = uRun * .5, m = dot(uMid, n);
     along = mix(a, b, ease(q));
     bool before = along < half_;
@@ -441,10 +460,14 @@ window.Dash = window.Dash || {};
       c = at(r);
       // Pointed at: from afar the others fade, close by the neighbour gets darker.
       if (uHot >= 0.) vDim = abs(floor(aM) - uHot) < .5 ? -.16 * uHotT * land : uHotT * (1. - land);
+      else vDim = uPale;
+      if (uGrow < 1.) { float g = ease(clamp(uGrow * 1.5 - aR.x * .5, 0., 1.)); size *= g; c.z *= g; }
     }
     vec3 p = aP * size;
     if ((uMove == 1 || uMove == 6) && w > .001) o = turn(normalize(aR - .5 + vec3(.01, .02, .03)), w * 7. * (aR.y - .5));
     else if (uMove == 4) o = turn(axis(), 2. * PI * e);
+    bool tabled = uTable.z > 0.;
+    if (tabled) { mat2 t = rot((uMove == 7 ? mix(uSeats.x, uSeats.y, e) : uSeats.x) * (1. - uTable.w)); o = mat3(vec3(t[0], 0.), vec3(t[1], 0.), vec3(0., 0., 1.)) * o; if (uMove != 7) c.xy = seat(c.xy, uSeats.x); }
     vec3 off = o * p, q = c + off;
     // A streak behind blocks that move fast.
     if (uMove == 1 || uMove == 3 || uMove == 6) { vec3 go = c - at(own(uT - uDt)); q -= go * .5 * min(1., 7. / (length(go) + .001)) * step(dot(off, go), 0.); }
@@ -455,9 +478,9 @@ window.Dash = window.Dash || {};
       c = beam(r);
       q = c + off * (1. - .75 * back) - go * back * min(4.5, 34. / (l + .001));
       vTail = back;
-      tint = smoothstep(-.17, .17, along / uRun - .5);
+      tint = smoothstep(-.17, .17, (tabled ? along : along / uRun) - .5);
       vGlow = .2 * lens * lens * lens;
-      q.xy -= uDir * uRun * ease(clamp((uT - .06) / .74, 0., 1.));
+      if (!tabled) q.xy -= uDir * uRun * ease(clamp((uT - .06) / .74, 0., 1.));
     }
     vN = o * aN; vL = p; vS = size; vW = q;
     // The land's colour: lighter on slopes towards the light, darker on the others.
@@ -525,8 +548,9 @@ window.Dash = window.Dash || {};
   }`;
   const FLOOR_VERTEX = `#version 300 es
   precision highp float;
-  layout(location=0) in vec3 aP; uniform mat3 uCam; uniform vec3 uAt; uniform vec4 uLens; uniform float uFar, uDown; out vec3 vW;
-  void main() { vW = vec3(aP.xy, -uDown); vec3 v = (vW - uAt) * uCam; float depth = uLens.z - v.z;
+  layout(location=0) in vec3 aP; uniform mat3 uCam; uniform vec3 uAt; uniform vec4 uLens; uniform float uFar, uDown, uSeat; out vec3 vW;
+  ${TABLE.GLSL}
+  void main() { vW = vec3(uTable.z > 0. ? seat(aP.xy, uSeat) : aP.xy, -uDown); vec3 v = (vW - uAt) * uCam; float depth = uLens.z - v.z;
     gl_Position = vec4(v.x * uLens.x, v.y * uLens.y, (depth * (uFar + uLens.w) - 2. * uFar * uLens.w) / (uFar - uLens.w), depth); }`;
   const FLOOR_FRAGMENT = `#version 300 es
   precision highp float; in vec3 vW; out vec4 o; uniform vec4 uInk; uniform bool uLine;
@@ -564,12 +588,13 @@ window.Dash = window.Dash || {};
       return { use: () => gl.useProgram(p), u: (n) => (n in at ? at[n] : (at[n] = gl.getUniformLocation(p, n))) };
     };
 
-    let blocks, floor, cubeBuf, floorVao, shadowMap, shadowFb;
+    let blocks, floor, tray = null, cubeBuf, floorVao, shadowMap, shadowFb;
     const buffer = (data, use) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, use || gl.STATIC_DRAW); return b; };
     const attr = (i, n, stride, off, each) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, off * 4); gl.vertexAttribDivisor(i, each); };
     function setup() {
       blocks = program(VERTEX, FRAGMENT);
       floor = program(FLOOR_VERTEX, FLOOR_FRAGMENT);
+      if (P.table) tray = TABLE.maker(gl, program, SHADE);
       // One box: six faces of two triangles.
       const cube = [];
       for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
@@ -724,6 +749,59 @@ window.Dash = window.Dash || {};
       if (stat) specks.set("b", speckle());
       specks.a = specks.b;
       redraw();
+    }
+
+    /* ----- The round table ----- */
+
+    // The number on show ("at") stands in front, in the blocks above: big and
+    // stack. The other five are layers of their own, blank (a: a flat pale
+    // print on the slide) or full (b). turn: where the table stands, as the
+    // number in front of you; between two of them while it turns.
+    const table = { at: 0, turn: 0, go: null, ring: null, hot: -1, hotT: 0, all: null };
+    const numberOf = (s) => STATS.findIndex((x) => x.id === s.id);
+    const round = (i, n = STATS.length) => ((i % n) + n) % n;
+    const angleOf = (i) => TABLE.wrap((i - table.turn) * TABLE.STEP);
+    function seated(s) { // all of Denmark by another number, and its blank slide
+      const now = stat;
+      stat = s;
+      const full = denmark(), blank = copy(full), none = pack(colour("--hb-none").map((v, i) => mix(v, colour("--hb-paper")[i], 0.45)));
+      stat = now;
+      for (let o = 0; o < full.length; o += S8) (blank[o + 2] = 0.94), (blank[o + 3] = 0.3), (blank.u[o + 6] = none);
+      return [blank, full];
+    }
+    function seats() {
+      if (!P.table || table.ring) return;
+      table.ring = STATS.map((s) => {
+        const l = layer(N, () => 999, { slide: true }), [blank, full] = seated(s);
+        l.set("b", full);
+        l.a = copy(blank);
+        l.set("a", blank);
+        return l;
+      });
+    }
+    // 0: one map fills the picture, 1: all six are in it. And how much there is
+    // to see of the table then, and how far the maps have turned to face you.
+    const outward = (d) => (table.all ? clamp(Math.log(d / whole) / Math.log(table.all.d / whole), 0, 1) : 0);
+    const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const shows = (s) => smooth(0.01, 0.3, s), faces = (s) => smooth(0.5, 0.95, s);
+    // The way out: straight away from the map in front to all of the table.
+    function way(d) {
+      const t = clamp((d - whole) / (table.all.d - whole), 0, 1);
+      return { x: mix(mid.x, table.all.x, t), y: mix(mid.y, table.all.y, t), z: 0, d, tilt: mix(HOME.tilt, table.all.tilt, smooth(0, 1, outward(d))) };
+    }
+    // While the table turns the camera steps back, so you see it turn.
+    const BACK = 0.44;
+    function aside(c) {
+      const t = table.go ? big.t : 1, d = whole * (table.all ? table.all.d / whole : 1) ** BACK;
+      if (!(t < 1) || c.d >= d) return c;
+      const w = smooth(0, 0.3, t) * (1 - smooth(0.6, 1, t)), to = way(d);
+      return { ...c, x: mix(c.x, to.x, w), y: mix(c.y, to.y, w), z: mix(c.z, 0, w), d: c.d * (d / c.d) ** w, tilt: mix(c.tilt, Math.max(c.tilt, to.tilt), w) };
+    }
+    // Which number stands at this point of the picture; -1: none, or the table isn't there.
+    function seatAt(px, py) {
+      const s = outward(cam.d), g = ground(px, py), [x0, y0, x1, y1] = TABLE.SLIDE;
+      if (s < 0.25) return -1;
+      return STATS.findIndex((_, i) => { const [x, y] = TABLE.unseat(g, angleOf(i), faces(s)); return x > x0 && x < x1 && y > y0 && y < y1; });
     }
 
     /* ----- Denmark in ever smaller blocks ----- */
@@ -1308,7 +1386,7 @@ window.Dash = window.Dash || {};
     // turned. "cam" is what you see; "goal" is where it glides to.
     // The closer, the more it leans, all the way in and out.
     const HOME = { yaw: 0, tilt: P.tilt * RAD }, CLOSE = { yaw: 0, tilt: 42 * RAD };
-    const lean = (d) => { const t = clamp(Math.log(whole * 0.6 / d) / Math.log(20), 0, 1); return mix(HOME.tilt, CLOSE.tilt, t * t * (3 - 2 * t)); };
+    const lean = (d) => { const t = clamp(Math.log(whole * 0.6 / d) / Math.log(20), 0, 1); return table.all && d > whole ? way(d).tilt : mix(HOME.tilt, CLOSE.tilt, t * t * (3 - 2 * t)); };
     // z: how high the ground lies there, so the camera goes up and down with it.
     let cam = { x: 0, y: 0, z: 0, d: 300, ...HOME }, goal = { ...cam };
     let W = 0, H = 0, quality = 1;
@@ -1339,17 +1417,7 @@ window.Dash = window.Dash || {};
     }
     const PAD = [18, 26, 18, 56]; // left, top, right, bottom (the key)
     const NEAR = [40, 72, 64, 44];
-    // All of it, a little to the left where there is room, as the slide
-    // projector stands bottom right; never smaller for it, and the worlds in
-    // the corner stay in the picture.
-    function wholeView(w = W, h = H) {
-      const v = fit(L.points, HOME, w, h);
-      for (const more of [130, 100, 70, 40]) {
-        const u = fit(L.points, HOME, w, h, [PAD[0], PAD[1], PAD[2] + more, PAD[3]]);
-        if (u.d < v.d * 1.002 && !(P === DENMARK && project([-91, 54, 0], u, w, h)[0] < 20)) return u;
-      }
-      return v;
-    }
+    const wholeView = (w = W, h = H) => fit(L.points, HOME, w, h);
     const homeView = (w, h, area = here) => {
       if (!area) return wholeView(w, h);
       let v = fit(area.points, CLOSE, w, h, NEAR);
@@ -1367,9 +1435,16 @@ window.Dash = window.Dash || {};
     }
     const EDGE = P.edge || [-94, -76, Math.max(90, L.frame[1][0]), Math.max(76, L.frame[2][1])]; // Denmark with Bornholm's box
     // The further out, the nearer to the middle, so zooming out always ends
-    // with all of Denmark in the picture.
+    // with all of Denmark in the picture, and then the whole table.
     function limits(c) {
-      c.d = clamp(c.d, P.lowest, whole * P.out);
+      c.d = clamp(c.d, P.lowest, table.all ? table.all.d : whole * P.out);
+      if (table.all && c.d > whole) {
+        const to = way(c.d), loose = P.loose * (1 - smooth(0, 0.3, outward(c.d)));
+        c.x = clamp(c.x, to.x - loose, to.x + loose);
+        c.y = clamp(c.y, to.y - loose, to.y + loose);
+        c.tilt = clamp(c.tilt, 0, 62 * RAD);
+        return c;
+      }
       const k = clamp((1 - c.d / whole) / 0.5, 0, 1), side = (lo, hi, v, m) => clamp(v, mix(m - P.loose, lo, k), mix(m + P.loose, hi, k));
       c.x = side(EDGE[0], EDGE[2], c.x, mid.x);
       c.y = side(EDGE[1], EDGE[3], c.y, mid.y);
@@ -1406,7 +1481,8 @@ window.Dash = window.Dash || {};
       // Close to the ground the light looks at a smaller piece, so the shadows
       // stay sharp: half, a quarter … of it, in steps, so they don't swim.
       const need = c.d * (0.3 + (0.3 * w) / h) * 1.3, r = SUN / 2 ** clamp(Math.floor(Math.log2(SUN / need)), 0, 12);
-      let under = r < SUN ? [Math.round(c.x / (r / 4)) * (r / 4), Math.round(c.y / (r / 4)) * (r / 4), Math.round((c.z || 0) / (r / 8)) * (r / 8), r] : [0, 0, 0, SUN];
+      const away = P.table ? outward(c.d) : 0, laid = table.ring ? shows(away) : 0, face = faces(away), turning = !!table.go || Math.abs(table.turn - table.at) > 1e-6;
+      let under = laid > 0 ? [0, mix(0, TABLE.MID[1], laid), 0, mix(SUN, TABLE.EDGE + 25, laid)] : r < SUN ? [Math.round(c.x / (r / 4)) * (r / 4), Math.round(c.y / (r / 4)) * (r / 4), Math.round((c.z || 0) / (r / 8)) * (r / 8), r] : [0, 0, 0, SUN];
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
       blocks.use();
@@ -1428,13 +1504,22 @@ window.Dash = window.Dash || {};
       gl.uniform3fv(u("uOpen"), open3);
       // A piece that finer ones hide completely isn't drawn at all.
       const view = region(c, 0.02, 0.001), pieces = [{ layer: big, rect: null }, ...stack];
-      const layers = pieces.map((p, i) => ({ l: p.layer, holes: pieces.slice(i + 1).map((q) => q.rect) })).filter((p, i) => !(c === cam && (p.holes.some((q) => holds(q, view)) || (i && !meet(pieces[i].rect, view)))));
-      if (specks && !(blend >= 1 && c.d < 2)) layers.push({ l: specks, holes: [] });
+      const layers = pieces.map((p, i) => ({ l: p.layer, holes: pieces.slice(i + 1).map((q) => q.rect) })).filter((p, i) => !(c === cam && !turning && (p.holes.some((q) => holds(q, view)) || (i && !meet(pieces[i].rect, view)))));
+      if (specks && !(blend >= 1 && c.d < 2) && away < 0.12) (specks.grow = 1 - away / 0.12), layers.push({ l: specks, holes: [] });
+      // The other maps on the table, and a blank slide where blocks leave or land.
+      if (laid > 0) table.ring.forEach((l, i) => { if (table.go || i !== table.at) (l.grow = smooth(0.55, 1, laid)), (l.seat = angleOf(i)), (l.number = i), layers.push({ l, holes: [] }); });
+      // Where the map itself stands, and while it is on its way the next one.
+      const go = table.go, stands = go ? [(go.from - table.turn) * TABLE.STEP, (go.to - table.turn) * TABLE.STEP] : Array(2).fill((table.at - table.turn) * TABLE.STEP);
       if (out > 0) [...gone, ...around.map((a) => a.homesLayer), here && here.homesLayer].forEach((l) => l && l.n && layers.push({ l, holes: [] }));
       // The sides of a box, as in the buffer: left, right, front, back, bottom, top.
       const wide = Math.sin(Math.atan(Math.hypot(1, w / h) / F)), b = col(m, 2);
       const seen = (v, tol) => [-v[0], v[0], -v[1], v[1], -v[2], v[2]].flatMap((x, i) => (x > -tol && i !== 4 ? [i] : []));
-      const paint = (faces) => layers.forEach(({ l, holes }) => {
+      const spun = (v, a) => (a ? [v[0] * Math.cos(a) + v[1] * Math.sin(a), v[1] * Math.cos(a) - v[0] * Math.sin(a), v[2]] : v);
+      const paint = (from, tol) => layers.forEach(({ l, holes }) => {
+        const own = l.slide ? [l.seat, l.seat] : stands, on = l.slide || (turning && l !== specks && !l.homes);
+        const sides = seen(spun(from, on ? own[0] * (1 - face) : 0), tol), dim = table.hot >= 0 && (l.slide ? l.number : table.at) !== table.hot ? table.hotT : 0;
+        gl.uniform4f(u("uTable"), ...TABLE.MID, on ? TABLE.R : 0, face);
+        gl.uniform2f(u("uSeats"), ...own);
         gl.uniform1i(u("uHomes"), l.homes ? 1 : 0);
         gl.uniform1f(u("uT"), l.t);
         gl.uniform1f(u("uDt"), l.t > 0 && l.t < 1 ? l.dt : 0);
@@ -1447,16 +1532,16 @@ window.Dash = window.Dash || {};
         gl.uniform1f(u("uRun"), l.run);
         gl.uniform1i(u("uHoleN"), Math.min(14, holes.length));
         if (holes.length) gl.uniform4fv(u("uHoles"), holes.slice(-14).flat());
-        gl.uniform1f(u("uHot"), l.homes ? (hotArea && l === hotArea.homesLayer ? hotHome : -1) : hot);
-        gl.uniform1f(u("uPale"), l.pale || 0);
+        gl.uniform1f(u("uHot"), l.homes ? (hotArea && l === hotArea.homesLayer ? hotHome : -1) : l.slide ? -1 : hot);
+        gl.uniform1f(u("uPale"), l.pale || dim);
         gl.uniform1f(u("uSel"), l.homes && here && l === here.homesLayer ? sel : -1);
         gl.bindVertexArray(l.vao);
         // Blocks between two numbers can show any side; the others only those towards you.
         if (l.move && l.t < 1) gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, l.n);
-        else faces.forEach((f) => gl.drawArraysInstanced(gl.TRIANGLES, f * 6, 6, l.n));
+        else sides.forEach((f) => gl.drawArraysInstanced(gl.TRIANGLES, f * 6, 6, l.n));
       });
       // 1. What the light sees; only when something but the camera moved.
-      const shade = [low, grown, out, ...(out > 0 && out < 1 ? open3 : []), ...under].join();
+      const shade = [low, grown, out, laid, face, table.turn, ...(out > 0 && out < 1 ? open3 : []), ...under].join();
       // While it moves every other picture: nobody sees that they are a moment late.
       const due = stale || shade !== draw.shade, late = due && draw.just && c === cam && !settled();
       draw.just = due && !late;
@@ -1469,7 +1554,7 @@ window.Dash = window.Dash || {};
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFb);
         gl.viewport(0, 0, 2048, 2048);
         gl.clear(gl.DEPTH_BUFFER_BIT);
-        paint(seen(LIGHT, 0));
+        paint(LIGHT, 0);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         stale = false;
       }
@@ -1479,27 +1564,50 @@ window.Dash = window.Dash || {};
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       floor.use();
-      gl.uniformMatrix3fv(floor.u("uCam"), false, m);
-      gl.uniformMatrix3fv(floor.u("uSun"), false, sunM);
-      gl.uniform3fv(floor.u("uAt"), at);
-      gl.uniform4fv(floor.u("uLens"), lens);
-      gl.uniform4fv(floor.u("uBox"), under);
-      gl.uniform1f(floor.u("uFar"), far);
-      gl.uniform1f(floor.u("uDown"), 1.4 * Math.min(1.15, c.d / whole)); // the map floats a little over the paper
-      gl.uniform1i(floor.u("uShadow"), 0);
+      const down = 1.4 * Math.min(1.15, c.d / whole); // the map floats a little over the paper
+      const eyes = (u) => {
+        gl.uniformMatrix3fv(u("uCam"), false, m);
+        gl.uniformMatrix3fv(u("uSun"), false, sunM);
+        gl.uniform3fv(u("uAt"), at);
+        gl.uniform4fv(u("uLens"), lens);
+        gl.uniform4fv(u("uBox"), under);
+        gl.uniform1f(u("uFar"), far);
+        gl.uniform1f(u("uDown"), down);
+        gl.uniform1i(u("uShadow"), 0);
+      };
+      eyes(floor.u);
+      gl.uniform4f(floor.u("uTable"), 0, 0, 0, 0);
       gl.uniform1i(floor.u("uLine"), 0);
       gl.uniform4f(floor.u("uInk"), 0.05, 0.05, 0.12, dark ? 0.5 : 0.2);
       gl.depthMask(false);
       gl.bindVertexArray(floorVao);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      const ink = !L.frame[1][0] ? 0 : 0.6 * (big.move ? clamp(Math.max(1 - big.t * 5, (big.t - 0.75) / 0.25), 0, 1) : 1) * clamp((c.d / whole - 0.3) * 4, 0, 1);
+      if (laid > 0) {
+        // The lamp under the blocks' way to the next slide lights up as they pass.
+        const lit = go ? Math.sin(Math.PI * clamp(big.t * 1.1 - 0.05, 0, 1)) ** 2 : 0, a = go ? (stands[0] + stands[1]) / 2 : 0, rgbOf = (n) => rgb(Dash.cssColor(n));
+        tray(eyes, {
+          face, show: clamp(laid * 12, 0, 1), out: laid, lit, turn: table.turn * TABLE.STEP, lamp: TABLE.seat([0, 0], a, 0), hot: [table.hot, table.hotT / 0.35], light: LIGHT, shade: dark ? 0.5 : 0.16,
+          colours: { uTop: rgbOf("--pj-tray"), uRim: rgbOf("--pj-rim"), uTick: rgbOf("--pj-line"), uSlide: rgbOf("--pj-slide"), uLine: rgbOf("--pj-line"), uInk: rgbOf("--text"), uPaper: paper, uGlow: ramp()[3] },
+        });
+        floor.use();
+        gl.bindVertexArray(floorVao);
+      }
+      const ink = !L.frame[1][0] ? 0 : 0.6 * (big.move && !turning ? clamp(Math.max(1 - big.t * 5, (big.t - 0.75) / 0.25), 0, 1) : 1) * clamp((c.d / whole - 0.3) * 4, 0, 1);
       if (ink) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.disable(gl.DEPTH_TEST);
         gl.uniform1i(floor.u("uLine"), 1);
         gl.uniform4f(floor.u("uInk"), ...rgb(Dash.cssColor("--muted")), ink);
-        gl.drawArrays(gl.TRIANGLES, 6, 24);
+        if (!turning) gl.drawArrays(gl.TRIANGLES, 6, 24);
+        // Bornholm's box on the other slides too.
+        if (laid > 0) STATS.forEach((_, i) => {
+          if (!turning && i === table.at) return;
+          gl.uniform4f(floor.u("uTable"), ...TABLE.MID, TABLE.R, face);
+          gl.uniform1f(floor.u("uSeat"), angleOf(i));
+          gl.uniform4f(floor.u("uInk"), ...rgb(Dash.cssColor("--muted")), 0.6 * smooth(0.7, 1, laid));
+          gl.drawArrays(gl.TRIANGLES, 6, 24);
+        });
         gl.disable(gl.BLEND);
         gl.enable(gl.DEPTH_TEST);
       }
@@ -1507,9 +1615,9 @@ window.Dash = window.Dash || {};
       // 3. The blocks.
       blocks.use();
       gl.uniform1i(u("uLightPass"), 0);
-      paint(seen(b, wide));
+      paint(b, wide);
       gl.bindVertexArray(null);
-      return ink;
+      return turning ? 0 : ink * (1 - laid);
     }
 
     /* ----- What is under the pointer ----- */
@@ -1692,7 +1800,10 @@ window.Dash = window.Dash || {};
         // A moment later, so a wheel that goes on doesn't start all over.
         if (quality < 1) clearTimeout(sharp), (sharp = setTimeout(() => { if (settled() && document.visibilityState === "visible") (quality = 1), pixels(), redraw(); }, 450));
       }
+      const own = cam; // the table turns: for this picture it stands further back
+      cam = aside(own);
       hooks.frame(draw(W, H), settled());
+      if (cam !== own) cam = own;
       if (!settled()) redraw();
     };
     let asleep = false; // another world is on show
@@ -1729,9 +1840,10 @@ window.Dash = window.Dash || {};
       const a = { ...cam }, RHO = 1.35, u1 = Math.hypot(to.x - a.x, to.y - a.y) * F * 0.5, [w0, w1] = [a.d, to.d];
       const turn = ((((to.yaw - a.yaw) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
       let S, at;
-      if (u1 < 0.02 * Math.min(w0, w1)) {
+      const out = table.all && Math.min(w0, w1) > 0.9 * whole && Math.abs(w1 - w0) > 0.05 * whole; // to or from the whole table: straight, as way()
+      if (out || u1 < 0.02 * Math.min(w0, w1)) {
         S = Math.abs(Math.log(w1 / w0)) / RHO;
-        at = (s) => [S ? s / S : 1, w0 * Math.pow(w1 / w0, S ? s / S : 1)];
+        at = (s) => { const d = w0 * Math.pow(w1 / w0, S ? s / S : 1); return [out ? (d - w0) / (w1 - w0) : S ? s / S : 1, d]; };
       } else {
         const b = (i) => (w1 * w1 - w0 * w0 + (i ? -1 : 1) * RHO ** 4 * u1 * u1) / (2 * (i ? w1 : w0) * RHO * RHO * u1);
         const r0 = Math.log(Math.sqrt(b(0) ** 2 + 1) - b(0)), r1 = Math.log(Math.sqrt(b(1) ** 2 + 1) - b(1));
@@ -1770,19 +1882,35 @@ window.Dash = window.Dash || {};
     // way: to the next map on the right (1) or the left (-1). The others look
     // different every time: from another side, or around another spot.
     function heading(move, way) {
+      if (move.id === 7 && table.go) return { move: 7, dir: [way, 0], mid: [0, 0], run: 13 * (Math.abs(table.go.to - table.go.from) - 1) };
       if (move.id === 7) return { move: 7, dir: [way * Math.cos(cam.yaw), way * Math.sin(cam.yaw)], mid: [cam.x, cam.y], run: 2.6 * L.radius };
       const a = Math.random() * 2 * Math.PI;
       const q = L.cells[Math.floor(Math.random() * N)];
       return { move: move.id, dir: move.sweep ? [Math.cos(a), Math.sin(a)] : [a < Math.PI ? 1 : -1, 0], mid: move.spot ? [q.x, q.y] : [0, 0] };
     }
+    // The table stands still with this number in front.
+    function stand(i) {
+      table.go = null;
+      table.at = table.turn = round(i);
+      stop("turn");
+      if (table.ring) table.ring.forEach((l, j) => (stop("slide" + j), (l.t = 1)));
+      stale = true;
+    }
     const rest = () => both().forEach((l) => ((l.move = 0), (l.mid = [0, 0]), (l.rad = 1e6)));
     const both = () => [big, ...stack.map((p) => p.layer), ...(specks ? [specks] : [])];
     // Shows another number. ready() is called on the way, when the blocks are
-    // changing colour, so the title and key change with them.
-    function show(next, { ready, landed, still, way = 1 } = {}) {
-      const put = (t) => { both().forEach((l) => (l.t = t)); stale = true; };
+    // changing colour, so the title and key change with them. side: 1 = on to
+    // the numbers to the right, -1 = to the left; without it the shortest way.
+    // turns: how many slides, when the table has been turned by hand.
+    function show(next, { ready, landed, still, side, turns } = {}) {
+      const to = numberOf(next), short = round(to - table.at), steps = turns || (side ? side * round((to - table.at) * side) : short > STATS.length / 2 ? short - STATS.length : short), way = steps < 0 ? -1 : 1;
+      const put = (t) => {
+        both().forEach((l) => (l.t = t));
+        if (table.go) table.turn = mix(table.go.start, table.go.to, smooth(0.05, 0.88, t));
+        stale = true;
+      };
       const swap = () => { stat = next; epoch++; };
-      if (still || blend > 0.01 || Dash.motion.reduced()) {
+      if (still || blend > 0.01 || Dash.motion.reduced() || (stat && P.table && !steps)) {
         const first = !stat;
         stop("fly");
         swap();
@@ -1790,6 +1918,7 @@ window.Dash = window.Dash || {};
         else restyle(0);
         put(1);
         rest();
+        stand(to);
         if (ready) ready();
         redraw();
         return landed && landed();
@@ -1797,7 +1926,7 @@ window.Dash = window.Dash || {};
       // Still on its way to another map? Then land quickly first.
       if (tweens.some((w) => w.id === "fly")) {
         const from = big.t;
-        return tween("fly", 260 * (1 - from), (t) => put(from + (1 - from) * t), () => show(next, { ready, landed, way }));
+        return tween("fly", 260 * (1 - from), (t) => put(from + (1 - from) * t), () => { stand(table.go ? table.go.to : table.at); show(next, { ready, landed, side }); });
       }
       const first = !stat, move = first ? null : bag.shift() || MOVES[0];
       if (first) {
@@ -1810,6 +1939,16 @@ window.Dash = window.Dash || {};
         big.rad = L.radius;
       } else {
         restyle(0); // the small blocks first finish breaking up
+        if (P.table && move.id === 7 && steps) {
+          seats();
+          stop("turn");
+          table.go = { from: table.at, to: table.at + steps, start: table.turn };
+          // The slide they land on is blank until then; the one they left fills up again.
+          table.ring.forEach((l, i) => {
+            if (i === to) run(l, "slide" + i, 420, 0);
+            if (i === table.at) (l.t = 0), run(l, "slide" + i, 800, 1, null, move.ms * 0.55);
+          });
+        }
         both().forEach((l) => l.set("a", l.b));
         swap();
         big.set("b", denmark());
@@ -1822,12 +1961,12 @@ window.Dash = window.Dash || {};
       let told = !ready;
       const tell = () => { if (!told) (told = true), ready(); };
       if (first) tell();
-      const ms = first ? RISE_MS : move.ms;
+      const ms = first ? RISE_MS : move.ms + (table.go ? 300 * (Math.abs(steps) - 1) : 0);
       both().forEach((l) => (l.dt = 24 / ms));
       tween("fly", ms, (t) => {
         put(t);
         if (t > 0.35) tell();
-      }, () => { rest(); if (landed) landed(); });
+      }, () => { rest(); stand(to); if (landed) landed(); });
     }
 
     /* ----- Into an area, and out of it ----- */
@@ -2010,7 +2149,7 @@ window.Dash = window.Dash || {};
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
     canvas.addEventListener("webglcontextrestored", () => {
       setup();
-      [...both(), ...gone, ...around.map((a) => a.homesLayer), here && here.homesLayer].forEach((l) => l && l.make());
+      [...both(), ...(table.ring || []), ...gone, ...around.map((a) => a.homesLayer), here && here.homesLayer].forEach((l) => l && l.make());
       stale = true;
       redraw();
     });
@@ -2022,6 +2161,7 @@ window.Dash = window.Dash || {};
       if (!g) (loose(), touch(px, py), (g = ground(px, py)));
       const c = { ...cam, d: goal.d * k };
       limits(c);
+      if (c.d > whole) seats();
       anchor = { x: px, y: py, g };
       goal = { ...goal, d: c.d, tilt: clamp(goal.tilt + lean(c.d) - lean(goal.d), 0, 62 * RAD) };
       redraw();
@@ -2053,6 +2193,27 @@ window.Dash = window.Dash || {};
       clear() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); },
       cam: () => cam,
       whole: () => whole,
+      // The round table: how much of it you see (0–1), and its six slides.
+      out: () => outward(cam.d),
+      lay: () => seats(),
+      seatAt,
+      number: () => table.at,
+      // Where a slide's name goes, in the picture, and how wide the slide is there.
+      name(i, c = cam, w = W, h = H) {
+        const face = faces(outward(c.d)), a = angleOf(i), [x0, y0, x1] = TABLE.SLIDE, at = (x, y) => project([...TABLE.seat([x, y], a, face), -1.4], c, w, h);
+        const [l, r] = [at(x0, y0 + 9), at(x1, y0 + 9)];
+        return [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, Math.hypot(r[0] - l[0], r[1] - l[1])];
+      },
+      hotSeat(i) {
+        if (i === table.hot) return;
+        const from = table.hotT;
+        if (i >= 0) (table.hot = i), tween("hotSeat", 140, (t) => (table.hotT = mix(from, 0.35, t)));
+        else tween("hotSeat", 180, (t) => (table.hotT = from * (1 - t)), () => (table.hot = -1));
+      },
+      all() { if (table.all) seats(), fly({ ...table.all }, Dash.motion.reduced() ? { ms: 0 } : {}); },
+      // Turned by hand: as many slides as it has gone since, and then let go.
+      spin(by) { if (!table.go) stop("turn"), (table.turn = table.at - by), (stale = true), redraw(); },
+      unspin() { const from = table.turn; tween("turn", 260, (t) => { table.turn = mix(from, table.at, t * (2 - t)); stale = true; }); },
       patch: finest,
       stack: () => stack,
       blend: () => blend,
@@ -2074,6 +2235,9 @@ window.Dash = window.Dash || {};
         if (!w) return;
         mid = wholeView();
         whole = mid.d;
+        const all = table.all && near(goal.d / table.all.d, 1, 0.02);
+        if (P.table) table.all = { ...fit(TABLE.points, { yaw: 0, tilt: TABLE.TILT * RAD }, W, H, [12, 20, 12, 34]), z: 0 };
+        if (all) (cam = { ...table.all, yaw: cam.yaw }), (goal = { ...cam });
         const v = homeView();
         if (here) (here.far = v.d), around.forEach((a) => (a.far = homeView(w, h, a).d));
         if (atHome) {
@@ -2163,6 +2327,7 @@ window.Dash = window.Dash || {};
         grounds = null;
         epoch++;
         if (!stat) return;
+        if (table.ring) table.ring.forEach((l, i) => { const [blank, full] = seated(STATS[i]); l.set("b", full); l.set("a", blank); });
         if (here && homes) (here.homes = homes), around.forEach((a) => (a.homes = hooks.homes(a.code)));
         restyle(0);
         settle(0);
@@ -2180,7 +2345,7 @@ window.Dash = window.Dash || {};
           draw(b.w, b.h, c);
           const ctx = out.getContext("2d");
           ctx.drawImage(canvas, 0, 0);
-          if (write) (ctx.scale(scale, scale), write(ctx, (p) => project(p, c, b.w, b.h), b));
+          if (write) (ctx.scale(scale, scale), write(ctx, (p) => project(p, c, b.w, b.h), b, c));
         } finally {
           [canvas.width, canvas.height, sel] = keep;
           if (W) draw(W, H);
@@ -2248,51 +2413,52 @@ window.Dash = window.Dash || {};
         <button type="button" data-do="fit" aria-label="Show the whole map" title="Show the whole map">${SVG("M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4")}</button>
         <button type="button" data-do="north" class="hb-north" aria-label="Turn north up" title="Turn north up"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="n" d="M8 1.5 11 8H5z"/><path d="M8 14.5 5 8h6z"/></svg></button>
       </div>
+      <div class="hb-names hb-slides" aria-hidden="true">${STATS.map((s) => "<span>" + esc(s.label) + "</span>").join("")}</div>
+      <div class="hb-turn" role="group" aria-label="Turn the round table with the six maps">
+        <button type="button" data-way="-1">${SVG("M10 3 5 8l5 5")}</button>
+        <button type="button" data-do="all" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((i) => '<circle cx="' + (8 + 5.4 * Math.sin((i * Math.PI) / 3)).toFixed(2) + '" cy="' + (8 + 5.4 * Math.cos((i * Math.PI) / 3)).toFixed(2) + '" r="1.9"/>').join("")}</svg><span>All six maps</span></button>
+        <button type="button" data-way="1">${SVG("m6 3 5 5-5 5")}</button>
+      </div>
       <div class="hb-tip" hidden></div>`
     );
     const $ = (q) => stage.querySelector(q);
-    const canvas = $("canvas"), tip = $(".hb-tip"), island = $(".hb-island"), names = $(".hb-names:not(.hb-streets)"), signs = $(".hb-streets"), needle = $(".hb-north svg");
+    const canvas = $("canvas"), tip = $(".hb-tip"), island = $(".hb-island"), names = $(".hb-names:not(.hb-streets, .hb-slides)"), signs = $(".hb-streets"), needle = $(".hb-north svg");
     let view = null, stat = "price", mouse = null, drag = null, spans = [], cover = 0;
     let begun = false, main = null, now = null; // Denmark's drawing, and the world in the corner you are in: one of eggs
     const eggs = []; // { w: the world, view: its drawing, canvas }
 
-    /* ----- The slide projector: js/housing-projector.js ----- */
+    /* ----- The round table: js/housing-table.js ----- */
 
-    // A slide's picture: the map from above, one dot per block.
-    const pictures = {};
-    function slide(id) {
-      const w = now ? now.w : DENMARK, mark = w.id + id + document.documentElement.dataset.mode;
-      if (pictures[mark]) return pictures[mark];
-      const s = statOf(id), cells = w.layout().cells, xs = cells.map((q) => q.x), ys = cells.map((q) => q.y), x0 = Math.min(...xs), y1 = Math.max(...ys);
-      const c = document.createElement("canvas"), ctx = c.getContext("2d"), ramp = list("--hb-" + id), none = list("--hb-none")[0], ice = list("--hb-land-ice")[0];
-      c.width = Math.round(Math.max(...xs) - x0) + 1;
-      c.height = Math.round(y1 - Math.min(...ys)) + 1;
-      cells.forEach((q) => {
-        const frozen = w.ice && q.b[COL.price] === w.ice, v = frozen ? null : w.valueOf(s, q.b);
-        ctx.fillStyle = frozen ? ice : v == null ? none : ramp[classOf(s, v)];
-        ctx.fillRect(Math.round(q.x - x0), Math.round(y1 - q.y), 1, 1);
+    const turner = $(".hb-turn"), allSix = $('[data-do="all"]'), slides = [...$(".hb-slides").children];
+    const beside = (way) => STATS[(STATS.findIndex((s) => s.id === stat) + way + STATS.length) % STATS.length];
+    turner.querySelectorAll("[data-way]").forEach((b) => b.addEventListener("click", () => { const way = +b.dataset.way; play(false); pick(beside(way).id, { side: way }); }));
+    // The names on the slides, once you see them from far enough.
+    function plaques() {
+      const on = now ? 0 : clamp((view.out() - 0.55) / 0.35, 0, 1);
+      $(".hb-slides").style.opacity = on.toFixed(2);
+      if (on) slides.forEach((el, i) => {
+        const [x, y, w] = view.name(i);
+        el.style.transform = "translate(-50%,-50%) translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + clamp(w / 150, 0.6, 1.5).toFixed(3) + ")";
       });
-      return (pictures[mark] = c);
     }
-    const projector = Dash.housingProjector(stage, {
-      slides: STATS, picture: slide, colours: (id) => list("--hb-" + id),
-      pick: (id, way) => { play(false); pick(id, { way }); },
-    });
-    projector.el.addEventListener("wheel", (e) => { e.preventDefault(); canvas.dispatchEvent(new WheelEvent("wheel", e)); }, { passive: false });
 
     // Everything on the map that belongs to only one end of the zoom fades with it.
     let shown = "";
     const key = $(".hb-key"), help = $(".hb-help"), back = $(".hb-back");
     function fade() {
-      const area = view.area(), out = area ? view.blend() : 0, close = out > 0.5, mark = String(close) + (now ? now.w.id : "");
+      const area = view.area(), out = area ? view.blend() : 0, close = out > 0.5, far = !now && view.out() > 0.5, mark = String(close) + far + (now ? now.w.id : "");
       key.style.opacity = clamp(1 - out * 2, 0, 1).toFixed(2);
-      projector.fade(clamp(1 - out * 2, 0, 1));
+      turner.style.opacity = key.style.opacity;
+      turner.hidden = close;
       back.style.opacity = now ? 1 : clamp(out * 2 - 1, 0, 1).toFixed(2);
       help.style.opacity = clamp(Math.abs(out - 0.5) * 4, 0, 1).toFixed(2);
       if (shown === mark) return;
       shown = mark;
       back.hidden = !close && !now;
-      help.textContent = close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see its homes for sale. Drag to move, right-drag to turn.";
+      allSix.hidden = !!now;
+      allSix.setAttribute("aria-pressed", String(far));
+      allSix.querySelector("span").textContent = far ? "Back to the map" : "All six maps";
+      help.textContent = far ? "Click a map to go to it. Drag to turn the table, scroll to zoom in." : close ? "Click a home for the full calculation. Drag to move, scroll to zoom, right-drag to turn." : "Click or scroll into " + (now ? "an area" : "a municipality") + " to see its homes for sale. " + (now ? "Drag to move, right-drag to turn." : "Scroll out for all six maps.");
       stage.classList.toggle("is-area", close);
     }
     const write = () => {
@@ -2301,8 +2467,8 @@ window.Dash = window.Dash || {};
       $(".hb-ramp").innerHTML = list("--hb-" + s.id).map((c, i) => '<span><i style="background:' + c + '"></i>' + (i ? esc(s.tick(s.breaks[i - 1])) : "") + "</span>").join("");
       shown = "";
       if (view) fade();
-      else (key.hidden = true), (back.hidden = true), projector.fade(0);
-      projector.repaint();
+      else (key.hidden = true), (back.hidden = true), (turner.hidden = true);
+      turner.querySelectorAll("[data-way]").forEach((b) => { b.title = (b.dataset.way > 0 ? "Next: " : "Back to ") + beside(+b.dataset.way).label; b.setAttribute("aria-label", b.title); });
     };
 
     // The names of an area's towns: the biggest five, and more as you come
@@ -2400,9 +2566,10 @@ window.Dash = window.Dash || {};
           island.hidden = ink < 0.3;
           if (!island.hidden) { const p = view.project([c[0], c[1], 0]); island.style.transform = "translate(" + p[0].toFixed(1) + "px," + p[1].toFixed(1) + "px)"; }
           needle.style.transform = "rotate(" + ((cam.yaw * 180) / Math.PI).toFixed(2) + "deg)";
-          stage.classList.toggle("is-close", cam.d < view.whole() * 0.9);
+          stage.classList.toggle("is-close", cam.d < view.whole() * 0.9 || view.out() > 0.15); // the words get paper behind them
           stage.classList.toggle("is-flying", view.flying());
           fade();
+          plaques();
           towns();
           follow(settled);
           if (settled && mouse && !drag) point();
@@ -2430,7 +2597,7 @@ window.Dash = window.Dash || {};
     // The size, number and colours the page has now.
     function dress(v) {
       const is = (v.is = v.is || {}), W = stage.clientWidth, H = stage.clientHeight, mode = document.documentElement.dataset.mode;
-      if (is.W !== W || is.H !== H) (is.W = W), (is.H = H), v.size(W, H), projector.size(W, H);
+      if (is.W !== W || is.H !== H) (is.W = W), (is.H = H), v.size(W, H);
       if (is.mode !== mode) { if (is.mode != null) v.repaint(null); is.mode = mode; }
       if (v !== main || begun) if (v.stat() !== statOf(stat)) v.show(statOf(stat), { still: true });
     }
@@ -2523,10 +2690,19 @@ window.Dash = window.Dash || {};
     function hide() {
       tip.hidden = true;
       canvas.style.cursor = "";
-      if (view) (view.hotHome(-1), view.hot(-1));
+      if (view) (view.hotHome(-1), view.hot(-1), view.hotSeat(-1));
     }
     function point() {
-      const { x, y } = mouse, over = view.busy() || view.flying() ? null : view.pick(x, y), area = view.blend() > 0.5 ? view.area() : null;
+      const { x, y } = mouse;
+      // From afar you point at whole maps.
+      if (!now && view.out() > 0.25) {
+        const i = view.busy() || view.flying() ? -1 : view.seatAt(x, y);
+        if (i !== view.pointed) hide();
+        if ((view.pointed = i) >= 0) (view.hotSeat(i), (canvas.style.cursor = "pointer"));
+        return;
+      }
+      view.pointed = null;
+      const over = view.busy() || view.flying() ? null : view.pick(x, y), area = view.blend() > 0.5 ? view.area() : null;
       if (!over) return hide();
       const own = area && over.code === area.code;
       if (over.home != null) {
@@ -2557,6 +2733,7 @@ window.Dash = window.Dash || {};
     // Zooms at a point. That is all: which municipality you are in follows from
     // where you are (follow()), and the page around the map catches up when the
     // map is at rest, so nothing gets in the way of the movement.
+    let chosen = false; // on the way in from all six maps, to the one pointed at
     let inward = null, free = false; // zooming in: where the pointer is; may the next municipality take over? Not on the way out
     function zoom(k, x, y) {
       hide();
@@ -2564,6 +2741,14 @@ window.Dash = window.Dash || {};
       if (now && k < 1 && view.cam().d > 0.1 * view.whole() && !view.codeAt(...view.ground(x, y))) {
         const W = stage.clientWidth, H = stage.clientHeight, p = view.project([0, 0, 0]);
         [x, y] = p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H ? p : [W / 2, H / 2];
+      }
+      // In from all six: to the one you point at as you begin. The maps move
+      // under the pointer after that, so it isn't asked again until the map rests.
+      const fresh = k < 1 && !chosen;
+      chosen = k < 1;
+      if (fresh && !now && view.out() > 0.25 && !view.busy() && !asked) {
+        const i = view.seatAt(x, y);
+        if (i >= 0 && i !== view.number()) { play(false); pick(STATS[i].id); }
       }
       inward = k < 1 ? [x, y] : null;
       free = k < 1;
@@ -2585,6 +2770,7 @@ window.Dash = window.Dash || {};
       }
       if (settled) {
         inward = null;
+        chosen = false;
         free = false; // at rest it stays the one it is
         resting = setTimeout(catchUp, 220);
       }
@@ -2619,6 +2805,7 @@ window.Dash = window.Dash || {};
       out: () => zoom(1 / 0.6, (stage.clientWidth - cover) / 2, stage.clientHeight / 2),
       fit: () => (page || view.blend() > 0.5 ? view.home() : now && view.nearHome() ? hooks.out() : view.close()),
       north: () => view.straight(),
+      all: () => (view.out() > 0.5 ? view.close() : view.all()),
     };
 
     if (view) {
@@ -2644,6 +2831,14 @@ window.Dash = window.Dash || {};
           drag.ground = view.ground(drag.x0, drag.y0);
           const g = view.goal();
           drag.at = [g.yaw, g.tilt];
+          // From afar you turn the table.
+          drag.table = !drag.turn && !now && view.out() > 0.25 && !view.busy() && { by: 0, was: around(p) };
+        }
+        if (drag.table) {
+          const a = around(p), t = Dash.housingTable;
+          drag.table.by += t.wrap(a - drag.table.was) / t.STEP;
+          drag.table.was = a;
+          return view.spin(drag.table.by);
         }
         if (drag.turn) return view.turn(drag.at[0] - (p.x - drag.x0) * 0.006, drag.at[1] - (p.y - drag.y0) * 0.005);
         view.pan(drag.ground, p.x, p.y);
@@ -2651,6 +2846,8 @@ window.Dash = window.Dash || {};
         drag.trail.push([e.timeStamp, g.x, g.y]);
         while (drag.trail.length > 2 && e.timeStamp - drag.trail[0][0] > 90) drag.trail.shift();
       });
+      // At which angle around the middle of the table a point is.
+      const around = ({ x, y }) => { const g = view.ground(x, y), [cx, cy] = Dash.housingTable.MID; return Math.atan2(g[0] - cx, cy - g[1]); };
       const drop = (e) => {
         if (!drag || e.pointerId !== drag.id) return;
         const d = drag;
@@ -2660,6 +2857,15 @@ window.Dash = window.Dash || {};
           if (e.type !== "pointerup" || d.turn) return;
           // A click.
           mouse = spot(e);
+          if (!now && view.out() > 0.25) {
+            const i = view.busy() ? -1 : view.seatAt(mouse.x, mouse.y);
+            if (i < 0) return;
+            hide();
+            play(false);
+            if (i !== view.number()) pick(STATS[i].id);
+            view.close();
+            return;
+          }
           const over = view.pick(mouse.x, mouse.y), area = view.blend() > 0.5 ? view.area() : null;
           if (!over) return;
           if (over.home != null) {
@@ -2675,6 +2881,13 @@ window.Dash = window.Dash || {};
           else if (page === over.code) view.home();
           else hooks.area(over.code);
           return;
+        }
+        if (d.table) {
+          // Let go: on to the nearest slide, or the next one when it was nearly there.
+          const by = -d.table.by, n = Math.abs(by) < 0.2 ? 0 : Math.sign(by) * Math.max(1, Math.round(Math.abs(by))), i = (((view.number() + n) % STATS.length) + STATS.length) % STATS.length;
+          if (i === view.number()) return view.unspin();
+          play(false);
+          return pick(STATS[i].id, { turns: n });
         }
         // Let go while moving: the map glides on.
         const [a, b] = [d.trail[0], d.trail.at(-1)];
@@ -2724,28 +2937,26 @@ window.Dash = window.Dash || {};
       clearTimeout(timer);
       hide();
       stat = id;
-      const way = projector.show(id, opts.way, opts.still);
       const ready = () => {
         write();
         hooks.stat(statOf(id));
       };
       const landed = () => {
         if (!playing) return;
-        timer = setTimeout(() => (stage.offsetParent ? pick(after(), { way: 1 }) : play(false)), Dash.motion.reduced() ? 4000 : 2400);
+        timer = setTimeout(() => (stage.offsetParent ? pick(beside(1).id, { side: 1 }) : play(false)), Dash.motion.reduced() ? 4000 : 2400);
       };
-      if (view) view.show(statOf(id), { ready, landed, way, still: opts.still });
+      if (view) view.show(statOf(id), { ready, landed, side: opts.side, turns: opts.turns, still: opts.still });
       else {
         ready();
         landed();
       }
     }
-    const after = () => STATS[(STATS.findIndex((s) => s.id === stat) + 1) % STATS.length].id;
     function play(on) {
       if (playing === on) return;
       playing = on;
       clearTimeout(timer);
       hooks.playing(on);
-      if (on) pick(after(), { way: 1 });
+      if (on) pick(beside(1).id, { side: 1 });
     }
 
     let asked = null; // the area on its way: [code, homes]
@@ -2816,6 +3027,15 @@ window.Dash = window.Dash || {};
       picture(b, scale) {
         if (!view) return null;
         const area = view.area();
+        if (!now && view.out() > 0.55) return view.picture(b, scale, (ctx, project, box, c) => {
+          ctx.textAlign = "center";
+          ctx.fillStyle = Dash.cssColor("--pj-ink");
+          STATS.forEach((s, i) => {
+            const [x, y, w] = view.name(i, c, box.w, box.h), size = 12 * clamp(w / 150, 0.6, 1.5);
+            ctx.font = "500 " + size.toFixed(1) + "px " + getComputedStyle(names).fontFamily;
+            ctx.fillText(s.label, x, y + size * 0.35);
+          });
+        });
         return view.picture(b, scale, area && ((ctx, project) => {
           const put = [];
           ctx.font = "500 12px " + getComputedStyle(names).fontFamily;
@@ -2856,6 +3076,7 @@ window.Dash = window.Dash || {};
       begun = true;
       pick(stat, { still: !!waiting });
       setTimeout(hatch, 2500);
+      (window.requestIdleCallback || setTimeout)(() => main.lay(), { timeout: 4000 }); // the other five maps, before they are needed
       if (waiting) {
         const [code, homes] = waiting;
         waiting = null;

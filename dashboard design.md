@@ -469,16 +469,20 @@ soft shadow down to the right. This is the one place with shadows and with many
 colours: each number has its own seven steps (`--hb-<number>`, least to most;
 flipped in dark mode), and the top of a block is exactly the colour in the key.
 Height follows the same number. It starts with the asking price per m². The
-switch between numbers is a slide projector (Erik, 30 Dec 2026: a carousel slide
-projector together with the transition of a video he sent), bottom right on the
-map: a round tray seen from above with one slide per number, each a small
-picture of the map in that number's colours (`js/housing-projector.js`, colours
-`--pj-*`). The slide on show stands up over the lens. Pick another (a slide, the
-arrows on its front, or the names above the map) and the tray turns there the
-shortest way, while the blocks leave on that side as long thin streaks, squeeze
-through a narrow lens halfway, take their new colour there and fan out as the
-next map: `beam` in `MOVES`, 2.1 s. The blocks at the front leave first and land
-first. The six random moves from before (swirl, ripple, rain, flip, spring,
+six numbers stand on one big round table, like slides in a carousel projector
+(Erik, 30 Dec 2026 and 1 Jan 2027; `js/housing-table.js`, colours `--pj-*`): a
+dark tray with notches along the edge and a lens in the middle that shines in the
+colour of the number on show. Each map lies on its own slide with its name on the
+front. Close by, the slide in front is as wide as the picture, so there is only
+paper; scroll out and its edges come in from the sides, the table appears, and at
+the end all six are in the picture, each turned to face you. Pick another number
+(a slide, the arrows or **All six maps** bottom right, or the names above the map)
+and the camera steps back while the table turns the shortest way. The blocks leave
+on that side as long thin streaks, squeeze together over a light between the two
+slides, take their new colour there and fan out as the next map: `beam` in `MOVES`,
+2.3 s. A slide that is waiting for its blocks shows a flat grey print. Zoomed out,
+drag turns the table. On Greenland and the Faroe Islands there is no table, only
+the streaks. The six random moves from before (swirl, ripple, rain, flip, spring,
 burst) are still in the code but not in use. The key is bottom left.
 From Denmark to a single house is ONE movement (Erik, 28 Dec 2026: "one fluid
 transition ... no hard transitions"). There is one set of blocks. Each time the
