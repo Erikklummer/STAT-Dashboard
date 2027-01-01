@@ -92,7 +92,7 @@ window.Dash = window.Dash || {};
     const out = [];
     const early = rows.filter((r) => r.x < 2012);
     const worst = early.reduce((a, b) => (b.need - b.pay > a.need - a.pay ? b : a));
-    if (worst.need > worst.pay) out.push({ kind: "worst", row: worst, text: Math.floor(worst.x) + ": " + (worst.x > 2004 && worst.x < 2010 ? "housing bubble" : "short by " + pct(1 - worst.share)) });
+    if (worst.need > worst.pay) out.push({ kind: "worst", row: worst, text: Math.floor(worst.x) + ": " + (worst.x >= 2005 && worst.x < 2008 ? "housing bubble" : worst.x >= 2008 && worst.x < 2010 ? "high prices and rates" : "short by " + pct(1 - worst.share)) });
     const best = rows.reduce((a, b) => (b.share > a.share ? b : a));
     out.push({ kind: best.share >= 1 ? "best" : "closest", row: best, text: Math.floor(best.x) + (best.share >= 1 ? ": pay was enough" : ": pay came closest") });
     let crossing = null;
@@ -146,11 +146,11 @@ window.Dash = window.Dash || {};
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       const left = a.right + 16;
-      const step = o.gap ? 46 : 38;
+      const step = 38;
       const sorted = items.slice().sort((p, q) => p.y0 - q.y0);
-      sorted.forEach((it, k) => (it.y = k ? Math.max(it.y0, sorted[k - 1].y + step * (o.gap && o.gap.text ? 2 : 1)) : it.y0));
+      sorted.forEach((it, k) => (it.y = k ? Math.max(it.y0, sorted[k - 1].y + (o.gap ? 112 : step)) : it.y0)); // 112: room for the gap between the two
       // Push the stack up again when it runs out below the chart.
-      for (let k = sorted.length - 1, floor = a.bottom - 14; k >= 0; k--, floor = sorted[k + 1].y - step) sorted[k].y = Math.min(sorted[k].y, floor);
+      for (let k = sorted.length - 1, floor = a.bottom - 14; k >= 0; k--, floor = sorted[k + 1].y - (o.gap ? 112 : step)) sorted[k].y = Math.min(sorted[k].y, floor);
       sorted.forEach((it) => {
         ctx.fillStyle = it.color;
         ctx.font = (o.gap ? "600 24px " : "600 15px ") + big;
@@ -193,6 +193,16 @@ window.Dash = window.Dash || {};
       if (!o) return;
       const { ctx, chartArea: a, scales } = chart;
       ctx.save();
+      // Text with a rim of the card's paper, so a line behind it doesn't cut through the letters.
+      const write = (text, x, y) => {
+        ctx.save();
+        ctx.strokeStyle = o.paper;
+        ctx.lineWidth = 5;
+        ctx.lineJoin = "round";
+        ctx.strokeText(text, x, y);
+        ctx.restore();
+        ctx.fillText(text, x, y);
+      };
       if (o.line != null) {
         const y = scales.y.getPixelForValue(o.line);
         if (y > a.top && y < a.bottom) {
@@ -207,28 +217,43 @@ window.Dash = window.Dash || {};
           ctx.font = "600 12px " + Dash.chartFont().family;
           ctx.textAlign = "left";
           ctx.textBaseline = "bottom";
-          ctx.fillText(o.lineText, a.left + 6, y - 5);
+          write(o.lineText, a.left + 6, y - 5);
         }
       }
       ctx.font = "600 14px " + Dash.chartFont().family;
       ctx.textAlign = "center";
+      const texts = []; // written last, so no mark crosses another note's words
+      const below = []; // notes under the lines so far: { left, right, y }
       (o.items || []).forEach((n) => {
         const x = scales.x.getPixelForValue(n.row.x);
         const need = scales.y.getPixelForValue(n.row.need);
         const pay = scales.y.getPixelForValue(n.row.pay);
         const above = n.kind === "worst";
         const from = above ? Math.min(need, pay) : Math.max(need, pay);
-        const y = above ? Math.max(a.top + 12, from - 26) : Math.min(a.bottom - 12, from + 40);
+        let y = above ? Math.max(a.top + 12, from - 26) : Math.min(a.bottom - 12, from + 40);
         const w = ctx.measureText(n.text).width / 2 + 4;
-        ctx.strokeStyle = ctx.fillStyle = n.color;
+        // "Stops being enough" starts at its mark: the lines climb there, so there is room to its right.
+        const tx = Math.min(Math.max(n.kind === "stop" ? x + w - 12 : x, a.left + w), a.right - w);
+        if (!above) {
+          // Under every line in the stretch the text covers.
+          const spot = (r) => Math.max(scales.y.getPixelForValue(r.need), scales.y.getPixelForValue(r.pay));
+          const lowest = Math.max(...o.rows.filter((r) => Math.abs(scales.x.getPixelForValue(r.x) - tx) < w).map(spot));
+          y = Math.min(a.bottom - 12, Math.max(y, lowest + 18));
+          // Two notes side by side would run into each other: the later one goes a line lower.
+          const hit = below.find((b) => tx - w < b.right && tx + w > b.left && Math.abs(y - b.y) < 22);
+          if (hit) y = hit.y + 24 < a.bottom - 8 ? hit.y + 24 : hit.y - 24;
+          below.push({ left: tx - w, right: tx + w, y });
+        }
+        ctx.strokeStyle = n.color;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(x, from + (above ? -5 : 5));
         ctx.lineTo(x, y + (above ? 9 : -9));
         ctx.stroke();
-        ctx.textBaseline = "middle";
-        ctx.fillText(n.text, Math.min(Math.max(x, a.left + w), a.right - w), y);
+        texts.push([n.text, tx, y, n.color]);
       });
+      ctx.textBaseline = "middle";
+      texts.forEach(([text, x, y, ink]) => { ctx.fillStyle = ink; write(text, x, y); });
       ctx.restore();
     },
   };
@@ -285,7 +310,7 @@ window.Dash = window.Dash || {};
       const pays = state.cities.map((id) => rowsOf(id).slice(-1)[0]);
       const low = Math.min(...pays.map((r) => r.pay));
       const high = Math.max(...pays.map((r) => r.pay));
-      items.push({ x: pays[0].x, value: (low + high) / 2, number: thousands(low).replace(",000", "") + "–" + Math.round(high / 1000) + ",000 kr", name: "typical pay", color: t.textSecondary });
+      items.push({ x: pays[0].x, value: (low + high) / 2, number: Math.round(low / 1000) + "k–" + Math.round(high / 1000) + "k kr", name: "typical pay", color: t.textSecondary });
     }
     return {
       type: "line",
@@ -335,7 +360,7 @@ window.Dash = window.Dash || {};
             },
           },
           endLabels: { items, gap, text: t.text },
-          haAffordNotes: share ? { line: 100, lineColor: t.textSecondary, lineText: "100%: pay is enough" } : { items: marked },
+          haAffordNotes: share ? { line: 100, lineColor: t.textSecondary, lineText: "100%: pay is enough", paper: t.surface } : { items: marked, rows: single ? rowsOf(state.cities[0]) : [], paper: t.surface },
         },
       },
     };
@@ -346,6 +371,8 @@ window.Dash = window.Dash || {};
   const SOURCES = [
     ["Finans Danmark BM010 (sale prices per m², 1992–2026)", "https://rkr.statistikbank.dk/statbank5a/SelectVarVal/Define.asp?MainTable=BM010"],
     ["DST INDKF122 (household income, 1987–2025)", "https://www.statbank.dk/INDKF122"],
+    ["DST BOL103 (size of homes, 2026)", "https://www.statbank.dk/BOL103"],
+    ["DST SBLON2 (earnings after mid 2025)", "https://www.statbank.dk/SBLON2"],
     ["DST DNRENTA, MPK3 and DNRNURI (mortgage rates)", "https://www.statbank.dk/DNRNURI"],
     ["Skatteministeriet (tax on the home's value)", "https://svmn.dk/tal-og-metode/satser/skattehistorik/ejendomsvaerdiskatteregler-en-historisk-oversigt"],
     ["DST INDKF111 (land tax)", "https://www.statbank.dk/INDKF111"],
@@ -396,18 +423,20 @@ window.Dash = window.Dash || {};
       <details class="ha-method ha-fold">
         <summary>How this graph is calculated</summary>
         <ol>
-          <li><b>The home.</b> The median size of the homes people own in the city, times the average price per m² of homes sold
-            there that quarter. Nobody publishes the median sale price by city, so this stands in for it. The size is the same in every
-            year. Apartments, m²: ${sizes("flat")}. Houses, m²: ${sizes("house")}.</li>
+          <li><b>The home.</b> The median size of the homes people live in there (2026, rented ones included), times the average
+            price per m² of homes sold that quarter. These two sources have no median sale price by city, so this stands in for it.
+            The size is the same in every year. Apartments, m²: ${sizes("flat")}. Detached houses, m²: ${sizes("house")}.
+            Apartments for sale are often bigger: the median in Copenhagen was 84 m² in December 2026, which takes about 13% more income.</li>
           <li><b>The loan.</b> 80% of the price on a 30-year fixed-rate mortgage at that quarter's rate, including the
-            bank's yearly fee (bidrag). The other 20% is the buyer's own money.</li>
+            bank's yearly fee (bidrag; 0.5–0.6% before late 2013 is our estimate). The other 20% is the buyer's own money.</li>
           <li><b>The taxes.</b> The tax on the home's value by the law of each year, for someone who buys that year, and the land
-            tax home-owning couples in the city paid per krone of house price. Apartments use the same land tax rate, which
-            may be a little too high.</li>
+            tax home-owning couples in the city paid per krone of house price (before 2010 it follows Denmark's). Apartments use the
+            same rate. New buyers can pay more land tax than this since 2024, because earlier owners have a rebate.</li>
           <li><b>Income needed.</b> The loan payment and the taxes may take 30% of income before tax, the rule the American
             chart behind this one uses.</li>
           <li><b>Typical pay.</b> The median income before tax of all households in the municipality, singles included, worked out from
-            Statistics Denmark's income bands. ${esc(D().payNote)}</li>
+            Statistics Denmark's income bands. Yearly numbers, joined by a straight line; after mid 2025 they
+            follow Denmark's average earnings, because the income statistics stop there.</li>
         </ol>
         <p><b>Left out:</b> insurance, upkeep and the owners' association fee, which make the real bar higher, and the tax you
           get back on mortgage interest, which makes it lower. Two people with pay will often earn more than the median household,
