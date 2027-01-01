@@ -170,6 +170,10 @@
 }
 
 /* Close up the blocks fill the picture, so the words get paper behind them. */
+:is(.hb-key, .hb-help) {
+  transition: background-color 250ms ease;
+}
+
 .hb-stage.is-close :is(.hb-key, .hb-help) {
   margin: -8px;
   padding: 8px;

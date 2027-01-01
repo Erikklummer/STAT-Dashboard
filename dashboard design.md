@@ -490,10 +490,10 @@ front. Close by, the slide in front is as wide as the picture, so there is only
 paper; scroll out and its edges come in from the sides, the table appears, and at
 the end all six are in the picture, each turned to face you. Pick another number
 (a slide, the arrows or **All six maps** bottom right, or the names above the map)
-and the camera steps back while the table turns the shortest way. The blocks leave
+and the camera swings back and home while the table turns the shortest way. The blocks leave
 on that side as long thin streaks, squeeze together over a light between the two
 slides, take their new colour there and fan out as the next map: `beam` in `MOVES`,
-2.3 s. A slide that is waiting for its blocks shows a flat grey print. Zoomed out,
+1.7 s, one soft movement without a stop (Erik, 1 Jan 2027: faster and smoother). A slide that is waiting for its blocks shows a flat grey print. Zoomed out,
 drag turns the table. On Greenland and the Faroe Islands there is no table, only
 the streaks. The six random moves from before (swirl, ripple, rain, flip, spring,
 burst) are still in the code but not in use. The key is bottom left.
