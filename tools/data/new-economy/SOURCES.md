@@ -1,4 +1,4 @@
-# The new economy: sources
+# Dichotomy (first called "The new economy"): sources
 
 Fetched 1 January 2027 from FRED (Federal Reserve Bank of St. Louis),
 `https://fred.stlouisfed.org/graph/fredgraph.csv?id=<series>`. Refresh with
@@ -26,3 +26,27 @@ Choices:
   October 2025 is the New York Fed's estimate (government shutdown).
 - Recessions: NBER. Compared with the recession of December 2007 to June 2009
   and the years of high unemployment after it.
+
+## life.json (the four charts under "Home, family and going out")
+
+Erik sent four charts to add (1 January 2027). The numbers, typed in by hand:
+
+- **Home buyers' age** (firstBuyers, allBuyers, repeatBuyers): National
+  Association of Realtors, Profile of Home Buyers and Sellers. Medians, though
+  Erik's picture says "average". 1981 to 2025 read from the picture (whole
+  years); 2026 (40, 58, 62) from the 2026 report:
+  https://tcsr.realtor/wp-content/uploads/2026/11/2026-NAR-Profile-of-Buyers-and-Sellers.pdf
+- **Married homeowners at 30** (marriedOwners): PolitiFact, 11 December 2026:
+  48% (1960 Census), 41% (1984) and 25% (2026, both Current Population Survey,
+  checked with the National Center for Family and Marriage Research).
+  https://politifact.com/factchecks/2026/dec/11/jd-vance/jd-vance-overstates-decline-in-how-many-30-year-olds-are-married-homeowners/
+  Erik's picture ("Estimated %", 52% in 1960 to 13% in 2025) was NOT used: it is
+  an estimate shared online that the survey data contradicts.
+- **Men aged 25 to 29** (withParents, withWife): US Census Bureau, Current
+  Population Survey. Read from the picture's lines (about 0.3 points either
+  way; the labelled 75, 11, 28 and 23% match). 1996 and 1997 are missing.
+- **Going to a bar** (barUnmarried, barMarried): men aged 21 to 34 who go
+  several times a month or more. American Institute for Boys and Men, from the
+  General Social Survey, read from the picture; years are the middle of pooled
+  survey years. Its report gives 39 and 19% (2014-18) and 22 and 15% (2022-24),
+  which match: https://aibm.org/research/the-changing-role-of-alcohol-in-mens-lives/
