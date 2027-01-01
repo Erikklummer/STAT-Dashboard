@@ -134,6 +134,15 @@
   height: clamp(440px, 100dvh - 320px, 820px);
 }
 
+/* "How old is a home buyer?", the smaller chart below it. */
+.ha-buyer-age {
+  margin-top: 34px;
+}
+
+.ha-afford .ha-buyer-age-chart {
+  height: clamp(380px, 100dvh - 400px, 560px);
+}
+
 /* "How it is calculated", folded until you ask for it. */
 .ha-fold summary {
   width: fit-content;
