@@ -330,6 +330,7 @@ Dash.FIRST_YEAR = 1990;
  *                "subcontinent" immigration from India, Pakistan, Nepal, Bangladesh, Sri Lanka (js/subcontinent.js),
  *                "us-health" US healthcare next to other rich countries: spending, doctor pay, company profits (js/us-health.js),
  *                "shells" artillery shell production, World War I next to today (js/shells.js),
+ *                "new-economy" the US economy on paper and in real life (js/new-economy.js),
  *                "france-fertility" France's early fertility decline (js/france-fertility.js),
  *                "demographics" population pyramids and immigrants needed (js/demographics.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
@@ -427,6 +428,9 @@ Dash.TOPIC_ALIASES = {
   "tinder-lorenz": "tinder",
   "tinder-gini": "tinder",
   "tinder-looks": "tinder",
+  // France's early fertility decline became one page under Fertility (Jan 2027).
+  "france-fertility-men": "france-fertility",
+  "france-fertility-after": "france-fertility",
   // The Technology section became the Singularity index (Dec 2026).
   technology: "singularity",
   // Economy and Population lost their "Overview" start pages (Dec 2026).
@@ -477,6 +481,20 @@ Dash.TOPICS = [
     icon: "basket",
     group: "Economy",
     view: "worktime",
+    metrics: [],
+  },
+  {
+    // Its own page (js/new-economy.js, Erik, Jan 2027): US numbers that look
+    // great on paper above a hard line, and those that look like 2008 below it.
+    // Numbers: js/data/new-economy.js.
+    id: "new-economy",
+    label: "The new economy",
+    aka: "US jobs employment record GDP per person unemployment consumer sentiment college graduates hiring recession 2008 vibecession",
+    description: "The US economy looks great on paper, while consumers and new graduates have it about as bad as in 2008",
+    sidebarDescription: "Great on paper, like 2008 in real life",
+    icon: "scale",
+    group: "Economy",
+    view: "new-economy",
     metrics: [],
   },
   {
@@ -753,7 +771,7 @@ Dash.TOPICS = [
     tab: "Decline map",
     label: "Fertility",
     description: "How much births per woman fell, decade by decade",
-    sidebarDescription: "Births per woman: on a map, from a shared reference point",
+    sidebarDescription: "Births per woman: on a map, from a shared reference point, and France since 1800",
     icon: "family",
     group: "Population",
     metrics: ["fertility_rate"],
@@ -773,39 +791,18 @@ Dash.TOPICS = [
     metrics: [],
   },
   {
-    // Its own pages (js/france-fertility.js, Erik, Dec 2026): how French
+    // Its own page (js/france-fertility.js, Erik, Dec 2026): how French
     // families got smaller about a century before Germany's and Britain's,
     // the men France lacked in 1939, and the higher fertility after the war.
+    // One page to scroll, under Fertility since Jan 2027 (it was a sidebar
+    // entry with three tabs; their links open it, see TOPIC_ALIASES).
     // Numbers: js/data/france-fertility.js.
     id: "france-fertility",
+    family: "fertility-map",
+    tab: "France's early decline",
     label: "France's early fertility decline",
-    family: "france-fertility",
-    tab: "A century early",
-    aka: "France Germany UK birth rate total fertility rate TFR demographic transition World War II WW2 army soldiers military age population baby boom",
+    aka: "Men in 1939 After 1945 Germany UK birth rate total fertility rate TFR demographic transition World War II WW2 army soldiers military age population baby boom",
     description: "French families got smaller almost a century before Germany's and Britain's",
-    sidebarDescription: "A century ahead of Germany and the UK, and what followed",
-    icon: "family",
-    group: "Population",
-    view: "france-fertility",
-    metrics: [],
-  },
-  {
-    id: "france-fertility-men",
-    family: "france-fertility",
-    tab: "Men in 1939",
-    label: "France's early fertility decline: men in 1939",
-    description: "How many men of military age France and Germany had when World War II began, and why",
-    icon: "family",
-    group: "Population",
-    view: "france-fertility",
-    metrics: [],
-  },
-  {
-    id: "france-fertility-after",
-    family: "france-fertility",
-    tab: "After 1945",
-    label: "France's early fertility decline: after 1945",
-    description: "How France kept a higher birth rate than Germany, Italy, Spain and the UK after the war",
     icon: "family",
     group: "Population",
     view: "france-fertility",
@@ -833,7 +830,7 @@ Dash.TOPICS = [
     family: "demographics",
     tab: "All countries",
     label: "Demographics: all countries",
-    description: "How many immigrants each country needs to keep its population pyramid the same",
+    description: "How many immigrants EU and North American countries need to keep their population pyramids the same",
     icon: "users",
     group: "Population",
     view: "demographics",

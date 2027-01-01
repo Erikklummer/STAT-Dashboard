@@ -336,7 +336,13 @@ window.Dash = window.Dash || {};
       .map((card) => cardItem(card, sgSource))
       .filter(Boolean);
 
-  // France's early fertility decline tabs (js/france-fertility.js): one item per chart card.
+  // The new economy (js/new-economy.js): one item per chart card.
+  PAGES["new-economy"] = () =>
+    Array.from(document.querySelectorAll("#custom-view [data-view='new-economy'] .sg-card"))
+      .map((card) => cardItem(card, sgSource))
+      .filter(Boolean);
+
+  // France's early fertility decline (js/france-fertility.js): one item per chart card.
   PAGES["france-fertility"] = () =>
     Array.from(document.querySelectorAll("#custom-view [data-view='france-fertility'] .sg-card"))
       .map((card) => cardItem(card, sgSource))

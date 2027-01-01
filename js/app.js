@@ -140,7 +140,7 @@
   };
 
   // Topics with a page of their own and no World Bank statistics (see view: in js/config.js).
-  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "shells", "france-fertility", "demographics", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "denmark", "overview"];
+  const OWN_PAGE_VIEWS = ["normal", "spain", "milestones", "immigration", "singularity", "worktime", "baumol", "oil", "bls", "tinder", "subcontinent", "us-health", "shells", "new-economy", "france-fertility", "demographics", "videos", "housing", "housing-parents", "housing-appreciation", "intl-housing", "denmark", "overview"];
   const topic = () => topicById[state.topicId];
   // Old topic ids that now open another page (Dash.TOPIC_ALIASES in js/config.js).
   const aliasOf = (id) => (Dash.TOPIC_ALIASES && Dash.TOPIC_ALIASES[id]) || id;
@@ -1613,6 +1613,7 @@
     if (t.view === "subcontinent") Dash.subcontinent.render(viewBox("subcontinent"), t.id);
     if (t.view === "us-health") Dash.usHealth.render(viewBox("us-health"), t.id);
     if (t.view === "shells") Dash.shells.render(viewBox("shells"), t.id);
+    if (t.view === "new-economy") Dash.newEconomy.render(viewBox("new-economy"), t.id);
     if (t.view === "france-fertility") Dash.franceFertility.render(viewBox("france-fertility"), t.id);
     if (t.view === "demographics") Dash.demographics.render(viewBox("demographics"), t.id);
     if (t.view === "videos") Dash.videos.render(viewBox("videos"), t.id);
