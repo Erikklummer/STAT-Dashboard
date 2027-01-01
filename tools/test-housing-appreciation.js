@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 global.window = global;
 require("../js/data/housing-appreciation.js");
 require("../js/housing-appreciation-model.js");
+require("../js/data/housing-afford.js");
+require("../js/housing-afford.js");
 require("../js/housing-appreciation.js");
 const model = Dash.housingAppreciationModel;
 
@@ -53,8 +55,39 @@ test("shared links restore the price basis and family, old links use real kroner
   assert.equal(page.hashOptions(), "");
   read(shared);
   assert.deepEqual(page.state, {
-    area: "herlev", pick: 2002, buyAge: 36, refinance: false, show: "tax", basis: "nominal",
+    area: "herlev", pick: 2002, buyAge: 36, refinance: false, basis: "nominal",
   });
+});
+
+test("the income needed to buy: loan payment and home taxes are 30% of it", () => {
+  const { series } = Dash.housingAfford;
+  for (const c of Dash.HOUSING_AFFORD_DATA.cities) {
+    for (const home of ["flat", "house"]) {
+      const rows = series(c.id, home);
+      assert.equal(rows.length, 139);
+      for (const r of rows) {
+        // Pay the loan down a year at a time: nothing is left after 30 years.
+        let debt = r.price * 0.8;
+        for (let y = 0; y < 30; y++) debt = debt * (1 + r.rate / 100) - r.payment;
+        assert(Math.abs(debt) < 1, c.id + " " + home + " " + r.x);
+        assert(Math.abs(r.need * 0.3 - r.payment - r.tax) < 0.01);
+        assert(r.tax > 0 && r.pay > 100000 && r.need > 50000);
+      }
+    }
+  }
+  const last = series("kbh", "flat")[138];
+  assert.equal(Math.round(last.price), 74 * 74372);
+  assert.equal(Math.round(last.need / 1000), 1024);
+  assert.equal(Math.round(last.pay / 1000), 474);
+});
+
+test("the cities picked travel in the link, and only known ones", () => {
+  const page = Dash.housingAppreciation;
+  page.readParams(new URLSearchParams("cities=odense,kbh,atlantis&home=house&pay=share"));
+  assert.deepEqual(Dash.housingAfford.state, { cities: ["kbh", "odense"], home: "house", show: "share" });
+  assert.equal(page.hashOptions(), "&cities=kbh%2Codense&home=house&pay=share");
+  page.readParams(new URLSearchParams(""));
+  assert.equal(page.hashOptions(), "");
 });
 
 test("a rate exactly 2 points lower is refinanced", () => {

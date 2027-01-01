@@ -421,8 +421,8 @@ one tag says "= you".
 experiment has a full-width note above the intro (under the 3D landscape on top): `--estimate-bg` paper,
 a 1px frame of `--estimate` at 35%, the "Experimental" badge (estimate colours)
 and one or two sentences, the first in bold. Its source lines use the same
-badge, and the page ends with "How it is calculated", "Left out" and "Sources"
-as plain text under a 1px rule (headings in small grey capitals).
+badge, and "How it is calculated", "Left out" and "Sources" follow folded
+under a 1px rule, as plain text (headings in small grey capitals).
 The bar chart and the picked family's chart (income and house gain, before
 and after tax, one scale) sit **side by side** (two equal columns, 18px gap; the
 page lifts the 1600px app limit so they have room). Under each sits the picked
@@ -438,6 +438,19 @@ sticky header, refinance rows on `--tint`) and the totals added up again with
 a green ✓ where they match the page (red ≠ if not).
 Clicking a bar moves a dashed `--muted` line just right of it, with the picked
 family's years written at its top, and fades every bar after it to 35%.
+
+**A new part of a page** (Housing appreciation part 2, `css/housing-afford.css`).
+When a long page moves on to another question: 88px of air, then a band of
+`--raised` paper from the sidebar to the edge under a 4px `--text` line, with a
+green capital label ("Part 2 · The big cities"), a 32px heading and one or two
+sentences. "How it is calculated" is folded (`<details>`) at the end of each part.
+
+**Need against have** (the same part, `js/housing-afford.js`). Two 3px lines,
+`--down` for what you need and `--up` for what you have, the space between them
+at 16% of the one on top. At the right end: the two numbers (24px number font)
+and a `--c2` arrow with the gap between them. Notes sit on the lines in the colour of what
+they say, with a rim of paper. Several places at once: one series colour each, solid = need, dashed = have.
+The picker is a row of square buttons with the line's colour in a 10px box.
 
 **3D landscape** (Housing appreciation, `js/housing-surface.js`). For numbers
 with two directions (year bought × years owned) and a height. The canvas
