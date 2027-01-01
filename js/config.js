@@ -330,6 +330,7 @@ Dash.FIRST_YEAR = 1990;
  *                "subcontinent" immigration from India, Pakistan, Nepal, Bangladesh, Sri Lanka (js/subcontinent.js),
  *                "us-health" US healthcare next to other rich countries: spending, doctor pay, company profits (js/us-health.js),
  *                "shells" artillery shell production, World War I next to today (js/shells.js),
+ *                "new-economy" the US economy on paper and in real life (js/new-economy.js),
  *                "france-fertility" France's early fertility decline (js/france-fertility.js),
  *                "demographics" population pyramids and immigrants needed (js/demographics.js),
  *                "videos" one of Erik's time-lapse videos (js/videos.js),
@@ -480,6 +481,20 @@ Dash.TOPICS = [
     icon: "basket",
     group: "Economy",
     view: "worktime",
+    metrics: [],
+  },
+  {
+    // Its own page (js/new-economy.js, Erik, Jan 2027): US numbers that look
+    // great on paper above a hard line, and those that look like 2008 below it.
+    // Numbers: js/data/new-economy.js.
+    id: "new-economy",
+    label: "The new economy",
+    aka: "US jobs employment record GDP per person unemployment consumer sentiment college graduates hiring recession 2008 vibecession",
+    description: "The US economy looks great on paper, while consumers and new graduates have it about as bad as in 2008",
+    sidebarDescription: "Great on paper, like 2008 in real life",
+    icon: "scale",
+    group: "Economy",
+    view: "new-economy",
     metrics: [],
   },
   {

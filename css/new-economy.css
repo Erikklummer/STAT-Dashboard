@@ -1,0 +1,111 @@
+/*
+ * new-economy.css: "The new economy" page (js/new-economy.js).
+ * Two halves of three cards with one hard line between them. The cards reuse
+ * the Singularity classes. Uses only the palette's colour names.
+ */
+
+.ne-page {
+  gap: 30px;
+}
+
+.ne-half {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ne-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+
+[data-palette="juice"] .custom-view h2.ne-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+
+.ne-good .ne-title,
+.ne-good .kpi-value {
+  color: var(--up);
+}
+
+.ne-bad .ne-title,
+.ne-bad .kpi-value {
+  color: var(--down);
+}
+
+.ne-head p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+/* The hard line. */
+.ne-line {
+  width: 100%;
+  height: 8px;
+  margin: 0;
+  border: 0;
+  background: var(--text);
+}
+
+/* Three cards side by side whose parts line up: title, number, key, chart, source. */
+.ne-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.ne-good {
+  --ne-rows: 4;
+}
+
+.ne-bad {
+  --ne-rows: 5;
+}
+
+.ne-card {
+  grid-row: span var(--ne-rows);
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The full screen button stays in the corner, also in narrow cards. */
+.ne-card .card-head {
+  flex-wrap: nowrap;
+}
+
+.ne-number {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.ne-number .kpi-meta {
+  margin: 0;
+}
+
+.ne-key {
+  width: 22px;
+  height: 10px;
+  flex: none;
+}
+
+.ne-key line {
+  stroke-width: 2.25;
+}
+
+.ne-card .sg-chart {
+  height: var(--ne-chart-h, 200px);
+}
+
+@media (min-width: 2000px) and (min-aspect-ratio: 2/1) {
+  .ne-page {
+    --ne-chart-h: clamp(220px, 26dvh, 380px);
+  }
+}
