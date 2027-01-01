@@ -324,7 +324,7 @@ window.Dash = window.Dash || {};
   // 2026 and 1 January 2027); the others were there before it, at random, and
   // come only when asked for: moves() below.
   const MOVES = [
-    { id: 7, name: "beam", ms: 2300 }, // out to the side through a narrow lens, and wide again as the next map
+    { id: 7, name: "beam", ms: 1700 }, // out to the side through a narrow lens, and wide again as the next map
     { id: 1, name: "swirl", ms: 1700 }, // up, once around the map, and down again
     { id: 2, name: "ripple", ms: 2000, spot: true }, // rings around a spot, like a drop in water
     { id: 3, name: "rain", ms: 1900 }, // the old blocks melt away, the new ones rain down
@@ -378,7 +378,7 @@ window.Dash = window.Dash || {};
     else if (uMove == 4) { d = across + aR.x * .05; k = 1.6; }
     else if (uMove == 5) { d = across + aR.x * .08; k = 1.; }
     else if (uMove == 6) k = .5;
-    else if (uMove == 7) { d = .5 - dot(aB.xy, uDir) / uRad * .5 + aR.x * .12; k = 1.1; }
+    else if (uMove == 7) { d = (.5 - dot(aB.xy, uDir) / uRad * .5) * .94 + aR.x * .06; k = .85; }
     return clamp(t * (1. + k) - clamp(d, 0., 1.) * k, 0., 1.);
   }
   // Width and height on the way.
@@ -391,7 +391,7 @@ window.Dash = window.Dash || {};
     else if (uMove == 5) {
       float g = clamp((q - .4) / .6, 0., 1.);
       s.y = q < .4 ? mix(SA.y, .12, ease(q / .4)) : mix(.12, SB.y, 1. - (1. - g) * exp(-2.5 * g) * cos(11. * g));
-    } else if (uMove == 7) { s.x *= 1. - .4 * w; s.y = mix(s.y, s.x, min(1., w * 3.)); }
+    } else if (uMove == 7) { s.x *= 1. - .4 * w; s.y = mix(s.y, s.x, smoothstep(0., .6, w)); }
     return s;
   }
   // The beam: the next map stands uRun further on, and halfway is a lens that
@@ -789,13 +789,27 @@ window.Dash = window.Dash || {};
       const t = clamp((d - whole) / (table.all.d - whole), 0, 1);
       return { x: mix(mid.x, table.all.x, t), y: mix(mid.y, table.all.y, t), z: 0, d, tilt: mix(HOME.tilt, table.all.tilt, smooth(0, 1, outward(d))) };
     }
-    // While the table turns the camera steps back, so you see it turn.
-    const BACK = 0.44;
+    // While the table turns the camera steps back, so you see it turn: one swing
+    // out and home, furthest away when the blocks are halfway. It hangs on a
+    // soft spring, so it never stops or starts at once. Picking again on the
+    // way just keeps it out there.
+    const BACK = 0.43, back = { x: 0, v: 0 };
+    function spring(dt) {
+      const go = table.go, to = !go ? 0 : table.next || (go.on && big.t < 0.5) ? 1 : Math.sin(Math.PI * big.t) ** 2, K = 0.011; // per ms
+      if (!to && back.x < 0.001 && Math.abs(back.v) < 1e-6) return (back.x = back.v = 0);
+      for (let i = 0; i < 5; i++) (back.v += ((to - back.x) * K * K - 2 * K * back.v) * (dt / 5)), (back.x += back.v * (dt / 5));
+    }
     function aside(c) {
-      const t = table.go ? big.t : 1, d = whole * (table.all ? table.all.d / whole : 1) ** BACK;
-      if (!(t < 1) || c.d >= d) return c;
-      const w = smooth(0, 0.3, t) * (1 - smooth(0.6, 1, t)), to = way(d);
+      const d = whole * (table.all ? table.all.d / whole : 1) ** BACK, w = clamp(back.x, 0, 1);
+      if (!w || c.d >= d) return c;
+      const to = way(d);
       return { ...c, x: mix(c.x, to.x, w), y: mix(c.y, to.y, w), z: mix(c.z, 0, w), d: c.d * (d / c.d) ** w, tilt: mix(c.tilt, Math.max(c.tilt, to.tilt), w) };
+    }
+    // Is any of this slide in the picture (with room for its tall blocks)?
+    function inPicture(i, c, w, h, face) {
+      const [x0, y0, x1, y1] = TABLE.SLIDE, a = angleOf(i), ps = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map((p) => project([...TABLE.seat(p, a, face), 0], c, w, h));
+      const xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]);
+      return Math.max(...xs) > -0.05 * w && Math.min(...xs) < 1.05 * w && Math.max(...ys) > -0.05 * h && Math.min(...ys) < 1.25 * h;
     }
     // Which number stands at this point of the picture; -1: none, or the table isn't there.
     function seatAt(px, py) {
@@ -1507,7 +1521,7 @@ window.Dash = window.Dash || {};
       const layers = pieces.map((p, i) => ({ l: p.layer, holes: pieces.slice(i + 1).map((q) => q.rect) })).filter((p, i) => !(c === cam && !turning && (p.holes.some((q) => holds(q, view)) || (i && !meet(pieces[i].rect, view)))));
       if (specks && !(blend >= 1 && c.d < 2) && away < 0.12) (specks.grow = 1 - away / 0.12), layers.push({ l: specks, holes: [] });
       // The other maps on the table, and a blank slide where blocks leave or land.
-      if (laid > 0) table.ring.forEach((l, i) => { if (table.go || i !== table.at) (l.grow = smooth(0.55, 1, laid)), (l.seat = angleOf(i)), (l.number = i), layers.push({ l, holes: [] }); });
+      if (laid > 0) table.ring.forEach((l, i) => { if ((table.go || i !== table.at) && inPicture(i, c, w, h, face)) (l.grow = smooth(0.55, 1, laid)), (l.seat = angleOf(i)), (l.number = i), layers.push({ l, holes: [] }); });
       // Where the map itself stands, and while it is on its way the next one.
       const go = table.go, stands = go ? [(go.from - table.turn) * TABLE.STEP, (go.to - table.turn) * TABLE.STEP] : Array(2).fill((table.at - table.turn) * TABLE.STEP);
       if (out > 0) [...gone, ...around.map((a) => a.homesLayer), here && here.homesLayer].forEach((l) => l && l.n && layers.push({ l, holes: [] }));
@@ -1543,7 +1557,7 @@ window.Dash = window.Dash || {};
       // 1. What the light sees; only when something but the camera moved.
       const shade = [low, grown, out, laid, face, table.turn, ...(out > 0 && out < 1 ? open3 : []), ...under].join();
       // While it moves every other picture: nobody sees that they are a moment late.
-      const due = stale || shade !== draw.shade, late = due && draw.just && c === cam && !settled();
+      const due = stale || shade !== draw.shade, late = due && draw.just && c === cam && !table.go && !settled(); // (on the turning table they would)
       draw.just = due && !late;
       if (late) gl.uniform4fv(u("uBox"), (under = draw.under));
       else if (due) {
@@ -1759,7 +1773,7 @@ window.Dash = window.Dash || {};
       const b = col(basis(c.yaw, c.tilt), 2), by = (z - c.z) / b[2];
       return { x: c.x + b[0] * by, y: c.y + b[1] * by, z, d: c.d - by };
     }
-    const settled = () => !tweens.length && !anchor && still();
+    const settled = () => !tweens.length && !anchor && !back.x && still();
 
     let slow = 0, sharp = 0;
     const frame = (now) => {
@@ -1801,6 +1815,7 @@ window.Dash = window.Dash || {};
         if (quality < 1) clearTimeout(sharp), (sharp = setTimeout(() => { if (settled() && document.visibilityState === "visible") (quality = 1), pixels(), redraw(); }, 450));
       }
       const own = cam; // the table turns: for this picture it stands further back
+      spring(dt);
       cam = aside(own);
       hooks.frame(draw(W, H), settled());
       if (cam !== own) cam = own;
@@ -1891,6 +1906,7 @@ window.Dash = window.Dash || {};
     // The table stands still with this number in front.
     function stand(i) {
       table.go = null;
+      table.next = false; // true: another pick is waiting
       table.at = table.turn = round(i);
       stop("turn");
       if (table.ring) table.ring.forEach((l, j) => (stop("slide" + j), (l.t = 1)));
@@ -1906,7 +1922,7 @@ window.Dash = window.Dash || {};
       const to = numberOf(next), short = round(to - table.at), steps = turns || (side ? side * round((to - table.at) * side) : short > STATS.length / 2 ? short - STATS.length : short), way = steps < 0 ? -1 : 1;
       const put = (t) => {
         both().forEach((l) => (l.t = t));
-        if (table.go) table.turn = mix(table.go.start, table.go.to, smooth(0.05, 0.88, t));
+        if (table.go) table.turn = mix(table.go.start, table.go.to, 0.5 - Math.cos(Math.PI * clamp((t - 0.02) / 0.94, 0, 1)) / 2);
         stale = true;
       };
       const swap = () => { stat = next; epoch++; };
@@ -1926,7 +1942,8 @@ window.Dash = window.Dash || {};
       // Still on its way to another map? Then land quickly first.
       if (tweens.some((w) => w.id === "fly")) {
         const from = big.t;
-        return tween("fly", 260 * (1 - from), (t) => put(from + (1 - from) * t), () => { stand(table.go ? table.go.to : table.at); show(next, { ready, landed, side }); });
+        table.next = true;
+        return tween("fly", 420 * (1 - from), (t) => put(from + (1 - from) * t * (2 - t)), () => { stand(table.go ? table.go.to : table.at); show(next, { ready, landed, side }); });
       }
       const first = !stat, move = first ? null : bag.shift() || MOVES[0];
       if (first) {
@@ -1942,11 +1959,11 @@ window.Dash = window.Dash || {};
         if (P.table && move.id === 7 && steps) {
           seats();
           stop("turn");
-          table.go = { from: table.at, to: table.at + steps, start: table.turn };
+          table.go = { from: table.at, to: table.at + steps, start: table.turn, on: back.x > 0.3 }; // on: it was out there already
           // The slide they land on is blank until then; the one they left fills up again.
           table.ring.forEach((l, i) => {
-            if (i === to) run(l, "slide" + i, 420, 0);
-            if (i === table.at) (l.t = 0), run(l, "slide" + i, 800, 1, null, move.ms * 0.55);
+            if (i === to) run(l, "slide" + i, 380, 0);
+            if (i === table.at) (l.t = 0), run(l, "slide" + i, 700, 1, null, move.ms * 0.5);
           });
         }
         both().forEach((l) => l.set("a", l.b));
@@ -1961,7 +1978,7 @@ window.Dash = window.Dash || {};
       let told = !ready;
       const tell = () => { if (!told) (told = true), ready(); };
       if (first) tell();
-      const ms = first ? RISE_MS : move.ms + (table.go ? 300 * (Math.abs(steps) - 1) : 0);
+      const ms = first ? RISE_MS : move.ms + (table.go ? 220 * (Math.abs(steps) - 1) : 0);
       both().forEach((l) => (l.dt = 24 / ms));
       tween("fly", ms, (t) => {
         put(t);
