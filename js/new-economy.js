@@ -45,7 +45,7 @@ window.Dash = window.Dash || {};
     gdp: { text: "US Bureau of Economic Analysis, via FRED", url: FRED("A939RX0Q048SBEA") },
     unemployment: { text: "US Bureau of Labor Statistics, via FRED", url: FRED("UNRATE") },
     sentiment: { text: "University of Michigan, via FRED", url: FRED("UMCSENT") },
-    graduates: { text: "US Bureau of Labor Statistics, via FRED", url: FRED("CGBD2024") },
+    graduates: { text: "Federal Reserve Bank of New York, The Labor Market for Recent College Graduates", url: "https://www.newyorkfed.org/research/college-labor-market" },
     hires: { text: "US Bureau of Labor Statistics (JOLTS), via FRED", url: FRED("JTSHIR") },
   };
 
@@ -128,16 +128,18 @@ window.Dash = window.Dash || {};
     },
     graduates: () => {
       const [m, v] = last("graduates");
-      const in2008 = at("graduates", "2008-12");
+      const in2008 = average(within("graduates", "2008-01", "2008-12"));
       const peak = highest(within("graduates", "2008-01", "2014-12"));
       const gap = v - at("everyone", m);
+      const slump = (id) => average(within(id, ...D().recessions[1]));
+      const before = slump("everyone") - slump("graduates");
       return {
         title: "New graduates: worse than in 2008",
-        sub: "Unemployment, bachelor's degree, aged 20 to 24",
+        sub: "Unemployment of graduates aged 22 to 27",
         value: pct(v),
         text:
-          "unemployed over the last 12 months. It was " + pct(in2008) + " in 2008 and peaked at " + pct(peak[1]) + " in " + peak[0].slice(0, 4) +
-          ". Back then graduates did about as well as everyone else. Now they are " + num(gap, 1) + " points worse off.",
+          "in " + monthName(m) + ", against " + pct(in2008) + " in 2008. It peaked at " + pct(peak[1]) + " in " + peak[0].slice(0, 4) +
+          ". In the 2008 recession graduates did " + num(before, 1) + " points better than everyone else. Now they do " + num(gap, 1) + " points worse.",
         lines: [
           { id: "graduates", name: "New graduates" },
           { id: "everyone", name: "Everyone", quiet: true },
@@ -145,8 +147,7 @@ window.Dash = window.Dash || {};
         y: { min: 0, max: 15, step: 5 },
         format: pct,
         tick: (x) => x + "%",
-        when: (month) => "12 months to " + monthName(month),
-        note: "Average of the last 12 months, because graduates' unemployment jumps every summer.",
+        note: "Bachelor's degree or higher. Three-month averages. Everyone is aged 16 to 65. Students are left out.",
       };
     },
     hires: () => {

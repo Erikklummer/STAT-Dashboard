@@ -4,7 +4,7 @@ build-new-economy.py: makes js/data/new-economy.js for "The new economy" page.
 Run from the repository root:
     python3 tools/build-new-economy.py           uses the stored files
     python3 tools/build-new-economy.py --fetch   first downloads the newest
-                                                 numbers from FRED
+                                                 numbers (FRED, New York Fed)
 
 The texts on the page are written from these numbers, so a refresh updates
 them too. Sources and choices: tools/data/new-economy/SOURCES.md.
@@ -26,25 +26,35 @@ SERIES = {
     "gdp": ("A939RX0Q048SBEA", 0),      # real GDP per person, 2017 dollars
     "unemployment": ("UNRATE", 1),      # %, seasonally adjusted
     "sentiment": ("UMCSENT", 1),        # index, 1966 Q1 = 100
-    "graduates": ("CGBD2024", 1),       # %, bachelor's degree, aged 20 to 24
-    "everyone": ("UNRATENSA", 1),       # %, not adjusted, like the graduates
     "hires": ("JTSHIR", 1),             # hires as % of all jobs
 }
+
+# Unemployment of new graduates (bachelor's degree or higher, aged 22 to 27, not
+# studying) and of everyone aged 16 to 65: the table behind the New York Fed's
+# page on recent college graduates.
+NYFED_URL = "https://www.newyorkfed.org/medialibrary/research/interactives/data/college-labor-market/college-labor-unemployment-data.csv"
+NYFED_FILE = "nyfed-unemployment.csv"
+NYFED = {"graduates": "Recent graduates", "everyone": "All workers"}
 
 # The University of Michigan lets FRED show a month only when the next one is
 # out, so its newest figure is typed in here. Used only until FRED has it.
 NEWEST_SENTIMENT = {"2026-12": 56.4}
 
 
+def download(url, name, first_word):
+    with urllib.request.urlopen(url, timeout=60) as r:
+        text = r.read().decode("utf-8-sig").replace("\r\n", "\n")
+    if not text.startswith(first_word):
+        raise SystemExit("No table at " + url)
+    with open(os.path.join(D, name), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def fetch():
     os.makedirs(D, exist_ok=True)
     for sid, _ in SERIES.values():
-        with urllib.request.urlopen("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + sid, timeout=60) as r:
-            text = r.read().decode("utf-8")
-        if not text.startswith("observation_date"):
-            raise SystemExit("FRED did not send a table for " + sid)
-        with open(os.path.join(D, sid + ".csv"), "w", encoding="utf-8") as f:
-            f.write(text)
+        download("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + sid, sid + ".csv", "observation_date")
+    download(NYFED_URL, NYFED_FILE, "Date,")
 
 
 def load(sid):
@@ -53,20 +63,14 @@ def load(sid):
         return {d[:7]: float(v) for d, v in list(csv.reader(f))[1:] if v not in ("", ".")}
 
 
-def months_before(month, n):
-    y, m = map(int, month.split("-"))
-    k = y * 12 + m - 1 - n
-    return "%d-%02d" % (k // 12, k % 12 + 1)
-
-
-def year_average(rows):
-    """Average of the 12 months up to each month (at least 11 of them known)."""
-    out = {}
-    for month in rows:
-        known = [rows[m] for m in (months_before(month, i) for i in range(12)) if m in rows]
-        if len(known) >= 11:
-            out[month] = sum(known) / len(known)
-    return out
+def load_graduates(column):
+    """The same for one column of the New York Fed's table."""
+    with open(os.path.join(D, NYFED_FILE), encoding="utf-8-sig") as f:
+        out = {}
+        for row in csv.DictReader(f):
+            month, _, year = row["Date"].split("/")
+            out["%s-%02d" % (year, int(month))] = float(row[column])
+        return out
 
 
 def main():
@@ -75,8 +79,8 @@ def main():
     full = {name: load(sid) for name, (sid, _) in SERIES.items()}
     for month, value in NEWEST_SENTIMENT.items():
         full["sentiment"].setdefault(month, value)
-    full["graduates"] = year_average(full["graduates"])
-    full["everyone"] = year_average(full["everyone"])
+    for name, column in NYFED.items():
+        full[name] = load_graduates(column)
 
     gdp = full["gdp"]
     quarters = sorted(gdp)
@@ -86,7 +90,7 @@ def main():
 
     data = {
         "series": {
-            name: [[m, round(rows[m], 2 if name in ("graduates", "everyone") else SERIES[name][1])] for m in sorted(rows) if m >= START]
+            name: [[m, round(rows[m], SERIES[name][1] if name in SERIES else 3)] for m in sorted(rows) if m >= START]
             for name, rows in full.items()
         },
         # Growth of real GDP per person, % a year.
