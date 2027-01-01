@@ -98,30 +98,30 @@ window.Dash = window.Dash || {};
       id: "ratio",
       label: "Housing to income",
       title: "Housing-to-income ratio",
-      sub: "How many years of the median local household's income before tax a typical home costs",
+      sub: "How many years of pay a typical home costs the median local couple, before tax",
       key: "Years of income a typical home costs",
-      breaks: [2, 3, 4, 5, 7, 10],
+      breaks: [1.5, 2, 3, 4, 5, 6],
       muni: (m) => m.ratio,
-      tall: (v) => (0.75 * v) / 17.35,
+      tall: (v) => (0.75 * v) / 7.97,
       text: (v) => num(v, 1) + " years",
-      tick: (v) => num(v),
-      more: (m) => [["A typical " + homeOf(m), money(m.cost)], ["The median household earns", money(m.pay)]],
+      tick: (v) => num(v, v % 1 ? 1 : 0),
+      more: (m) => [["A typical " + homeOf(m), money(m.cost)], ["The median couple earns", money(m.pay)]],
       heads: ["Highest ratio", "Lowest ratio"],
       source: "pay",
     },
     {
       id: "extra",
       label: "Extra income needed",
-      title: "Income needed above the local median",
-      sub: "Extra yearly pay the median household needs to afford a typical home. Green: none",
+      title: "Extra income needed",
+      sub: "Extra yearly pay the median local couple needs to afford a typical home. Green: none",
       key: "Extra income needed, 1,000 kr a year",
-      breaks: [-200, -100, 0, 200, 400, 700].map((v) => v * 1000),
+      breaks: [-500, -250, 0, 100, 200, 400].map((v) => v * 1000),
       muni: (m) => (m.need == null ? null : m.need - m.pay),
-      tall: (v) => (0.9 * Math.max(0, v)) / 1625000,
+      tall: (v) => (0.9 * Math.max(0, v)) / 792000,
       text: (v) => (v > 0 ? "+" + money(v) : "None, " + money(-v) + " to spare"),
       tick: (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + num(Math.abs(v) / 1000),
-      labels: ["Over 200 to spare", "100 to 200 to spare", "Up to 100 to spare", "Up to 200 more", "200 to 400 more", "400 to 700 more", "Over 700 more"],
-      more: (m) => [["Income needed for a typical " + homeOf(m), money(m.need)], ["The median household earns", money(m.pay)]],
+      labels: ["Over 500 to spare", "250 to 500 to spare", "Up to 250 to spare", "Up to 100 more", "100 to 200 more", "200 to 400 more", "Over 400 more"],
+      more: (m) => [["Income needed for a typical " + homeOf(m), money(m.need)], ["The median couple earns", money(m.pay)]],
       heads: ["Most extra needed", "Most to spare"],
       source: "pay",
     },
@@ -2380,7 +2380,7 @@ window.Dash = window.Dash || {};
     if (s.source === "pay")
       return (
         "<span><b>Source:</b> " + link(fd("BM010"), "Finans Danmark BM010") + " (sale prices), Statistics Denmark " + link("https://www.statbank.dk/BOL103", "BOL103") + " (home sizes) and " + link("https://www.statbank.dk/INDKF122", "INDKF122") + " (incomes). <b>Period:</b> Q3 2026, or the four quarters up to it where fewer than 50 homes were sold. " +
-        "A typical home is the median size of the homes people live in there times the average sale price per m². The median household counts families and people living alone, before tax" +
+        "A typical home is the median size of the homes people live in there times the average sale price per m². The median couple is the one in the middle of all couples there, with or without children, by both incomes together before tax (2025, raised with average pay since); where that is over 1 million kr it is an estimate" +
         (s.id === "extra" ? ". Income needed: a 30-year fixed-rate loan for 80% of the price, and the taxes on the home, take 30% of it; the same sum as under Housing appreciation" : "") +
         ". Houses, but apartments in Copenhagen, Frederiksberg, Aarhus, Aalborg and Odense.</span>"
       );
