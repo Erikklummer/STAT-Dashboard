@@ -934,27 +934,8 @@ window.Dash = window.Dash || {};
   function mapPageHtml() {
     return `
       <div class="sg-page hs-page hs-map-page hs-blocks-page">
-        ${areaSwitchHtml("map")}
-        <div class="kpis wt-kpis" data-kpis="map" aria-live="polite"></div>
         <div class="hs-layout">
           <section class="card sg-card hs-map-card" aria-labelledby="hs-map-title">
-            <div class="card-head">
-              <div class="card-title">
-                <h2 id="hs-map-title"></h2>
-                <p class="card-sub" id="hs-map-sub"></p>
-              </div>
-              <div class="hs-map-tools">
-                <div class="hs-colorby">${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Affordability" }, { value: "price", label: "Price per m²" }], state.colorBy)}</div>
-                <div class="segmented"><button type="button" id="hs-full" aria-pressed="false">Full screen</button></div>
-              </div>
-            </div>
-            <div class="hs-map-bar">
-              <div class="hs-stats">
-                <div class="segmented" role="group" aria-label="What the blocks show">${Dash.housingBlocks.STATS.map((x) => '<button type="button" data-stat="' + x.id + '">' + esc(x.label) + "</button>").join("")}</div>
-                <div class="segmented"><button type="button" id="hs-play" aria-pressed="false">Play all</button></div>
-              </div>
-              <p class="chart-legend wt-legend hs-legend" id="hs-map-legend"></p>
-            </div>
             <div class="hs-map-wrap" id="hs-map-wrap">
               <div class="hs-tools" role="group" aria-label="Search and your household">
                 <button type="button" data-tool="find" aria-expanded="false" aria-controls="hs-find" aria-label="Find a municipality" title="Find a municipality">${Dash.icon("search")}</button>
@@ -978,8 +959,23 @@ window.Dash = window.Dash || {};
                 <div class="hs-drawer-body" id="hs-drawer-body"></div>
               </aside>
             </div>
+            <div class="hs-map-foot">
+              <div class="card-title">
+                <h2 id="hs-map-title"></h2>
+                <p class="card-sub" id="hs-map-sub"></p>
+                <p class="chart-legend wt-legend hs-legend" id="hs-map-legend"></p>
+              </div>
+              <div class="hs-map-tools">
+                <div class="segmented hs-stats" role="group" aria-label="What the blocks show">${Dash.housingBlocks.STATS.map((x) => '<button type="button" data-stat="' + x.id + '">' + esc(x.label) + "</button>").join("")}</div>
+                <div class="segmented hs-stats"><button type="button" id="hs-play" aria-pressed="false">Play all</button></div>
+                <div class="hs-colorby">${segmentedHtml("colorBy", "Colour by", [{ value: "afford", label: "Affordability" }, { value: "price", label: "Price per m²" }], state.colorBy)}</div>
+                <div class="segmented"><button type="button" id="hs-full" aria-pressed="false">Full screen</button></div>
+              </div>
+            </div>
           </section>
         </div>
+        ${areaSwitchHtml("map")}
+        <div class="kpis wt-kpis" data-kpis="map" aria-live="polite"></div>
         <div id="hs-map-source"></div>
       </div>`;
   }
@@ -1410,8 +1406,8 @@ window.Dash = window.Dash || {};
     }
     keepMapStill(() => updateMapPage(true));
     showArea({ quiet });
-    if (fromOverview && !quiet) {
-      if (blocks) blocks.focus();
+    if (!quiet) {
+      if (fromOverview && blocks) blocks.focus();
       const box = $("map-wrap").getBoundingClientRect();
       // Only when hardly any of the map is on the screen: scrolling while it moves is unrest.
       if (Math.min(box.bottom, innerHeight) - Math.max(box.top, 0) < box.height * 0.5) $("map-wrap").scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });

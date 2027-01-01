@@ -22,6 +22,43 @@
   font-weight: 600;
 }
 
+/* On every Housing page the tabs stand to the right of the page's name. */
+[data-palette="juice"] .topbar:has([data-family="housing"]:not([hidden])) {
+  align-items: flex-start;
+  padding-top: 18px;
+}
+
+[data-palette="juice"] .topbar-title:has([data-family="housing"]:not([hidden])) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.topbar-title:has([data-family="housing"]:not([hidden])) .topic-subtitle {
+  grid-column: 1 / -1;
+  order: 1;
+  margin-top: 10px;
+}
+
+[data-palette="juice"] .topbar-title:has([data-family="housing"]:not([hidden])) h1 {
+  padding: 0 24px 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-palette="juice"] .family-tabs[data-family="housing"] {
+  align-items: flex-end;
+  margin-top: 0;
+  border-top: 0;
+}
+
+/* The map needs the room. */
+.app:has(#custom-view:not([hidden]) .hs-tab:not([hidden]) > .hs-blocks-page) .topic-subtitle {
+  display: none;
+}
+
+[data-palette="juice"] .app:has(#custom-view:not([hidden]) .hs-tab:not([hidden]) > .hs-blocks-page) .panel {
+  padding-top: 14px;
+}
+
 /* The postcode switch (2820 Gentofte / 2670 Greve) at the top of each page. */
 .hs-area-row {
   display: flex;
@@ -102,23 +139,26 @@
   gap: 8px 12px;
 }
 
-/* The start screen's numbers, or an area's colours: the same height, so the
-   map keeps its size when you go in and out. */
-.hs-map-bar {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 2px 22px 14px;
-}
-
-.hs-stats {
+/* Under the map: what it shows on the left, the buttons on the right. */
+.hs-map-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  box-sizing: border-box;
+  min-height: 86px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.hs-map-foot .card-title {
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .hs-map-page .hs-legend {
-  margin: 0;
+  margin: 8px 0 0;
 }
 
 .hs-key {
@@ -142,10 +182,11 @@
   display: none;
 }
 
-/* The block map takes the whole width and most of the window's height: scrolled
-   to, the card with its title and buttons just fits (Erik, 28 December 2026). */
+/* The block map comes first and is the main thing: the full width, and as high
+   as the window lets it with the page's name above it and its buttons below
+   (Erik, 1 January 2027). The numbers and the area switch follow. */
 .hs-blocks-page {
-  --map-height: clamp(520px, calc(100vh - 190px), 1300px);
+  --map-height: clamp(440px, calc(100vh - 186px), 1300px);
 }
 
 .hs-blocks-page .hs-layout {
@@ -1818,6 +1859,19 @@
 /* ---------- Narrower screens ---------- */
 
 @media (max-width: 1100px) {
+  [data-palette="juice"] .family-tabs[data-family="housing"] .family-tab {
+    padding-inline: 8px;
+  }
+
+  .hs-map-tools {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .hs-map-tools .segmented button {
+    padding-inline: 7px;
+  }
+
   .hs-layout,
   .hs-map-page .hs-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -1908,6 +1962,10 @@
 }
 
 /* Housing Times Income */
+.ht-page .hs-legend {
+  margin: 0 22px 14px;
+}
+
 .ht-page .hs-area-row {
   justify-content: space-between;
 }

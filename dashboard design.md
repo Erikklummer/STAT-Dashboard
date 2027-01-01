@@ -483,6 +483,14 @@ Drag turns, Shift-drag moves, pinch or + / − zooms, plain scrolling still
 scrolls the page. Always offer the flat views too (from two sides and from
 above), because exact values are hard to read in 3D.
 
+**A map page with the map first** (Housing; Erik, 1 Jan 2027: "make the graph the
+3D model … the main thing … so you get more space to play with"). The family's tabs
+stand to the right of the page's name, on one line (`.topbar:has([data-family="housing"])`
+in `css/housing.css`); the subtitle goes under them, and not at all on the map page.
+Then the map, full width and as high as the window allows (`--map-height`), so the
+bar under it still shows: title, subtitle and colour key left, buttons right
+(`.hs-map-foot`). Everything else (area, postcodes, big numbers, source) comes below.
+
 **Block map** (Housing, `js/housing-blocks.js`; Erik, Dec 2026, after a video by
 @zxckjp on X). Denmark as small 3D blocks, 2.5 × 2.5 km each, floating over
 paper that turns grey towards the bottom (`--hb-paper` to `--hb-floor`), with one
